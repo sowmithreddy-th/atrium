@@ -1,0 +1,32 @@
+{
+  "name": "atrium-monorepo",
+  "private": true,
+  "description": "Shared memory for AI agents, with a private side.",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sowmithreddy-th/atrium.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "clean": "tsc --build --clean",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "changeset": "changeset",
+    "version-packages": "changeset version"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@changesets/cli": "3.0.3",
+    "@types/node": "22.19.21",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  }
+}
