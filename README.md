@@ -3,23 +3,79 @@
 **Shared memory for AI agents, with a private side.**
 Every fact is sorted as it's learned, so people's AIs can ask about each other and hear only what's shared.
 
-In a Roman house, the atrium was the open hall where guests were welcome. The rooms behind it stayed private.
-Atrium gives each person's AI memory the same shape: a shared part the people they approve may ask about,
-and a private part nobody else ever sees. Every fact is sorted automatically, the moment it is learned.
+[![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-> 🚧 Under construction. Not ready to use yet.
+> **Status:** early development. The design is settled and the packages below are being built in the open.
+> Nothing is ready for production use yet.
 
-## What it does
+## Why Atrium
 
-- **Remembers each person** — their AI assistant saves lasting facts about them.
-- **Sorts every fact automatically** into *shared*, *private* or *never stored*.
-  "Loves gardening" → shared. "Stressed about a loan" → private. A card number → never stored.
-- **Lets approved people ask** — "What should I get Mom?" reads only what Mom shared, and only if she approved you.
-- **Shows who asked** — every question about you is logged where you can see it.
-- **Works with the assistants people already use** through MCP (ChatGPT, Claude and others), or through its API.
-- **Runs on your own machine.** Nothing is sent anywhere you did not configure.
+AI assistants now remember a great deal about the people who use them. That memory is useful to the
+people around them too — a family choosing a gift, a team deciding who knows what — but sharing it is
+all or nothing today. If another person's assistant could read your memory, it would read everything:
+your plans and tastes, and also your health, your money and your job search.
+
+Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
+
+| Placement     | Example                   | Who can use it                         |
+| ------------- | ------------------------- | -------------------------------------- |
+| `shared`      | "Loves gardening"         | Assistants of people you have approved |
+| `private`     | "Is worried about a loan" | Only your own assistant                |
+| `never_store` | A card number, a password | Nobody — it is not kept                |
+
+Each fact is placed automatically when it is learned. Nobody has to sort hundreds of memories by hand,
+and when the filter is unsure, it chooses the more private placement.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant Mom as Mom's assistant
+    participant A as Atrium server
+    participant Ravi as Ravi's assistant
+    Mom->>A: save "getting back into gardening"
+    A->>A: filter places it: shared
+    Mom->>A: save "worried about a loan"
+    A->>A: filter places it: private
+    Ravi->>A: what would Mom like for her birthday?
+    A->>A: has Mom approved Ravi? yes
+    A-->>Ravi: shared facts only: "getting back into gardening"
+    A->>A: record that Ravi asked
+```
+
+- **Permission first.** A person's shared facts are read only by people they approved, and every read is
+  recorded where they can see it.
+- **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as
+  ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
+- **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure.
+
+## Packages
+
+| Package                                | Description                                         | License    |
+| -------------------------------------- | --------------------------------------------------- | ---------- |
+| [`@atrium-ai/filter`](packages/filter) | Places each fact as shared, private or never stored | Apache-2.0 |
+| [`@atrium-ai/core`](packages/core)     | Memory model and permission rules                   | AGPL-3.0   |
+
+The server, the MCP connector, the TypeScript and Python clients and the members' web page are added as
+they reach a usable state. See the [roadmap](docs/roadmap.md).
+
+## Development
+
+Requires Node.js 22 or later and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install
+pnpm build
+pnpm test
+pnpm lint
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
-Atrium is licensed under the [GNU Affero General Public License v3.0](LICENSE).
-The name "Atrium" and its logo are not covered by that license.
+Atrium is licensed under the [GNU Affero General Public License v3.0](LICENSE), except
+`packages/filter`, which is licensed under the [Apache License 2.0](packages/filter/LICENSE) so it can be
+used in any application. The name "Atrium" and its logo are not covered by either license; see
+[TRADEMARK.md](TRADEMARK.md).

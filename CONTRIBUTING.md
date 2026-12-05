@@ -1,0 +1,67 @@
+# Contributing to Atrium
+
+Thank you for your interest in Atrium. This guide covers how to set up the project and what a pull
+request needs before it can be merged.
+
+## Before you start
+
+- For anything larger than a small fix, open an issue first so the approach can be agreed before you
+  spend time on it.
+- Security problems must not be reported in public issues. See [SECURITY.md](SECURITY.md).
+- All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Contributor License Agreement
+
+Contributions require agreeing to the [Contributor License Agreement](CLA.md). You will be asked to agree
+on your first pull request. You keep the copyright to your contribution.
+
+## Setup
+
+Requires Node.js 22 or later. The repository pins its pnpm version, so enable Corepack once:
+
+```sh
+corepack enable
+pnpm install
+```
+
+| Command       | What it does                          |
+| ------------- | ------------------------------------- |
+| `pnpm build`  | Compiles every package                |
+| `pnpm test`   | Runs all tests                        |
+| `pnpm lint`   | Checks formatting and lint rules      |
+| `pnpm format` | Fixes formatting and safe lint issues |
+
+## Repository layout
+
+| Path        | Contents                                                    |
+| ----------- | ----------------------------------------------------------- |
+| `packages/` | Published packages, each with its own README and tests      |
+| `docs/`     | Roadmap and design documents                                |
+| `.github/`  | Continuous integration and issue and pull request templates |
+
+## Pull requests
+
+- Keep each pull request to one change. Small pull requests are reviewed faster.
+- Add or update tests. Changes to permissions or fact placement must include tests for both the allowed
+  and the refused case.
+- Run `pnpm build`, `pnpm test` and `pnpm lint` before pushing.
+- If the change affects a published package, add a changeset with `pnpm changeset` describing it for the
+  changelog.
+- Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) form, for
+  example `feat(filter): place card numbers as never_store`.
+
+## Project principles
+
+These are not up for debate in individual pull requests:
+
+1. **Fail closed.** When the filter or a permission check is unsure or fails, the more private outcome
+   wins.
+2. **Nothing leaves without permission.** A person's facts reach another person only through an approval
+   that person gave, and every such read is recorded.
+3. **No telemetry.** Atrium never contacts a server its operator did not configure.
+4. **Synthetic data only.** Tests, examples and benchmarks never contain real personal data.
+
+## Licensing of contributions
+
+Contributions to `packages/filter` are licensed under the Apache License 2.0. All other contributions are
+licensed under the GNU Affero General Public License v3.0.
