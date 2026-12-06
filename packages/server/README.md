@@ -30,11 +30,13 @@ node packages/server/dist/main.js
 | `ATRIUM_MODEL_PROVIDER` | (required)  | `anthropic` or `openai`                                      |
 | `ATRIUM_MODEL`          | (required)  | The model the filter uses                                    |
 | `ATRIUM_MODEL_BASE_URL` |             | An OpenAI-compatible server, for example a local Ollama      |
+| `ATRIUM_PUBLIC_URL`     |             | The HTTPS address members use; turns on assistant sign-in    |
 | `ATRIUM_DATABASE`       | `atrium.db` | Path of the SQLite file                                      |
 | `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                         |
 | `ATRIUM_PORT`           | `8080`      | Port to listen on                                            |
 
-Credentials for the model come from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+The model's key goes in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; a local OpenAI-compatible server
+may need none. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).
 
 ## Running it with Docker
 

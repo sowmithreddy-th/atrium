@@ -30,7 +30,13 @@ function main() {
     placer: createFilter({ model: createModel(config.model), cache: new MemoryVerdictCache() }),
     serverName: config.serverName,
   });
-  const app = createApp({ atrium, adminToken: config.adminToken, version: VERSION });
+  const app = createApp({
+    atrium,
+    adminToken: config.adminToken,
+    version: VERSION,
+    publicUrl: config.publicUrl,
+    clientPolicy: config.clientPolicy,
+  });
 
   const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
     console.log(

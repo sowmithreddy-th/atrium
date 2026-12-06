@@ -5,6 +5,7 @@
 #   ATRIUM_MODEL_PROVIDER=openai      (or anthropic)
 #   ATRIUM_MODEL=gpt-5.4-mini
 #   OPENAI_API_KEY=...                (or ANTHROPIC_API_KEY)
+#   ATRIUM_PUBLIC_URL=https://...     (optional: lets ChatGPT and Claude sign in)
 
 services:
   atrium:

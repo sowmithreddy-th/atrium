@@ -19,8 +19,52 @@ and is not to be saved as a memory of the member.
 
 ## Connecting an assistant
 
-The endpoint takes the member's token as `Authorization: Bearer atr_…`. It runs in stateless mode,
-so any number of server instances can sit behind a load balancer.
+### By signing in (ChatGPT, Claude, Gemini, Perplexity)
+
+Set `ATRIUM_PUBLIC_URL` to the address members reach the server at, such as
+`https://atrium.example`, and serve it over HTTPS. Then add `https://atrium.example/mcp` as a
+connector in the assistant. The assistant opens Atrium's sign-in page, where the member enters their
+access key and chooses **Allow**.
+
+The page names the assistant and the site the member will return to, both from the server's own
+lists rather than from anything the assistant claims. Atrium is an OAuth 2.1 authorization server
+for this:
+
+| Standard                               | Use                                                                   |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| RFC 9728 protected resource metadata   | `/.well-known/oauth-protected-resource/mcp`, announced on every `401` |
+| RFC 8414 authorization server metadata | `/.well-known/oauth-authorization-server`                             |
+| Client ID metadata documents           | How ChatGPT and Claude identify themselves                            |
+| RFC 7591 dynamic client registration   | `/oauth/register`, for assistants without a metadata document         |
+| RFC 7636 PKCE (S256 only)              | Required on every sign-in                                             |
+| RFC 8707 resource indicators           | Tokens work only at this server's `/mcp`                              |
+| RFC 9207 issuer identification         | `iss` is returned with every code                                     |
+| RFC 7009 token revocation              | `/oauth/revoke`                                                       |
+
+Codes last one minute and are used once. Access tokens last an hour and work only for the MCP
+connector, never for the HTTP API. Refresh tokens are replaced on every use; one presented a second
+time ends the connection, since only a copied token can be used twice. A connection unused for 90
+days expires.
+
+**Which assistants may sign in.** Two lists, each `host=Name` pairs separated by commas:
+
+| Variable                        | Default                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`: hosts whose metadata documents are read |
+| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini and Perplexity: where a registered client may be sent back |
+
+A registered client can therefore only ever receive a code at the company named beside its domain,
+and PKCE stops anyone else from using it.
+
+**Seeing and ending connections.** `GET /v1/connections` lists a member's assistants and
+`DELETE /v1/connections/:id` disconnects one. Revoking a member's tokens as administrator also
+disconnects all of their assistants.
+
+### With an access key (Claude Code, Claude Desktop, Cursor)
+
+Clients that let you set a header can use the member's access key directly, with or without
+`ATRIUM_PUBLIC_URL`. The endpoint runs in stateless mode, so any number of server instances can sit
+behind a load balancer.
 
 Claude Code:
 
@@ -29,8 +73,7 @@ claude mcp add --transport http atrium https://atrium.example/mcp \
   --header "Authorization: Bearer $ATRIUM_TOKEN"
 ```
 
-Any client that reads an `mcpServers` file (Claude Desktop through `mcp-remote`, Cursor, and
-others):
+Any client that reads an `mcpServers` file:
 
 ```json
 {
@@ -42,6 +85,3 @@ others):
   }
 }
 ```
-
-Assistants that connect only through OAuth sign-in, such as ChatGPT and claude.ai custom
-connectors, are not supported yet; OAuth is planned.

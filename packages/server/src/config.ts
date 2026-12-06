@@ -1,4 +1,39 @@
 import { z } from 'zod';
+import {
+  type ClientPolicy,
+  DEFAULT_CLIENT_HOSTS,
+  DEFAULT_REDIRECT_DOMAINS,
+  parseNamedHosts,
+} from './oauth/policy.js';
+
+/** `https://host[:port]` with no path, or http on localhost. Undefined if not acceptable. */
+function publicOrigin(value: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  const plain = (url.pathname === '/' || url.pathname === '') && !url.search && !url.hash;
+  return plain && (url.protocol === 'https:' || (url.protocol === 'http:' && local))
+    ? url.origin
+    : undefined;
+}
+
+function namedHosts(fallback: string) {
+  return z
+    .string()
+    .default(fallback)
+    .transform((value, context) => {
+      try {
+        return parseNamedHosts(value);
+      } catch (error) {
+        context.addIssue({ code: 'custom', message: (error as Error).message });
+        return z.NEVER;
+      }
+    });
+}
 
 function required(message: string, minLength = 1) {
   return z.string({ error: message }).min(minLength, message);
@@ -20,6 +55,15 @@ const schema = z.object({
   }),
   ATRIUM_MODEL: required('is required: the model id the filter uses'),
   ATRIUM_MODEL_BASE_URL: z.url().optional(),
+  ATRIUM_PUBLIC_URL: z
+    .url({ error: 'must be a URL such as https://atrium.example' })
+    .optional()
+    .refine((value) => value === undefined || publicOrigin(value) !== undefined, {
+      error:
+        'must be an https origin with no path, such as https://atrium.example (http is allowed only for localhost)',
+    }),
+  ATRIUM_OAUTH_CLIENT_HOSTS: namedHosts(DEFAULT_CLIENT_HOSTS),
+  ATRIUM_OAUTH_REDIRECT_DOMAINS: namedHosts(DEFAULT_REDIRECT_DOMAINS),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   OPENAI_API_KEY: z.string().min(1).optional(),
 });
@@ -53,6 +97,9 @@ export interface Config {
   readonly database: string;
   readonly host: string;
   readonly port: number;
+  /** The public origin; when set, assistants can connect by signing in. */
+  readonly publicUrl?: string | undefined;
+  readonly clientPolicy: ClientPolicy;
   readonly model: {
     readonly provider: 'anthropic' | 'openai';
     readonly id: string;
@@ -80,6 +127,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     database: values.ATRIUM_DATABASE,
     host: values.ATRIUM_HOST,
     port: values.ATRIUM_PORT,
+    ...(values.ATRIUM_PUBLIC_URL ? { publicUrl: publicOrigin(values.ATRIUM_PUBLIC_URL) } : {}),
+    clientPolicy: {
+      clientHosts: values.ATRIUM_OAUTH_CLIENT_HOSTS,
+      redirectDomains: values.ATRIUM_OAUTH_REDIRECT_DOMAINS,
+    },
     model: {
       provider: values.ATRIUM_MODEL_PROVIDER,
       id: values.ATRIUM_MODEL,

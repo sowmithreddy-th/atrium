@@ -93,6 +93,15 @@ that member's shared memories, best match to the question first:
 Private memories are never returned. Every answer that returns memories is recorded in the audit log
 of the person asked about. The question is not stored.
 
+## Connected assistants
+
+Assistants that signed in through the [MCP connector](mcp.md).
+
+| Method and path              | Result                                                               |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `GET /v1/connections`        | `{ connections: [{ id, client, clientId, createdAt, lastUsedAt }] }` |
+| `DELETE /v1/connections/:id` | `204`; the assistant's tokens stop working at once                   |
+
 ## Audit log
 
 `GET /v1/audit?limit=&before=` returns who read your shared memories, newest first:

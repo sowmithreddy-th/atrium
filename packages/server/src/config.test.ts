@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CLIENT_POLICY } from './app.js';
 import { loadConfig } from './config.js';
 
 const valid = {
@@ -17,6 +18,7 @@ describe('loadConfig', () => {
       database: 'atrium.db',
       host: '127.0.0.1',
       port: 8080,
+      clientPolicy: DEFAULT_CLIENT_POLICY,
       model: { provider: 'openai', id: 'gpt-5.4-mini', apiKey: 'sk-test' },
     });
   });
@@ -50,6 +52,29 @@ describe('loadConfig', () => {
       loadConfig({ ATRIUM_ADMIN_TOKEN: 'short', ATRIUM_MODEL_PROVIDER: 'other' }),
     ).toThrow(
       /ATRIUM_SERVER_NAME[\s\S]*ATRIUM_ADMIN_TOKEN[\s\S]*ATRIUM_MODEL_PROVIDER[\s\S]*ATRIUM_MODEL /,
+    );
+  });
+
+  it('reads the public URL as an origin and refuses unsafe ones', () => {
+    expect(loadConfig({ ...valid, ATRIUM_PUBLIC_URL: 'https://atrium.example/' }).publicUrl).toBe(
+      'https://atrium.example',
+    );
+    expect(loadConfig({ ...valid, ATRIUM_PUBLIC_URL: 'http://localhost:8080' }).publicUrl).toBe(
+      'http://localhost:8080',
+    );
+    for (const unsafe of ['http://atrium.example', 'https://atrium.example/app', 'not a url']) {
+      expect(() => loadConfig({ ...valid, ATRIUM_PUBLIC_URL: unsafe })).toThrow(
+        /ATRIUM_PUBLIC_URL/,
+      );
+    }
+  });
+
+  it('reads and checks the assistant lists', () => {
+    const config = loadConfig({ ...valid, ATRIUM_OAUTH_CLIENT_HOSTS: 'agent.example=Agent' });
+
+    expect([...config.clientPolicy.clientHosts]).toEqual([['agent.example', 'Agent']]);
+    expect(() => loadConfig({ ...valid, ATRIUM_OAUTH_REDIRECT_DOMAINS: 'no name' })).toThrow(
+      /ATRIUM_OAUTH_REDIRECT_DOMAINS/,
     );
   });
 });

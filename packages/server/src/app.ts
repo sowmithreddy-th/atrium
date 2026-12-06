@@ -2,15 +2,25 @@ import { timingSafeEqual } from 'node:crypto';
 import { type Atrium, AtriumError, LIMITS, type PersonId, parsePersonId } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { cors } from 'hono/cors';
 import { createMiddleware } from 'hono/factory';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import { handleMcpRequest } from './mcp.js';
+import { createClientResolver } from './oauth/clients.js';
+import {
+  type ClientPolicy,
+  DEFAULT_CLIENT_HOSTS,
+  DEFAULT_REDIRECT_DOMAINS,
+  parseNamedHosts,
+} from './oauth/policy.js';
+import { createOAuthRoutes, resourceMetadataUrl, resourceUrl } from './oauth/routes.js';
 import { problem, problemFromError } from './problems.js';
 import {
   accessView,
   auditView,
   blockView,
+  connectionView,
   memberView,
   memoryView,
   sharedMemoryView,
@@ -22,7 +32,21 @@ export interface AppOptions {
   readonly adminToken: string;
   /** Reported to MCP clients. */
   readonly version?: string;
+  /**
+   * This server's public origin, such as `https://atrium.example`. When set, assistants can
+   * connect by signing in (OAuth); without it, only members' own tokens open `/mcp`.
+   */
+  readonly publicUrl?: string | undefined;
+  /** Which assistants may sign in. Defaults to ChatGPT, Claude, Gemini and Perplexity. */
+  readonly clientPolicy?: ClientPolicy | undefined;
+  /** Used to read assistants' client metadata documents. */
+  readonly fetch?: typeof fetch | undefined;
 }
+
+export const DEFAULT_CLIENT_POLICY: ClientPolicy = {
+  clientHosts: parseNamedHosts(DEFAULT_CLIENT_HOSTS),
+  redirectDomains: parseNamedHosts(DEFAULT_REDIRECT_DOMAINS),
+};
 
 type Env = { Variables: { member: PersonId } };
 
@@ -57,7 +81,8 @@ const schemas = {
  * The Atrium HTTP API. Members authenticate with `Authorization: Bearer <token>`; the
  * administrator with the admin token. Errors are RFC 9457 problem details.
  */
-export function createApp({ atrium, adminToken, version = '0.0.0' }: AppOptions) {
+export function createApp(options: AppOptions) {
+  const { atrium, adminToken, publicUrl, version = '0.0.0' } = options;
   const app = new Hono<Env>();
 
   app.use(secureHeaders());
@@ -97,18 +122,53 @@ export function createApp({ atrium, adminToken, version = '0.0.0' }: AppOptions)
   });
   app.route('/v1/admin', admin);
 
-  const memberAuth = createMiddleware<Env>(async (c, next) => {
-    const token = bearer(c);
-    const member = token ? await atrium.authenticate(token) : undefined;
-    if (!member) {
-      c.header('WWW-Authenticate', 'Bearer realm="atrium"');
-      return problem(c, 'unauthorized', 'The access token is missing or not valid.');
-    }
-    c.set('member', member);
-    await next();
-  });
+  if (publicUrl) {
+    const policy = options.clientPolicy ?? DEFAULT_CLIENT_POLICY;
+    const clients = createClientResolver({
+      atrium,
+      policy,
+      userAgent: `Atrium/${version} (+https://github.com/sowmithreddy-th/atrium)`,
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+    });
+    app.route('/', createOAuthRoutes({ atrium, clients, policy, publicUrl }));
+  }
 
-  app.all('/mcp', memberAuth, (c) => handleMcpRequest(c.req.raw, atrium, c.var.member, version));
+  /** Accepts a member's own token, or at `/mcp` an assistant's OAuth access token. */
+  const authenticate = (allowAssistants: boolean) =>
+    createMiddleware<Env>(async (c, next) => {
+      const token = bearer(c);
+      const member =
+        token &&
+        ((await atrium.authenticate(token)) ??
+          (allowAssistants && publicUrl
+            ? await atrium.connections.authenticate(token, resourceUrl(publicUrl))
+            : undefined));
+      if (!member) {
+        c.header(
+          'WWW-Authenticate',
+          allowAssistants && publicUrl
+            ? `Bearer realm="atrium", resource_metadata="${resourceMetadataUrl(publicUrl)}"`
+            : 'Bearer realm="atrium"',
+        );
+        return problem(c, 'unauthorized', 'The access token is missing or not valid.');
+      }
+      c.set('member', member);
+      await next();
+    });
+  const memberAuth = authenticate(false);
+
+  app.use(
+    '/mcp',
+    cors({
+      origin: '*',
+      allowHeaders: ['authorization', 'content-type', 'mcp-protocol-version', 'mcp-session-id'],
+      exposeHeaders: ['www-authenticate', 'mcp-session-id'],
+      maxAge: 600,
+    }),
+  );
+  app.all('/mcp', authenticate(true), (c) =>
+    handleMcpRequest(c.req.raw, atrium, c.var.member, version),
+  );
 
   const v1 = new Hono<Env>();
   v1.use(memberAuth);
@@ -186,6 +246,15 @@ export function createApp({ atrium, adminToken, version = '0.0.0' }: AppOptions)
       about: memberView(answer.about),
       memories: answer.memories.map(sharedMemoryView),
     });
+  });
+
+  v1.get('/connections', async (c) => {
+    const connections = await atrium.connections.list(c.var.member);
+    return c.json({ connections: connections.map(connectionView) });
+  });
+  v1.delete('/connections/:id', async (c) => {
+    await atrium.connections.remove(c.var.member, c.req.param('id'));
+    return c.body(null, 204);
   });
 
   v1.get('/audit', async (c) => {
