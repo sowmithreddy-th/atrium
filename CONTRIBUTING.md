@@ -32,11 +32,15 @@ pnpm install
 | `pnpm format`    | Fixes formatting and safe lint issues                        |
 | `pnpm benchmark` | Scores a model on the placement benchmark (calls a paid API) |
 
+The Python client in `python/` uses [uv](https://docs.astral.sh/uv/). Its tests start the server, so
+run `pnpm build` first, then `uv run pytest` in `python/`.
+
 ## Repository layout
 
 | Path          | Contents                                                    |
 | ------------- | ----------------------------------------------------------- |
 | `packages/`   | Published packages, each with its own README and tests      |
+| `python/`     | The Python client; see its README for its own tools         |
 | `benchmarks/` | Measurements of the filter against invented people          |
 | `docs/`       | Roadmap, HTTP API and MCP connector reference               |
 | `.github/`    | Continuous integration and issue and pull request templates |
@@ -66,5 +70,6 @@ These are not up for debate in individual pull requests:
 
 ## Licensing of contributions
 
-Contributions to `packages/filter` are licensed under the Apache License 2.0. All other contributions are
-licensed under the GNU Affero General Public License v3.0.
+Contributions to `packages/filter`, `packages/client`, `python` and `benchmarks/placement` are licensed
+under the Apache License 2.0. All other contributions are licensed under the GNU Affero General Public
+License v3.0.

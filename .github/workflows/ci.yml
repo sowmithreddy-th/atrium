@@ -34,6 +34,52 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
+  python:
+    name: Python client (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Build the server the tests run against
+        working-directory: .
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+
+      - name: The clients match their description
+        run: |
+          uv run python scripts/generate.py
+          uv run ruff format src
+          git diff --exit-code
+
+      - run: uv run pytest
+        env:
+          ATRIUM_REQUIRE_SERVER: "1"
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest

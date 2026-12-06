@@ -58,12 +58,12 @@ sequenceDiagram
 | [`@atrium-ai/core`](packages/core)                 | Memory model, permission rules and the service                      | AGPL-3.0   |
 | [`@atrium-ai/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                 | AGPL-3.0   |
 | [`@atrium-ai/client`](packages/client)             | Typed client for apps and agents                                    | Apache-2.0 |
+| [`atrium-ai`](python) (Python)                     | The same client for Python, sync and async                          | Apache-2.0 |
 | [`@atrium-ai/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | AGPL-3.0   |
 
 The [placement benchmark](benchmarks/placement) measures the filter on invented people.
 
-The Python client and the members' web page are added as they reach a usable state. See the
-[roadmap](docs/roadmap.md).
+The members' web page is added when it reaches a usable state. See the [roadmap](docs/roadmap.md).
 
 ## Development
 
@@ -80,7 +80,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
-Atrium is licensed under the [GNU Affero General Public License v3.0](LICENSE), except
-`packages/filter`, which is licensed under the [Apache License 2.0](packages/filter/LICENSE) so it can be
-used in any application. The name "Atrium" and its logo are not covered by either license; see
+Atrium is licensed under the [GNU Affero General Public License v3.0](LICENSE), except the parts
+other software builds on: the filter (`packages/filter`), the clients (`packages/client` and `python`)
+and the placement benchmark (`benchmarks/placement`). These are licensed under the
+[Apache License 2.0](packages/filter/LICENSE) so they can be used in any application. The name "Atrium" and its logo are not covered by either license; see
 [TRADEMARK.md](TRADEMARK.md).

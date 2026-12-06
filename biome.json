@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/coverage", "!clients/python"]
+    "includes": ["**", "!**/dist", "!**/coverage", "!python"]
   },
   "formatter": {
     "enabled": true,
