@@ -7,5 +7,16 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": []
+  "ignore": [
+    "@atrium-ai/benchmark-leak",
+    "@atrium-ai/benchmark-placement",
+    "@atrium-ai/example-gift-helper",
+    "@atrium-ai/example-quickstart",
+    "@atrium-ai/website"
+  ],
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  },
+  "format": false
 }

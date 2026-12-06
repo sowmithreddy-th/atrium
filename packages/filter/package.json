@@ -1,9 +1,10 @@
 {
   "name": "@atrium-ai/filter",
   "version": "0.0.0",
-  "private": true,
   "description": "Sorts each fact about a person into shared, private or never stored, so other people's AIs only hear what is meant for them.",
   "license": "Apache-2.0",
+  "homepage": "https://sowmithreddy-th.github.io/atrium/start/how-it-works/#the-filter",
+  "bugs": "https://github.com/sowmithreddy-th/atrium/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sowmithreddy-th/atrium.git",
@@ -54,5 +55,9 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "1.17.0",
     "openai": "7.71.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

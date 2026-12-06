@@ -54,6 +54,12 @@ export const SOURCES = [
       'Whether tricky wording or planted instructions make the filter share what is private.',
   },
   {
+    from: 'docs/releasing.md',
+    to: 'project/releasing',
+    title: 'Releasing',
+    description: 'How Atrium is released, and the one-time setup before the first release.',
+  },
+  {
     from: 'docs/roadmap.md',
     to: 'project/roadmap',
     title: 'Roadmap',

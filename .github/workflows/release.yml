@@ -1,0 +1,261 @@
+name: Release
+
+# How a release happens (docs/releasing.md has the whole story):
+#
+# 1. Changes carry changesets. On every push to main, the `version` job keeps a "Version packages"
+#    pull request open that applies them: new versions, changelogs, the Python client's version.
+# 2. Merging that pull request is the decision to release. With no changesets left, each publish job
+#    checks whether its current version is already out and publishes it if not, so a failed job can
+#    simply be run again.
+#
+# Nothing is published while the repository is private.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pending: ${{ steps.changesets.outputs.has-changesets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - id: changesets
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version-script: pnpm version-packages
+          commit-message: Version packages
+          pr-title: Version packages
+          # A pull request opened with the workflow's own token does not start CI. A fine-grained
+          # token in RELEASE_TOKEN (contents and pull requests: write) makes CI run on it.
+          github-token: ${{ secrets.RELEASE_TOKEN || github.token }}
+
+  npm:
+    name: npm
+    needs: version
+    if: needs.version.outputs.pending == 'false' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/org/atrium-ai
+    permissions:
+      contents: read
+      id-token: write # Trusted publishing and provenance.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - id: check
+        run: node scripts/release/publish-npm.mjs --check
+
+      - if: steps.check.outputs.needed == 'true'
+        run: pnpm install --frozen-lockfile && pnpm build && pnpm test && pnpm check:packages
+
+      - name: Install npm 12, for trusted publishing
+        if: steps.check.outputs.needed == 'true'
+        run: npm install --global npm@12.2.3
+
+      - name: Use the one-time token, if there is one
+        if: steps.check.outputs.needed == 'true'
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            npm config set "//registry.npmjs.org/:_authToken" "$NPM_TOKEN"
+            echo "Publishing with NPM_TOKEN. Delete it once trusted publishing is set up."
+          fi
+
+      - name: Publish
+        if: steps.check.outputs.needed == 'true'
+        run: node scripts/release/publish-npm.mjs
+
+  pypi:
+    name: PyPI
+    needs: version
+    if: needs.version.outputs.pending == 'false' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/atrium-ai/
+    permissions:
+      contents: read
+      id-token: write # Trusted publishing and attestations.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: check
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' python/pyproject.toml)
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/atrium-ai/$version/json")
+          case "$status" in
+            200) echo "atrium-ai $version is already published."; echo "needed=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "atrium-ai $version is not published yet."; echo "needed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "PyPI answered $status."; exit 1 ;;
+          esac
+
+      - if: steps.check.outputs.needed == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build
+        if: steps.check.outputs.needed == 'true'
+        working-directory: python
+        run: uv build
+
+      - name: Publish
+        if: steps.check.outputs.needed == 'true'
+        uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+        with:
+          packages-dir: python/dist/
+
+  docker:
+    name: Docker image
+    needs: version
+    if: needs.version.outputs.pending == 'false' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - id: check
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/atrium"
+          version=$(node -p "require('./packages/server/package.json').version")
+          if docker buildx imagetools inspect "$image:$version" > /dev/null 2>&1; then
+            echo "$image:$version is already published."
+            needed=false
+          else
+            echo "$image:$version is not published yet."
+            needed=true
+          fi
+          {
+            echo "image=$image"
+            echo "version=$version"
+            echo "minor=${version%.*}"
+            echo "needed=$needed"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.check.outputs.needed == 'true'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - if: steps.check.outputs.needed == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: meta
+        if: steps.check.outputs.needed == 'true'
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.check.outputs.image }}
+          tags: |
+            type=raw,value=${{ steps.check.outputs.version }}
+            type=raw,value=${{ steps.check.outputs.minor }},enable=${{ !contains(steps.check.outputs.version, '-') }}
+            type=raw,value=latest,enable=${{ !contains(steps.check.outputs.version, '-') }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.check.outputs.version }}
+          annotations: |
+            org.opencontainers.image.description=Shared memory for AI agents, with a private side.
+
+      # CI tests the amd64 image on every change; the arm64 one is built and started here, under
+      # emulation, before anything is pushed.
+      - name: Build and start the arm64 image
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          docker buildx build --platform linux/arm64 --load --tag atrium:arm64 \
+            --cache-to type=gha,mode=max --cache-from type=gha .
+          docker run --detach --name atrium --platform linux/arm64 \
+            -e ATRIUM_SERVER_NAME=release.example -e ATRIUM_ADMIN_TOKEN="$(openssl rand -hex 32)" \
+            -e ATRIUM_MODEL_PROVIDER=openai -e ATRIUM_MODEL=none -e OPENAI_API_KEY=unused atrium:arm64
+          for _ in $(seq 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' atrium)" = healthy ] && break
+            sleep 3
+          done
+          docker inspect -f '{{.State.Health.Status}}' atrium | grep -qx healthy
+          docker rm --force atrium
+
+      - id: push
+        if: steps.check.outputs.needed == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          cache-from: type=gha
+          provenance: mode=max
+          sbom: true
+
+      - if: steps.check.outputs.needed == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.check.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  github-releases:
+    name: GitHub releases
+    needs: [npm, pypi, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: node scripts/release/github-releases.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATRIUM_IMAGE: ghcr.io/${{ github.repository_owner }}/atrium

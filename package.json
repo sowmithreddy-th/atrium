@@ -18,17 +18,20 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check . && node scripts/check-changesets.mjs",
+    "check:packages": "node scripts/release/check-packages.mjs",
+    "version-packages": "changeset version && node scripts/release/sync-python-version.mjs && biome format --write .",
     "format": "biome check --write .",
     "changeset": "changeset",
-    "version-packages": "changeset version",
     "benchmark": "pnpm --filter @atrium-ai/benchmark-placement start",
     "benchmark:leak": "pnpm --filter @atrium-ai/benchmark-leak start",
     "docs:dev": "pnpm --filter @atrium-ai/website dev"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.10",
     "@changesets/cli": "3.1.0",
     "@types/node": "22.20.7",
+    "publint": "0.3.25",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

@@ -1,9 +1,10 @@
 {
   "name": "@atrium-ai/client",
   "version": "0.0.0",
-  "private": true,
   "description": "A typed client for the Atrium server: save memories, approve people and ask about them.",
   "license": "Apache-2.0",
+  "homepage": "https://sowmithreddy-th.github.io/atrium/reference/typescript-client/",
+  "bugs": "https://github.com/sowmithreddy-th/atrium/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sowmithreddy-th/atrium.git",
@@ -34,5 +35,9 @@
     "@atrium-ai/core": "workspace:*",
     "@atrium-ai/server": "workspace:*",
     "@atrium-ai/store-sqlite": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

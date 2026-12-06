@@ -24,15 +24,16 @@ corepack enable
 pnpm install
 ```
 
-| Command               | What it does                                                 |
-| --------------------- | ------------------------------------------------------------ |
-| `pnpm build`          | Compiles every package                                       |
-| `pnpm test`           | Runs all tests                                               |
-| `pnpm lint`           | Checks formatting, lint rules and every changeset            |
-| `pnpm format`         | Fixes formatting and safe lint issues                        |
-| `pnpm benchmark`      | Scores a model on the placement benchmark (calls a paid API) |
-| `pnpm benchmark:leak` | Tries to make the filter leak (calls a paid API)             |
-| `pnpm docs:dev`       | Serves the documentation site with live reload               |
+| Command               | What it does                                                  |
+| --------------------- | ------------------------------------------------------------- |
+| `pnpm build`          | Compiles every package                                        |
+| `pnpm test`           | Runs all tests                                                |
+| `pnpm lint`           | Checks formatting, lint rules and every changeset             |
+| `pnpm check:packages` | Packs the npm packages and checks them as users will see them |
+| `pnpm format`         | Fixes formatting and safe lint issues                         |
+| `pnpm benchmark`      | Scores a model on the placement benchmark (calls a paid API)  |
+| `pnpm benchmark:leak` | Tries to make the filter leak (calls a paid API)              |
+| `pnpm docs:dev`       | Serves the documentation site with live reload                |
 
 The Python client in `python/` uses [uv](https://docs.astral.sh/uv/). Its tests start the server, so
 run `pnpm build` first, then `uv run pytest` in `python/`.
@@ -45,7 +46,7 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 | `python/`     | The Python client; see its README for its own tools         |
 | `benchmarks/` | Measurements of the filter against invented people          |
 | `examples/`   | Small programs using Atrium; CI runs the quick starts       |
-| `docs/`       | Roadmap, HTTP API and MCP connector reference               |
+| `docs/`       | Roadmap, HTTP API, MCP connector and how releases are made  |
 | `website/`    | The documentation site; see its README                      |
 | `scripts/`    | Repository checks run by `pnpm lint`                        |
 | `.github/`    | Continuous integration and issue and pull request templates |
@@ -58,7 +59,8 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
   and the refused case.
 - Run `pnpm build`, `pnpm test` and `pnpm lint` before pushing.
 - If the change affects a published package, add a changeset with `pnpm changeset` describing it for the
-  changelog.
+  changelog. Record a change to the Python client against `@atrium-ai/client`; they share a version.
+  How releases are made is in [docs/releasing.md](docs/releasing.md).
 - Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) form, for
   example `feat(filter): place card numbers as never_store`.
 

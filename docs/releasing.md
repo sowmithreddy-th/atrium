@@ -1,0 +1,91 @@
+# Releasing
+
+Atrium is released from GitHub Actions, never from a laptop. Every package carries a record of where
+and how it was built: npm provenance, PyPI attestations, and a signed build provenance and software
+bill of materials on the container image.
+
+## What is released
+
+| Part                 | Where                                                             | Version from                           |
+| -------------------- | ----------------------------------------------------------------- | -------------------------------------- |
+| The server           | Container image `ghcr.io/sowmithreddy-th/atrium`, amd64 and arm64 | `packages/server/package.json`         |
+| `@atrium-ai/filter`  | npm                                                               | `packages/filter/package.json`         |
+| `@atrium-ai/client`  | npm                                                               | `packages/client/package.json`         |
+| `atrium-ai` (Python) | PyPI                                                              | Always the same as `@atrium-ai/client` |
+
+`@atrium-ai/core` and `@atrium-ai/store-sqlite` are versioned with the server but not published:
+they are parts of the server, not libraries. The image is tagged with the exact version (`0.1.0`),
+the minor version (`0.1`) and `latest`; a pre-release such as `0.2.0-rc.1` gets only its own tag.
+
+## How a release happens
+
+1. **Every change that users would notice carries a changeset** (`pnpm changeset`), naming the packages
+   it changes and whether it is a patch, minor or major change. A change to the Python client is
+   recorded as a change to `@atrium-ai/client`, since the two are released together.
+2. **On every push to `main`**, the release workflow keeps a pull request named _Version packages_
+   up to date. It applies the changesets: new versions, changelog entries, and the Python client's
+   version.
+3. **Merging that pull request is the decision to release.** The workflow then finds no changesets
+   left, and each publish job checks whether its version is already out:
+   - **npm**: builds, tests and checks the packages, then publishes any version not on npm yet.
+   - **PyPI**: builds the Python package and publishes it.
+   - **Docker image**: builds and starts the arm64 image under emulation, then builds both
+     architectures, pushes them and attests the build.
+   - **GitHub releases**: once all three succeed, creates a release and tag for each part, with
+     notes from its changelog.
+
+A job that fails can be run again from the Actions tab: each one skips whatever is already published.
+Nothing is published while the repository is private.
+
+## Setting it up, once
+
+Do these in order before the first release.
+
+**GitHub**
+
+1. Settings → Actions → General → Workflow permissions: tick **Allow GitHub Actions to create and
+   approve pull requests**, so the _Version packages_ pull request can be opened.
+2. Optional, recommended: create a fine-grained personal access token for this repository only, with
+   _Contents_ and _Pull requests_ read and write, and save it as the repository secret `RELEASE_TOKEN`.
+   Without it, CI does not run on the _Version packages_ pull request, because GitHub does not start
+   workflows for pull requests opened by a workflow's own token.
+3. Settings → Environments: create `npm` and `pypi`. Once the repository is public, add yourself as a
+   required reviewer on both, so every publish waits for your approval.
+
+**PyPI** (no token needed, even the first time)
+
+4. On [pypi.org](https://pypi.org), under _Your projects → Publishing_, add a **pending publisher**:
+   project `atrium-ai`, owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml`,
+   environment `pypi`.
+
+**npm** (a token for the first version only)
+
+5. On [npmjs.com](https://www.npmjs.com), create the organization `atrium-ai`.
+6. npm can only trust a workflow for a package that already exists. For the first release, create a
+   **granular access token** with read and write access to the `@atrium-ai` scope, expiring in 7 days,
+   and save it as the secret `NPM_TOKEN` in the `npm` environment.
+
+**The first release**
+
+7. Make the repository public. This also publishes the documentation site.
+8. Merge the _Version packages_ pull request, or, if it was merged earlier, run the release workflow
+   from the Actions tab.
+9. On npm, for each of `@atrium-ai/client` and `@atrium-ai/filter`: _Settings → Trusted publishing_,
+   add GitHub Actions with owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml` and
+   environment `npm`. Then delete the `NPM_TOKEN` secret and the token itself. Every later release
+   publishes with no stored token at all.
+10. On GitHub, open the `atrium` package (your profile → _Packages_), check that it is public and
+    linked to this repository.
+11. Point `compose.yaml` at the published image instead of building it locally.
+
+## Checking a release before it happens
+
+CI checks on every change what a release would publish:
+
+- `pnpm check:packages` packs each npm package and fails if a file is missing or unwanted, if
+  `publint` finds a problem with its fields, or if its types do not resolve
+  ([Are the Types Wrong?](https://arethetypeswrong.github.io)).
+- The Python job builds the wheel and checks it carries its type information.
+- The Docker job builds the image and starts it.
+
+To see what the next _Version packages_ pull request will contain, run `pnpm changeset status`.

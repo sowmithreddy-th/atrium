@@ -72,6 +72,7 @@ export default defineConfig({
           label: 'Project',
           items: [
             { label: 'Roadmap', slug: 'project/roadmap' },
+            { label: 'Releasing', slug: 'project/releasing' },
             {
               label: 'Contributing',
               link: `${repository}/blob/main/CONTRIBUTING.md`,
