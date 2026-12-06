@@ -1,0 +1,58 @@
+/**
+ * Schema changes in order. The database's `user_version` records how many have been applied.
+ * Never edit a migration that has been released; add a new one.
+ */
+export const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE members (
+    id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE tokens (
+    hash TEXT PRIMARY KEY,
+    member TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX tokens_by_member ON tokens (member);
+
+  CREATE TABLE memories (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    placement TEXT NOT NULL CHECK (placement IN ('shared', 'private')),
+    placed_by TEXT NOT NULL CHECK (placed_by IN ('filter', 'owner')),
+    reasons TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX memories_by_owner ON memories (owner, placement, created_at);
+
+  CREATE TABLE access (
+    owner TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    viewer TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK (state IN ('requested', 'approved')),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (owner, viewer)
+  ) STRICT;
+  CREATE INDEX access_by_viewer ON access (viewer);
+
+  CREATE TABLE blocks (
+    blocker TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    blocked TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (blocker, blocked)
+  ) STRICT;
+
+  CREATE TABLE audit_entries (
+    id TEXT PRIMARY KEY,
+    subject TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    reader TEXT NOT NULL,
+    memory_ids TEXT NOT NULL,
+    at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX audit_entries_by_subject ON audit_entries (subject, at);
+  `,
+];
