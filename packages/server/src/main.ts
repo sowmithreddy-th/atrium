@@ -15,11 +15,10 @@ const VERSION = (createRequire(import.meta.url)('../package.json') as { version:
 
 function createModel(model: Config['model']): ClassifierModel {
   if (model.provider === 'anthropic') {
-    return anthropicModel({ client: new Anthropic(), model: model.id });
+    return anthropicModel({ client: new Anthropic({ apiKey: model.apiKey }), model: model.id });
   }
-  const client = model.baseURL
-    ? new OpenAI({ baseURL: model.baseURL, apiKey: process.env.OPENAI_API_KEY ?? 'unused' })
-    : new OpenAI();
+  // A server of your own, such as Ollama, may need no key; the client library insists on one.
+  const client = new OpenAI({ apiKey: model.apiKey ?? 'none', baseURL: model.baseURL });
   return openAIModel({ client, model: model.id });
 }
 

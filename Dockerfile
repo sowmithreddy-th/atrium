@@ -1,9 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# node:22-bookworm-slim, pinned by digest. Dependabot proposes updates.
-ARG NODE_IMAGE=node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
-
-FROM ${NODE_IMAGE} AS build
+# Both stages use node:22-bookworm-slim pinned by digest; Dependabot proposes updates to both.
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build
 WORKDIR /src
 RUN npm install --global pnpm@12.21.0
 COPY . .
@@ -14,7 +12,7 @@ RUN pnpm install --frozen-lockfile \
  && rm -rf deps src \
  && find prebuilds -mindepth 1 -maxdepth 1 ! -name 'linux-*' ! -name 'linuxmusl-*' -exec rm -rf {} +
 
-FROM ${NODE_IMAGE}
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 LABEL org.opencontainers.image.title="Atrium" \
       org.opencontainers.image.description="Shared memory for AI agents, with a private side." \
       org.opencontainers.image.source="https://github.com/sowmithreddy-th/atrium" \
