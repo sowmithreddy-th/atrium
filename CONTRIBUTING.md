@@ -24,20 +24,22 @@ corepack enable
 pnpm install
 ```
 
-| Command       | What it does                          |
-| ------------- | ------------------------------------- |
-| `pnpm build`  | Compiles every package                |
-| `pnpm test`   | Runs all tests                        |
-| `pnpm lint`   | Checks formatting and lint rules      |
-| `pnpm format` | Fixes formatting and safe lint issues |
+| Command          | What it does                                                 |
+| ---------------- | ------------------------------------------------------------ |
+| `pnpm build`     | Compiles every package                                       |
+| `pnpm test`      | Runs all tests                                               |
+| `pnpm lint`      | Checks formatting and lint rules                             |
+| `pnpm format`    | Fixes formatting and safe lint issues                        |
+| `pnpm benchmark` | Scores a model on the placement benchmark (calls a paid API) |
 
 ## Repository layout
 
-| Path        | Contents                                                    |
-| ----------- | ----------------------------------------------------------- |
-| `packages/` | Published packages, each with its own README and tests      |
-| `docs/`     | Roadmap and design documents                                |
-| `.github/`  | Continuous integration and issue and pull request templates |
+| Path          | Contents                                                    |
+| ------------- | ----------------------------------------------------------- |
+| `packages/`   | Published packages, each with its own README and tests      |
+| `benchmarks/` | Measurements of the filter against invented people          |
+| `docs/`       | Roadmap and design documents                                |
+| `.github/`    | Continuous integration and issue and pull request templates |
 
 ## Pull requests
 

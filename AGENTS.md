@@ -11,7 +11,11 @@ pnpm build    # tsc --build across all packages
 pnpm test     # vitest, all packages
 pnpm lint     # biome check
 pnpm format   # biome check --write
+pnpm benchmark --provider <anthropic|openai> --model <id> [--split held_out] [--dry-run]
 ```
+
+`pnpm benchmark` calls a paid model API. Do not run it without the maintainer's approval; use
+`--dry-run` to see how many requests a run would make.
 
 Run `build`, `test` and `lint` before finishing any change.
 
@@ -26,3 +30,5 @@ Run `build`, `test` and `lint` before finishing any change.
 - Imports between files use the `.js` extension (`./person-id.js`); the packages are native ES modules.
 - Keep comments short and only where the reason is not obvious from the code.
 - A change to a published package needs a changeset (`pnpm changeset`).
+- **Filter prompts.** Any change to `packages/filter/src/prompts.ts` bumps `PROMPT_VERSION` and is judged
+  on the benchmark's `development` split. The `held_out` split is never used to tune a prompt.
