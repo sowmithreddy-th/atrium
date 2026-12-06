@@ -131,6 +131,21 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/server.log" || true
 
+  report:
+    name: Technical report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the PDF
+        working-directory: docs/report
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work             texlive/texlive:latest-small@sha256:f559c052f05c9cff234f90637071197f3b8007b2c30b79ca3d2cbac5ec46361f             latexmk -pdf -interaction=nonstopmode -halt-on-error atrium.tex
+          if grep -E "Overfull|undefined" atrium.log; then exit 1; fi
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest

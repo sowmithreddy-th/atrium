@@ -1,0 +1,9 @@
+# Build output. Build the PDF as described in README.md.
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.pdf

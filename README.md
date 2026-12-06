@@ -64,7 +64,8 @@ sequenceDiagram
 The [placement benchmark](benchmarks/placement) measures the filter on invented people, the
 [leak benchmark](benchmarks/leak) measures whether tricky wording or planted instructions make it
 share what should stay private, and the
-[examples](examples) show Atrium in use from TypeScript, Python and a Claude assistant.
+[examples](examples) show Atrium in use from TypeScript, Python and a Claude assistant. The [technical report](docs/report)
+describes the design and how it was tested.
 
 The members' web page is added when it reaches a usable state. See the [roadmap](docs/roadmap.md).
 

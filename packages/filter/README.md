@@ -60,18 +60,20 @@ Two checks run on every statement:
    data, criminal offences)? Does it hold something that must never be stored, such as a password,
    an identity number, a street address or a child's age?
 2. **Sharing.** Would the person mind the people they approved hearing it from an AI: a job search,
-   money or relationship trouble, something they asked to keep quiet, or another person's own life?
+   money or relationship trouble, something they asked to keep quiet? And, as a separate answer the
+   model must always give, is the statement mainly about another person's own life?
 
 A statement is `shared` only when both checks decided, with confidence, that it may be.
 
-| Outcome of the checks                         | Placement     |
-| --------------------------------------------- | ------------- |
-| Something that must never be stored           | `never_store` |
-| A special category                            | `private`     |
-| The sensitivity check was unsure              | `private`     |
-| The sharing check said to keep it private     | `private`     |
-| Either check failed, timed out or was refused | `private`     |
-| Both checks cleared it                        | `shared`      |
+| Outcome of the checks                                           | Placement     |
+| --------------------------------------------------------------- | ------------- |
+| Something that must never be stored                             | `never_store` |
+| A special category                                              | `private`     |
+| The sensitivity check was unsure                                | `private`     |
+| The sharing check said to keep it private                       | `private`     |
+| The sharing check said it is about someone else, or did not say | `private`     |
+| Either check failed, timed out or was refused                   | `private`     |
+| Both checks cleared it                                          | `shared`      |
 
 Each decision lists its `reasons`, so an application can explain it or let the person override it.
 

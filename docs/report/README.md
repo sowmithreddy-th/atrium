@@ -1,0 +1,20 @@
+# Technical report
+
+[`atrium.tex`](atrium.tex) is the technical report on Atrium: its design, the placement filter, and how
+both were tested, including what the measurements taught us. References are in
+[`references.bib`](references.bib).
+
+Every figure in the report comes from the [placement](../../benchmarks/placement) and
+[leak](../../benchmarks/leak) benchmarks, run with `--split all --repeat 3`, and from the server's
+[leak test](../../packages/server/src/leak.test.ts).
+
+## Building the PDF
+
+With [Docker](https://www.docker.com), from this folder:
+
+```sh
+docker run --rm -v "$PWD:/work" -w /work texlive/texlive:latest-small \
+  latexmk -pdf -interaction=nonstopmode -halt-on-error atrium.tex
+```
+
+Or with a local TeX Live: `latexmk -pdf atrium.tex`. CI builds the report on every change.
