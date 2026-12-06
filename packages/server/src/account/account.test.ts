@@ -1,0 +1,379 @@
+import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-ai/core';
+import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../app.js';
+
+const ADMIN = 'a'.repeat(40);
+const BASE = 'http://localhost';
+
+const placer: Placer = {
+  async placeMany(statements) {
+    return statements.map((text) => {
+      if (text.includes('PIN')) {
+        return { placement: 'never_store', reasons: [{ kind: 'never_store' }] };
+      }
+      if (text.includes('health')) {
+        return {
+          placement: 'private',
+          reasons: [{ kind: 'sensitive_category', category: 'health' }],
+        };
+      }
+      return { placement: 'shared', reasons: [] };
+    });
+  },
+};
+
+let store: SqliteStore;
+let atrium: Atrium;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  store = SqliteStore.open(':memory:');
+  atrium = createAtrium({ store, placer, serverName: 'home.example' });
+  app = createApp({ atrium, adminToken: ADMIN });
+});
+
+afterEach(() => store.close());
+
+/** A browser: keeps its cookie, and sends forms the way a browser does from this site. */
+class Browser {
+  cookie = '';
+
+  constructor(
+    private readonly target: ReturnType<typeof createApp> = app,
+    private readonly base = BASE,
+  ) {}
+
+  async get(path: string) {
+    return this.send(path, { method: 'GET' });
+  }
+
+  async post(path: string, fields: Record<string, string>, site = 'same-origin') {
+    return this.send(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': site },
+      body: new URLSearchParams(fields).toString(),
+    });
+  }
+
+  /** Posts a form found on the current page, with its hidden form token. */
+  async submit(path: string, fields: Record<string, string> = {}) {
+    const page = await (await this.get('/account')).text();
+    const form = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
+    return this.post(path, { form, ...fields });
+  }
+
+  async page() {
+    return (await this.get('/account')).text();
+  }
+
+  private async send(path: string, init: RequestInit) {
+    const headers = new Headers(init.headers);
+    if (this.cookie) {
+      headers.set('cookie', this.cookie);
+    }
+    const response = await this.target.request(`${this.base}${path}`, { ...init, headers });
+    const set = response.headers.get('set-cookie');
+    if (set) {
+      const [pair = ''] = set.split(';');
+      this.cookie = pair.endsWith('=') ? '' : pair;
+    }
+    return response;
+  }
+}
+
+async function addMember(handle: string) {
+  await atrium.addMember({ handle, displayName: handle === 'mom' ? 'Mom' : handle });
+  return atrium.issueToken(`${handle}@home.example`);
+}
+
+async function signedIn(handle: string) {
+  const browser = new Browser();
+  const response = await browser.post('/account/sign-in', { key: await addMember(handle) });
+  expect(response.status).toBe(303);
+  return browser;
+}
+
+describe('signing in', () => {
+  it('sends visitors without a session to the sign-in page', async () => {
+    const browser = new Browser();
+
+    expect((await browser.get('/')).headers.get('location')).toBe('/account');
+    const response = await browser.get('/account');
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/account/sign-in');
+
+    const page = await browser.get('/account/sign-in');
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Sign in to Atrium');
+  });
+
+  it('refuses a wrong key and sets no cookie', async () => {
+    await addMember('mom');
+    const browser = new Browser();
+
+    const response = await browser.post('/account/sign-in', { key: 'atr_wrong' });
+
+    expect(response.status).toBe(401);
+    expect(await response.text()).toContain('That key did not work');
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('keeps a session cookie the page cannot read, never the key', async () => {
+    const key = await addMember('mom');
+    const browser = new Browser();
+
+    const response = await browser.post('/account/sign-in', { key: ` ${key} ` });
+
+    expect(response.headers.get('location')).toBe('/account');
+    const cookie = response.headers.get('set-cookie') ?? '';
+    expect(cookie).toMatch(/^atrium-session=ats_/);
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
+    expect(cookie).not.toContain(key);
+    expect(await browser.page()).toContain('<h1>Mom</h1>');
+  });
+
+  it('uses a Secure __Host- cookie when the server is on HTTPS', async () => {
+    const key = await addMember('mom');
+    const secureApp = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example' });
+    const browser = new Browser(secureApp, 'https://atrium.example');
+
+    const response = await browser.post('/account/sign-in', { key });
+
+    const cookie = response.headers.get('set-cookie') ?? '';
+    expect(cookie).toMatch(/^__Host-atrium-session=ats_/);
+    expect(cookie).toContain('Secure');
+    expect(cookie).toContain('Path=/');
+    expect(await browser.page()).toContain('<h1>Mom</h1>');
+  });
+
+  it('skips the sign-in page for a member already signed in', async () => {
+    const browser = await signedIn('mom');
+
+    expect((await browser.get('/account/sign-in')).headers.get('location')).toBe('/account');
+  });
+
+  it('signs out, and the old cookie no longer opens the page', async () => {
+    const browser = await signedIn('mom');
+    const old = browser.cookie;
+
+    const response = await browser.submit('/account/sign-out');
+
+    expect(response.headers.get('location')).toBe('/account/sign-in');
+    browser.cookie = old;
+    expect((await browser.get('/account')).headers.get('location')).toBe('/account/sign-in');
+  });
+
+  it('ends web sessions when the administrator signs the member out everywhere', async () => {
+    const browser = await signedIn('mom');
+
+    await atrium.revokeTokens('mom@home.example');
+
+    expect((await browser.get('/account')).headers.get('location')).toBe('/account/sign-in');
+  });
+});
+
+describe('the page', () => {
+  it('has no scripts, keeps forms on this server and is never cached', async () => {
+    const browser = await signedIn('mom');
+
+    const response = await browser.get('/account');
+    const csp = response.headers.get('content-security-policy') ?? '';
+
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain('script-src');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).not.toContain('<script');
+  });
+
+  it('adds memories and says how each was placed', async () => {
+    const browser = await signedIn('mom');
+
+    const response = await browser.submit('/account/memories', {
+      statements: 'Loves gardening\r\n\r\nSees a doctor about her health\nMy PIN is 4821',
+    });
+
+    expect(response.headers.get('location')).toBe('/account?saved=1.1.1#add');
+    const page = await browser.get(response.headers.get('location') ?? '');
+    const html = await page.text();
+    expect(html).toContain('Saved: 1 shared, 1 kept private, 1 not saved');
+    expect(html).toContain('Loves gardening');
+    expect(html).toContain('It is about health, which is kept private.');
+    expect(html).not.toContain('4821');
+  });
+
+  it('shows what members wrote as text, never as markup', async () => {
+    const browser = await signedIn('mom');
+
+    await browser.submit('/account/memories', { statements: '<img src=x onerror=alert(1)>' });
+
+    const html = await browser.page();
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).not.toContain('<img');
+  });
+
+  it('moves a memory and deletes it', async () => {
+    const browser = await signedIn('mom');
+    await browser.submit('/account/memories', { statements: 'Loves gardening' });
+    const [memory] = await atrium.listMemories('mom@home.example');
+    const id = memory?.id ?? '';
+
+    const moved = await browser.submit(`/account/memories/${id}/placement`, {
+      placement: 'private',
+    });
+    expect(moved.headers.get('location')).toBe('/account?done=memory-private#memories');
+    expect((await atrium.listMemories('mom@home.example'))[0]?.placement).toBe('private');
+    expect(await browser.page()).toContain('You chose this.');
+
+    await browser.submit(`/account/memories/${id}/delete`);
+    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+  });
+
+  it('cannot touch another member’s memory', async () => {
+    const mom = await signedIn('mom');
+    const ravi = await signedIn('ravi');
+    await mom.submit('/account/memories', { statements: 'Loves gardening' });
+    const [memory] = await atrium.listMemories('mom@home.example');
+
+    const response = await ravi.submit(`/account/memories/${memory?.id}/delete`);
+
+    expect(response.headers.get('location')).toMatch(/^\/account\?error=/);
+    await expect(atrium.listMemories('mom@home.example')).resolves.toHaveLength(1);
+  });
+
+  it('runs approvals end to end', async () => {
+    const mom = await signedIn('mom');
+    const ravi = await signedIn('ravi');
+    await mom.submit('/account/memories', { statements: 'Loves gardening' });
+
+    await ravi.submit('/account/people/request', { person: 'mom' });
+    expect(await mom.page()).toContain('ravi@home.example');
+    await mom.submit('/account/people/ravi%40home.example/approve');
+    expect(await ravi.page()).toContain('Stop reading');
+    await atrium.ask('ravi@home.example', { about: 'mom' });
+    expect(await mom.page()).toContain('Read 1 memory on');
+
+    await ravi.submit('/account/people/mom%40home.example/leave');
+    await expect(atrium.accessOverview('ravi@home.example')).resolves.toMatchObject({
+      reading: [],
+    });
+
+    await ravi.submit('/account/people/request', { person: 'mom' });
+    await mom.submit('/account/people/ravi%40home.example/remove');
+    await expect(atrium.accessOverview('mom@home.example')).resolves.toMatchObject({
+      requests: [],
+    });
+  });
+
+  it('blocks and unblocks, and says when a person cannot be reached', async () => {
+    const mom = await signedIn('mom');
+    await signedIn('ravi');
+
+    const missing = await mom.submit('/account/people/request', { person: 'nobody' });
+    expect(missing.headers.get('location')).toBe('/account?error=not_available#people');
+    expect(await (await mom.get('/account?error=not_available')).text()).toContain(
+      'That person cannot be reached.',
+    );
+
+    await mom.submit('/account/blocks', { person: 'ravi' });
+    await expect(atrium.listBlocks('mom@home.example')).resolves.toHaveLength(1);
+    await mom.submit('/account/blocks/ravi%40home.example/remove');
+    await expect(atrium.listBlocks('mom@home.example')).resolves.toEqual([]);
+  });
+
+  it('lists connected assistants and disconnects them', async () => {
+    const key = await addMember('mom');
+    const mom = new Browser();
+    await mom.post('/account/sign-in', { key });
+    const verifier = 'v'.repeat(43);
+    const request = await atrium.connections.begin({
+      clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+      clientName: 'Claude',
+      redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+      codeChallenge: challengeOf(verifier),
+      resource: `${BASE}/mcp`,
+    });
+    const { code } = await atrium.connections.approve(request, key);
+    await atrium.connections.exchangeCode({
+      code,
+      clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+      redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+      codeVerifier: verifier,
+    });
+    const [connection] = await atrium.connections.list('mom@home.example');
+
+    expect(await mom.page()).toContain('Claude');
+    await mom.submit(`/account/assistants/${connection?.id}/remove`);
+    await expect(atrium.connections.list('mom@home.example')).resolves.toEqual([]);
+  });
+
+  it('shows only its own fixed messages, whatever the address says', async () => {
+    const browser = await signedIn('mom');
+
+    for (const query of ['error=toString', 'done=__proto__', 'done=<b>hi</b>', 'saved=1.2']) {
+      const html = await (await browser.get(`/account?${query}`)).text();
+      expect(html).not.toContain('role="alert"');
+      expect(html).not.toContain('role="status"');
+    }
+  });
+});
+
+describe('forged forms', () => {
+  it('refuses a form without the session’s form token', async () => {
+    const browser = await signedIn('mom');
+
+    const response = await browser.post('/account/memories', { statements: 'Loves gardening' });
+
+    expect(response.headers.get('location')).toBe('/account?error=expired#add');
+    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+  });
+
+  it('refuses another session’s form token', async () => {
+    const mom = await signedIn('mom');
+    const momsOtherTab = new Browser();
+    momsOtherTab.cookie = mom.cookie;
+    const ravi = await signedIn('ravi');
+    const ravisPage = await ravi.page();
+    const ravisForm = /name="form" value="([^"]+)"/.exec(ravisPage)?.[1] ?? '';
+
+    await momsOtherTab.post('/account/memories', { form: ravisForm, statements: 'Hacked' });
+
+    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+  });
+
+  it('refuses a form another site sent, even with the right token', async () => {
+    const browser = await signedIn('mom');
+    const page = await browser.page();
+    const form = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
+
+    const response = await browser.post(
+      '/account/memories',
+      { form, statements: 'Loves gardening' },
+      'cross-site',
+    );
+
+    expect(response.status).toBe(403);
+    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+  });
+
+  it('refuses a sign-in another site sent', async () => {
+    const key = await addMember('mom');
+    const browser = new Browser();
+
+    const response = await browser.post('/account/sign-in', { key }, 'cross-site');
+
+    expect(response.status).toBe(403);
+    expect(browser.cookie).toBe('');
+  });
+
+  it('does not sign out from a form without the token', async () => {
+    const browser = await signedIn('mom');
+
+    await browser.post('/account/sign-out', {});
+
+    expect((await browser.get('/account')).status).toBe(200);
+  });
+});

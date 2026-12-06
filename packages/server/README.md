@@ -6,7 +6,7 @@ approved members can ask about each other.
 > Part of [Atrium](../../README.md). Under development.
 
 It also serves an [MCP connector](../../docs/mcp.md) at `/mcp`, so AI assistants can save and ask
-directly.
+directly, and a web page for members at `/account`.
 
 ## Running it
 
@@ -66,6 +66,12 @@ curl -X POST localhost:8080/v1/memories \
   -H "authorization: Bearer $MOM_TOKEN" -H 'content-type: application/json' \
   -d '{"statements":["Is getting back into gardening"]}'
 ```
+
+Members can also open `/account` in a browser and sign in with their token. There they add and
+remove memories, move them between shared and private, approve or decline people, block someone,
+see who read their shared memories and disconnect assistants. The page runs no scripts; the browser
+keeps only a sign-in cookie, which ends after a week without use, after 30 days, on sign-out, or when
+the administrator signs the member out everywhere.
 
 The full reference is in [docs/api.md](../../docs/api.md).
 

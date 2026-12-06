@@ -1,7 +1,8 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { AtriumError } from './errors.js';
 import type { Connection, Credential, RegisteredClient } from './model.js';
 import type { PersonId } from './person-id.js';
+import { hash, sameText, secret } from './secrets.js';
 import type { AtriumStore } from './store.js';
 
 /**
@@ -313,21 +314,7 @@ function toRequest(data: Readonly<Record<string, string>>): AuthorizationRequest
   };
 }
 
-function secret(): string {
-  return randomBytes(32).toString('base64url');
-}
-
-function hash(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
 /** The PKCE S256 challenge for a verifier. */
 export function challengeOf(verifier: string): string {
   return createHash('sha256').update(verifier).digest('base64url');
-}
-
-function sameText(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
 }

@@ -5,6 +5,7 @@ import { AtriumError } from './errors.js';
 import type { Access, Block, Member, Memory, StoredPlacement } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
 import { rankByQuestion } from './rank.js';
+import { createSessions } from './sessions.js';
 import type { AtriumStore } from './store.js';
 
 /** Anything that places statements, such as a filter from `@atrium-ai/filter`. */
@@ -132,11 +133,15 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /**
-     * Signs a member out everywhere: deletes their access tokens and disconnects their assistants.
-     * Returns how many tokens and connections were removed.
+     * Signs a member out everywhere: deletes their access tokens, disconnects their assistants and
+     * ends their web sessions. Returns how many of those were removed.
      */
     async revokeTokens(member: PersonId): Promise<number> {
-      return (await store.revokeTokens(member)) + (await store.deleteConnectionsOf(member));
+      return (
+        (await store.revokeTokens(member)) +
+        (await store.deleteConnectionsOf(member)) +
+        (await store.deleteWebSessionsOf(member))
+      );
     },
 
     /** The member a token belongs to, or undefined. */
@@ -144,6 +149,9 @@ export function createAtrium(options: AtriumOptions) {
 
     /** AI assistants connected through OAuth; see `connections.ts`. */
     connections: createConnections({ store, now, authenticateMember: authenticate }),
+
+    /** Members signed in to the web page; see `sessions.ts`. */
+    sessions: createSessions({ store, now, authenticateMember: authenticate }),
 
     /**
      * Places and keeps statements about the actor. A statement placed `never_store` is refused

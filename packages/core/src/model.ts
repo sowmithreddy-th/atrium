@@ -72,6 +72,15 @@ export interface Connection {
   readonly lastUsedAt: Date;
 }
 
+/** A member signed in to the web page. Only the hash of the session token is stored. */
+export interface WebSession {
+  readonly hash: string;
+  readonly member: PersonId;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date;
+  readonly expiresAt: Date;
+}
+
 /**
  * A hashed secret of the authorization flow: a sign-in in progress, a code, or an access or
  * refresh token. Only the hash is stored.

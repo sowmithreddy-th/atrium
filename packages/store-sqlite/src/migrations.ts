@@ -84,4 +84,15 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX credentials_by_connection ON credentials (connection);
   CREATE INDEX credentials_by_expiry ON credentials (expires_at);
   `,
+  `
+  CREATE TABLE web_sessions (
+    hash TEXT PRIMARY KEY,
+    member TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX web_sessions_by_member ON web_sessions (member);
+  CREATE INDEX web_sessions_by_expiry ON web_sessions (expires_at);
+  `,
 ];

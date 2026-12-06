@@ -6,6 +6,7 @@ import { cors } from 'hono/cors';
 import { createMiddleware } from 'hono/factory';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
+import { createAccountRoutes } from './account/routes.js';
 import { handleMcpRequest } from './mcp.js';
 import { createClientResolver } from './oauth/clients.js';
 import {
@@ -132,6 +133,9 @@ export function createApp(options: AppOptions) {
     });
     app.route('/', createOAuthRoutes({ atrium, clients, policy, publicUrl }));
   }
+
+  app.get('/', (c) => c.redirect('/account', 302));
+  app.route('/account', createAccountRoutes({ atrium, publicUrl }));
 
   /** Accepts a member's own token, or at `/mcp` an assistant's OAuth access token. */
   const authenticate = (allowAssistants: boolean) =>

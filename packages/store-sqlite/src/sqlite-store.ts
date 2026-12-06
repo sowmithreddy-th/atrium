@@ -11,6 +11,7 @@ import type {
   PlacedBy,
   RegisteredClient,
   StoredPlacement,
+  WebSession,
 } from '@atrium-ai/core';
 import Database from 'better-sqlite3';
 import { MIGRATIONS } from './migrations.js';
@@ -359,6 +360,46 @@ export class SqliteStore implements AtriumStore {
   async deleteExpiredCredentials(before: Date) {
     this.#db.prepare('DELETE FROM credentials WHERE expires_at < ?').run(before.getTime());
   }
+
+  async addWebSession(session: WebSession) {
+    this.#db
+      .prepare(
+        `INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(
+        session.hash,
+        session.member,
+        session.createdAt.getTime(),
+        session.lastUsedAt.getTime(),
+        session.expiresAt.getTime(),
+      );
+  }
+
+  async findWebSession(hash: string) {
+    const row = this.#db.prepare('SELECT * FROM web_sessions WHERE hash = ?').get(hash) as
+      | Row
+      | undefined;
+    return row && toWebSession(row);
+  }
+
+  async touchWebSession(hash: string, lastUsedAt: Date, expiresAt: Date) {
+    this.#db
+      .prepare('UPDATE web_sessions SET last_used_at = ?, expires_at = ? WHERE hash = ?')
+      .run(lastUsedAt.getTime(), expiresAt.getTime(), hash);
+  }
+
+  async deleteWebSession(hash: string) {
+    return this.#db.prepare('DELETE FROM web_sessions WHERE hash = ?').run(hash).changes === 1;
+  }
+
+  async deleteWebSessionsOf(member: PersonId) {
+    return this.#db.prepare('DELETE FROM web_sessions WHERE member = ?').run(member).changes;
+  }
+
+  async deleteExpiredWebSessions(before: Date) {
+    this.#db.prepare('DELETE FROM web_sessions WHERE expires_at <= ?').run(before.getTime());
+  }
 }
 
 function migrate(db: Database.Database) {
@@ -429,5 +470,15 @@ function toCredential(row: Row): Credential {
     data: JSON.parse(row.data as string) as Record<string, string>,
     expiresAt: new Date(row.expires_at as number),
     usedAt: row.used_at === null ? undefined : new Date(row.used_at as number),
+  };
+}
+
+function toWebSession(row: Row): WebSession {
+  return {
+    hash: row.hash as string,
+    member: row.member as PersonId,
+    createdAt: new Date(row.created_at as number),
+    lastUsedAt: new Date(row.last_used_at as number),
+    expiresAt: new Date(row.expires_at as number),
   };
 }

@@ -9,6 +9,7 @@ import type {
   PlacedBy,
   RegisteredClient,
   StoredPlacement,
+  WebSession,
 } from './model.js';
 import type { PersonId } from './person-id.js';
 
@@ -86,4 +87,12 @@ export interface AtriumStore {
   ): Promise<{ credential: Credential; alreadyUsed: boolean } | undefined>;
   /** Deletes credentials that expired before the given time. */
   deleteExpiredCredentials(before: Date): Promise<void>;
+
+  addWebSession(session: WebSession): Promise<void>;
+  findWebSession(hash: string): Promise<WebSession | undefined>;
+  touchWebSession(hash: string, lastUsedAt: Date, expiresAt: Date): Promise<void>;
+  deleteWebSession(hash: string): Promise<boolean>;
+  /** Ends every web session of a member. Returns how many. */
+  deleteWebSessionsOf(member: PersonId): Promise<number>;
+  deleteExpiredWebSessions(before: Date): Promise<void>;
 }

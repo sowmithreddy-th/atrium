@@ -214,6 +214,43 @@ describe('connected assistants', () => {
     );
   });
 
+  it('keeps web sessions and ends them with the member sign-out', async () => {
+    const store = memoryStore();
+    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    const key = await atrium.issueToken(MOM);
+    const session = await atrium.sessions.start(key);
+
+    await expect(atrium.sessions.authenticate(session?.token ?? '')).resolves.toBe(MOM);
+    await expect(atrium.revokeTokens(MOM)).resolves.toBe(2);
+    await expect(atrium.sessions.authenticate(session?.token ?? '')).resolves.toBeUndefined();
+  });
+
+  it('touches, deletes and expires web sessions', async () => {
+    const store = memoryStore();
+    await store.addMember({ id: MOM, displayName: 'Mom', createdAt: new Date(0) });
+    const session = {
+      hash: 'h',
+      member: MOM,
+      createdAt: new Date(1000),
+      lastUsedAt: new Date(1000),
+      expiresAt: new Date(5000),
+    };
+    await store.addWebSession(session);
+
+    await store.touchWebSession('h', new Date(2000), new Date(9000));
+    await expect(store.findWebSession('h')).resolves.toEqual({
+      ...session,
+      lastUsedAt: new Date(2000),
+      expiresAt: new Date(9000),
+    });
+    await store.deleteExpiredWebSessions(new Date(8999));
+    await expect(store.findWebSession('h')).resolves.toBeDefined();
+    await store.deleteExpiredWebSessions(new Date(9000));
+    await expect(store.findWebSession('h')).resolves.toBeUndefined();
+    await expect(store.deleteWebSession('h')).resolves.toBe(false);
+  });
+
   it('keeps registered clients', async () => {
     const store = memoryStore();
     const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
@@ -241,5 +278,6 @@ describe('connected assistants', () => {
 
     await expect(store.listMembers()).resolves.toHaveLength(1);
     await expect(store.listConnections(MOM)).resolves.toEqual([]);
+    await expect(store.findWebSession('none')).resolves.toBeUndefined();
   });
 });

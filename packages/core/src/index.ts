@@ -25,7 +25,9 @@ export type {
   PlacedBy,
   RegisteredClient,
   StoredPlacement,
+  WebSession,
 } from './model.js';
 export { InvalidPersonIdError, isPersonId, type PersonId, parsePersonId } from './person-id.js';
 export { rankByQuestion } from './rank.js';
+export { SESSION_TTL, type StartedSession } from './sessions.js';
 export type { AtriumStore } from './store.js';

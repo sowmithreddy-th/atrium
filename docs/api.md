@@ -33,6 +33,9 @@ Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, w
 | `too_large`     | 413    | The body is over 256 KB                                            |
 | `internal`      | 500    | A server fault; details are in the server log only                 |
 
+Members who prefer a browser can use the page at `/account` instead. It covers everything a member
+does here except asking about another person.
+
 ## Administrator
 
 | Method and path                           | Body                      | Result             |
@@ -41,6 +44,9 @@ Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, w
 | `POST /v1/admin/members`                  | `{ handle, displayName }` | The member, `201`  |
 | `POST /v1/admin/members/:person/tokens`   |                           | `{ token }`, `201` |
 | `DELETE /v1/admin/members/:person/tokens` |                           | `{ revoked }`      |
+
+Deleting a member's tokens signs them out everywhere: their tokens, connected assistants and web
+sessions all stop working. `revoked` counts all three.
 
 ## Memories
 

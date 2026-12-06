@@ -7,6 +7,7 @@ import type {
   Member,
   Memory,
   RegisteredClient,
+  WebSession,
 } from '../model.js';
 import type { PersonId } from '../person-id.js';
 import type { AtriumStore } from '../store.js';
@@ -22,6 +23,7 @@ export class InMemoryStore implements AtriumStore {
   readonly clients = new Map<string, RegisteredClient>();
   readonly connections = new Map<string, Connection>();
   readonly credentials = new Map<string, Credential>();
+  readonly webSessions = new Map<string, WebSession>();
 
   async addMember(member: Member) {
     if (this.members.has(member.id)) {
@@ -184,6 +186,39 @@ export class InMemoryStore implements AtriumStore {
     for (const [hash, credential] of this.credentials) {
       if (credential.expiresAt < before) {
         this.credentials.delete(hash);
+      }
+    }
+  }
+
+  async addWebSession(session: WebSession) {
+    this.webSessions.set(session.hash, session);
+  }
+  async findWebSession(hash: string) {
+    return this.webSessions.get(hash);
+  }
+  async touchWebSession(hash: string, lastUsedAt: Date, expiresAt: Date) {
+    const session = this.webSessions.get(hash);
+    if (session) {
+      this.webSessions.set(hash, { ...session, lastUsedAt, expiresAt });
+    }
+  }
+  async deleteWebSession(hash: string) {
+    return this.webSessions.delete(hash);
+  }
+  async deleteWebSessionsOf(member: PersonId) {
+    let count = 0;
+    for (const [hash, session] of this.webSessions) {
+      if (session.member === member) {
+        this.webSessions.delete(hash);
+        count += 1;
+      }
+    }
+    return count;
+  }
+  async deleteExpiredWebSessions(before: Date) {
+    for (const [hash, session] of this.webSessions) {
+      if (session.expiresAt <= before) {
+        this.webSessions.delete(hash);
       }
     }
   }
