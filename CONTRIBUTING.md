@@ -32,6 +32,7 @@ pnpm install
 | `pnpm format`         | Fixes formatting and safe lint issues                        |
 | `pnpm benchmark`      | Scores a model on the placement benchmark (calls a paid API) |
 | `pnpm benchmark:leak` | Tries to make the filter leak (calls a paid API)             |
+| `pnpm docs:dev`       | Serves the documentation site with live reload               |
 
 The Python client in `python/` uses [uv](https://docs.astral.sh/uv/). Its tests start the server, so
 run `pnpm build` first, then `uv run pytest` in `python/`.
@@ -45,6 +46,7 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 | `benchmarks/` | Measurements of the filter against invented people          |
 | `examples/`   | Small programs using Atrium; CI runs the quick starts       |
 | `docs/`       | Roadmap, HTTP API and MCP connector reference               |
+| `website/`    | The documentation site; see its README                      |
 | `scripts/`    | Repository checks run by `pnpm lint`                        |
 | `.github/`    | Continuous integration and issue and pull request templates |
 | `Dockerfile`  | The server image; CI builds and starts it on every change   |

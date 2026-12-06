@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+
+# Copied from the repository by scripts/sync-docs.mjs on every build.
+src/content/docs/reference/http-api.md
+src/content/docs/reference/mcp.md
+src/content/docs/reference/typescript-client.md
+src/content/docs/reference/python-client.md
+src/content/docs/research/placement-benchmark.md
+src/content/docs/research/leak-benchmark.md
+src/content/docs/project/roadmap.md

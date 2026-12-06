@@ -7,6 +7,8 @@ updates:
     groups:
       development-tools:
         dependency-type: development
+      website:
+        patterns: ["astro", "@astrojs/*", "@fontsource-variable/*", "sharp"]
     open-pull-requests-limit: 5
     ignore:
       # Types for Node must match the Node version Atrium supports (22, see .nvmrc).

@@ -1,0 +1,127 @@
+---
+title: Quick start
+description: Run an Atrium server, add two people, and ask your first question.
+---
+
+import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+In about five minutes you will run a server on your computer, add two people, save a few facts about
+one of them, and ask about her as the other.
+
+You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22 and
+[pnpm](https://pnpm.io), and an API key for OpenAI or Anthropic. A local model works too: see
+[choose a model](../../guides/choose-a-model/).
+
+<Steps>
+
+1. **Get Atrium.**
+
+   ```sh
+   git clone https://github.com/sowmithreddy-th/atrium.git
+   cd atrium
+   ```
+
+2. **Write its settings** to a file named `.env` in that folder:
+
+   ```sh title=".env"
+   ATRIUM_SERVER_NAME=family.example
+   ATRIUM_ADMIN_TOKEN=replace-with-a-long-random-value
+   ATRIUM_MODEL_PROVIDER=openai
+   ATRIUM_MODEL=gpt-5.4-mini
+   OPENAI_API_KEY=sk-...
+   ```
+
+   Make the admin token with `openssl rand -hex 32`; it must be at least 32 characters. The server
+   name becomes part of every member's address, such as `mom@family.example`.
+
+3. **Start the server.**
+
+   <Tabs syncKey="runtime">
+   <TabItem label="Docker">
+
+   ```sh
+   docker compose up --detach
+   ```
+
+   </TabItem>
+   <TabItem label="Node.js">
+
+   ```sh
+   pnpm install && pnpm build
+   set -a && . ./.env && set +a
+   node packages/server/dist/main.js
+   ```
+
+   </TabItem>
+   </Tabs>
+
+   Check that it is running:
+
+   ```sh
+   curl localhost:8080/healthz
+   # {"status":"ok"}
+   ```
+
+4. **Add two people** and give each an access key. Keys are shown once, so keep them.
+
+   ```sh
+   export ATRIUM_ADMIN_TOKEN=replace-with-a-long-random-value
+   for who in mom ravi; do
+     curl -s -X POST localhost:8080/v1/admin/members \
+       -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN" -H 'content-type: application/json' \
+       -d "{\"handle\":\"$who\",\"displayName\":\"$who\"}" > /dev/null
+   done
+   MOM=$(curl -s -X POST localhost:8080/v1/admin/members/mom/tokens \
+     -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN" | sed 's/.*"token":"\([^"]*\)".*/\1/')
+   RAVI=$(curl -s -X POST localhost:8080/v1/admin/members/ravi/tokens \
+     -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN" | sed 's/.*"token":"\([^"]*\)".*/\1/')
+   ```
+
+5. **Save a few facts as Mom.** The filter places each one.
+
+   ```sh
+   curl -s -X POST localhost:8080/v1/memories \
+     -H "authorization: Bearer $MOM" -H 'content-type: application/json' \
+     -d '{"statements": [
+           "Is getting back into gardening and wants to grow tomatoes",
+           "Loves Agatha Christie novels",
+           "Has a doctor appointment about her blood pressure next week",
+           "Her bank PIN is 4821"
+         ]}'
+   ```
+
+   The gardening and the novels should come back `shared`, the appointment `private` with the
+   reason `health`, and the PIN `refused`: it was never stored. Each result lists the filter's
+   reasons, and a model can err, always toward the private side.
+
+6. **Let Ravi ask about Mom.** He asks for access, Mom approves, and he asks.
+
+   ```sh
+   curl -s -X POST localhost:8080/v1/access/requests \
+     -H "authorization: Bearer $RAVI" -H 'content-type: application/json' -d '{"person":"mom"}'
+   curl -s -X PUT localhost:8080/v1/access/viewers/ravi -H "authorization: Bearer $MOM"
+   curl -s -X POST localhost:8080/v1/ask \
+     -H "authorization: Bearer $RAVI" -H 'content-type: application/json' \
+     -d '{"about":"mom","question":"birthday gift ideas"}'
+   ```
+
+   Ravi receives the gardening and the novels, and nothing else. Mom's audit log now shows what he
+   read.
+
+</Steps>
+
+<Aside type="tip" title="Everything came back private?">
+  If the filter cannot reach the model, because the key is wrong or the service is down, it cannot
+  clear anything, so every fact is kept private. Every step above still works; Ravi simply hears
+  nothing. Check the server's log for the model's error.
+</Aside>
+
+## Next steps
+
+- [Connect an assistant](../../guides/connect-an-assistant/) so ChatGPT or Claude saves and asks for
+  you.
+- Open `http://localhost:8080/account` and sign in with Mom's key to see and change her memories.
+- Use the [TypeScript](../../reference/typescript-client/) or [Python](../../reference/python-client/)
+  client in your own app.
+- Before others connect from elsewhere, [run the server properly](../../guides/run-a-server/), with
+  HTTPS.

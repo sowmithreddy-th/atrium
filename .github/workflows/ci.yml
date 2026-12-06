@@ -143,8 +143,33 @@ jobs:
       - name: Build the PDF
         working-directory: docs/report
         run: |
-          docker run --rm -v "$PWD:/work" -w /work             texlive/texlive:latest-small@sha256:f559c052f05c9cff234f90637071197f3b8007b2c30b79ca3d2cbac5ec46361f             latexmk -pdf -interaction=nonstopmode -halt-on-error atrium.tex
+          docker run --rm -v "$PWD:/work" -w /work \
+            texlive/texlive:latest-small@sha256:f559c052f05c9cff234f90637071197f3b8007b2c30b79ca3d2cbac5ec46361f \
+            latexmk -pdf -interaction=nonstopmode -halt-on-error atrium.tex
           if grep -E "Overfull|undefined" atrium.log; then exit 1; fi
+
+  website:
+    name: Documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the site and check its links
+        run: pnpm --filter @atrium-ai/website build
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
 
   docker:
     name: Docker image
@@ -166,7 +191,9 @@ jobs:
       - name: Starts, stays healthy and keeps its data
         run: |
           docker volume create atrium-ci
-          docker run --detach --name atrium -p 8080:8080 -v atrium-ci:/data             -e ATRIUM_SERVER_NAME=ci.example -e ATRIUM_ADMIN_TOKEN="$(openssl rand -hex 32)"             -e ATRIUM_MODEL_PROVIDER=openai -e ATRIUM_MODEL=none -e OPENAI_API_KEY=unused atrium:ci
+          docker run --detach --name atrium -p 8080:8080 -v atrium-ci:/data \
+            -e ATRIUM_SERVER_NAME=ci.example -e ATRIUM_ADMIN_TOKEN="$(openssl rand -hex 32)" \
+            -e ATRIUM_MODEL_PROVIDER=openai -e ATRIUM_MODEL=none -e OPENAI_API_KEY=unused atrium:ci
           for i in $(seq 30); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' atrium)" = healthy ] && break
             sleep 2

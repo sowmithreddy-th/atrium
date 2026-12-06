@@ -34,6 +34,8 @@ Run `build`, `test` and `lint` before finishing any change.
   A rule enforced in a store or the server, and not in `core`, is a bug.
 - Imports between files use the `.js` extension (`./person-id.js`); the packages are native ES modules.
 - Keep comments short and only where the reason is not obvious from the code.
+- **Documentation site.** `website/` copies `docs/*.md` and the package READMEs at build time. Edit those
+  sources, never the copies; a page that is only on the site is written in `website/src/content/docs/`.
 - A change to a published package needs a changeset (`pnpm changeset`).
 - **Filter prompts.** Any change to `packages/filter/src/prompts.ts` bumps `PROMPT_VERSION` and is judged
   on the benchmark's `development` split. The `held_out` split is never used to tune a prompt.

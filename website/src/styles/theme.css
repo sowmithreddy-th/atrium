@@ -1,0 +1,131 @@
+/* Atrium's look: terracotta, the colour of Roman roof tiles, on Starlight's neutral greys. */
+
+:root {
+  --sl-font: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
+
+  --sl-color-accent-low: #3b1a11;
+  --sl-color-accent: #e0785a;
+  --sl-color-accent-high: #f6d2c5;
+
+  --sl-content-width: 46rem;
+  --atrium-shared: #6fbf8e;
+  --atrium-private: #e0785a;
+  --atrium-never: #9a9aa3;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #f7e1d8;
+  --sl-color-accent: #b24a2f;
+  --sl-color-accent-high: #5a2213;
+
+  --atrium-shared: #237a47;
+  --atrium-private: #b24a2f;
+  --atrium-never: #6b6b74;
+}
+
+/* Headings a touch tighter, as in the report. */
+.sl-markdown-content :is(h1, h2, h3) {
+  letter-spacing: -0.015em;
+}
+
+/* Home page. */
+.hero {
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+
+.hero h1 {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.hero .tagline {
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  color: var(--sl-color-gray-2);
+  max-width: 34rem;
+}
+
+/* The three placements, side by side. */
+.placements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.placement {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--sl-color-black);
+}
+
+.placement .name {
+  font-family: var(--sl-font-mono);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+}
+
+.placement.shared .name {
+  color: var(--atrium-shared);
+}
+
+.placement.private .name {
+  color: var(--atrium-private);
+}
+
+.placement.never .name {
+  color: var(--atrium-never);
+}
+
+.placement .example {
+  margin-top: 0.5rem;
+  font-size: var(--sl-text-lg);
+  color: var(--sl-color-white);
+}
+
+.placement .who {
+  margin-top: 0.35rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+/* Measured results. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.stat {
+  border-left: 3px solid var(--sl-color-accent);
+  padding: 0.25rem 0 0.25rem 1rem;
+}
+
+.stat .figure {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sl-color-white);
+  line-height: 1.1;
+}
+
+.stat .label {
+  margin-top: 0.35rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+/* Starlight spaces every block after the first; inside a grid that pushes all but the first cell down. */
+.sl-markdown-content :is(.placements, .stats) > * {
+  margin-top: 0;
+}
+
+/* One accent for every card icon, instead of Starlight's rotating colours. */
+.card.card {
+  --sl-card-border: var(--sl-color-accent);
+  --sl-card-bg: var(--sl-color-accent-low);
+}

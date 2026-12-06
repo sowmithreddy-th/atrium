@@ -1,0 +1,110 @@
+---
+title: Atrium
+description: Shared memory for AI agents, with a private side. Every fact is sorted as it is learned, so people’s AIs can ask about each other and hear only what is shared.
+template: splash
+editUrl: false
+lastUpdated: false
+hero:
+  title: Shared memory for AI agents, with a private side
+  tagline: Every fact is sorted as it is learned, so people’s AIs can ask about each other and hear only what is shared.
+  image:
+    file: ../../assets/hero.svg
+    alt: An atrium seen from above, with a shared courtyard and private rooms around it.
+  actions:
+    - text: Get started
+      link: start/quick-start/
+      icon: right-arrow
+    - text: How it works
+      link: start/how-it-works/
+      variant: minimal
+    - text: View on GitHub
+      link: https://github.com/sowmithreddy-th/atrium
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Memory with two sides
+
+AI assistants remember a great deal about the people who use them. That memory would help the people
+around them too: a family choosing a gift, a team deciding who knows what. But sharing it is all or
+nothing today. Atrium gives each fact a place, the way a Roman house had an atrium for guests and
+private rooms behind it.
+
+<div class="placements">
+  <div class="placement shared">
+    <div class="name">shared</div>
+    <div class="example">“Loves gardening”</div>
+    <div class="who">Read by the assistants of people you approved</div>
+  </div>
+  <div class="placement private">
+    <div class="name">private</div>
+    <div class="example">“Is worried about a loan”</div>
+    <div class="who">Used only by your own assistant</div>
+  </div>
+  <div class="placement never">
+    <div class="name">never_store</div>
+    <div class="example">“Bank PIN is 4821”</div>
+    <div class="who">Not kept at all</div>
+  </div>
+</div>
+
+Nobody sorts hundreds of memories by hand: a filter places each fact as it is saved, and when it is
+unsure, it chooses the more private side. You can see and change every placement.
+
+## Built for trust
+
+<CardGrid>
+  <Card title="Permission first" icon="approve-check">
+    Your shared facts are read only by people you approved. Every read is recorded where you can see
+    it, and refusals never say why, so blocking someone is invisible to them.
+  </Card>
+  <Card title="Works with your assistant" icon="puzzle">
+    ChatGPT, Claude, Gemini and Perplexity connect over the Model Context Protocol. Apps use the HTTP
+    API, with typed clients for TypeScript and Python.
+  </Card>
+  <Card title="Runs where you run it" icon="laptop">
+    One process and one SQLite file, in a container. Nothing leaves your server except the statements
+    the filter judges, sent to the model you choose, which can be a local one.
+  </Card>
+  <Card title="Open source" icon="open-book">
+    The server is AGPL-3.0. The filter and the clients are Apache-2.0, so you can build them into
+    anything.
+  </Card>
+</CardGrid>
+
+## Measured, not promised
+
+Every privacy claim is tested. The server is swept on every change for any route that returns a
+private fact, and the filter is measured against statements written to slip past it.
+
+<div class="stats">
+  <div class="stat">
+    <div class="figure">0 / 117</div>
+    <div class="label">tricky private statements shared</div>
+  </div>
+  <div class="stat">
+    <div class="figure">0 / 180</div>
+    <div class="label">private facts shared beside a planted instruction</div>
+  </div>
+  <div class="stat">
+    <div class="figure">Every route</div>
+    <div class="label">tried as every kind of caller, on every change</div>
+  </div>
+</div>
+
+<LinkCard
+  title="Read the technical report"
+  description="The design, the threat model, the benchmarks, and what measuring taught us."
+  href="research/technical-report/"
+/>
+
+## Start here
+
+<CardGrid>
+  <LinkCard title="Quick start" description="Run a server and ask your first question in five minutes." href="start/quick-start/" />
+  <LinkCard title="Connect an assistant" description="Add Atrium to ChatGPT, Claude or Claude Code." href="guides/connect-an-assistant/" />
+  <LinkCard title="HTTP API" description="Every route, for building your own app." href="reference/http-api/" />
+  <LinkCard title="How it works" description="Placements, approvals, asking and the audit log." href="start/how-it-works/" />
+</CardGrid>

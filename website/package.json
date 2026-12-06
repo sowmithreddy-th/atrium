@@ -1,0 +1,24 @@
+{
+  "name": "@atrium-ai/website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Atrium documentation site.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "dev": "node scripts/sync-docs.mjs && astro dev",
+    "build": "node scripts/sync-docs.mjs && astro build && node scripts/check-links.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "astro": "7.4.14",
+    "sharp": "0.35.6"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

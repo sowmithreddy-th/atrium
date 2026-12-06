@@ -1,0 +1,152 @@
+// Copies the repository's reference documents into the site before every build, so the site and the
+// repository can never disagree. Edit the source files, never the copies: the copies are not
+// committed.
+//
+// Links are rewritten: one to another copied document becomes a link within the site, and one to any
+// other file in the repository goes to that file on GitHub.
+
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPOSITORY = 'https://github.com/sowmithreddy-th/atrium';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const content = path.join(root, 'website/src/content/docs');
+
+/** Each copied document: its source in the repository and its page on the site. */
+export const SOURCES = [
+  {
+    from: 'docs/api.md',
+    to: 'reference/http-api',
+    title: 'HTTP API',
+    description:
+      'Every route of the Atrium server: memories, approvals, blocks, asking and the audit log.',
+  },
+  {
+    from: 'docs/mcp.md',
+    to: 'reference/mcp',
+    title: 'MCP connector',
+    description: 'The tools Atrium offers AI assistants, and how assistants sign in.',
+  },
+  {
+    from: 'packages/client/README.md',
+    to: 'reference/typescript-client',
+    title: 'TypeScript client',
+    description: 'The typed TypeScript client for apps and agents.',
+  },
+  {
+    from: 'python/README.md',
+    to: 'reference/python-client',
+    title: 'Python client',
+    description: 'The typed Python client, in a normal and an async version.',
+  },
+  {
+    from: 'benchmarks/placement/README.md',
+    to: 'research/placement-benchmark',
+    title: 'Placement benchmark',
+    description: 'How well a model places invented statements as shared, private or never stored.',
+  },
+  {
+    from: 'benchmarks/leak/README.md',
+    to: 'research/leak-benchmark',
+    title: 'Leak benchmark',
+    description:
+      'Whether tricky wording or planted instructions make the filter share what is private.',
+  },
+  {
+    from: 'docs/roadmap.md',
+    to: 'project/roadmap',
+    title: 'Roadmap',
+    description: 'The milestones Atrium is built in, and where it stands.',
+  },
+];
+
+/** Repository paths that have a hand-written page on the site. */
+const PAGES = {
+  'README.md': '',
+  'docs/report': 'research/technical-report',
+  'docs/report/README.md': 'research/technical-report',
+  'packages/server/README.md': 'reference/configuration',
+  'SECURITY.md': 'research/security-model',
+  LICENSE: 'project/license',
+};
+
+const routes = new Map([
+  ...SOURCES.map((source) => [source.from, source.to]),
+  // A folder whose README is copied leads to that page.
+  ...SOURCES.filter((source) => source.from.endsWith('/README.md')).map((source) => [
+    path.posix.dirname(source.from),
+    source.to,
+  ]),
+  ...Object.entries(PAGES),
+]);
+
+/** A link from the page at `fromRoute` to whatever `target` names, as written in `sourceFile`. */
+function rewrite(target, sourceFile, fromRoute) {
+  if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) {
+    return target;
+  }
+  const [file, anchor] = target.split('#');
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourceFile), file));
+  const hash = anchor === undefined ? '' : `#${anchor}`;
+  const route = routes.get(resolved) ?? routes.get(resolved.replace(/\/$/, ''));
+  if (route !== undefined) {
+    const relative = path.posix.relative(fromRoute, route);
+    return `${relative === '' ? '.' : relative}/${hash}`;
+  }
+  const absolute = path.join(root, resolved);
+  if (!existsSync(absolute)) {
+    throw new Error(`${sourceFile} links to ${target}, which does not exist.`);
+  }
+  const kind = statSync(absolute).isDirectory() ? 'tree' : 'blob';
+  return `${REPOSITORY}/${kind}/main/${resolved}${hash}`;
+}
+
+function convert(source) {
+  const lines = readFileSync(path.join(root, source.from), 'utf8').split('\n');
+  const out = [];
+  let inFence = false;
+  let started = false;
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+    }
+    // The page title comes from the front matter, and the repository's "part of Atrium" and
+    // "under development" notes only make sense on GitHub.
+    if (!inFence && /^> (Part of|Under development)/.test(line)) {
+      continue;
+    }
+    if (!started) {
+      if (/^# /.test(line) || line.trim() === '') {
+        continue;
+      }
+      started = true;
+    }
+    out.push(
+      inFence
+        ? line
+        : line.replace(
+            /\]\(([^)\s]+)\)/g,
+            (_, target) => `](${rewrite(target, source.from, source.to)})`,
+          ),
+    );
+  }
+  const front = [
+    '---',
+    `title: ${JSON.stringify(source.title)}`,
+    `description: ${JSON.stringify(source.description)}`,
+    `editUrl: ${JSON.stringify(`${REPOSITORY}/edit/main/${source.from}`)}`,
+    '---',
+    '',
+    `<!-- Copied from ${source.from} by website/scripts/sync-docs.mjs. Edit that file instead. -->`,
+    '',
+  ];
+  return `${front.join('\n')}${out.join('\n').trimEnd()}\n`;
+}
+
+for (const source of SOURCES) {
+  const file = path.join(content, `${source.to}.md`);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, convert(source));
+}
+console.log(`Copied ${SOURCES.length} documents into the site.`);

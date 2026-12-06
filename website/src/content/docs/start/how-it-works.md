@@ -1,0 +1,83 @@
+---
+
+title: How it works
+description: Placements, approvals, asking, blocks and the audit log.
+---
+
+Atrium has two parts with two different jobs. A **filter** decides where each fact belongs. The
+**server** enforces who may read what. The filter is a language model and can make mistakes, so it is
+built to make them in the private direction; the server is ordinary code and is tested on every
+change.
+
+## An example
+
+Mom and Ravi are members of a family server. Mom's assistant saves two facts she mentioned; later, Ravi
+asks his assistant what Mom might like for her birthday.
+
+1. Mom's assistant saves "Is getting back into gardening". The filter places it as `shared`.
+2. It saves "Is worried about a loan". The filter places it as `private`.
+3. Ravi asks to read what Mom shares, and Mom approves him.
+4. Ravi's assistant asks Atrium about Mom, with the question "birthday gift ideas".
+5. Atrium checks that Mom approved Ravi, and returns her shared facts, best match first: "Is getting
+   back into gardening". The loan is never returned.
+6. Atrium records in Mom's audit log that Ravi read that fact.
+
+## Placements
+
+Every fact has one placement.
+
+- **`shared`**: returned to the assistants of people the owner approved.
+- **`private`**: used only by the owner's own assistant, through the owner's own key.
+- **`never_store`**: refused and never written: passwords and codes, identity and card numbers, street
+  addresses, a child's age, and a few similar kinds of fact.
+
+The filter places a fact when it is saved, with the reasons for its decision. The owner can move any
+fact between `shared` and `private`, and that choice is final: the fact is then marked as placed by
+the owner.
+
+## The filter
+
+Two checks run on every statement, each a request to the language model you configured:
+
+1. **Sensitivity**: does the statement reveal a special category of personal data (health, religion,
+   political opinion, sexual orientation, union membership, ethnic origin, genetic or biometric data,
+   criminal offences), and does it hold something that must never be stored?
+2. **Sharing**: would the person mind the people they approved hearing it from an AI? Job searches,
+   money or relationship trouble and secrets stay private. So does anything mainly about someone
+   else's life, which the check must judge separately for every statement.
+
+A fact is shared only when both checks clear it with confidence. If either check is unsure, fails,
+times out or gives an incomplete answer, the fact stays private. See
+[choose a model](../../guides/choose-a-model/) for which models to use and how to measure them.
+
+## Approvals
+
+Nobody reads your shared facts until you approve them. Someone asks for access, and you approve or
+decline; you can also approve someone who did not ask. Approval is one way: approving Ravi lets Ravi
+read you, not the reverse. Either side can end it at any time.
+
+## Asking
+
+An approved member's assistant asks about a person, optionally with a question, and receives up to 25
+of that person's shared facts, ranked against the question. Private facts are never considered. The
+question itself is not stored.
+
+If you cannot ask about someone, whether because they have not approved you, they blocked you, or no
+such member exists, the answer is the same `not_available`. Nobody learns from a refusal that they were
+blocked.
+
+## Blocks
+
+Blocking a member removes all access between the two of you in both directions, and stops either of
+you from asking for access again. Unblocking restores nothing; access must be approved again.
+
+## The audit log
+
+Every answer that returns your facts is recorded: who read them, which facts, and when. You can read
+your log through the API, the web page or your assistant.
+
+## Where it runs
+
+Atrium is a single process with a single SQLite file, distributed as a container. The only data that
+leaves your server is the statements members save, sent to the model provider you configured so the
+filter can place them. Use a local model and nothing leaves at all. There is no telemetry.

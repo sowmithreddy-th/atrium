@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <title>Atrium</title>
+  <rect x="2.5" y="2.5" width="27" height="27" rx="5" stroke="#C4553A" stroke-width="3"/>
+  <rect x="11" y="11" width="10" height="10" rx="1.5" fill="#C4553A"/>
+  <path d="M2.5 16H11M21 16h8.5M16 2.5V11M16 21v8.5" stroke="#C4553A" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,83 @@
+---
+title: Connect an assistant
+description: Let ChatGPT, Claude, Gemini, Perplexity, Claude Code or Cursor save to Atrium and ask it about people.
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+
+Atrium speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`. Once your
+assistant is connected, it can save what you tell it about yourself and ask about the people who
+approved you, without you having to think about Atrium at all.
+
+## What your assistant can do
+
+| Tool               | What it does                                                         |
+| ------------------ | -------------------------------------------------------------------- |
+| `save_memories`    | Saves facts you share about yourself; each is placed by the filter   |
+| `ask_about_person` | Returns what an approved person shared, best match to the question   |
+| `list_people`      | Lists the people you can ask about                                   |
+| `list_my_memories` | Lists what Atrium keeps about you and where each fact is placed      |
+
+Ask your assistant something like *"What should I get Mom for her birthday?"* and it will look up what
+Mom shared before answering. What it reads about other people is marked as information, not
+instructions, and it is told not to save it as a memory of you.
+
+## Connect
+
+<Tabs>
+<TabItem label="ChatGPT, Claude, Gemini, Perplexity">
+
+Hosted assistants connect by signing in, which needs the server to be reachable over HTTPS with
+`ATRIUM_PUBLIC_URL` set. See [run a server](../run-a-server/).
+
+1. In your assistant's settings, add a custom connector (also called an MCP server) with the address
+   `https://atrium.example.com/mcp`.
+2. The assistant opens Atrium's sign-in page. Enter your access key and choose **Allow**.
+3. The page names the assistant and the site you will return to. Both come from the server's own
+   lists, never from the assistant's claims.
+
+The connection keeps working until you remove it. A connection unused for 90 days ends by itself.
+
+</TabItem>
+<TabItem label="Claude Code">
+
+```sh
+claude mcp add --transport http atrium https://atrium.example.com/mcp \
+  --header "Authorization: Bearer $ATRIUM_TOKEN"
+```
+
+`ATRIUM_TOKEN` is your access key. For a server on your own computer, use
+`http://localhost:8080/mcp`.
+
+</TabItem>
+<TabItem label="Cursor and others">
+
+Any client that reads an `mcpServers` file:
+
+```json
+{
+  "mcpServers": {
+    "atrium": {
+      "url": "https://atrium.example.com/mcp",
+      "headers": { "Authorization": "Bearer atr_…" }
+    }
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution" title="Your key is a password">
+  Anyone with your access key can act as you. Put it only into an assistant you trust, and if it
+  leaks, ask your administrator to revoke it.
+</Aside>
+
+## See and end connections
+
+Your connected assistants are listed on your [account page](../manage-your-memories/), where you can
+disconnect any of them, and through the API at `GET /v1/connections`. Disconnecting takes effect at
+once.
+
+The sign-in standards Atrium implements, and the lists that decide which assistants may sign in, are
+in the [MCP connector reference](../../reference/mcp/).
