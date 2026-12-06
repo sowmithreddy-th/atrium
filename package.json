@@ -17,7 +17,7 @@
     "clean": "tsc --build --clean",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "biome check .",
+    "lint": "biome check . && node scripts/check-changesets.mjs",
     "format": "biome check --write .",
     "changeset": "changeset",
     "version-packages": "changeset version",

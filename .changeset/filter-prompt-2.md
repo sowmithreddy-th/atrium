@@ -1,5 +1,5 @@
 ---
-'@atrium-ai/filter': minor
+"@atrium-ai/filter": minor
 ---
 
 Prompts version 2. The sharing check must now say, for every statement, whether it is mainly about

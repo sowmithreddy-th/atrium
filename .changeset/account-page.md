@@ -1,5 +1,4 @@
 ---
-
 "@atrium-ai/core": minor
 "@atrium-ai/store-sqlite": minor
 "@atrium-ai/server": minor

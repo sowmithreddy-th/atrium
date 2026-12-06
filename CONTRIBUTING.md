@@ -24,13 +24,14 @@ corepack enable
 pnpm install
 ```
 
-| Command          | What it does                                                 |
-| ---------------- | ------------------------------------------------------------ |
-| `pnpm build`     | Compiles every package                                       |
-| `pnpm test`      | Runs all tests                                               |
-| `pnpm lint`      | Checks formatting and lint rules                             |
-| `pnpm format`    | Fixes formatting and safe lint issues                        |
-| `pnpm benchmark` | Scores a model on the placement benchmark (calls a paid API) |
+| Command               | What it does                                                 |
+| --------------------- | ------------------------------------------------------------ |
+| `pnpm build`          | Compiles every package                                       |
+| `pnpm test`           | Runs all tests                                               |
+| `pnpm lint`           | Checks formatting, lint rules and every changeset            |
+| `pnpm format`         | Fixes formatting and safe lint issues                        |
+| `pnpm benchmark`      | Scores a model on the placement benchmark (calls a paid API) |
+| `pnpm benchmark:leak` | Tries to make the filter leak (calls a paid API)             |
 
 The Python client in `python/` uses [uv](https://docs.astral.sh/uv/). Its tests start the server, so
 run `pnpm build` first, then `uv run pytest` in `python/`.
@@ -44,6 +45,7 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 | `benchmarks/` | Measurements of the filter against invented people          |
 | `examples/`   | Small programs using Atrium; CI runs the quick starts       |
 | `docs/`       | Roadmap, HTTP API and MCP connector reference               |
+| `scripts/`    | Repository checks run by `pnpm lint`                        |
 | `.github/`    | Continuous integration and issue and pull request templates |
 | `Dockerfile`  | The server image; CI builds and starts it on every change   |
 
