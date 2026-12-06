@@ -42,6 +42,7 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 | `packages/`   | Published packages, each with its own README and tests      |
 | `python/`     | The Python client; see its README for its own tools         |
 | `benchmarks/` | Measurements of the filter against invented people          |
+| `examples/`   | Small programs using Atrium; CI runs the quick starts       |
 | `docs/`       | Roadmap, HTTP API and MCP connector reference               |
 | `.github/`    | Continuous integration and issue and pull request templates |
 | `Dockerfile`  | The server image; CI builds and starts it on every change   |
@@ -70,6 +71,6 @@ These are not up for debate in individual pull requests:
 
 ## Licensing of contributions
 
-Contributions to `packages/filter`, `packages/client`, `python` and `benchmarks/placement` are licensed
-under the Apache License 2.0. All other contributions are licensed under the GNU Affero General Public
-License v3.0.
+Contributions to `packages/filter`, `packages/client`, `python`, `benchmarks/placement` and `examples`
+are licensed under the Apache License 2.0. All other contributions are licensed under the GNU Affero
+General Public License v3.0.

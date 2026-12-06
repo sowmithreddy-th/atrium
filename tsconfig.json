@@ -18,6 +18,12 @@
     },
     {
       "path": "packages/client"
+    },
+    {
+      "path": "examples/quickstart"
+    },
+    {
+      "path": "examples/gift-helper"
     }
   ]
 }

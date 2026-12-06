@@ -1,0 +1,14 @@
+{
+  "name": "@atrium-ai/example-quickstart",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Atrium in a few lines: add two people, save facts, approve, ask.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@atrium-ai/client": "workspace:*"
+  }
+}

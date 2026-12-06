@@ -1,5 +1,6 @@
 packages:
   - packages/*
   - benchmarks/*
+  - examples/*
 minimumReleaseAgeExclude:
   - openai@7.71.0

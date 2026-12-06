@@ -1,0 +1,16 @@
+{
+  "name": "@atrium-ai/example-gift-helper",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A Claude assistant that suggests a gift from what the person chose to share in Atrium.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@atrium-ai/client": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

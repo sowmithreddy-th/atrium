@@ -61,7 +61,8 @@ sequenceDiagram
 | [`atrium-ai`](python) (Python)                     | The same client for Python, sync and async                          | Apache-2.0 |
 | [`@atrium-ai/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | AGPL-3.0   |
 
-The [placement benchmark](benchmarks/placement) measures the filter on invented people.
+The [placement benchmark](benchmarks/placement) measures the filter on invented people, and the
+[examples](examples) show Atrium in use from TypeScript, Python and a Claude assistant.
 
 The members' web page is added when it reaches a usable state. See the [roadmap](docs/roadmap.md).
 
@@ -81,7 +82,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 ## License
 
 Atrium is licensed under the [GNU Affero General Public License v3.0](LICENSE), except the parts
-other software builds on: the filter (`packages/filter`), the clients (`packages/client` and `python`)
-and the placement benchmark (`benchmarks/placement`). These are licensed under the
-[Apache License 2.0](packages/filter/LICENSE) so they can be used in any application. The name "Atrium" and its logo are not covered by either license; see
+other software builds on: the filter (`packages/filter`), the clients (`packages/client` and
+`python`), the placement benchmark (`benchmarks/placement`) and the examples (`examples`). These are
+licensed under the [Apache License 2.0](packages/filter/LICENSE) so they can be used in any
+application. The name "Atrium" and its logo are not covered by either license; see
 [TRADEMARK.md](TRADEMARK.md).
