@@ -1,0 +1,21 @@
+# Starts Atrium with its data in a named volume. Put the settings in a .env file beside this one:
+#
+#   ATRIUM_SERVER_NAME=family.example
+#   ATRIUM_ADMIN_TOKEN=...            (openssl rand -hex 32)
+#   ATRIUM_MODEL_PROVIDER=openai      (or anthropic)
+#   ATRIUM_MODEL=gpt-5.4-mini
+#   OPENAI_API_KEY=...                (or ANTHROPIC_API_KEY)
+
+services:
+  atrium:
+    build: .
+    image: atrium:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file: .env
+    volumes:
+      - atrium-data:/data
+
+volumes:
+  atrium-data:

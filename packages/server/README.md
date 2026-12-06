@@ -36,6 +36,19 @@ node packages/server/dist/main.js
 
 Credentials for the model come from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
 
+## Running it with Docker
+
+From the repository root, put the settings above in a `.env` file, then:
+
+```sh
+docker compose up --detach
+```
+
+The image runs as an unprivileged user, keeps the database in the `/data` volume and reports its
+health at `/healthz`. Compose publishes the port on `127.0.0.1` only; put a TLS proxy such as Caddy
+in front of it before members connect from elsewhere. A published image arrives with the first
+release.
+
 ## First steps
 
 ```sh

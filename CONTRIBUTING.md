@@ -38,8 +38,9 @@ pnpm install
 | ------------- | ----------------------------------------------------------- |
 | `packages/`   | Published packages, each with its own README and tests      |
 | `benchmarks/` | Measurements of the filter against invented people          |
-| `docs/`       | Roadmap and the HTTP API reference                          |
+| `docs/`       | Roadmap, HTTP API and MCP connector reference               |
 | `.github/`    | Continuous integration and issue and pull request templates |
+| `Dockerfile`  | The server image; CI builds and starts it on every change   |
 
 ## Pull requests
 
