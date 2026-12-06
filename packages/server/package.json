@@ -1,0 +1,41 @@
+{
+  "name": "@atrium-ai/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Atrium server: an HTTP API for shared memory with a private side.",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "directory": "packages/server"
+  },
+  "type": "module",
+  "bin": {
+    "atrium": "./dist/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "start": "node dist/main.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@atrium-ai/core": "workspace:*",
+    "@atrium-ai/filter": "workspace:*",
+    "@atrium-ai/store-sqlite": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23",
+    "openai": "7.71.0",
+    "zod": "4.6.7"
+  }
+}

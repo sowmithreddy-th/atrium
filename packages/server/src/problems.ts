@@ -1,0 +1,35 @@
+import { AtriumError, type AtriumErrorCode } from '@atrium-ai/core';
+import type { Context } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+
+/** Error codes the API returns, beyond those of the service. */
+export type ProblemCode = AtriumErrorCode | 'unauthorized' | 'too_large' | 'internal';
+
+const STATUS: Record<ProblemCode, ContentfulStatusCode> = {
+  invalid: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  not_available: 404,
+  too_large: 413,
+  internal: 500,
+};
+
+/** An error response in the RFC 9457 problem details format. */
+export function problem(c: Context, code: ProblemCode, detail: string) {
+  const status = STATUS[code];
+  return c.json(
+    { type: `urn:atrium:error:${code}`, title: code.replaceAll('_', ' '), status, code, detail },
+    status,
+    { 'content-type': 'application/problem+json' },
+  );
+}
+
+/** Turns a thrown error into a response. Unexpected errors are logged and hidden. */
+export function problemFromError(c: Context, error: unknown) {
+  if (error instanceof AtriumError) {
+    return problem(c, error.code, error.message);
+  }
+  console.error(error);
+  return problem(c, 'internal', 'Something went wrong on the server.');
+}

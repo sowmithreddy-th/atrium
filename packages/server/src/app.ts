@@ -1,0 +1,235 @@
+import { timingSafeEqual } from 'node:crypto';
+import { type Atrium, AtriumError, LIMITS, type PersonId, parsePersonId } from '@atrium-ai/core';
+import { type Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { secureHeaders } from 'hono/secure-headers';
+import { z } from 'zod';
+import { problem, problemFromError } from './problems.js';
+import {
+  accessView,
+  auditView,
+  blockView,
+  memberView,
+  memoryView,
+  sharedMemoryView,
+} from './views.js';
+
+export interface AppOptions {
+  readonly atrium: Atrium;
+  /** Token for the administrator routes under `/v1/admin`. */
+  readonly adminToken: string;
+}
+
+type Env = { Variables: { member: PersonId } };
+
+const placementSchema = z.enum(['shared', 'private']);
+
+const schemas = {
+  addMember: z.object({
+    handle: z.string().min(1).max(64),
+    displayName: z.string().min(1).max(100),
+  }),
+  remember: z.object({
+    statements: z
+      .array(z.string().min(1).max(LIMITS.statementLength))
+      .min(1)
+      .max(LIMITS.statementsPerCall),
+  }),
+  setPlacement: z.object({ placement: placementSchema }),
+  ask: z.object({
+    about: z.string().min(1).max(320),
+    question: z.string().max(LIMITS.statementLength).optional(),
+    limit: z.number().int().min(1).max(LIMITS.answerSize).optional(),
+  }),
+  person: z.object({ person: z.string().min(1).max(320) }),
+  memoryQuery: z.object({ placement: placementSchema.optional() }),
+  auditQuery: z.object({
+    limit: z.coerce.number().int().min(1).max(LIMITS.auditPage).optional(),
+    before: z.iso.datetime().optional(),
+  }),
+};
+
+/**
+ * The Atrium HTTP API. Members authenticate with `Authorization: Bearer <token>`; the
+ * administrator with the admin token. Errors are RFC 9457 problem details.
+ */
+export function createApp({ atrium, adminToken }: AppOptions) {
+  const app = new Hono<Env>();
+
+  app.use(secureHeaders());
+  app.use(
+    bodyLimit({
+      maxSize: 256 * 1024,
+      onError: (c) => problem(c, 'too_large', 'The request body is too large.'),
+    }),
+  );
+  app.onError((error, c) => problemFromError(c, error));
+  app.notFound((c) => problem(c, 'not_found', 'No such route.'));
+
+  app.get('/healthz', (c) => c.json({ status: 'ok' }));
+
+  const admin = new Hono<Env>();
+  admin.use(async (c, next) => {
+    if (!sameSecret(bearer(c), adminToken)) {
+      return problem(c, 'unauthorized', 'The admin token is missing or wrong.');
+    }
+    await next();
+  });
+  admin.get('/members', async (c) => {
+    const members = await atrium.listMembers();
+    return c.json({ members: members.map(memberView) });
+  });
+  admin.post('/members', async (c) => {
+    const body = parse(schemas.addMember, await jsonBody(c));
+    return c.json(memberView(await atrium.addMember(body)), 201);
+  });
+  admin.post('/members/:person/tokens', async (c) => {
+    const member = await atrium.getMember(personParam(c, atrium));
+    return c.json({ token: await atrium.issueToken(member.id) }, 201);
+  });
+  admin.delete('/members/:person/tokens', async (c) => {
+    const revoked = await atrium.revokeTokens(personParam(c, atrium));
+    return c.json({ revoked });
+  });
+  app.route('/v1/admin', admin);
+
+  const v1 = new Hono<Env>();
+  v1.use(async (c, next) => {
+    const token = bearer(c);
+    const member = token ? await atrium.authenticate(token) : undefined;
+    if (!member) {
+      return problem(c, 'unauthorized', 'The access token is missing or not valid.');
+    }
+    c.set('member', member);
+    await next();
+  });
+
+  v1.get('/me', async (c) => c.json(memberView(await atrium.getMember(c.var.member))));
+
+  v1.post('/memories', async (c) => {
+    const { statements } = parse(schemas.remember, await jsonBody(c));
+    const results = await atrium.remember(c.var.member, statements);
+    return c.json({
+      results: results.map((result) =>
+        result.status === 'stored'
+          ? { status: 'stored', memory: memoryView(result.memory) }
+          : { status: 'refused', reasons: result.reasons },
+      ),
+    });
+  });
+  v1.get('/memories', async (c) => {
+    const query = parse(schemas.memoryQuery, c.req.query());
+    const memories = await atrium.listMemories(c.var.member, query);
+    return c.json({ memories: memories.map(memoryView) });
+  });
+  v1.patch('/memories/:id', async (c) => {
+    const { placement } = parse(schemas.setPlacement, await jsonBody(c));
+    return c.json(
+      memoryView(await atrium.setPlacement(c.var.member, c.req.param('id'), placement)),
+    );
+  });
+  v1.delete('/memories/:id', async (c) => {
+    await atrium.forget(c.var.member, c.req.param('id'));
+    return c.body(null, 204);
+  });
+
+  v1.get('/access', async (c) => {
+    const overview = await atrium.accessOverview(c.var.member);
+    return c.json({
+      viewers: overview.viewers.map(accessView),
+      requests: overview.requests.map(accessView),
+      reading: overview.reading.map(accessView),
+      pending: overview.pending.map(accessView),
+    });
+  });
+  v1.post('/access/requests', async (c) => {
+    const { person } = parse(schemas.person, await jsonBody(c));
+    return c.json(accessView(await atrium.requestAccess(c.var.member, person)), 201);
+  });
+  v1.delete('/access/reading/:person', async (c) => {
+    await atrium.leave(c.var.member, c.req.param('person'));
+    return c.body(null, 204);
+  });
+  v1.put('/access/viewers/:person', async (c) => {
+    return c.json(accessView(await atrium.approve(c.var.member, c.req.param('person'))));
+  });
+  v1.delete('/access/viewers/:person', async (c) => {
+    await atrium.remove(c.var.member, c.req.param('person'));
+    return c.body(null, 204);
+  });
+
+  v1.get('/blocks', async (c) => {
+    const blocks = await atrium.listBlocks(c.var.member);
+    return c.json({ blocks: blocks.map(blockView) });
+  });
+  v1.put('/blocks/:person', async (c) => {
+    return c.json(blockView(await atrium.block(c.var.member, c.req.param('person'))));
+  });
+  v1.delete('/blocks/:person', async (c) => {
+    await atrium.unblock(c.var.member, c.req.param('person'));
+    return c.body(null, 204);
+  });
+
+  v1.post('/ask', async (c) => {
+    const input = parse(schemas.ask, await jsonBody(c));
+    const answer = await atrium.ask(c.var.member, input);
+    return c.json({
+      about: memberView(answer.about),
+      memories: answer.memories.map(sharedMemoryView),
+    });
+  });
+
+  v1.get('/audit', async (c) => {
+    const query = parse(schemas.auditQuery, c.req.query());
+    const entries = await atrium.auditLog(c.var.member, {
+      limit: query.limit,
+      before: query.before === undefined ? undefined : new Date(query.before),
+    });
+    return c.json({ entries: entries.map(auditView) });
+  });
+
+  app.route('/v1', v1);
+  return app;
+}
+
+async function jsonBody(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    throw new AtriumError('invalid', 'The body must be JSON.');
+  }
+}
+
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    const detail = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
+      .join('; ');
+    throw new AtriumError('invalid', detail);
+  }
+  return result.data;
+}
+
+function personParam(c: Context, atrium: Atrium): PersonId {
+  const value = c.req.param('person') ?? '';
+  try {
+    return parsePersonId(value.includes('@') ? value : `${value}@${atrium.serverName}`).id;
+  } catch {
+    throw new AtriumError('invalid', `Not a valid person: "${value}".`);
+  }
+}
+
+function bearer(c: Context): string | undefined {
+  const header = c.req.header('authorization');
+  return header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined;
+}
+
+function sameSecret(given: string | undefined, expected: string): boolean {
+  if (!given) {
+    return false;
+  }
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

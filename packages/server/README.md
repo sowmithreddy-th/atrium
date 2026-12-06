@@ -1,0 +1,62 @@
+# @atrium-ai/server
+
+The Atrium server: an HTTP API where each member's memories are placed as shared or private, and
+approved members can ask about each other.
+
+> Part of [Atrium](../../README.md). Under development; a Docker image and the MCP connector arrive
+> in milestone M3.
+
+## Running it
+
+```sh
+pnpm install
+pnpm build
+
+export ATRIUM_SERVER_NAME=family.example
+export ATRIUM_ADMIN_TOKEN=$(openssl rand -hex 32)
+export ATRIUM_MODEL_PROVIDER=openai
+export ATRIUM_MODEL=gpt-5.4-mini
+export OPENAI_API_KEY=...
+
+node packages/server/dist/main.js
+```
+
+| Variable                | Default     | Meaning                                                      |
+| ----------------------- | ----------- | ------------------------------------------------------------ |
+| `ATRIUM_SERVER_NAME`    | (required)  | The host name in member addresses, such as `family.example`  |
+| `ATRIUM_ADMIN_TOKEN`    | (required)  | At least 32 characters; used to add members and issue tokens |
+| `ATRIUM_MODEL_PROVIDER` | (required)  | `anthropic` or `openai`                                      |
+| `ATRIUM_MODEL`          | (required)  | The model the filter uses                                    |
+| `ATRIUM_MODEL_BASE_URL` |             | An OpenAI-compatible server, for example a local Ollama      |
+| `ATRIUM_DATABASE`       | `atrium.db` | Path of the SQLite file                                      |
+| `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                         |
+| `ATRIUM_PORT`           | `8080`      | Port to listen on                                            |
+
+Credentials for the model come from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+
+## First steps
+
+```sh
+# Add a member and give them a token (shown once).
+curl -X POST localhost:8080/v1/admin/members \
+  -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN" -H 'content-type: application/json' \
+  -d '{"handle":"mom","displayName":"Mom"}'
+curl -X POST localhost:8080/v1/admin/members/mom/tokens \
+  -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN"
+
+# As that member, save what you know about yourself.
+curl -X POST localhost:8080/v1/memories \
+  -H "authorization: Bearer $MOM_TOKEN" -H 'content-type: application/json' \
+  -d '{"statements":["Is getting back into gardening"]}'
+```
+
+The full reference is in [docs/api.md](../../docs/api.md).
+
+## What the server sends elsewhere
+
+Only the statements members save, to the model provider you configured, so the filter can place
+them. Nothing else leaves the server, and there is no telemetry.
+
+## License
+
+[GNU Affero General Public License v3.0](../../LICENSE).
