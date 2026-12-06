@@ -1,0 +1,111 @@
+import type { Access, AuditEntry, Block, Member, Memory } from '../model.js';
+import type { PersonId } from '../person-id.js';
+import type { AtriumStore } from '../store.js';
+
+/** An `AtriumStore` held in memory, for tests of the service rules. */
+export class InMemoryStore implements AtriumStore {
+  readonly members = new Map<PersonId, Member>();
+  readonly tokens = new Map<string, PersonId>();
+  readonly memories = new Map<string, Memory>();
+  readonly access = new Map<string, Access>();
+  readonly blocks = new Map<string, Block>();
+  readonly audit: AuditEntry[] = [];
+
+  async addMember(member: Member) {
+    if (this.members.has(member.id)) {
+      return false;
+    }
+    this.members.set(member.id, member);
+    return true;
+  }
+  async getMember(id: PersonId) {
+    return this.members.get(id);
+  }
+  async listMembers() {
+    return [...this.members.values()];
+  }
+
+  async addToken(token: { hash: string; member: PersonId }) {
+    this.tokens.set(token.hash, token.member);
+  }
+  async findTokenMember(hash: string) {
+    return this.tokens.get(hash);
+  }
+  async revokeTokens(member: PersonId) {
+    let count = 0;
+    for (const [hash, owner] of this.tokens) {
+      if (owner === member) {
+        this.tokens.delete(hash);
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  async addMemories(memories: readonly Memory[]) {
+    for (const memory of memories) {
+      this.memories.set(memory.id, memory);
+    }
+  }
+  async getMemory(id: string) {
+    return this.memories.get(id);
+  }
+  async listMemories(owner: PersonId, filter: { placement?: Memory['placement'] } = {}) {
+    return [...this.memories.values()]
+      .filter((memory) => memory.owner === owner)
+      .filter((memory) => !filter.placement || memory.placement === filter.placement)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+  async setPlacement(id: string, change: Pick<Memory, 'placement' | 'placedBy' | 'updatedAt'>) {
+    const memory = this.memories.get(id);
+    if (memory) {
+      this.memories.set(id, { ...memory, ...change });
+    }
+  }
+  async deleteMemory(id: string) {
+    return this.memories.delete(id);
+  }
+
+  async getAccess(owner: PersonId, viewer: PersonId) {
+    return this.access.get(`${owner}|${viewer}`);
+  }
+  async putAccess(access: Access) {
+    this.access.set(`${access.owner}|${access.viewer}`, access);
+  }
+  async deleteAccess(owner: PersonId, viewer: PersonId) {
+    return this.access.delete(`${owner}|${viewer}`);
+  }
+  async listAccess(query: { owner?: PersonId; viewer?: PersonId }) {
+    return [...this.access.values()].filter(
+      (access) =>
+        (!query.owner || access.owner === query.owner) &&
+        (!query.viewer || access.viewer === query.viewer),
+    );
+  }
+
+  async block(block: Block) {
+    this.blocks.set(`${block.blocker}|${block.blocked}`, block);
+    this.access.delete(`${block.blocker}|${block.blocked}`);
+    this.access.delete(`${block.blocked}|${block.blocker}`);
+  }
+  async unblock(blocker: PersonId, blocked: PersonId) {
+    return this.blocks.delete(`${blocker}|${blocked}`);
+  }
+  async isBlockedEitherWay(a: PersonId, b: PersonId) {
+    return this.blocks.has(`${a}|${b}`) || this.blocks.has(`${b}|${a}`);
+  }
+  async listBlocks(blocker: PersonId) {
+    return [...this.blocks.values()].filter((block) => block.blocker === blocker);
+  }
+
+  async addAuditEntry(entry: AuditEntry) {
+    this.audit.push(entry);
+  }
+  async listAuditEntries(subject: PersonId, page: { limit: number; before?: Date }) {
+    return this.audit
+      .filter((entry) => entry.subject === subject)
+      .filter((entry) => !page.before || entry.at < page.before)
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, page.limit);
+  }
+}

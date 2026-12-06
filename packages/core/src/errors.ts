@@ -1,0 +1,24 @@
+export type AtriumErrorCode =
+  /** The input is not acceptable. */
+  | 'invalid'
+  /** The thing does not exist, or the caller may not know it exists. */
+  | 'not_found'
+  /** The caller may not do this to something they can see. */
+  | 'forbidden'
+  /**
+   * The person cannot be asked or reached. Returned for every reason (no such person, no
+   * approval, a block) so the answer reveals nothing about which.
+   */
+  | 'not_available';
+
+/** An expected failure that a caller can act on. Anything else is a bug or an outage. */
+export class AtriumError extends Error {
+  override readonly name = 'AtriumError';
+
+  constructor(
+    readonly code: AtriumErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}

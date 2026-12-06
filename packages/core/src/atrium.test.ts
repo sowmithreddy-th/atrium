@@ -1,0 +1,269 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { InMemoryStore } from './__tests__/memory-store.js';
+import { createAtrium, type Placer } from './atrium.js';
+import { AtriumError } from './errors.js';
+import type { PersonId } from './person-id.js';
+
+/** Places statements containing "secret" as private and "PIN" as never_store; shares the rest. */
+const placer: Placer = {
+  async placeMany(statements) {
+    return statements.map((text) => {
+      if (text.includes('PIN')) {
+        return { placement: 'never_store', reasons: [{ kind: 'never_store' }] };
+      }
+      if (text.includes('secret')) {
+        return { placement: 'private', reasons: [{ kind: 'kept_private' }] };
+      }
+      return { placement: 'shared', reasons: [] };
+    });
+  },
+};
+
+const MOM = 'mom@home.example' as PersonId;
+const RAVI = 'ravi@home.example' as PersonId;
+const UNCLE = 'uncle@home.example' as PersonId;
+
+function setup() {
+  const store = new InMemoryStore();
+  let tick = Date.parse('2026-12-01T00:00:00Z');
+  const atrium = createAtrium({
+    store,
+    placer,
+    serverName: 'home.example',
+    now: () => {
+      tick += 1_000;
+      return new Date(tick);
+    },
+  });
+  return { store, atrium };
+}
+
+async function rejection(promise: Promise<unknown>) {
+  const error = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(AtriumError);
+  return error as AtriumError;
+}
+
+describe('members and tokens', () => {
+  it('adds members on this server and refuses duplicates and other servers', async () => {
+    const { atrium } = setup();
+
+    const mom = await atrium.addMember({ handle: 'Mom', displayName: 'Mom' });
+
+    expect(mom.id).toBe(MOM);
+    expect((await rejection(atrium.addMember({ handle: 'mom', displayName: 'M' }))).code).toBe(
+      'invalid',
+    );
+    expect(
+      (await rejection(atrium.addMember({ handle: 'x@other.example', displayName: 'X' }))).code,
+    ).toBe('invalid');
+    expect((await rejection(atrium.addMember({ handle: 'dad', displayName: ' ' }))).code).toBe(
+      'invalid',
+    );
+  });
+
+  it('authenticates an issued token, stores only its hash and revokes it', async () => {
+    const { atrium, store } = setup();
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+
+    const token = await atrium.issueToken(MOM);
+
+    expect(token).toMatch(/^atr_[\w-]{43}$/);
+    expect(store.tokens.has(token)).toBe(false);
+    await expect(atrium.authenticate(token)).resolves.toBe(MOM);
+    await expect(atrium.authenticate(`${token}x`)).resolves.toBeUndefined();
+    await expect(atrium.authenticate('not-a-token')).resolves.toBeUndefined();
+
+    await atrium.revokeTokens(MOM);
+    await expect(atrium.authenticate(token)).resolves.toBeUndefined();
+  });
+});
+
+describe('memories', () => {
+  let world: ReturnType<typeof setup>;
+
+  beforeEach(async () => {
+    world = setup();
+    await world.atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    await world.atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
+  });
+
+  it('keeps shared and private statements and refuses never_store ones', async () => {
+    const results = await world.atrium.remember(MOM, [
+      'Loves gardening',
+      'Has a secret savings plan',
+      'Bank PIN is 4821',
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(['stored', 'stored', 'refused']);
+    const kept = await world.atrium.listMemories(MOM);
+    expect(kept.map((memory) => [memory.text, memory.placement]).sort()).toEqual([
+      ['Has a secret savings plan', 'private'],
+      ['Loves gardening', 'shared'],
+    ]);
+    expect([...world.store.memories.values()].some((memory) => memory.text.includes('PIN'))).toBe(
+      false,
+    );
+  });
+
+  it('refuses empty, oversized and too many statements', async () => {
+    const { atrium } = world;
+
+    expect((await rejection(atrium.remember(MOM, []))).code).toBe('invalid');
+    expect((await rejection(atrium.remember(MOM, ['  ']))).code).toBe('invalid');
+    expect((await rejection(atrium.remember(MOM, ['x'.repeat(1_001)]))).code).toBe('invalid');
+    expect((await rejection(atrium.remember(MOM, Array(51).fill('Likes tea')))).code).toBe(
+      'invalid',
+    );
+  });
+
+  it('lets the owner move and delete their memory, and nobody else', async () => {
+    const [result] = await world.atrium.remember(MOM, ['Has a secret savings plan']);
+    const id = result?.status === 'stored' ? result.memory.id : '';
+
+    const moved = await world.atrium.setPlacement(MOM, id, 'shared');
+    expect(moved).toMatchObject({ placement: 'shared', placedBy: 'owner' });
+
+    expect((await rejection(world.atrium.setPlacement(RAVI, id, 'private'))).code).toBe(
+      'not_found',
+    );
+    expect((await rejection(world.atrium.forget(RAVI, id))).code).toBe('not_found');
+    expect(
+      (await rejection(world.atrium.setPlacement(MOM, id, 'never_store' as 'shared'))).code,
+    ).toBe('invalid');
+
+    await world.atrium.forget(MOM, id);
+    await expect(world.atrium.listMemories(MOM)).resolves.toEqual([]);
+  });
+});
+
+describe('access and asking', () => {
+  let world: ReturnType<typeof setup>;
+
+  beforeEach(async () => {
+    world = setup();
+    for (const handle of ['mom', 'ravi', 'uncle']) {
+      await world.atrium.addMember({ handle, displayName: handle });
+    }
+    await world.atrium.remember(MOM, [
+      'Is getting back into gardening',
+      'Loves Earl Grey tea',
+      'Has a secret plan to retire early',
+    ]);
+  });
+
+  it('answers with shared memories only after the owner approves', async () => {
+    const { atrium } = world;
+    await atrium.requestAccess(RAVI, 'mom');
+
+    expect((await rejection(atrium.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
+
+    await atrium.approve(MOM, 'ravi');
+    const answer = await atrium.ask(RAVI, { about: 'mom', question: 'what tea does she like?' });
+
+    expect(answer.about.id).toBe(MOM);
+    expect(answer.memories.map((memory) => memory.text)).toEqual([
+      'Loves Earl Grey tea',
+      'Is getting back into gardening',
+    ]);
+  });
+
+  it('gives the same answer for every reason a person cannot be asked', async () => {
+    const { atrium } = world;
+    await atrium.approve(MOM, 'uncle');
+    await atrium.block(MOM, 'uncle');
+
+    const reasons = await Promise.all([
+      rejection(atrium.ask(RAVI, { about: 'mom' })),
+      rejection(atrium.ask(RAVI, { about: 'nobody' })),
+      rejection(atrium.ask(UNCLE, { about: 'mom' })),
+    ]);
+
+    expect(new Set(reasons.map((error) => `${error.code}:${error.message}`)).size).toBe(1);
+    expect(reasons[0]?.code).toBe('not_available');
+  });
+
+  it('records every answer in the subject’s audit log, visible only to them', async () => {
+    const { atrium } = world;
+    await atrium.approve(MOM, 'ravi');
+
+    const answer = await atrium.ask(RAVI, { about: 'mom', limit: 1 });
+    const log = await atrium.auditLog(MOM);
+
+    expect(answer.memories).toHaveLength(1);
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({
+      subject: MOM,
+      reader: RAVI,
+      memoryIds: [answer.memories[0]?.id],
+    });
+    await expect(atrium.auditLog(RAVI)).resolves.toEqual([]);
+  });
+
+  it('does not log an ask that returned nothing', async () => {
+    const { atrium } = world;
+    await atrium.approve(RAVI, 'mom');
+
+    const answer = await atrium.ask(MOM, { about: 'ravi' });
+
+    expect(answer.memories).toEqual([]);
+    await expect(atrium.auditLog(RAVI)).resolves.toEqual([]);
+  });
+
+  it('ends access when the owner removes it or the reader leaves', async () => {
+    const { atrium } = world;
+    await atrium.approve(MOM, 'ravi');
+    await atrium.remove(MOM, 'ravi');
+    expect((await rejection(atrium.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
+
+    await atrium.approve(MOM, 'ravi');
+    await atrium.leave(RAVI, 'mom');
+    expect((await rejection(atrium.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
+  });
+
+  it('lists who reads me, who asks, whom I read and what I am waiting on', async () => {
+    const { atrium } = world;
+    await atrium.approve(MOM, 'ravi');
+    await atrium.requestAccess(UNCLE, 'mom');
+    await atrium.requestAccess(MOM, 'uncle');
+
+    const overview = await atrium.accessOverview(MOM);
+
+    expect(overview.viewers.map((access) => access.viewer)).toEqual([RAVI]);
+    expect(overview.requests.map((access) => access.viewer)).toEqual([UNCLE]);
+    expect(overview.reading).toEqual([]);
+    expect(overview.pending.map((access) => access.owner)).toEqual([UNCLE]);
+  });
+
+  it('blocking ends access both ways, stops new requests and is not undone by unblocking', async () => {
+    const { atrium } = world;
+    await atrium.approve(MOM, 'uncle');
+    await atrium.approve(UNCLE, 'mom');
+
+    await atrium.block(MOM, 'uncle');
+
+    expect((await rejection(atrium.requestAccess(UNCLE, 'mom'))).code).toBe('not_available');
+    expect((await rejection(atrium.approve(UNCLE, 'mom'))).code).toBe('not_available');
+    expect((await rejection(atrium.ask(MOM, { about: 'uncle' }))).code).toBe('not_available');
+    await expect(atrium.listBlocks(MOM)).resolves.toHaveLength(1);
+
+    await atrium.unblock(MOM, 'uncle');
+    expect((await rejection(atrium.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
+    await expect(atrium.requestAccess(UNCLE, 'mom')).resolves.toMatchObject({
+      state: 'requested',
+    });
+  });
+
+  it('refuses asking about or approving yourself, and bad limits', async () => {
+    const { atrium } = world;
+
+    expect((await rejection(atrium.ask(MOM, { about: 'mom' }))).code).toBe('invalid');
+    expect((await rejection(atrium.approve(MOM, 'mom'))).code).toBe('invalid');
+    expect((await rejection(atrium.block(MOM, 'mom'))).code).toBe('invalid');
+    expect((await rejection(atrium.ask(RAVI, { about: 'mom', limit: 26 }))).code).toBe('invalid');
+    expect((await rejection(atrium.auditLog(MOM, { limit: 0 }))).code).toBe('invalid');
+  });
+});
