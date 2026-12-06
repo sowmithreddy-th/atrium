@@ -8,6 +8,10 @@ updates:
       development-tools:
         dependency-type: development
     open-pull-requests-limit: 5
+    ignore:
+      # Types for Node must match the Node version Atrium supports (22, see .nvmrc).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
