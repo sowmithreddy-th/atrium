@@ -1,0 +1,38 @@
+{
+  "name": "@atrium-ai/client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A typed client for the Atrium server: save memories, approve people and ask about them.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "directory": "packages/client"
+  },
+  "keywords": [
+    "ai-memory",
+    "privacy",
+    "ai-agents",
+    "sdk"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@atrium-ai/core": "workspace:*",
+    "@atrium-ai/server": "workspace:*",
+    "@atrium-ai/store-sqlite": "workspace:*"
+  }
+}

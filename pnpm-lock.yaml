@@ -203,6 +203,18 @@ importers:
         specifier: 7.71.0
         version: 7.71.0(zod@4.6.7)
 
+  packages/client:
+    devDependencies:
+      '@atrium-ai/core':
+        specifier: workspace:*
+        version: link:../core
+      '@atrium-ai/server':
+        specifier: workspace:*
+        version: link:../server
+      '@atrium-ai/store-sqlite':
+        specifier: workspace:*
+        version: link:../store-sqlite
+
   packages/core:
     dependencies:
       '@atrium-ai/filter':

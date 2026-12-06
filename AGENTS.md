@@ -26,7 +26,8 @@ Run `build`, `test` and `lint` before finishing any change.
 - **Permissions are tested both ways.** Every rule needs a test for the allowed case and the refused case.
 - **No telemetry or outbound calls** except to model providers and endpoints the operator configured.
 - **No real personal data** in tests, fixtures, examples or benchmarks. Use invented people.
-- **Package boundaries.** `filter` depends on nothing in Atrium. `core` holds every rule and has no network
+- **Package boundaries.** `filter` and `client` depend on nothing in Atrium at run time, and `client` runs
+  anywhere `fetch` does, so it must not use Node.js APIs. `core` holds every rule and has no network
   or storage code. Stores (`store-sqlite`) only keep data; the `server` only translates HTTP to `core`.
   A rule enforced in a store or the server, and not in `core`, is a bug.
 - Imports between files use the `.js` extension (`./person-id.js`); the packages are native ES modules.
