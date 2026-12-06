@@ -71,6 +71,6 @@ These are not up for debate in individual pull requests:
 
 ## Licensing of contributions
 
-Contributions to `packages/filter`, `packages/client`, `python`, `benchmarks/placement` and `examples`
+Contributions to `packages/filter`, `packages/client`, `python`, `benchmarks` and `examples`
 are licensed under the Apache License 2.0. All other contributions are licensed under the GNU Affero
 General Public License v3.0.

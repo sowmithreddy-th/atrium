@@ -21,7 +21,8 @@
     "format": "biome check --write .",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "benchmark": "pnpm --filter @atrium-ai/benchmark-placement start"
+    "benchmark": "pnpm --filter @atrium-ai/benchmark-placement start",
+    "benchmark:leak": "pnpm --filter @atrium-ai/benchmark-leak start"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

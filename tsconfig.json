@@ -17,6 +17,9 @@
       "path": "benchmarks/placement"
     },
     {
+      "path": "benchmarks/leak"
+    },
+    {
       "path": "packages/client"
     },
     {
