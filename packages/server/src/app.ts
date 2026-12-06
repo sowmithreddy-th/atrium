@@ -2,8 +2,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { type Atrium, AtriumError, LIMITS, type PersonId, parsePersonId } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { createMiddleware } from 'hono/factory';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
+import { handleMcpRequest } from './mcp.js';
 import { problem, problemFromError } from './problems.js';
 import {
   accessView,
@@ -18,6 +20,8 @@ export interface AppOptions {
   readonly atrium: Atrium;
   /** Token for the administrator routes under `/v1/admin`. */
   readonly adminToken: string;
+  /** Reported to MCP clients. */
+  readonly version?: string;
 }
 
 type Env = { Variables: { member: PersonId } };
@@ -53,7 +57,7 @@ const schemas = {
  * The Atrium HTTP API. Members authenticate with `Authorization: Bearer <token>`; the
  * administrator with the admin token. Errors are RFC 9457 problem details.
  */
-export function createApp({ atrium, adminToken }: AppOptions) {
+export function createApp({ atrium, adminToken, version = '0.0.0' }: AppOptions) {
   const app = new Hono<Env>();
 
   app.use(secureHeaders());
@@ -93,16 +97,21 @@ export function createApp({ atrium, adminToken }: AppOptions) {
   });
   app.route('/v1/admin', admin);
 
-  const v1 = new Hono<Env>();
-  v1.use(async (c, next) => {
+  const memberAuth = createMiddleware<Env>(async (c, next) => {
     const token = bearer(c);
     const member = token ? await atrium.authenticate(token) : undefined;
     if (!member) {
+      c.header('WWW-Authenticate', 'Bearer realm="atrium"');
       return problem(c, 'unauthorized', 'The access token is missing or not valid.');
     }
     c.set('member', member);
     await next();
   });
+
+  app.all('/mcp', memberAuth, (c) => handleMcpRequest(c.req.raw, atrium, c.var.member, version));
+
+  const v1 = new Hono<Env>();
+  v1.use(memberAuth);
 
   v1.get('/me', async (c) => c.json(memberView(await atrium.getMember(c.var.member))));
 

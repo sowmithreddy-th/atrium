@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAtrium } from '@atrium-ai/core';
 import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@atrium-ai/filter';
@@ -9,6 +10,8 @@ import { serve } from '@hono/node-server';
 import OpenAI from 'openai';
 import { createApp } from './app.js';
 import { type Config, loadConfig } from './config.js';
+
+const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 function createModel(model: Config['model']): ClassifierModel {
   if (model.provider === 'anthropic') {
@@ -28,7 +31,7 @@ function main() {
     placer: createFilter({ model: createModel(config.model), cache: new MemoryVerdictCache() }),
     serverName: config.serverName,
   });
-  const app = createApp({ atrium, adminToken: config.adminToken });
+  const app = createApp({ atrium, adminToken: config.adminToken, version: VERSION });
 
   const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
     console.log(

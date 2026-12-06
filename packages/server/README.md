@@ -3,8 +3,10 @@
 The Atrium server: an HTTP API where each member's memories are placed as shared or private, and
 approved members can ask about each other.
 
-> Part of [Atrium](../../README.md). Under development; a Docker image and the MCP connector arrive
-> in milestone M3.
+> Part of [Atrium](../../README.md). Under development.
+
+It also serves an [MCP connector](../../docs/mcp.md) at `/mcp`, so AI assistants can save and ask
+directly.
 
 ## Running it
 

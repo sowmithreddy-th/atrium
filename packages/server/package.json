@@ -34,6 +34,7 @@
     "@atrium-ai/filter": "workspace:*",
     "@atrium-ai/store-sqlite": "workspace:*",
     "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "hono": "4.13.23",
     "openai": "7.71.0",
     "zod": "4.6.7"
