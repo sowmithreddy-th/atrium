@@ -1,0 +1,100 @@
+# HTTP API
+
+All routes are under `/v1` and take and return JSON. Dates are ISO 8601 strings.
+
+## Authentication
+
+Members send their token as `Authorization: Bearer atr_…`. The administrator creates members and
+their tokens with the admin token set in `ATRIUM_ADMIN_TOKEN`. A token is shown once, when it is
+created; the server keeps only its hash.
+
+A person is named by their handle (`mom`) or their full address (`mom@family.example`).
+
+## Errors
+
+Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, with a `code`:
+
+```json
+{
+  "type": "urn:atrium:error:invalid",
+  "title": "invalid",
+  "status": 400,
+  "code": "invalid",
+  "detail": "statements: Too small: expected array to have >=1 items"
+}
+```
+
+| Code            | Status | Meaning                                                            |
+| --------------- | ------ | ------------------------------------------------------------------ |
+| `invalid`       | 400    | The request is not acceptable                                      |
+| `unauthorized`  | 401    | The token is missing or not valid                                  |
+| `not_found`     | 404    | No such route, member or memory                                    |
+| `not_available` | 404    | That person cannot be asked or reached. The reason is never given. |
+| `too_large`     | 413    | The body is over 256 KB                                            |
+| `internal`      | 500    | A server fault; details are in the server log only                 |
+
+## Administrator
+
+| Method and path                           | Body                      | Result             |
+| ----------------------------------------- | ------------------------- | ------------------ |
+| `GET /v1/admin/members`                   |                           | `{ members }`      |
+| `POST /v1/admin/members`                  | `{ handle, displayName }` | The member, `201`  |
+| `POST /v1/admin/members/:person/tokens`   |                           | `{ token }`, `201` |
+| `DELETE /v1/admin/members/:person/tokens` |                           | `{ revoked }`      |
+
+## Memories
+
+| Method and path           | Body                         | Result                              |
+| ------------------------- | ---------------------------- | ----------------------------------- |
+| `POST /v1/memories`       | `{ statements: string[] }`   | `{ results }`, one per statement    |
+| `GET /v1/memories`        | `?placement=shared\|private` | `{ memories }`, newest first        |
+| `PATCH /v1/memories/:id`  | `{ placement }`              | The memory, now `placedBy: "owner"` |
+| `DELETE /v1/memories/:id` |                              | `204`; the memory is gone for good  |
+
+Up to 50 statements of up to 1,000 characters each per request. Each result is either
+`{ status: "stored", memory }` or `{ status: "refused", reasons }` for a statement that must never be
+stored. A stored memory carries the filter's `reasons` when it was kept private.
+
+## Access
+
+A member reads another member's shared memories only after that member approves them.
+
+| Method and path                     | Body         | Result                                            |
+| ----------------------------------- | ------------ | ------------------------------------------------- |
+| `GET /v1/access`                    |              | `{ viewers, requests, reading, pending }`         |
+| `POST /v1/access/requests`          | `{ person }` | Ask a member for access, `201`                    |
+| `PUT /v1/access/viewers/:person`    |              | Approve a member, whether or not they asked       |
+| `DELETE /v1/access/viewers/:person` |              | Decline a request or remove a reader, `204`       |
+| `DELETE /v1/access/reading/:person` |              | Withdraw a request or stop reading someone, `204` |
+
+## Blocks
+
+Blocking a member removes all access between the two of you, in both directions, and stops either
+from requesting access or asking about the other. Unblocking does not restore access.
+
+| Method and path             | Result       |
+| --------------------------- | ------------ |
+| `GET /v1/blocks`            | `{ blocks }` |
+| `PUT /v1/blocks/:person`    | The block    |
+| `DELETE /v1/blocks/:person` | `204`        |
+
+## Asking
+
+`POST /v1/ask` with `{ about, question?, limit? }` returns up to `limit` (default 10, at most 25) of
+that member's shared memories, best match to the question first:
+
+```json
+{
+  "about": { "id": "mom@family.example", "displayName": "Mom", "createdAt": "…" },
+  "memories": [{ "id": "…", "text": "Is getting back into gardening", "createdAt": "…" }]
+}
+```
+
+Private memories are never returned. Every answer that returns memories is recorded in the audit log
+of the person asked about. The question is not stored.
+
+## Audit log
+
+`GET /v1/audit?limit=&before=` returns who read your shared memories, newest first:
+`{ entries: [{ id, reader, memoryIds, at }] }`. Pass the oldest entry's `at` as `before` for the next
+page.

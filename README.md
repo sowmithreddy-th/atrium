@@ -52,15 +52,17 @@ sequenceDiagram
 
 ## Packages
 
-| Package                                | Description                                         | License    |
-| -------------------------------------- | --------------------------------------------------- | ---------- |
-| [`@atrium-ai/filter`](packages/filter) | Places each fact as shared, private or never stored | Apache-2.0 |
-| [`@atrium-ai/core`](packages/core)     | Memory model and permission rules                   | AGPL-3.0   |
+| Package                                            | Description                                         | License    |
+| -------------------------------------------------- | --------------------------------------------------- | ---------- |
+| [`@atrium-ai/filter`](packages/filter)             | Places each fact as shared, private or never stored | Apache-2.0 |
+| [`@atrium-ai/core`](packages/core)                 | Memory model, permission rules and the service      | AGPL-3.0   |
+| [`@atrium-ai/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                 | AGPL-3.0   |
+| [`@atrium-ai/server`](packages/server)             | The HTTP API ([reference](docs/api.md))             | AGPL-3.0   |
 
 The [placement benchmark](benchmarks/placement) measures the filter on invented people.
 
-The server, the MCP connector, the TypeScript and Python clients and the members' web page are added as
-they reach a usable state. See the [roadmap](docs/roadmap.md).
+The MCP connector, the TypeScript and Python clients and the members' web page are added as they
+reach a usable state. See the [roadmap](docs/roadmap.md).
 
 ## Development
 

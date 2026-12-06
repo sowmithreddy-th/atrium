@@ -38,7 +38,7 @@ pnpm install
 | ------------- | ----------------------------------------------------------- |
 | `packages/`   | Published packages, each with its own README and tests      |
 | `benchmarks/` | Measurements of the filter against invented people          |
-| `docs/`       | Roadmap and design documents                                |
+| `docs/`       | Roadmap and the HTTP API reference                          |
 | `.github/`    | Continuous integration and issue and pull request templates |
 
 ## Pull requests
