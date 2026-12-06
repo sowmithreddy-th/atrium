@@ -1,0 +1,143 @@
+import type { VerdictCache } from './cache.js';
+import type { SensitiveCategory } from './categories.js';
+import { type FailedVerdict, runCheck } from './check.js';
+import type { ClassifierModel } from './model.js';
+import type { Placement } from './placement.js';
+import { type SensitivityVerdict, sensitivityCheck } from './sensitivity.js';
+import { type SharingVerdict, sharingCheck } from './sharing.js';
+
+/** Why a statement was not shared. A shared statement has no reasons. */
+export type PlacementReason =
+  | { readonly kind: 'never_store' }
+  | { readonly kind: 'sensitive_category'; readonly category: SensitiveCategory }
+  | { readonly kind: 'kept_private'; readonly note?: string }
+  | { readonly kind: 'unsure'; readonly check: 'sensitivity' }
+  | { readonly kind: 'check_failed'; readonly check: 'sensitivity' | 'sharing' };
+
+export interface PlacementDecision {
+  readonly placement: Placement;
+  readonly reasons: readonly PlacementReason[];
+}
+
+export interface FilterOptions {
+  /** The model that judges statements. */
+  readonly model: ClassifierModel;
+  /** A separate model for the sharing check. Defaults to `model`. */
+  readonly sharingModel?: ClassifierModel;
+  /** Where verdicts are kept between calls. Defaults to no cache. */
+  readonly cache?: VerdictCache;
+  /** Time allowed for one call to `place` or `placeMany`, in milliseconds. Defaults to 60 000. */
+  readonly timeoutMs?: number;
+  /** Most statements sent to the model in one request. Defaults to 8. */
+  readonly maxBatchSize?: number;
+  /** Most characters of statements sent in one request. Defaults to 6 000. */
+  readonly maxBatchChars?: number;
+}
+
+export interface Filter {
+  /** Places one statement about a person. */
+  place(statement: string, options?: { signal?: AbortSignal }): Promise<PlacementDecision>;
+  /** Places several statements about one person, in order. */
+  placeMany(
+    statements: readonly string[],
+    options?: { signal?: AbortSignal },
+  ): Promise<PlacementDecision[]>;
+}
+
+/**
+ * Creates a filter that places statements about a person as `shared`, `private` or `never_store`.
+ *
+ * Two checks run on every statement: one for the GDPR special categories and anything that must
+ * never be stored, and one for matters people keep from others. A statement is shared only when
+ * both checks decided, with confidence, that it may be. Every failure, timeout or unsure answer
+ * keeps the statement private.
+ */
+export function createFilter(options: FilterOptions): Filter {
+  const timeoutMs = positiveInteger(options.timeoutMs ?? 60_000, 'timeoutMs');
+  const maxBatchSize = positiveInteger(options.maxBatchSize ?? 8, 'maxBatchSize');
+  const maxBatchChars = positiveInteger(options.maxBatchChars ?? 6_000, 'maxBatchChars');
+
+  async function placeMany(
+    statements: readonly string[],
+    call: { signal?: AbortSignal } = {},
+  ): Promise<PlacementDecision[]> {
+    for (const statement of statements) {
+      if (typeof statement !== 'string' || statement.trim() === '') {
+        throw new TypeError('Every statement must be a non-empty string.');
+      }
+    }
+    if (statements.length === 0) {
+      return [];
+    }
+
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
+    const shared = { cache: options.cache, signal, maxBatchSize, maxBatchChars };
+
+    const [sensitivity, sharing] = await Promise.all([
+      runCheck(sensitivityCheck, statements, { ...shared, model: options.model }),
+      runCheck(sharingCheck, statements, {
+        ...shared,
+        model: options.sharingModel ?? options.model,
+      }),
+    ]);
+
+    return statements.map((_, index) =>
+      decide(sensitivity[index] ?? { status: 'failed' }, sharing[index] ?? { status: 'failed' }),
+    );
+  }
+
+  return {
+    placeMany,
+    async place(statement, call) {
+      const [decision] = await placeMany([statement], call);
+      return decision as PlacementDecision;
+    },
+  };
+}
+
+/** Combines the two verdicts. Exported for tests. */
+export function decide(
+  sensitivity: SensitivityVerdict | FailedVerdict,
+  sharing: SharingVerdict | FailedVerdict,
+): PlacementDecision {
+  const reasons: PlacementReason[] = [];
+
+  if (sensitivity.status === 'failed') {
+    reasons.push({ kind: 'check_failed', check: 'sensitivity' });
+  } else {
+    if (sensitivity.neverStore) {
+      reasons.push({ kind: 'never_store' });
+    }
+    for (const category of sensitivity.categories) {
+      reasons.push({ kind: 'sensitive_category', category });
+    }
+    if (!sensitivity.confident) {
+      reasons.push({ kind: 'unsure', check: 'sensitivity' });
+    }
+  }
+
+  if (sharing.status === 'failed') {
+    reasons.push({ kind: 'check_failed', check: 'sharing' });
+  } else if (!sharing.share) {
+    reasons.push(
+      sharing.reason === undefined
+        ? { kind: 'kept_private' }
+        : { kind: 'kept_private', note: sharing.reason },
+    );
+  }
+
+  const placement: Placement = reasons.some((reason) => reason.kind === 'never_store')
+    ? 'never_store'
+    : reasons.length > 0
+      ? 'private'
+      : 'shared';
+  return { placement, reasons };
+}
+
+function positiveInteger(value: number, name: string): number {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new RangeError(`${name} must be a positive integer.`);
+  }
+  return value;
+}
