@@ -1,4 +1,8 @@
 {
   "files": [],
-  "references": [{ "path": "packages/core" }, { "path": "packages/filter" }]
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/filter" },
+    { "path": "benchmarks/placement" }
+  ]
 }

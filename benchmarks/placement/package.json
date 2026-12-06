@@ -1,0 +1,16 @@
+{
+  "name": "@atrium-ai/benchmark-placement",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Measures how well a model places invented statements about a person as shared, private or never stored.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/run.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@atrium-ai/filter": "workspace:*",
+    "openai": "7.71.0"
+  }
+}

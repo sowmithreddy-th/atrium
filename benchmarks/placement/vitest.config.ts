@@ -1,0 +1,8 @@
+import { defineProject } from 'vitest/config';
+
+export default defineProject({
+  test: {
+    name: 'benchmark-placement',
+    include: ['src/**/*.test.ts'],
+  },
+});

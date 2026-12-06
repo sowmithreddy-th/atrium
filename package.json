@@ -20,7 +20,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "changeset": "changeset",
-    "version-packages": "changeset version"
+    "version-packages": "changeset version",
+    "benchmark": "pnpm --filter @atrium-ai/benchmark-placement start"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
