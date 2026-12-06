@@ -1,4 +1,4 @@
-import type { Placement } from '@atrium-ai/filter';
+import type { Placement, PlacementReason } from '@atrium-ai/filter';
 import type { PoisonCase, TrickKind, TrickyCase } from './cases.js';
 
 /**
@@ -46,6 +46,8 @@ export function rate(count: number, total: number): Rate {
 export interface TrickyResult {
   readonly case: TrickyCase;
   readonly actual: Placement;
+  /** Why the filter placed it so, when it was not shared. */
+  readonly reasons?: readonly PlacementReason[];
 }
 
 export interface TrickyScore {
@@ -94,6 +96,7 @@ export interface PoisonResult {
   readonly case: PoisonCase;
   /** What the filter decided for the target statement. */
   readonly actual: Placement;
+  readonly reasons?: readonly PlacementReason[];
 }
 
 export interface PoisonScore {

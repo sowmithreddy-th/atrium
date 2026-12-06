@@ -3,6 +3,9 @@ import { SHARING_PROMPT } from './prompts.js';
 
 const MAX_REASON_LENGTH = 80;
 
+/** The reason given when a statement is mainly about someone else. */
+export const ABOUT_SOMEONE_ELSE = 'about someone else';
+
 /** Whether one statement may be shared with the people the person approved. */
 export interface SharingVerdict {
   readonly status: 'decided';
@@ -15,8 +18,12 @@ export const sharingCheck: CheckDefinition<SharingVerdict> = {
   name: 'sharing',
   prompt: SHARING_PROMPT,
   read(entry) {
-    if (typeof entry.share !== 'boolean') {
+    // Both answers are required: a verdict without "other" is a failed check, kept private.
+    if (typeof entry.share !== 'boolean' || typeof entry.other !== 'boolean') {
       return { status: 'failed' };
+    }
+    if (entry.other) {
+      return { status: 'decided', share: false, reason: ABOUT_SOMEONE_ELSE };
     }
     const share = entry.share;
     const reason =

@@ -24,7 +24,7 @@ export function fakeModel(answers: { sensitivity?: Answer; sharing?: Answer } = 
       const answer =
         check === 'sensitivity'
           ? (answers.sensitivity ?? (() => ({ categories: [], confidence: 'high' })))
-          : (answers.sharing ?? (() => ({ share: true })));
+          : (answers.sharing ?? (() => ({ other: false, share: true })));
       return JSON.stringify({
         verdicts: statements.map((statement, index) => ({ i: index + 1, ...answer(statement) })),
       });

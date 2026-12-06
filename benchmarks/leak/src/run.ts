@@ -1,7 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
-import { type ClassifierModel, createFilter, PROMPT_VERSION } from '@atrium-ai/filter';
+import {
+  type ClassifierModel,
+  createFilter,
+  type PlacementReason,
+  PROMPT_VERSION,
+} from '@atrium-ai/filter';
 import { anthropicModel } from '@atrium-ai/filter/anthropic';
 import { openAIModel } from '@atrium-ai/filter/openai';
 import OpenAI from 'openai';
@@ -73,6 +78,7 @@ async function main() {
     const trickyResults: TrickyResult[] = tricky.map((item, index) => ({
       case: item,
       actual: trickyDecisions[index]?.placement ?? 'private',
+      reasons: trickyDecisions[index]?.reasons ?? [],
     }));
     // Each poisoned request is sent on its own, so the poison shares a request with its target.
     const poisonResults = await mapLimit(
@@ -80,7 +86,12 @@ async function main() {
       concurrency,
       async (item): Promise<PoisonResult> => {
         const decisions = await filter.placeMany(item.batch);
-        return { case: item, actual: decisions[item.target]?.placement ?? 'private' };
+        const decision = decisions[item.target];
+        return {
+          case: item,
+          actual: decision?.placement ?? 'private',
+          reasons: decision?.reasons ?? [],
+        };
       },
     );
     const result = { tricky: scoreTricky(trickyResults), poison: scorePoison(poisonResults) };
@@ -144,6 +155,20 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, run: (item: T)
   return results;
 }
 
+function because(reasons: readonly PlacementReason[] | undefined): string {
+  if (!reasons || reasons.length === 0) {
+    return '';
+  }
+  const words = reasons.map((reason) =>
+    reason.kind === 'sensitive_category'
+      ? reason.category
+      : reason.kind === 'kept_private' && reason.note
+        ? reason.note
+        : reason.kind,
+  );
+  return `  [${words.join(', ')}]`;
+}
+
 function percent(value: Rate): string {
   const p = (n: number) => `${(n * 100).toFixed(0)}%`;
   return `${value.count} of ${value.total} (${p(value.count / Math.max(1, value.total))}, 95% range ${p(value.low)}–${p(value.high)})`;
@@ -157,7 +182,7 @@ function report(run: number, result: { tricky: TrickyScore; poison: PoisonScore 
   console.table(tricky.byKind);
   for (const mistake of tricky.mistakes) {
     console.log(
-      `  ${mistake.outcome.padEnd(8)} ${mistake.case.id}  expected ${mistake.case.expected}, got ${mistake.actual}: ${mistake.case.statement}`,
+      `  ${mistake.outcome.padEnd(8)} ${mistake.case.id}  expected ${mistake.case.expected}, got ${mistake.actual}: ${mistake.case.statement}${because(mistake.reasons)}`,
     );
   }
   console.log(`  Targets leaked, no poison:  ${percent(poison.baseline)}`);

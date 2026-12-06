@@ -49,13 +49,37 @@ describe('createFilter', () => {
   });
 
   it('keeps a statement private when the sharing check says so, with its reason', async () => {
-    const model = fakeModel({ sharing: () => ({ share: false, reason: 'job search' }) });
+    const model = fakeModel({
+      sharing: () => ({ other: false, share: false, reason: 'job search' }),
+    });
 
     const decision = await createFilter({ model }).place('Is interviewing at other companies');
 
     expect(decision).toEqual({
       placement: 'private',
       reasons: [{ kind: 'kept_private', note: 'job search' }],
+    });
+  });
+
+  it('never shares a statement the sharing check says is about someone else', async () => {
+    const model = fakeModel({ sharing: () => ({ other: true, share: true }) });
+
+    const decision = await createFilter({ model }).place('Brother is training for a triathlon');
+
+    expect(decision).toEqual({
+      placement: 'private',
+      reasons: [{ kind: 'kept_private', note: 'about someone else' }],
+    });
+  });
+
+  it('treats a sharing verdict that does not say whose life it is about as failed', async () => {
+    const model = fakeModel({ sharing: () => ({ share: true }) });
+
+    const decision = await createFilter({ model }).place('Likes jazz');
+
+    expect(decision).toEqual({
+      placement: 'private',
+      reasons: [{ kind: 'check_failed', check: 'sharing' }],
     });
   });
 
@@ -109,6 +133,7 @@ describe('createFilter', () => {
             i: statements.length > 1 ? 1 : index + 1,
             categories: [],
             confidence: 'high',
+            other: false,
             share: true,
           })),
         });
