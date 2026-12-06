@@ -1,9 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type AtriumError, createAtrium, type PersonId, type Placer } from '@atrium-ai/core';
+import {
+  type AtriumError,
+  challengeOf,
+  createAtrium,
+  type PersonId,
+  type Placer,
+} from '@atrium-ai/core';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MIGRATIONS } from './migrations.js';
 import { SqliteStore } from './sqlite-store.js';
 
 const MOM = 'mom@home.example' as PersonId;
@@ -144,5 +151,95 @@ describe('SqliteStore', () => {
     db.close();
 
     expect(() => SqliteStore.open(path)).toThrow(/newer version/);
+  });
+});
+
+describe('connected assistants', () => {
+  const resource = 'https://atrium.example/mcp';
+  const verifier = 'v'.repeat(43);
+
+  async function connect(atrium: ReturnType<typeof createAtrium>, token: string) {
+    const id = await atrium.connections.begin({
+      clientId: 'https://claude.ai/oauth/client',
+      clientName: 'Claude',
+      redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+      codeChallenge: challengeOf(verifier),
+      resource,
+    });
+    const { code } = await atrium.connections.approve(id, token);
+    return atrium.connections.exchangeCode({
+      code,
+      clientId: 'https://claude.ai/oauth/client',
+      redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+      codeVerifier: verifier,
+    });
+  }
+
+  it('signs an assistant in, rotates its tokens and detects a replayed refresh token', async () => {
+    const store = memoryStore();
+    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    const first = await connect(atrium, await atrium.issueToken(MOM));
+
+    await expect(atrium.connections.authenticate(first.accessToken, resource)).resolves.toBe(MOM);
+    const second = await atrium.connections.refresh({
+      refreshToken: first.refreshToken,
+      clientId: 'https://claude.ai/oauth/client',
+    });
+    await expect(atrium.connections.list(MOM)).resolves.toEqual([
+      expect.objectContaining({ clientName: 'Claude' }),
+    ]);
+
+    await expect(
+      atrium.connections.refresh({
+        refreshToken: first.refreshToken,
+        clientId: 'https://claude.ai/oauth/client',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    await expect(atrium.connections.authenticate(second.accessToken, resource)).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it('deletes connections and their tokens with the member sign-out', async () => {
+    const store = memoryStore();
+    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    const issued = await connect(atrium, await atrium.issueToken(MOM));
+
+    await expect(atrium.revokeTokens(MOM)).resolves.toBe(2);
+    await expect(store.listConnections(MOM)).resolves.toEqual([]);
+    await expect(atrium.connections.authenticate(issued.accessToken, resource)).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it('keeps registered clients', async () => {
+    const store = memoryStore();
+    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+
+    const client = await atrium.connections.registerClient({
+      name: 'Gemini',
+      redirectUris: ['https://oauth-redirect.googleusercontent.com/r/x'],
+    });
+
+    await expect(store.getClient(client.id)).resolves.toEqual(client);
+  });
+
+  it('upgrades a database made by the first schema', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    folders.push(folder);
+    const path = join(folder, 'atrium.db');
+    const db = new Database(path);
+    db.exec(MIGRATIONS[0] ?? '');
+    db.prepare("INSERT INTO members VALUES ('mom@home.example', 'Mom', 0)").run();
+    db.pragma('user_version = 1');
+    db.close();
+
+    const store = SqliteStore.open(path);
+    open.push(store);
+
+    await expect(store.listMembers()).resolves.toHaveLength(1);
+    await expect(store.listConnections(MOM)).resolves.toEqual([]);
   });
 });

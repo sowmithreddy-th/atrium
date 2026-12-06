@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Placement, PlacementReason } from '@atrium-ai/filter';
+import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
 import type { Access, Block, Member, Memory, StoredPlacement } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
@@ -83,6 +84,13 @@ export function createAtrium(options: AtriumOptions) {
     return id;
   }
 
+  async function authenticate(token: string): Promise<PersonId | undefined> {
+    if (!token.startsWith(TOKEN_PREFIX)) {
+      return undefined;
+    }
+    return store.findTokenMember(hashToken(token));
+  }
+
   function toPersonId(input: string): PersonId {
     try {
       return parsePersonId(input.includes('@') ? input : `${input}@${serverName}`).id;
@@ -123,15 +131,19 @@ export function createAtrium(options: AtriumOptions) {
       return token;
     },
 
-    revokeTokens: (member: PersonId) => store.revokeTokens(member),
+    /**
+     * Signs a member out everywhere: deletes their access tokens and disconnects their assistants.
+     * Returns how many tokens and connections were removed.
+     */
+    async revokeTokens(member: PersonId): Promise<number> {
+      return (await store.revokeTokens(member)) + (await store.deleteConnectionsOf(member));
+    },
 
     /** The member a token belongs to, or undefined. */
-    async authenticate(token: string): Promise<PersonId | undefined> {
-      if (!token.startsWith(TOKEN_PREFIX)) {
-        return undefined;
-      }
-      return store.findTokenMember(hashToken(token));
-    },
+    authenticate,
+
+    /** AI assistants connected through OAuth; see `connections.ts`. */
+    connections: createConnections({ store, now, authenticateMember: authenticate }),
 
     /**
      * Places and keeps statements about the actor. A statement placed `never_store` is refused

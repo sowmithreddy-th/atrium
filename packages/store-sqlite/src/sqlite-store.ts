@@ -3,10 +3,13 @@ import type {
   AtriumStore,
   AuditEntry,
   Block,
+  Connection,
+  Credential,
   Member,
   Memory,
   PersonId,
   PlacedBy,
+  RegisteredClient,
   StoredPlacement,
 } from '@atrium-ai/core';
 import Database from 'better-sqlite3';
@@ -250,6 +253,112 @@ export class SqliteStore implements AtriumStore {
       }),
     );
   }
+  async addClient(client: RegisteredClient) {
+    this.#db
+      .prepare('INSERT INTO clients (id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)')
+      .run(client.id, client.name, JSON.stringify(client.redirectUris), client.createdAt.getTime());
+  }
+
+  async getClient(id: string) {
+    const row = this.#db.prepare('SELECT * FROM clients WHERE id = ?').get(id) as Row | undefined;
+    return (
+      row && {
+        id: row.id as string,
+        name: row.name as string,
+        redirectUris: JSON.parse(row.redirect_uris as string) as string[],
+        createdAt: new Date(row.created_at as number),
+      }
+    );
+  }
+
+  async addConnection(connection: Connection) {
+    this.#db
+      .prepare(
+        `INSERT INTO connections (id, member, client_id, client_name, created_at, last_used_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        connection.id,
+        connection.member,
+        connection.clientId,
+        connection.clientName,
+        connection.createdAt.getTime(),
+        connection.lastUsedAt.getTime(),
+      );
+  }
+
+  async getConnection(id: string) {
+    const row = this.#db.prepare('SELECT * FROM connections WHERE id = ?').get(id) as
+      | Row
+      | undefined;
+    return row && toConnection(row);
+  }
+
+  async listConnections(member: PersonId) {
+    const rows = this.#db
+      .prepare('SELECT * FROM connections WHERE member = ? ORDER BY last_used_at DESC, rowid DESC')
+      .all(member) as Row[];
+    return rows.map(toConnection);
+  }
+
+  async touchConnection(id: string, at: Date) {
+    this.#db.prepare('UPDATE connections SET last_used_at = ? WHERE id = ?').run(at.getTime(), id);
+  }
+
+  async deleteConnection(id: string) {
+    return this.#db.prepare('DELETE FROM connections WHERE id = ?').run(id).changes === 1;
+  }
+
+  async deleteConnectionsOf(member: PersonId) {
+    return this.#db.prepare('DELETE FROM connections WHERE member = ?').run(member).changes;
+  }
+
+  async addCredentials(credentials: readonly Credential[]) {
+    const insert = this.#db.prepare(
+      `INSERT INTO credentials (hash, kind, connection, data, expires_at, used_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    this.#db.transaction(() => {
+      for (const credential of credentials) {
+        insert.run(
+          credential.hash,
+          credential.kind,
+          credential.connection ?? null,
+          JSON.stringify(credential.data),
+          credential.expiresAt.getTime(),
+          credential.usedAt?.getTime() ?? null,
+        );
+      }
+    })();
+  }
+
+  async findCredential(hash: string, kind: Credential['kind']) {
+    const row = this.#db
+      .prepare('SELECT * FROM credentials WHERE hash = ? AND kind = ?')
+      .get(hash, kind) as Row | undefined;
+    return row && toCredential(row);
+  }
+
+  async takeCredential(hash: string, kind: Credential['kind'], at: Date) {
+    return this.#db
+      .transaction(() => {
+        const row = this.#db
+          .prepare('SELECT * FROM credentials WHERE hash = ? AND kind = ?')
+          .get(hash, kind) as Row | undefined;
+        if (!row) {
+          return undefined;
+        }
+        this.#db
+          .prepare('UPDATE credentials SET used_at = COALESCE(used_at, ?) WHERE hash = ?')
+          .run(at.getTime(), hash);
+        return { credential: toCredential(row), alreadyUsed: row.used_at !== null };
+      })
+      .immediate();
+  }
+
+  async deleteExpiredCredentials(before: Date) {
+    this.#db.prepare('DELETE FROM credentials WHERE expires_at < ?').run(before.getTime());
+  }
 }
 
 function migrate(db: Database.Database) {
@@ -298,5 +407,27 @@ function toAccess(row: Row): Access {
     state: row.state as Access['state'],
     createdAt: new Date(row.created_at as number),
     updatedAt: new Date(row.updated_at as number),
+  };
+}
+
+function toConnection(row: Row): Connection {
+  return {
+    id: row.id as string,
+    member: row.member as PersonId,
+    clientId: row.client_id as string,
+    clientName: row.client_name as string,
+    createdAt: new Date(row.created_at as number),
+    lastUsedAt: new Date(row.last_used_at as number),
+  };
+}
+
+function toCredential(row: Row): Credential {
+  return {
+    hash: row.hash as string,
+    kind: row.kind as Credential['kind'],
+    connection: (row.connection as string | null) ?? undefined,
+    data: JSON.parse(row.data as string) as Record<string, string>,
+    expiresAt: new Date(row.expires_at as number),
+    usedAt: row.used_at === null ? undefined : new Date(row.used_at as number),
   };
 }

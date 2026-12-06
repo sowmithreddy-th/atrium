@@ -55,4 +55,33 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
   CREATE INDEX audit_entries_by_subject ON audit_entries (subject, at);
   `,
+  `
+  CREATE TABLE clients (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    redirect_uris TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE connections (
+    id TEXT PRIMARY KEY,
+    member TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL,
+    client_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX connections_by_member ON connections (member, last_used_at);
+
+  CREATE TABLE credentials (
+    hash TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('request', 'code', 'access', 'refresh')),
+    connection TEXT REFERENCES connections (id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER
+  ) STRICT;
+  CREATE INDEX credentials_by_connection ON credentials (connection);
+  CREATE INDEX credentials_by_expiry ON credentials (expires_at);
+  `,
 ];

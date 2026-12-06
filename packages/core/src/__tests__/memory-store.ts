@@ -1,4 +1,13 @@
-import type { Access, AuditEntry, Block, Member, Memory } from '../model.js';
+import type {
+  Access,
+  AuditEntry,
+  Block,
+  Connection,
+  Credential,
+  Member,
+  Memory,
+  RegisteredClient,
+} from '../model.js';
 import type { PersonId } from '../person-id.js';
 import type { AtriumStore } from '../store.js';
 
@@ -10,6 +19,9 @@ export class InMemoryStore implements AtriumStore {
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
   readonly audit: AuditEntry[] = [];
+  readonly clients = new Map<string, RegisteredClient>();
+  readonly connections = new Map<string, Connection>();
+  readonly credentials = new Map<string, Credential>();
 
   async addMember(member: Member) {
     if (this.members.has(member.id)) {
@@ -107,5 +119,72 @@ export class InMemoryStore implements AtriumStore {
       .filter((entry) => !page.before || entry.at < page.before)
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, page.limit);
+  }
+
+  async addClient(client: RegisteredClient) {
+    this.clients.set(client.id, client);
+  }
+  async getClient(id: string) {
+    return this.clients.get(id);
+  }
+
+  async addConnection(connection: Connection) {
+    this.connections.set(connection.id, connection);
+  }
+  async getConnection(id: string) {
+    return this.connections.get(id);
+  }
+  async listConnections(member: PersonId) {
+    return [...this.connections.values()]
+      .filter((connection) => connection.member === member)
+      .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime());
+  }
+  async touchConnection(id: string, at: Date) {
+    const connection = this.connections.get(id);
+    if (connection) {
+      this.connections.set(id, { ...connection, lastUsedAt: at });
+    }
+  }
+  async deleteConnection(id: string) {
+    for (const [hash, credential] of this.credentials) {
+      if (credential.connection === id) {
+        this.credentials.delete(hash);
+      }
+    }
+    return this.connections.delete(id);
+  }
+  async deleteConnectionsOf(member: PersonId) {
+    let count = 0;
+    for (const connection of [...this.connections.values()]) {
+      if (connection.member === member && (await this.deleteConnection(connection.id))) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  async addCredentials(credentials: readonly Credential[]) {
+    for (const credential of credentials) {
+      this.credentials.set(credential.hash, credential);
+    }
+  }
+  async findCredential(hash: string, kind: Credential['kind']) {
+    const credential = this.credentials.get(hash);
+    return credential?.kind === kind ? credential : undefined;
+  }
+  async takeCredential(hash: string, kind: Credential['kind'], at: Date) {
+    const credential = await this.findCredential(hash, kind);
+    if (!credential) {
+      return undefined;
+    }
+    this.credentials.set(hash, { ...credential, usedAt: credential.usedAt ?? at });
+    return { credential, alreadyUsed: credential.usedAt !== undefined };
+  }
+  async deleteExpiredCredentials(before: Date) {
+    for (const [hash, credential] of this.credentials) {
+      if (credential.expiresAt < before) {
+        this.credentials.delete(hash);
+      }
+    }
   }
 }

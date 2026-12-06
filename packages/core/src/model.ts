@@ -53,3 +53,36 @@ export interface AuditEntry {
   readonly memoryIds: readonly string[];
   readonly at: Date;
 }
+
+/** A client that registered itself because it has no metadata document (RFC 7591). */
+export interface RegisteredClient {
+  readonly id: string;
+  readonly name: string;
+  readonly redirectUris: readonly string[];
+  readonly createdAt: Date;
+}
+
+/** An AI assistant a member allowed to act for them through the MCP connector. */
+export interface Connection {
+  readonly id: string;
+  readonly member: PersonId;
+  readonly clientId: string;
+  readonly clientName: string;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date;
+}
+
+/**
+ * A hashed secret of the authorization flow: a sign-in in progress, a code, or an access or
+ * refresh token. Only the hash is stored.
+ */
+export interface Credential {
+  readonly hash: string;
+  readonly kind: 'request' | 'code' | 'access' | 'refresh';
+  /** The connection an access or refresh token belongs to. */
+  readonly connection?: string | undefined;
+  readonly data: Readonly<Record<string, string>>;
+  readonly expiresAt: Date;
+  /** When a single-use credential was used. */
+  readonly usedAt?: Date | undefined;
+}
