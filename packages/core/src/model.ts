@@ -5,7 +5,30 @@ import type { PersonId } from './person-id.js';
 export interface Member {
   readonly id: PersonId;
   readonly displayName: string;
+  /** Administrators add and remove members and change the server's settings. */
+  readonly admin: boolean;
   readonly createdAt: Date;
+}
+
+/** A member as the administrator sees them: whether they can sign in yet. */
+export interface MemberAccount {
+  readonly member: Member;
+  /** True once the member has chosen a password. */
+  readonly hasPassword: boolean;
+  /** When the member's unused sign-in link expires, if they have one. */
+  readonly linkExpiresAt?: Date | undefined;
+}
+
+/**
+ * A single-use link that lets a member choose their password: an invitation for someone new, or
+ * a way back in for someone who forgot theirs. Only the hash of the link's secret is stored.
+ */
+export interface SignInLink {
+  readonly hash: string;
+  readonly member: PersonId;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly usedAt?: Date | undefined;
 }
 
 /** Where a kept memory lives. A statement placed `never_store` is never kept. */

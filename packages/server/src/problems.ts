@@ -3,7 +3,12 @@ import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 /** Error codes the API returns, beyond those of the service. */
-export type ProblemCode = AtriumErrorCode | 'unauthorized' | 'too_large' | 'internal';
+export type ProblemCode =
+  | AtriumErrorCode
+  | 'unauthorized'
+  | 'too_large'
+  | 'internal'
+  | 'not_set_up';
 
 const STATUS: Record<ProblemCode, ContentfulStatusCode> = {
   invalid: 400,
@@ -12,7 +17,9 @@ const STATUS: Record<ProblemCode, ContentfulStatusCode> = {
   not_found: 404,
   not_available: 404,
   too_large: 413,
+  rate_limited: 429,
   internal: 500,
+  not_set_up: 503,
 };
 
 /** An error response in the RFC 9457 problem details format. */

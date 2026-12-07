@@ -4,9 +4,12 @@ All routes are under `/v1` and take and return JSON. Dates are ISO 8601 strings.
 
 ## Authentication
 
-Members send their token as `Authorization: Bearer atr_…`. The administrator creates members and
-their tokens with the admin token set in `ATRIUM_ADMIN_TOKEN`. A token is shown once, when it is
-created; the server keeps only its hash.
+Members send their access key as `Authorization: Bearer atr_…`. A member makes one on their page,
+under **Your AI assistants**, or an administrator issues one with the routes below. A key is shown
+once, when it is created; the server keeps only its hash.
+
+The administrator routes take an administrator's own access key, or the admin token set in
+`ATRIUM_ADMIN_TOKEN`, for scripts. Until the server is set up, every route answers `not_set_up`.
 
 A person is named by their handle (`mom`) or their full address (`mom@family.example`).
 
@@ -27,14 +30,17 @@ Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, w
 | Code            | Status | Meaning                                                            |
 | --------------- | ------ | ------------------------------------------------------------------ |
 | `invalid`       | 400    | The request is not acceptable                                      |
-| `unauthorized`  | 401    | The token is missing or not valid                                  |
+| `unauthorized`  | 401    | The key is missing or not valid                                    |
+| `forbidden`     | 403    | Not allowed, such as removing the last administrator               |
 | `not_found`     | 404    | No such route, member or memory                                    |
 | `not_available` | 404    | That person cannot be asked or reached. The reason is never given. |
 | `too_large`     | 413    | The body is over 256 KB                                            |
+| `rate_limited`  | 429    | Too many wrong passwords; try again later                          |
 | `internal`      | 500    | A server fault; details are in the server log only                 |
+| `not_set_up`    | 503    | The server has not been set up yet; open `/setup` in a browser     |
 
 Members who prefer a browser can use the page at `/account` instead. It covers everything a member
-does here except asking about another person.
+does here except asking about another person, and administrators manage people at `/admin`.
 
 ## Administrator
 

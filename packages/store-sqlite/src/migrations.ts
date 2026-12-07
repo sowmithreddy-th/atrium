@@ -95,4 +95,22 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX web_sessions_by_member ON web_sessions (member);
   CREATE INDEX web_sessions_by_expiry ON web_sessions (expires_at);
   `,
+  `
+  ALTER TABLE members ADD COLUMN admin INTEGER NOT NULL DEFAULT 0 CHECK (admin IN (0, 1));
+  ALTER TABLE members ADD COLUMN password_hash TEXT;
+
+  CREATE TABLE sign_in_links (
+    hash TEXT PRIMARY KEY,
+    member TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER
+  ) STRICT;
+  CREATE INDEX sign_in_links_by_member ON sign_in_links (member);
+
+  CREATE TABLE settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  ) STRICT;
+  `,
 ];

@@ -27,13 +27,15 @@ instructions, and it is told not to save it as a memory of you.
 <Tabs>
 <TabItem label="ChatGPT, Claude, Gemini, Perplexity">
 
-Hosted assistants connect by signing in, which needs the server to be reachable over HTTPS with
-`ATRIUM_PUBLIC_URL` set. See [run a server](../run-a-server/).
+Hosted assistants connect by signing in, which needs the server to be reachable over HTTPS with its
+web address set on the administration page. See [run a server](../run-a-server/).
 
-1. In your assistant's settings, add a custom connector (also called an MCP server) with the address
+1. On your Atrium page, under **Your AI assistants**, copy the connector address, such as
    `https://atrium.example.com/mcp`.
-2. The assistant opens Atrium's sign-in page. Enter your access key and choose **Allow**.
-3. The page names the assistant and the site you will return to. Both come from the server's own
+2. In your assistant's settings, add a custom connector (also called an MCP server) with that
+   address.
+3. The assistant opens Atrium's sign-in page. Enter your username and password and choose **Allow**.
+4. The page names the assistant and the site you will return to. Both come from the server's own
    lists, never from the assistant's claims.
 
 The connection keeps working until you remove it. A connection unused for 90 days ends by itself.
@@ -41,18 +43,21 @@ The connection keeps working until you remove it. A connection unused for 90 day
 </TabItem>
 <TabItem label="Claude Code">
 
+On your Atrium page, under **Your AI assistants**, choose **Make a key**. Atrium shows the key once,
+with the command below already filled in:
+
 ```sh
 claude mcp add --transport http atrium https://atrium.example.com/mcp \
   --header "Authorization: Bearer $ATRIUM_TOKEN"
 ```
 
-`ATRIUM_TOKEN` is your access key. For a server on your own computer, use
-`http://localhost:8080/mcp`.
+For a server on your own computer, the address is `http://localhost:8080/mcp`.
 
 </TabItem>
 <TabItem label="Cursor and others">
 
-Any client that reads an `mcpServers` file:
+Any client that reads an `mcpServers` file. **Make a key** on your Atrium page shows this with your
+key and address filled in:
 
 ```json
 {
@@ -69,8 +74,8 @@ Any client that reads an `mcpServers` file:
 </Tabs>
 
 <Aside type="caution" title="Your key is a password">
-  Anyone with your access key can act as you. Put it only into an assistant you trust, and if it
-  leaks, ask your administrator to revoke it.
+  Anyone with your access key can act as you. Put it only into an assistant you trust. If it
+  leaks, choose **Revoke them** under **Your AI assistants**; every key you made stops working.
 </Aside>
 
 ## See and end connections

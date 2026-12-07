@@ -11,15 +11,28 @@ const valid = {
 };
 
 describe('loadConfig', () => {
-  it('applies defaults', () => {
+  it('needs nothing: a server with no settings asks for them on its setup page', () => {
+    expect(loadConfig({})).toEqual({
+      database: 'atrium.db',
+      host: '127.0.0.1',
+      port: 8080,
+      clientPolicy: DEFAULT_CLIENT_POLICY,
+      environment: {},
+    });
+    expect(loadConfig({ ATRIUM_SERVER_NAME: '', ATRIUM_ADMIN_TOKEN: '' }).environment).toEqual({});
+  });
+
+  it('reads every setting the environment gives', () => {
     expect(loadConfig(valid)).toEqual({
-      serverName: 'family.example',
       adminToken: 'x'.repeat(32),
       database: 'atrium.db',
       host: '127.0.0.1',
       port: 8080,
       clientPolicy: DEFAULT_CLIENT_POLICY,
-      model: { provider: 'openai', id: 'gpt-5.4-mini', apiKey: 'sk-test' },
+      environment: {
+        serverName: 'family.example',
+        model: { provider: 'openai', id: 'gpt-5.4-mini', apiKey: 'sk-test' },
+      },
     });
   });
 
@@ -30,38 +43,45 @@ describe('loadConfig', () => {
       ATRIUM_MODEL_BASE_URL: 'http://localhost:11434/v1',
     });
 
-    expect(config.model).toEqual({
+    expect(config.environment.model).toEqual({
       provider: 'openai',
       id: 'gpt-5.4-mini',
       baseURL: 'http://localhost:11434/v1',
     });
   });
 
-  it("requires the chosen provider's key", () => {
+  it('takes the model whole or not at all', () => {
     expect(() => loadConfig({ ...valid, OPENAI_API_KEY: undefined })).toThrow(/OPENAI_API_KEY/);
     expect(() => loadConfig({ ...valid, ATRIUM_MODEL_PROVIDER: 'anthropic' })).toThrow(
       /ANTHROPIC_API_KEY is required/,
     );
+    expect(() => loadConfig({ ATRIUM_MODEL_PROVIDER: 'openai', OPENAI_API_KEY: 'k' })).toThrow(
+      /ATRIUM_MODEL is required/,
+    );
+    expect(() => loadConfig({ ATRIUM_MODEL: 'gpt-5.4-mini' })).toThrow(
+      /ATRIUM_MODEL_PROVIDER is required/,
+    );
     expect(
-      loadConfig({ ...valid, ATRIUM_MODEL_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' }).model,
+      loadConfig({ ...valid, ATRIUM_MODEL_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' })
+        .environment.model,
     ).toEqual({ provider: 'anthropic', id: 'gpt-5.4-mini', apiKey: 'k' });
   });
 
   it('lists every problem at once', () => {
     expect(() =>
-      loadConfig({ ATRIUM_ADMIN_TOKEN: 'short', ATRIUM_MODEL_PROVIDER: 'other' }),
-    ).toThrow(
-      /ATRIUM_SERVER_NAME[\s\S]*ATRIUM_ADMIN_TOKEN[\s\S]*ATRIUM_MODEL_PROVIDER[\s\S]*ATRIUM_MODEL /,
-    );
+      loadConfig({
+        ATRIUM_SERVER_NAME: 'not a name',
+        ATRIUM_ADMIN_TOKEN: 'short',
+        ATRIUM_MODEL_PROVIDER: 'other',
+      }),
+    ).toThrow(/ATRIUM_SERVER_NAME[\s\S]*ATRIUM_ADMIN_TOKEN[\s\S]*ATRIUM_MODEL_PROVIDER/);
   });
 
   it('reads the public URL as an origin and refuses unsafe ones', () => {
-    expect(loadConfig({ ...valid, ATRIUM_PUBLIC_URL: 'https://atrium.example/' }).publicUrl).toBe(
-      'https://atrium.example',
-    );
-    expect(loadConfig({ ...valid, ATRIUM_PUBLIC_URL: 'http://localhost:8080' }).publicUrl).toBe(
-      'http://localhost:8080',
-    );
+    const url = (value: string) =>
+      loadConfig({ ...valid, ATRIUM_PUBLIC_URL: value }).environment.publicUrl;
+    expect(url('https://atrium.example/')).toBe('https://atrium.example');
+    expect(url('http://localhost:8080')).toBe('http://localhost:8080');
     for (const unsafe of ['http://atrium.example', 'https://atrium.example/app', 'not a url']) {
       expect(() => loadConfig({ ...valid, ATRIUM_PUBLIC_URL: unsafe })).toThrow(
         /ATRIUM_PUBLIC_URL/,

@@ -39,7 +39,7 @@ beforeEach(async () => {
 
 async function code() {
   const id = await atrium.connections.begin(request);
-  return (await atrium.connections.approve(id, momToken)).code;
+  return (await atrium.connections.approve(id, { key: momToken })).code;
 }
 
 async function tokens() {
@@ -66,13 +66,13 @@ describe('signing in', () => {
     const id = await atrium.connections.begin(request);
 
     expect(await atrium.connections.pending(id)).toEqual(request);
-    expect(await failure(atrium.connections.approve(id, 'atr_wrong'))).toBe('forbidden');
+    expect(await failure(atrium.connections.approve(id, { key: 'atr_wrong' }))).toBe('forbidden');
     expect(await atrium.connections.pending(id)).toEqual(request);
 
-    const approved = await atrium.connections.approve(id, momToken);
+    const approved = await atrium.connections.approve(id, { key: momToken });
     expect(approved.request).toEqual(request);
     expect(await atrium.connections.pending(id)).toBeUndefined();
-    expect(await failure(atrium.connections.approve(id, momToken))).toBe('not_found');
+    expect(await failure(atrium.connections.approve(id, { key: momToken }))).toBe('not_found');
   });
 
   it('lets the member decline', async () => {

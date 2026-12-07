@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Placement, PlacementReason } from '@atrium-ai/filter';
+import { createAccounts } from './accounts.js';
 import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
 import type { Access, Block, Member, Memory, StoredPlacement } from './model.js';
@@ -100,11 +101,29 @@ export function createAtrium(options: AtriumOptions) {
     }
   }
 
+  async function keepAnAdmin() {
+    const admins = (await store.listMembers()).filter((member) => member.admin);
+    if (admins.length <= 1) {
+      throw new AtriumError('forbidden', 'Someone must stay an administrator.');
+    }
+  }
+
+  const accounts = createAccounts({
+    store,
+    now,
+    authenticateMember: authenticate,
+    toPersonId,
+  });
+
   return {
     serverName,
 
     /** Adds a member. Only the server's administrator should be able to call this. */
-    async addMember(input: { handle: string; displayName: string }): Promise<Member> {
+    async addMember(input: {
+      handle: string;
+      displayName: string;
+      admin?: boolean | undefined;
+    }): Promise<Member> {
       const id = toPersonId(input.handle);
       if (parsePersonId(id).server !== serverName) {
         throw new AtriumError('invalid', 'Members must belong to this server.');
@@ -113,7 +132,7 @@ export function createAtrium(options: AtriumOptions) {
       if (!displayName || displayName.length > 100) {
         throw new AtriumError('invalid', 'A display name of 1 to 100 characters is required.');
       }
-      const member: Member = { id, displayName, createdAt: now() };
+      const member: Member = { id, displayName, admin: input.admin === true, createdAt: now() };
       if (!(await store.addMember(member))) {
         throw new AtriumError('invalid', `${id} is already a member.`);
       }
@@ -122,7 +141,35 @@ export function createAtrium(options: AtriumOptions) {
 
     listMembers: () => store.listMembers(),
 
+    /** Every member, with whether they can sign in yet. For the administrator's page. */
+    listAccounts: () => store.listMemberAccounts(now()),
+
     getMember: requireMember,
+
+    /** Turns a username, or a full address, into a member id on this server. */
+    personId: toPersonId,
+
+    /** Makes a member an administrator, or no longer one. Someone must stay one. */
+    async setAdmin(member: PersonId, admin: boolean): Promise<Member> {
+      const current = await requireMember(member);
+      if (current.admin && !admin) {
+        await keepAnAdmin();
+      }
+      await store.setAdmin(member, admin);
+      return { ...current, admin };
+    },
+
+    /**
+     * Removes a member and everything that is theirs. Entries in other people's audit logs that
+     * record what they read are kept. The last administrator cannot be removed.
+     */
+    async removeMember(member: PersonId): Promise<void> {
+      const current = await requireMember(member);
+      if (current.admin) {
+        await keepAnAdmin();
+      }
+      await store.removeMember(member);
+    },
 
     /** Creates a new access token for a member. The token is returned once and stored hashed. */
     async issueToken(member: PersonId): Promise<string> {
@@ -144,11 +191,26 @@ export function createAtrium(options: AtriumOptions) {
       );
     },
 
+    /** How many access keys a member has. */
+    countKeys: (member: PersonId) => store.countTokens(member),
+
+    /**
+     * Deletes a member's access keys only. Their web sessions and connected assistants, which
+     * signed in separately, keep working.
+     */
+    revokeKeys: (member: PersonId) => store.revokeTokens(member),
+
+    /** Signs a member out of the web page in every browser. Returns how many sessions ended. */
+    revokeWebSessions: (member: PersonId) => store.deleteWebSessionsOf(member),
+
     /** The member a token belongs to, or undefined. */
     authenticate,
 
+    /** Passwords and sign-in links; see `accounts.ts`. */
+    accounts,
+
     /** AI assistants connected through OAuth; see `connections.ts`. */
-    connections: createConnections({ store, now, authenticateMember: authenticate }),
+    connections: createConnections({ store, now, signIn: accounts.signIn }),
 
     /** Members signed in to the web page; see `sessions.ts`. */
     sessions: createSessions({ store, now, authenticateMember: authenticate }),

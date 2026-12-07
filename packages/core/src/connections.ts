@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { SignInProof } from './accounts.js';
 import { AtriumError } from './errors.js';
 import type { Connection, Credential, RegisteredClient } from './model.js';
 import type { PersonId } from './person-id.js';
@@ -52,10 +53,10 @@ const TOUCH_INTERVAL = 5 * 60_000;
 export function createConnections(deps: {
   store: AtriumStore;
   now: () => Date;
-  /** Resolves a member's own access token, as `Atrium.authenticate` does. */
-  authenticateMember: (token: string) => Promise<PersonId | undefined>;
+  /** Checks a sign-in, as `Atrium.accounts.signIn` does. */
+  signIn: (proof: SignInProof) => Promise<PersonId>;
 }) {
-  const { store, now, authenticateMember } = deps;
+  const { store, now, signIn } = deps;
 
   const later = (ms: number) => new Date(now().getTime() + ms);
 
@@ -153,14 +154,14 @@ export function createConnections(deps: {
     pending,
 
     /**
-     * The member allows the assistant, proving who they are with their own access token. Returns
-     * where to send them back. A wrong token leaves the request open, so they can try again.
+     * The member allows the assistant, proving who they are with their username and password or
+     * their own access key. Returns where to send them back. A wrong answer leaves the request
+     * open, so they can try again.
      */
     async approve(
       id: string,
-      memberToken: string,
+      proof: SignInProof,
     ): Promise<{ request: AuthorizationRequest; code: string }> {
-      const member = await authenticateMember(memberToken);
       const request = await pending(id);
       if (!request) {
         throw new AtriumError(
@@ -168,9 +169,7 @@ export function createConnections(deps: {
           'This sign-in has expired. Start again from the assistant.',
         );
       }
-      if (!member) {
-        throw new AtriumError('forbidden', 'That access key is not valid.');
-      }
+      const member = await signIn(proof);
       const credential = await take(id, 'request');
       const code = secret();
       await store.addCredentials([

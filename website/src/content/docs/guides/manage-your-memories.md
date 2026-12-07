@@ -5,8 +5,9 @@ description: See what Atrium keeps about you, change where it is placed, approve
 ---
 
 Every member has a web page at `/account` on their server, such as
-`https://atrium.example.com/account`. Sign in with your access key; the browser then keeps only a
-sign-in cookie, never the key.
+`https://atrium.example.com/account`. You choose your password with the invitation link your
+administrator sends you, then sign in with your username and password. If you forget it, ask them for
+a new link.
 
 ## What you can do there
 
@@ -20,13 +21,19 @@ sign-in cookie, never the key.
 - **Ask for access** to someone else's shared memories, or stop reading someone.
 - **Block someone**: removes all access between you in both directions.
 - **Read your audit log**: who read your shared memories, which ones and when.
-- **Disconnect an assistant** you connected.
+- **Connect an assistant**: copy the connector address for ChatGPT or Claude, or make an access key
+  for Claude Code or Cursor, shown with the exact command to paste. See
+  [connect an assistant](../connect-an-assistant/).
+- **Disconnect an assistant** you connected, or revoke every key you made.
+- **Change your password.** Every other browser is signed out.
 
 Everything here can also be done through your assistant or the [HTTP API](../../reference/http-api/).
 
 ## How the page keeps you safe
 
 - It runs no scripts and loads nothing from other sites.
+- After five wrong passwords, signing in pauses for 30 seconds, then longer each time.
+- Passwords are stored only as scrypt hashes.
 - The cookie is unreadable to scripts, is sent only to your server, and is marked secure on HTTPS.
 - Every form carries a token tied to your session, and forms sent from any other site are refused.
 - Your session ends after a week without use, after 30 days in any case, when you sign out, or when the

@@ -1,0 +1,18 @@
+# Deploys Atrium to Render from this repository: one web service with a disk for its database.
+# After the first deploy, open the service's logs for the setup link, or open /setup and copy the
+# setup code from the logs. Then add the service's https address as the web address on the setup
+# page, so ChatGPT and Claude can connect.
+services:
+  - type: web
+    name: atrium
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: ATRIUM_PORT
+        value: "8080"
+    disk:
+      name: atrium-data
+      mountPath: /data
+      sizeGB: 1

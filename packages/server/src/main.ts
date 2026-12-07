@@ -1,48 +1,34 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
-import Anthropic from '@anthropic-ai/sdk';
-import { createAtrium } from '@atrium-ai/core';
-import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@atrium-ai/filter';
-import { anthropicModel } from '@atrium-ai/filter/anthropic';
-import { openAIModel } from '@atrium-ai/filter/openai';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { serve } from '@hono/node-server';
-import OpenAI from 'openai';
-import { createApp } from './app.js';
-import { type Config, loadConfig } from './config.js';
+import { loadConfig } from './config.js';
+import { checkModel, createPlacer } from './model.js';
+import { createServer } from './server.js';
 
 const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
-function createModel(model: Config['model']): ClassifierModel {
-  if (model.provider === 'anthropic') {
-    return anthropicModel({ client: new Anthropic({ apiKey: model.apiKey }), model: model.id });
-  }
-  // A server of your own, such as Ollama, may need no key; the client library insists on one.
-  const client = new OpenAI({ apiKey: model.apiKey ?? 'none', baseURL: model.baseURL });
-  return openAIModel({ client, model: model.id });
-}
-
-function main() {
+async function main() {
   const config = loadConfig();
   const store = SqliteStore.open(config.database);
-  const atrium = createAtrium({
+  const atrium = await createServer({
     store,
-    placer: createFilter({ model: createModel(config.model), cache: new MemoryVerdictCache() }),
-    serverName: config.serverName,
-  });
-  const app = createApp({
-    atrium,
-    adminToken: config.adminToken,
+    config,
     version: VERSION,
-    publicUrl: config.publicUrl,
-    clientPolicy: config.clientPolicy,
+    createPlacer,
+    checkModel: (model) => checkModel(model),
   });
 
-  const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
-    console.log(
-      `Atrium is listening on http://${info.address}:${info.port} as ${atrium.serverName}`,
-    );
-  });
+  const server = serve(
+    { fetch: atrium.fetch, hostname: config.host, port: config.port },
+    async (info) => {
+      const name = atrium.serverName ? ` as ${atrium.serverName}` : '';
+      console.log(`Atrium ${VERSION} is listening on port ${info.port}${name}`);
+      // Inside a container the address it listens on is not the one a browser uses.
+      const host = config.environment.publicUrl ?? `http://localhost:${info.port}`;
+      await atrium.announce(host);
+    },
+  );
 
   const stop = () => {
     server.close(() => {
@@ -54,9 +40,7 @@ function main() {
   process.once('SIGTERM', stop);
 }
 
-try {
-  main();
-} catch (error) {
+main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
-}
+});

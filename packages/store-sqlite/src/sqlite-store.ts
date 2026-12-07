@@ -6,10 +6,12 @@ import type {
   Connection,
   Credential,
   Member,
+  MemberAccount,
   Memory,
   PersonId,
   PlacedBy,
   RegisteredClient,
+  SignInLink,
   StoredPlacement,
   WebSession,
 } from '@atrium-ai/core';
@@ -50,9 +52,9 @@ export class SqliteStore implements AtriumStore {
   async addMember(member: Member) {
     const result = this.#db
       .prepare(
-        'INSERT INTO members (id, display_name, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+        'INSERT INTO members (id, display_name, admin, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
       )
-      .run(member.id, member.displayName, member.createdAt.getTime());
+      .run(member.id, member.displayName, member.admin ? 1 : 0, member.createdAt.getTime());
     return result.changes === 1;
   }
 
@@ -66,10 +68,124 @@ export class SqliteStore implements AtriumStore {
     return rows.map(toMember);
   }
 
+  async setAdmin(id: PersonId, admin: boolean) {
+    this.#db.prepare('UPDATE members SET admin = ? WHERE id = ?').run(admin ? 1 : 0, id);
+  }
+
+  async removeMember(id: PersonId) {
+    // Every table that names a member cascades from it, except other people's audit entries,
+    // which keep the record of what this member read.
+    return this.#db.prepare('DELETE FROM members WHERE id = ?').run(id).changes === 1;
+  }
+
+  async listMemberAccounts(now: Date) {
+    const rows = this.#db
+      .prepare(
+        `SELECT members.*, (
+           SELECT MAX(expires_at) FROM sign_in_links
+           WHERE member = members.id AND used_at IS NULL AND expires_at > ?
+         ) AS link_expires_at
+         FROM members ORDER BY id`,
+      )
+      .all(now.getTime()) as Row[];
+    return rows.map(
+      (row): MemberAccount => ({
+        member: toMember(row),
+        hasPassword: row.password_hash !== null,
+        linkExpiresAt:
+          row.link_expires_at === null ? undefined : new Date(row.link_expires_at as number),
+      }),
+    );
+  }
+
+  async getPasswordHash(member: PersonId) {
+    const row = this.#db.prepare('SELECT password_hash FROM members WHERE id = ?').get(member) as
+      | { password_hash: string | null }
+      | undefined;
+    return row?.password_hash ?? undefined;
+  }
+
+  async setPasswordHash(member: PersonId, hash: string) {
+    this.#db.prepare('UPDATE members SET password_hash = ? WHERE id = ?').run(hash, member);
+  }
+
+  async replaceSignInLink(link: SignInLink) {
+    this.#db.transaction(() => {
+      this.#db.prepare('DELETE FROM sign_in_links WHERE member = ?').run(link.member);
+      this.#db
+        .prepare(
+          `INSERT INTO sign_in_links (hash, member, created_at, expires_at, used_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run(
+          link.hash,
+          link.member,
+          link.createdAt.getTime(),
+          link.expiresAt.getTime(),
+          link.usedAt?.getTime() ?? null,
+        );
+    })();
+  }
+
+  async findSignInLink(hash: string) {
+    const row = this.#db.prepare('SELECT * FROM sign_in_links WHERE hash = ?').get(hash) as
+      | Row
+      | undefined;
+    return row && toSignInLink(row);
+  }
+
+  async takeSignInLink(hash: string, at: Date) {
+    return this.#db
+      .transaction(() => {
+        const row = this.#db.prepare('SELECT * FROM sign_in_links WHERE hash = ?').get(hash) as
+          | Row
+          | undefined;
+        if (!row) {
+          return undefined;
+        }
+        this.#db
+          .prepare('UPDATE sign_in_links SET used_at = COALESCE(used_at, ?) WHERE hash = ?')
+          .run(at.getTime(), hash);
+        return { link: toSignInLink(row), alreadyUsed: row.used_at !== null };
+      })
+      .immediate();
+  }
+
+  async getSettings() {
+    const rows = this.#db.prepare('SELECT name, value FROM settings').all() as {
+      name: string;
+      value: string;
+    }[];
+    return Object.fromEntries(rows.map((row) => [row.name, row.value]));
+  }
+
+  async putSettings(values: Readonly<Record<string, string | null>>) {
+    const put = this.#db.prepare(
+      'INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value',
+    );
+    const remove = this.#db.prepare('DELETE FROM settings WHERE name = ?');
+    this.#db.transaction(() => {
+      for (const [name, value] of Object.entries(values)) {
+        if (value === null) {
+          remove.run(name);
+        } else {
+          put.run(name, value);
+        }
+      }
+    })();
+  }
+
   async addToken(token: { hash: string; member: PersonId; createdAt: Date }) {
     this.#db
       .prepare('INSERT INTO tokens (hash, member, created_at) VALUES (?, ?, ?)')
       .run(token.hash, token.member, token.createdAt.getTime());
+  }
+
+  async countTokens(member: PersonId) {
+    const row = this.#db
+      .prepare('SELECT COUNT(*) AS count FROM tokens WHERE member = ?')
+      .get(member) as { count: number };
+    return row.count;
   }
 
   async findTokenMember(hash: string) {
@@ -424,7 +540,18 @@ function toMember(row: Row): Member {
   return {
     id: row.id as PersonId,
     displayName: row.display_name as string,
+    admin: row.admin === 1,
     createdAt: new Date(row.created_at as number),
+  };
+}
+
+function toSignInLink(row: Row): SignInLink {
+  return {
+    hash: row.hash as string,
+    member: row.member as PersonId,
+    createdAt: new Date(row.created_at as number),
+    expiresAt: new Date(row.expires_at as number),
+    usedAt: row.used_at === null ? undefined : new Date(row.used_at as number),
   };
 }
 

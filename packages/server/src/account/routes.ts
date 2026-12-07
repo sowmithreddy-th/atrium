@@ -1,10 +1,20 @@
-import { type Atrium, AtriumError, LIMITS, type PersonId, SESSION_TTL } from '@atrium-ai/core';
+import { type Atrium, AtriumError, LIMITS } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { createMiddleware } from 'hono/factory';
-import type { Page } from '../html.js';
+import {
+  formFields,
+  noStore,
+  page,
+  returnPath,
+  sameSiteForms,
+  siteOrigin,
+  type WebEnv,
+  type WebSessions,
+} from '../web/session.js';
 import {
   accountPage,
+  joinPage,
+  keyPage,
+  linkGonePage,
   NOTICES,
   type Notice,
   PROBLEMS,
@@ -13,107 +23,86 @@ import {
   signInPage,
 } from './pages.js';
 
-type Env = { Variables: { member: PersonId; session: string } };
-
 /** Where each kind of action returns to on the page. */
-type Section = 'add' | 'memories' | 'people' | 'assistants' | 'blocked';
+type Section = 'add' | 'memories' | 'people' | 'assistants' | 'password' | 'blocked';
 
 /**
- * The members' web page at `/account`. A member signs in with their access key; the browser then
- * holds only a session cookie (HttpOnly, SameSite=Strict, and Secure with the `__Host-` prefix on
- * HTTPS). Every form carries a token derived from the session, and requests another site started
- * are refused. Pages carry no scripts.
+ * The members' web page at `/account`. Members sign in with their username and password, or with
+ * an access key; see `web/session.ts` for how the browser is kept signed in.
  */
-export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: string | undefined }) {
-  const { atrium, publicUrl } = options;
-  const app = new Hono<Env>();
+export function createAccountRoutes(options: {
+  atrium: Atrium;
+  sessions: WebSessions;
+  publicUrl?: string | undefined;
+}) {
+  const { atrium, sessions, publicUrl } = options;
+  const app = new Hono<WebEnv>();
+  const signedIn = sessions.signedIn();
 
-  const isSecure = (c: Context) => new URL(publicUrl ?? c.req.url).protocol === 'https:';
-  const cookieName = (c: Context) => (isSecure(c) ? '__Host-atrium-session' : 'atrium-session');
-
-  app.use(async (c, next) => {
-    await next();
-    c.res.headers.set('Cache-Control', 'no-store');
-  });
-
-  // A form posted from another site is refused before anything else runs. Browsers that do not
-  // send Sec-Fetch-Site are still held by the SameSite cookie and the form token.
-  app.use(async (c, next) => {
-    const site = c.req.header('sec-fetch-site');
-    if (c.req.method === 'POST' && site && site !== 'same-origin') {
-      return c.text('Forms may only be sent from this site.', 403);
-    }
-    await next();
-  });
-
-  async function currentSession(c: Context): Promise<{ token: string; member: PersonId } | null> {
-    const token = getCookie(c, cookieName(c));
-    const member = token ? await atrium.sessions.authenticate(token) : undefined;
-    return token && member ? { token, member } : null;
-  }
-
-  function keepCookie(c: Context, token: string) {
-    setCookie(c, cookieName(c), token, {
-      path: '/',
-      httpOnly: true,
-      secure: isSecure(c),
-      sameSite: 'Strict',
-      maxAge: SESSION_TTL.idle / 1000,
-    });
-  }
+  app.use(noStore);
+  app.use(sameSiteForms);
 
   app.get('/sign-in', async (c) => {
-    if (await currentSession(c)) {
-      return c.redirect('/account', 303);
+    const next = returnPath(c.req.query('next'));
+    if (await sessions.current(c)) {
+      return c.redirect(next, 303);
     }
-    return page(c, signInPage({ serverName: atrium.serverName }));
+    return page(c, signInPage({ serverName: atrium.serverName, next }));
   });
 
   app.post('/sign-in', async (c) => {
-    const body = await c.req.parseBody();
-    const key = typeof body.key === 'string' ? body.key.trim() : '';
-    const session = key ? await atrium.sessions.start(key) : undefined;
-    if (!session) {
-      return page(c, signInPage({ serverName: atrium.serverName, failed: true }), 401);
+    const form = await formFields(c);
+    const next = returnPath(form.next);
+    const username = (form.username ?? '').trim();
+    try {
+      const member = await atrium.accounts.signIn(
+        form.key !== undefined ? { key: form.key } : { username, password: form.password ?? '' },
+      );
+      await sessions.start(c, member);
+      return c.redirect(next, 303);
+    } catch (error) {
+      if (
+        error instanceof AtriumError &&
+        (error.code === 'forbidden' || error.code === 'rate_limited')
+      ) {
+        const again = signInPage({
+          serverName: atrium.serverName,
+          next,
+          error: error.message,
+          ...(form.key === undefined && username ? { username } : {}),
+        });
+        return page(c, again, error.code === 'rate_limited' ? 429 : 401);
+      }
+      throw error;
     }
-    keepCookie(c, session.token);
-    return c.redirect('/account', 303);
-  });
-
-  const signedIn = createMiddleware<Env>(async (c, next) => {
-    const session = await currentSession(c);
-    if (!session) {
-      deleteCookie(c, cookieName(c), { path: '/', secure: isSecure(c) });
-      return c.redirect('/account/sign-in', 303);
-    }
-    c.set('member', session.member);
-    c.set('session', session.token);
-    await next();
   });
 
   app.get('/', signedIn, async (c) => {
     const member = c.var.member;
-    keepCookie(c, c.var.session);
-    const query = c.req.query();
-    const [profile, memories, access, blocks, connections, reads] = await Promise.all([
-      atrium.getMember(member),
-      atrium.listMemories(member),
-      atrium.accessOverview(member),
-      atrium.listBlocks(member),
-      atrium.connections.list(member),
-      atrium.auditLog(member, { limit: 20 }),
+    sessions.keep(c, c.var.session);
+    const [memories, access, blocks, connections, reads, keys, hasPassword] = await Promise.all([
+      atrium.listMemories(member.id),
+      atrium.accessOverview(member.id),
+      atrium.listBlocks(member.id),
+      atrium.connections.list(member.id),
+      atrium.auditLog(member.id, { limit: 20 }),
+      atrium.countKeys(member.id),
+      atrium.accounts.hasPassword(member.id),
     ]);
     return page(
       c,
       accountPage({
-        form: atrium.sessions.formToken(c.var.session),
-        member: profile,
+        form: sessions.formToken(c.var.session),
+        member,
         memories,
         access,
         blocks,
         connections,
         reads,
-        ...readStatus(query),
+        publicUrl,
+        keys,
+        hasPassword,
+        ...readStatus(c.req.query()),
       }),
     );
   });
@@ -121,17 +110,11 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
   /** A form action: checks the form token, runs it, and returns to the page with its result. */
   const act = (
     section: Section,
-    run: (c: Context<Env>, form: Record<string, string>) => Promise<string>,
+    run: (c: Context<WebEnv>, form: Record<string, string>) => Promise<string>,
   ) =>
-    async function handle(c: Context<Env>) {
-      const raw = await c.req.parseBody();
-      const form: Record<string, string> = {};
-      for (const [name, value] of Object.entries(raw)) {
-        if (typeof value === 'string') {
-          form[name] = value;
-        }
-      }
-      if (!atrium.sessions.checkFormToken(c.var.session, form.form ?? '')) {
+    async function handle(c: Context<WebEnv>) {
+      const form = await formFields(c);
+      if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
         return back(c, 'error=expired', section);
       }
       try {
@@ -142,10 +125,10 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     };
 
   app.post('/sign-out', signedIn, async (c) => {
-    const raw = await c.req.parseBody();
-    if (atrium.sessions.checkFormToken(c.var.session, String(raw.form ?? ''))) {
+    const form = await formFields(c);
+    if (sessions.checkFormToken(c.var.session, form.form ?? '')) {
       await atrium.sessions.end(c.var.session);
-      deleteCookie(c, cookieName(c), { path: '/', secure: isSecure(c) });
+      sessions.clear(c);
       return c.redirect('/account/sign-in', 303);
     }
     return back(c, 'error=expired', 'add');
@@ -162,7 +145,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
         throw new AtriumError('invalid', 'Write 1 to 50 facts, one per line.');
       }
-      const results = await atrium.remember(c.var.member, statements);
+      const results = await atrium.remember(c.var.member.id, statements);
       const count = (test: (result: (typeof results)[number]) => boolean) =>
         results.filter(test).length;
       const shared = count((r) => r.status === 'stored' && r.memory.placement === 'shared');
@@ -179,7 +162,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
       if (placement !== 'shared' && placement !== 'private') {
         throw new AtriumError('invalid', 'Choose shared or private.');
       }
-      await atrium.setPlacement(c.var.member, c.req.param('id') ?? '', placement);
+      await atrium.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement);
       return `done=memory-${placement}`;
     }),
   );
@@ -188,7 +171,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/memories/:id/delete',
     signedIn,
     act('memories', async (c) => {
-      await atrium.forget(c.var.member, c.req.param('id') ?? '');
+      await atrium.forget(c.var.member.id, c.req.param('id') ?? '');
       return 'done=memory-deleted';
     }),
   );
@@ -197,7 +180,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/people/request',
     signedIn,
     act('people', async (c, form) => {
-      await atrium.requestAccess(c.var.member, (form.person ?? '').trim());
+      await atrium.requestAccess(c.var.member.id, (form.person ?? '').trim());
       return 'done=requested';
     }),
   );
@@ -206,7 +189,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/people/:person/approve',
     signedIn,
     act('people', async (c) => {
-      await atrium.approve(c.var.member, c.req.param('person') ?? '');
+      await atrium.approve(c.var.member.id, c.req.param('person') ?? '');
       return 'done=approved';
     }),
   );
@@ -215,7 +198,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/people/:person/remove',
     signedIn,
     act('people', async (c) => {
-      await atrium.remove(c.var.member, c.req.param('person') ?? '');
+      await atrium.remove(c.var.member.id, c.req.param('person') ?? '');
       return 'done=removed';
     }),
   );
@@ -224,7 +207,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/people/:person/leave',
     signedIn,
     act('people', async (c) => {
-      await atrium.leave(c.var.member, c.req.param('person') ?? '');
+      await atrium.leave(c.var.member.id, c.req.param('person') ?? '');
       return 'done=left';
     }),
   );
@@ -233,7 +216,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/blocks',
     signedIn,
     act('blocked', async (c, form) => {
-      await atrium.block(c.var.member, (form.person ?? '').trim());
+      await atrium.block(c.var.member.id, (form.person ?? '').trim());
       return 'done=blocked';
     }),
   );
@@ -242,7 +225,7 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/blocks/:person/remove',
     signedIn,
     act('blocked', async (c) => {
-      await atrium.unblock(c.var.member, c.req.param('person') ?? '');
+      await atrium.unblock(c.var.member.id, c.req.param('person') ?? '');
       return 'done=unblocked';
     }),
   );
@@ -251,17 +234,106 @@ export function createAccountRoutes(options: { atrium: Atrium; publicUrl?: strin
     '/assistants/:id/remove',
     signedIn,
     act('assistants', async (c) => {
-      await atrium.connections.remove(c.var.member, c.req.param('id') ?? '');
+      await atrium.connections.remove(c.var.member.id, c.req.param('id') ?? '');
       return 'done=disconnected';
+    }),
+  );
+
+  // A new key is shown on the page that answers the form, once; it is never put in an address.
+  app.post('/keys', signedIn, async (c) => {
+    const form = await formFields(c);
+    if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
+      return back(c, 'error=expired', 'assistants');
+    }
+    const key = await atrium.issueToken(c.var.member.id);
+    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl) }));
+  });
+
+  app.post(
+    '/keys/revoke',
+    signedIn,
+    act('assistants', async (c) => {
+      await atrium.revokeKeys(c.var.member.id);
+      return 'done=keys-revoked';
+    }),
+  );
+
+  app.post(
+    '/password',
+    signedIn,
+    act('password', async (c, form) => {
+      const next = form.password ?? '';
+      if (next !== (form.confirm ?? '')) {
+        return 'error=password-mismatch';
+      }
+      try {
+        await atrium.accounts.changePassword(c.var.member.id, form.current, next);
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'forbidden') {
+          return 'error=wrong-password';
+        }
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return 'error=weak-password';
+        }
+        throw error;
+      }
+      // Every other browser is signed out; this one stays signed in with a new session.
+      await atrium.revokeWebSessions(c.var.member.id);
+      await sessions.start(c, c.var.member.id);
+      return 'done=password-changed';
     }),
   );
 
   return app;
 }
 
-function page(c: Context, content: Page, status: 200 | 401 = 200) {
-  c.header('Content-Security-Policy', content.csp);
-  return c.html(content.html, status);
+/**
+ * The page a sign-in link opens, at `/join/<link>`: the member chooses a password and is signed in.
+ * Opening the link changes nothing, so a messaging app that previews it cannot use it up.
+ */
+export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSessions }) {
+  const { atrium, sessions } = options;
+  const app = new Hono();
+  app.use(noStore);
+  app.use(sameSiteForms);
+
+  app.get('/:token', async (c) => {
+    const token = c.req.param('token');
+    const member = await atrium.accounts.peekLink(token);
+    if (!member) {
+      return page(c, linkGonePage(), 404);
+    }
+    return page(c, joinPage({ member, serverName: atrium.serverName, token }));
+  });
+
+  app.post('/:token', async (c) => {
+    const token = c.req.param('token');
+    const member = await atrium.accounts.peekLink(token);
+    if (!member) {
+      return page(c, linkGonePage(), 404);
+    }
+    const form = await formFields(c);
+    const again = (error: string) =>
+      page(c, joinPage({ member, serverName: atrium.serverName, token, error }), 400);
+    if ((form.password ?? '') !== (form.confirm ?? '')) {
+      return again(PROBLEMS['password-mismatch']);
+    }
+    try {
+      await atrium.accounts.useLink(token, form.password ?? '');
+    } catch (error) {
+      if (error instanceof AtriumError && error.code === 'invalid') {
+        return again(error.message);
+      }
+      if (error instanceof AtriumError && error.code === 'not_found') {
+        return page(c, linkGonePage(), 404);
+      }
+      throw error;
+    }
+    await sessions.start(c, member.id);
+    return c.redirect(`/account?done=welcome`, 303);
+  });
+
+  return app;
 }
 
 function back(c: Context, query: string, section: Section) {

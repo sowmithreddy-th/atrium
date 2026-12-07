@@ -1,0 +1,244 @@
+import { type Atrium, AtriumError, type Member } from '@atrium-ai/core';
+import { type Context, Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import type { ModelSettings, ServerSettings } from '../settings.js';
+import { readModelForm } from '../settings.js';
+import {
+  formFields,
+  noStore,
+  page,
+  sameSiteForms,
+  siteOrigin,
+  type WebEnv,
+  type WebSessions,
+} from '../web/session.js';
+import {
+  adminPage,
+  linkPage,
+  NOTICES,
+  type Notice,
+  notAdminPage,
+  PROBLEMS,
+  type Problem,
+} from './pages.js';
+
+/** How the administration page reads and changes the server's own settings. */
+export interface ServerControl {
+  settings(): ServerSettings;
+  /** Checks that the model answers, then saves it and uses it. Returns a problem, if any. */
+  changeModel(model: ModelSettings): Promise<string | undefined>;
+  /** Saves the public address, or removes it with undefined. Returns a problem, if any. */
+  changePublicUrl(url: string | undefined): Promise<string | undefined>;
+}
+
+type Section = 'invite' | 'people' | 'server';
+
+/**
+ * The administrator's web page at `/admin`: invite people, send sign-in links, remove members and
+ * change the server's settings. Only administrators can open it; nothing on it reads memories.
+ */
+export function createAdminRoutes(options: {
+  atrium: Atrium;
+  sessions: WebSessions;
+  control: ServerControl;
+}) {
+  const { atrium, sessions, control } = options;
+  const app = new Hono<WebEnv>();
+  const origin = (c: Context) => siteOrigin(c, control.settings().publicUrl);
+
+  app.use(noStore);
+  app.use(sameSiteForms);
+  app.use(sessions.signedIn('/admin'));
+  app.use(
+    createMiddleware<WebEnv>(async (c, next) => {
+      if (!c.var.member.admin) {
+        return page(c, notAdminPage(), 403);
+      }
+      await next();
+    }),
+  );
+
+  async function render(
+    c: Context<WebEnv>,
+    status: { notice?: Notice; problem?: Problem; message?: string },
+    code: 200 | 400 = 200,
+  ) {
+    return page(
+      c,
+      adminPage({
+        form: sessions.formToken(c.var.session),
+        me: c.var.member,
+        accounts: await atrium.listAccounts(),
+        settings: control.settings(),
+        origin: origin(c),
+        ...status,
+      }),
+      code,
+    );
+  }
+
+  app.get('/', async (c) => {
+    sessions.keep(c, c.var.session);
+    const { done = '', error = '' } = c.req.query();
+    if (Object.hasOwn(PROBLEMS, error)) {
+      return render(c, { problem: error as Problem });
+    }
+    return render(c, Object.hasOwn(NOTICES, done) ? { notice: done as Notice } : {});
+  });
+
+  /** Checks the form token, then runs the action; returns its page or a redirect. */
+  const act =
+    (
+      section: Section,
+      run: (
+        c: Context<WebEnv>,
+        form: Record<string, string>,
+      ) => Promise<Response | `done=${Notice}`>,
+    ) =>
+    async (c: Context<WebEnv>) => {
+      const form = await formFields(c);
+      if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
+        return back(c, 'error=expired', section);
+      }
+      try {
+        const result = await run(c, form);
+        return typeof result === 'string' ? back(c, result, section) : result;
+      } catch (error) {
+        return back(c, `error=${problemFor(error)}`, section);
+      }
+    };
+
+  /** The member an action is about; never the administrator acting, for the actions that end access. */
+  async function target(c: Context<WebEnv>, options: { notSelf?: boolean } = {}): Promise<Member> {
+    const member = await atrium.getMember(atrium.personId(c.req.param('handle') ?? ''));
+    if (options.notSelf && member.id === c.var.member.id) {
+      throw new AtriumError('invalid', 'Not on yourself.');
+    }
+    return member;
+  }
+
+  async function showLink(c: Context<WebEnv>, member: Member, invitation: boolean) {
+    const { token, expiresAt } = await atrium.accounts.createLink(member.id);
+    return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
+  }
+
+  app.post(
+    '/invite',
+    act('invite', async (c, form) => {
+      const name = (form.name ?? '').trim();
+      const handle = (form.handle ?? '').trim().toLowerCase() || handleFromName(name);
+      if (!name) {
+        return render(c, { message: 'Give the person’s name.' }, 400);
+      }
+      if (!handle) {
+        return render(
+          c,
+          { message: 'Choose a username for them, using letters a to z and numbers.' },
+          400,
+        );
+      }
+      let member: Member;
+      try {
+        member = await atrium.addMember({ handle, displayName: name });
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          const message = error.message.endsWith('is already a member.')
+            ? `The username ${handle} is taken. Choose another.`
+            : 'Usernames use lowercase letters, numbers, dots, dashes and underscores, and start and end with a letter or number.';
+          return render(c, { message }, 400);
+        }
+        throw error;
+      }
+      return showLink(c, member, true);
+    }),
+  );
+
+  app.post(
+    '/members/:handle/link',
+    act('people', async (c) => {
+      const member = await target(c);
+      return showLink(c, member, !(await atrium.accounts.hasPassword(member.id)));
+    }),
+  );
+
+  app.post(
+    '/members/:handle/admin',
+    act('people', async (c, form) => {
+      const member = await target(c, { notSelf: true });
+      const admin = form.admin === 'true';
+      await atrium.setAdmin(member.id, admin);
+      return admin ? 'done=made-admin' : 'done=admin-removed';
+    }),
+  );
+
+  app.post(
+    '/members/:handle/sign-out',
+    act('people', async (c) => {
+      const member = await target(c, { notSelf: true });
+      await atrium.revokeTokens(member.id);
+      return 'done=signed-out';
+    }),
+  );
+
+  app.post(
+    '/members/:handle/remove',
+    act('people', async (c) => {
+      const member = await target(c, { notSelf: true });
+      await atrium.removeMember(member.id);
+      return 'done=member-removed';
+    }),
+  );
+
+  app.post(
+    '/settings/address',
+    act('server', async (c, form) => {
+      const value = (form.publicUrl ?? '').trim();
+      const problem = await control.changePublicUrl(value || undefined);
+      if (problem) {
+        return render(c, { message: problem }, 400);
+      }
+      return value ? 'done=address-saved' : 'done=address-removed';
+    }),
+  );
+
+  app.post(
+    '/settings/model',
+    act('server', async (c, form) => {
+      const read = readModelForm(form, control.settings().model);
+      if ('problem' in read) {
+        return render(c, { message: read.problem }, 400);
+      }
+      const problem = await control.changeModel(read.model);
+      if (problem) {
+        return render(c, { message: problem }, 400);
+      }
+      return 'done=model-saved';
+    }),
+  );
+
+  return app;
+}
+
+/** A username made from a name: "Mary Jane" becomes "mary-jane". Empty if nothing is left. */
+export function handleFromName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+}
+
+function back(c: Context, query: string, section: Section) {
+  return c.redirect(`/admin?${query}#${section}`, 303);
+}
+
+function problemFor(error: unknown): Problem {
+  if (error instanceof AtriumError) {
+    return Object.hasOwn(PROBLEMS, error.code) ? (error.code as Problem) : 'invalid';
+  }
+  console.error(error);
+  return 'internal';
+}

@@ -6,79 +6,98 @@ approved members can ask about each other.
 > Part of [Atrium](../../README.md). Under development.
 
 It also serves an [MCP connector](../../docs/mcp.md) at `/mcp`, so AI assistants can save and ask
-directly, and a web page for members at `/account`.
+directly, a web page for members at `/account`, and one for administrators at `/admin`.
 
 ## Running it
+
+From the repository root:
+
+```sh
+docker compose up --detach
+docker compose logs atrium
+```
+
+or, with Node.js 22:
 
 ```sh
 pnpm install
 pnpm build
-
-export ATRIUM_SERVER_NAME=family.example
-export ATRIUM_ADMIN_TOKEN=$(openssl rand -hex 32)
-export ATRIUM_MODEL_PROVIDER=openai
-export ATRIUM_MODEL=gpt-5.4-mini
-export OPENAI_API_KEY=...
-
 node packages/server/dist/main.js
 ```
 
-| Variable                | Default     | Meaning                                                      |
-| ----------------------- | ----------- | ------------------------------------------------------------ |
-| `ATRIUM_SERVER_NAME`    | (required)  | The host name in member addresses, such as `family.example`  |
-| `ATRIUM_ADMIN_TOKEN`    | (required)  | At least 32 characters; used to add members and issue tokens |
-| `ATRIUM_MODEL_PROVIDER` | (required)  | `anthropic` or `openai`                                      |
-| `ATRIUM_MODEL`          | (required)  | The model the filter uses                                    |
-| `ATRIUM_MODEL_BASE_URL` |             | An OpenAI-compatible server, for example a local Ollama      |
-| `ATRIUM_PUBLIC_URL`     |             | The HTTPS address members use; turns on assistant sign-in    |
-| `ATRIUM_DATABASE`       | `atrium.db` | Path of the SQLite file                                      |
-| `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                         |
-| `ATRIUM_PORT`           | `8080`      | Port to listen on                                            |
+Nothing needs configuring first. The log shows a link to the setup page, with a one-time setup code:
+
+```text
+Atrium is not set up yet. To set it up, open http://localhost:8080/setup?code=K7QM-3XPA-9HTN
+```
+
+The page asks for the server's name, the model that sorts facts (checked before it is saved) and the
+first administrator's account. From then on the administrator invites people at `/admin`: each gets
+a link, chooses their own password, and lands on their page at `/account`.
+
+The image runs as an unprivileged user, keeps the database in the `/data` volume and reports its
+health at `/healthz`. Compose publishes the port on `127.0.0.1` only; put a TLS proxy such as Caddy
+in front of it, and set its address on the administration page, before members connect from
+elsewhere. A published image arrives with the first release.
+
+## Settings
+
+Any setting can be fixed with an environment variable instead, or in a `.env` file beside
+`compose.yaml`. A fixed setting wins, and the pages show it but cannot change it.
+
+| Variable                | Default     | Meaning                                                     |
+| ----------------------- | ----------- | ----------------------------------------------------------- |
+| `ATRIUM_SERVER_NAME`    |             | The host name in member addresses, such as `family.example` |
+| `ATRIUM_PUBLIC_URL`     |             | The HTTPS address members use; turns on assistant sign-in   |
+| `ATRIUM_MODEL_PROVIDER` |             | `anthropic` or `openai`                                     |
+| `ATRIUM_MODEL`          |             | The model the filter uses; required with the provider       |
+| `ATRIUM_MODEL_BASE_URL` |             | An OpenAI-compatible server, for example a local Ollama     |
+| `ATRIUM_ADMIN_TOKEN`    |             | At least 32 characters; lets scripts use the admin API      |
+| `ATRIUM_DATABASE`       | `atrium.db` | Path of the SQLite file                                     |
+| `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                        |
+| `ATRIUM_PORT`           | `8080`      | Port to listen on                                           |
 
 The model's key goes in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; a local OpenAI-compatible server
 may need none. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).
 
-## Running it with Docker
+## From a script
 
-From the repository root, put the settings above in a `.env` file, then:
-
-```sh
-docker compose up --detach
-```
-
-The image runs as an unprivileged user, keeps the database in the `/data` volume and reports its
-health at `/healthz`. Compose publishes the port on `127.0.0.1` only; put a TLS proxy such as Caddy
-in front of it before members connect from elsewhere. A published image arrives with the first
-release.
-
-## First steps
+Administrators can use their own access key, made on their page, on the admin API; so can the admin
+token, if one is set:
 
 ```sh
-# Add a member and give them a token (shown once).
+# Add a member and give them an access key (shown once).
 curl -X POST localhost:8080/v1/admin/members \
-  -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN" -H 'content-type: application/json' \
+  -H "authorization: Bearer $ADMIN_KEY" -H 'content-type: application/json' \
   -d '{"handle":"mom","displayName":"Mom"}'
 curl -X POST localhost:8080/v1/admin/members/mom/tokens \
-  -H "authorization: Bearer $ATRIUM_ADMIN_TOKEN"
+  -H "authorization: Bearer $ADMIN_KEY"
 
 # As that member, save what you know about yourself.
 curl -X POST localhost:8080/v1/memories \
-  -H "authorization: Bearer $MOM_TOKEN" -H 'content-type: application/json' \
+  -H "authorization: Bearer $MOM_KEY" -H 'content-type: application/json' \
   -d '{"statements":["Is getting back into gardening"]}'
 ```
 
-Members can also open `/account` in a browser and sign in with their token. There they add and
-remove memories, move them between shared and private, approve or decline people, block someone,
-see who read their shared memories and disconnect assistants. The page runs no scripts; the browser
-keeps only a sign-in cookie, which ends after a week without use, after 30 days, on sign-out, or when
-the administrator signs the member out everywhere.
-
 The full reference is in [docs/api.md](../../docs/api.md).
+
+## The pages
+
+Members sign in at `/account` with their username and password, or an access key. There they add
+and remove memories, move them between shared and private, approve or decline people, block
+someone, see who read their shared memories, connect and disconnect assistants and change their
+password. Administrators also open `/admin`, to invite people, send password reset links, remove
+people and change the server's address and model. Nothing there reads anyone's memories.
+
+The pages run no scripts. The browser keeps only a sign-in cookie, which ends after a week without
+use, after 30 days, on sign-out, or when the password changes. Passwords are stored as scrypt hashes,
+and five wrong ones pause signing in for that username.
 
 ## What the server sends elsewhere
 
-Only the statements members save, to the model provider you configured, so the filter can place
-them. Nothing else leaves the server, and there is no telemetry.
+Only the statements members save, to the model provider you chose, so the filter can place them,
+and one tiny request to check a model when it is set. Nothing else leaves the server, and there is
+no telemetry.
 
 ## License
 

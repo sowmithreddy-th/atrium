@@ -8,6 +8,9 @@ const STYLE = `
   /* Allow comes first in the form, so Enter allows; it is drawn on the right. */
   .actions { display: flex; flex-direction: row-reverse; gap: 12px; margin-top: 20px; }
   .actions button { flex: 1; }
+  .spaced { margin-top: 12px; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 `;
 
 function layout(title: string, body: string): Page {
@@ -27,6 +30,7 @@ export function consentPage(input: {
   returnTo: string;
   loopback: boolean;
   error?: string;
+  username?: string;
 }): Page {
   const client = escapeHtml(input.clientName);
   const warning = input.loopback
@@ -45,9 +49,14 @@ export function consentPage(input: {
 ${warning}
 <form method="post" action="/oauth/authorize">
   <input type="hidden" name="request" value="${escapeHtml(input.requestId)}">
-  <label for="key">Your access key</label>
-  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" autofocus>
-  <p class="hint">The key that starts with atr_, from whoever runs this server. Not needed to cancel.</p>
+  <label for="username">Your username</label>
+  <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.username ?? '')}"${input.username ? '' : ' autofocus'}>
+  <label for="password" class="spaced">Your password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password"${input.username ? ' autofocus' : ''}>
+  <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
+  <details><summary>Use an access key instead</summary>
+  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" aria-label="Access key">
+  </details>
   ${error}
   <div class="actions">
     <button type="submit" name="decision" value="allow" class="primary">Allow</button>

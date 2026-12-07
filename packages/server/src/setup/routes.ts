@@ -1,0 +1,174 @@
+import { timingSafeEqual } from 'node:crypto';
+import { parsePersonId, passwordProblem } from '@atrium-ai/core';
+import { Hono } from 'hono';
+import { checkServerName, type ModelSettings, publicOrigin, readModelForm } from '../settings.js';
+import { formFields, noStore, page, sameSiteForms } from '../web/session.js';
+import { type SetupView, setupPage } from './pages.js';
+
+/** What the setup page needs from the server it sets up. */
+export interface SetupHost {
+  /** The code printed in the server's log, as `XXXX-XXXX-XXXX`. */
+  readonly code: string;
+  /** What the page shows as fixed, and what it offers again. */
+  view(): Promise<SetupView>;
+  /** True once an administrator exists: setup is over. */
+  done(): Promise<boolean>;
+  checkModel(model: ModelSettings): Promise<string | undefined>;
+  /**
+   * Saves what was entered, creates the administrator and returns their id. Returns a problem in
+   * words instead when the username cannot be used.
+   */
+  finish(input: {
+    serverName?: string;
+    publicUrl?: string;
+    model?: ModelSettings;
+    handle: string;
+    displayName: string;
+    password: string;
+  }): Promise<{ member: string } | { problem: string }>;
+  /** Signs the new administrator in on this browser. */
+  signIn(c: Parameters<typeof page>[0], member: string): Promise<void>;
+}
+
+/** Up to this many wrong setup codes; after that only a restart, with a new code, opens setup. */
+const MAX_WRONG_CODES = 20;
+
+/**
+ * The page that sets up a new server, at `/setup`. It asks once for what the server needs and
+ * creates its first administrator. Only someone who can read the server's log has the code.
+ */
+export function createSetupRoutes(host: SetupHost) {
+  const app = new Hono();
+  let wrongCodes = 0;
+  let busy = false;
+
+  app.use(noStore);
+  app.use(sameSiteForms);
+  app.use(async (c, next) => {
+    if (await host.done()) {
+      return c.redirect('/account', 303);
+    }
+    await next();
+  });
+
+  app.get('/', async (c) => {
+    const code = c.req.query('code');
+    const values = code ? { code } : undefined;
+    return page(c, setupPage({ ...(await host.view()), ...(values ? { values } : {}) }));
+  });
+
+  app.post('/', async (c) => {
+    const form = await formFields(c);
+    const view = await host.view();
+    const again = (error: string) => {
+      const { password: _p, confirm: _c, apiKey: _k, ...kept } = form;
+      return page(c, setupPage({ ...view, values: kept, error }), 400);
+    };
+
+    if (wrongCodes >= MAX_WRONG_CODES) {
+      return again('Too many wrong codes. Restart Atrium and use the new code it prints.');
+    }
+    if (!sameCode(form.code ?? '', host.code)) {
+      wrongCodes += 1;
+      return again('That setup code is not right. Copy it from the server’s log.');
+    }
+
+    let serverName = view.fixedServerName;
+    if (!serverName) {
+      const checked = checkServerName(form.serverName ?? '');
+      if ('problem' in checked) {
+        return again(checked.problem);
+      }
+      serverName = checked.name;
+    }
+
+    let publicUrl: string | undefined;
+    const enteredUrl = (form.publicUrl ?? '').trim();
+    if (!view.fixedPublicUrl && enteredUrl) {
+      publicUrl = publicOrigin(enteredUrl);
+      if (!publicUrl) {
+        return again(
+          'The web address must start with https:// and have nothing after the name, such as https://atrium.example.com.',
+        );
+      }
+    }
+
+    const handle = (form.handle ?? '').trim().toLowerCase();
+    const displayName = (form.displayName ?? '').trim();
+    if (!displayName || displayName.length > 100) {
+      return again('Give your name.');
+    }
+    let member: string;
+    try {
+      member = parsePersonId(`${handle}@${serverName}`).id;
+    } catch {
+      return again(
+        'Usernames use lowercase letters, numbers, dots, dashes and underscores, and start and end with a letter or number.',
+      );
+    }
+    const password = form.password ?? '';
+    if (password !== (form.confirm ?? '')) {
+      return again('The two passwords are not the same.');
+    }
+    const weak = passwordProblem(password, member);
+    if (weak) {
+      return again(weak);
+    }
+
+    let model: ModelSettings | undefined;
+    if (!view.fixedModel) {
+      const read = readModelForm(form, view.savedModel);
+      if ('problem' in read) {
+        return again(read.problem);
+      }
+      model = read.model;
+    }
+
+    if (busy) {
+      return again(
+        'Setup is already being finished in another window. Wait a moment, then reload.',
+      );
+    }
+    busy = true;
+    try {
+      if (model) {
+        const problem = await host.checkModel(model);
+        if (problem) {
+          return again(problem);
+        }
+      }
+      const result = await host.finish({
+        handle,
+        displayName,
+        password,
+        ...(view.fixedServerName ? {} : { serverName }),
+        ...(publicUrl ? { publicUrl } : {}),
+        ...(model ? { model } : {}),
+      });
+      if ('problem' in result) {
+        return again(result.problem);
+      }
+      await host.signIn(c, result.member);
+      return c.redirect('/admin?done=welcome', 303);
+    } finally {
+      busy = false;
+    }
+  });
+
+  return app;
+}
+
+/** A new setup code: twelve letters and digits that cannot be mistaken for each other. */
+export function newSetupCode(random: (size: number) => Uint8Array): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = random(12);
+  const letters = [...bytes].map((byte) => alphabet[byte % alphabet.length]).join('');
+  return `${letters.slice(0, 4)}-${letters.slice(4, 8)}-${letters.slice(8)}`;
+}
+
+function sameCode(given: string, expected: string): boolean {
+  const clean = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const a = Buffer.from(clean(given));
+  const b = Buffer.from(clean(expected));
+  return a.length === b.length && timingSafeEqual(a, b);
+}

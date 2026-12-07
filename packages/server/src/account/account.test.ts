@@ -115,7 +115,7 @@ describe('signing in', () => {
     const response = await browser.post('/account/sign-in', { key: 'atr_wrong' });
 
     expect(response.status).toBe(401);
-    expect(await response.text()).toContain('That key did not work');
+    expect(await response.text()).toContain('That access key is not valid');
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
@@ -146,6 +146,22 @@ describe('signing in', () => {
     expect(cookie).toContain('Secure');
     expect(cookie).toContain('Path=/');
     expect(await browser.page()).toContain('<h1>Mom</h1>');
+  });
+
+  it('keeps a Secure cookie behind a proxy, and a plain one on another address', async () => {
+    const key = await addMember('mom');
+    const secureApp = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example' });
+
+    // A proxy that ends TLS forwards plain HTTP for the public address.
+    const proxied = await new Browser(secureApp, 'http://atrium.example').post('/account/sign-in', {
+      key,
+    });
+    expect(proxied.headers.get('set-cookie')).toMatch(/^__Host-atrium-session=/);
+    // The same server reached on localhost keeps working, with a plain cookie.
+    const local = new Browser(secureApp, 'http://localhost:8080');
+    const response = await local.post('/account/sign-in', { key });
+    expect(response.headers.get('set-cookie')).toMatch(/^atrium-session=/);
+    expect(await local.page()).toContain('<h1>Mom</h1>');
   });
 
   it('skips the sign-in page for a member already signed in', async () => {
@@ -296,7 +312,7 @@ describe('the page', () => {
       codeChallenge: challengeOf(verifier),
       resource: `${BASE}/mcp`,
     });
-    const { code } = await atrium.connections.approve(request, key);
+    const { code } = await atrium.connections.approve(request, { key });
     await atrium.connections.exchangeCode({
       code,
       clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata',

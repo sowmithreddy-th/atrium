@@ -5,9 +5,11 @@ import type {
   Connection,
   Credential,
   Member,
+  MemberAccount,
   Memory,
   PlacedBy,
   RegisteredClient,
+  SignInLink,
   StoredPlacement,
   WebSession,
 } from './model.js';
@@ -23,9 +25,40 @@ export interface AtriumStore {
   addMember(member: Member): Promise<boolean>;
   getMember(id: PersonId): Promise<Member | undefined>;
   listMembers(): Promise<Member[]>;
+  setAdmin(id: PersonId, admin: boolean): Promise<void>;
+  /**
+   * Deletes a member and everything that is theirs: memories, keys, approvals both ways, blocks,
+   * connections, sessions, sign-in links and their audit log. Returns false if there was none.
+   */
+  removeMember(id: PersonId): Promise<boolean>;
+  /** Every member, with whether they can sign in yet; a link counts only if unused at `now`. */
+  listMemberAccounts(now: Date): Promise<MemberAccount[]>;
+
+  /** The stored hash of a member's password, if they chose one. */
+  getPasswordHash(member: PersonId): Promise<string | undefined>;
+  setPasswordHash(member: PersonId, hash: string): Promise<void>;
+
+  /** Stores a sign-in link and deletes the member's earlier ones, atomically. */
+  replaceSignInLink(link: SignInLink): Promise<void>;
+  findSignInLink(hash: string): Promise<SignInLink | undefined>;
+  /**
+   * Marks a sign-in link used and returns it as it was, atomically, so it works only once.
+   * `alreadyUsed` is true if it had been used before.
+   */
+  takeSignInLink(
+    hash: string,
+    at: Date,
+  ): Promise<{ link: SignInLink; alreadyUsed: boolean } | undefined>;
+
+  /** The server's own settings, saved by its setup page. */
+  getSettings(): Promise<Record<string, string>>;
+  /** Saves settings; a `null` value deletes that setting. */
+  putSettings(values: Readonly<Record<string, string | null>>): Promise<void>;
 
   addToken(token: { hash: string; member: PersonId; createdAt: Date }): Promise<void>;
   findTokenMember(hash: string): Promise<PersonId | undefined>;
+  /** How many access keys a member has. */
+  countTokens(member: PersonId): Promise<number>;
   /** Deletes every token of a member. Returns how many were deleted. */
   revokeTokens(member: PersonId): Promise<number>;
 

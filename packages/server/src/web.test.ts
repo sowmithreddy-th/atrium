@@ -1,0 +1,456 @@
+import type { Placer } from '@atrium-ai/core';
+import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { handleFromName } from './admin/routes.js';
+import { DEFAULT_CLIENT_POLICY } from './app.js';
+import { checkModel, describeModelError } from './model.js';
+import { createServer } from './server.js';
+import type { EnvironmentSettings, ModelSettings } from './settings.js';
+
+const BASE = 'http://localhost';
+const PASSWORD = 'tomatoes grow in june';
+const MODEL_KEY = 'sk-secret-model-key';
+
+const placer: Placer = {
+  async placeMany(statements) {
+    return statements.map(() => ({ placement: 'shared', reasons: [] }));
+  },
+};
+
+type Fetch = (request: Request) => Response | Promise<Response>;
+
+/** A browser: keeps its cookie, follows nothing, and sends forms the way a browser does. */
+class Browser {
+  cookie = '';
+
+  constructor(private readonly target: { fetch: Fetch }) {}
+
+  get(path: string) {
+    return this.send(path, { method: 'GET' });
+  }
+
+  post(path: string, fields: Record<string, string>) {
+    return this.send(path, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'sec-fetch-site': 'same-origin',
+      },
+      body: new URLSearchParams(fields).toString(),
+    });
+  }
+
+  /** Posts a form with the form token of the page at `from`. */
+  async submit(from: string, path: string, fields: Record<string, string> = {}) {
+    const page = await (await this.get(from)).text();
+    const form = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
+    return this.post(path, { form, ...fields });
+  }
+
+  private async send(path: string, init: RequestInit) {
+    const headers = new Headers(init.headers);
+    if (this.cookie) {
+      headers.set('cookie', this.cookie);
+    }
+    const response = await this.target.fetch(new Request(`${BASE}${path}`, { ...init, headers }));
+    const set = response.headers.get('set-cookie');
+    if (set) {
+      const [pair = ''] = set.split(';');
+      this.cookie = pair.endsWith('=') ? '' : pair;
+    }
+    return response;
+  }
+}
+
+let store: SqliteStore;
+let lines: string[];
+let checked: ModelSettings[];
+let modelProblem: string | undefined;
+
+async function start(environment: EnvironmentSettings = {}, adminToken?: string) {
+  return createServer({
+    store,
+    config: { environment, clientPolicy: DEFAULT_CLIENT_POLICY, adminToken },
+    version: '0.0.0-test',
+    createPlacer: () => placer,
+    checkModel: async (model) => {
+      checked.push(model);
+      return modelProblem;
+    },
+    log: (line) => lines.push(line),
+  });
+}
+
+async function codeOf(server: Awaited<ReturnType<typeof start>>) {
+  await server.announce(BASE);
+  const line = lines.find((text) => text.startsWith('Setup code: ')) ?? '';
+  return line.slice('Setup code: '.length);
+}
+
+const setupForm = (code: string, extra: Record<string, string> = {}) => ({
+  code,
+  serverName: 'smith-family',
+  publicUrl: '',
+  provider: 'openai',
+  model: '',
+  apiKey: MODEL_KEY,
+  baseUrl: '',
+  displayName: 'Priya',
+  handle: 'priya',
+  password: PASSWORD,
+  confirm: PASSWORD,
+  ...extra,
+});
+
+beforeEach(() => {
+  store = SqliteStore.open(':memory:');
+  lines = [];
+  checked = [];
+  modelProblem = undefined;
+});
+
+afterEach(() => store.close());
+
+describe('first-run setup', { timeout: 30_000 }, () => {
+  it('shows only the setup page until it is set up', async () => {
+    const server = await start();
+    const browser = new Browser(server);
+
+    expect((await browser.get('/healthz')).status).toBe(200);
+    const home = await browser.get('/account');
+    expect(home.status).toBe(302);
+    expect(home.headers.get('location')).toBe('/setup');
+    const api = await browser.get('/v1/me');
+    expect(api.status).toBe(503);
+    expect((await api.json()).type).toMatch(/not_set_up/);
+    expect((await browser.get('/setup')).status).toBe(200);
+    await server.announce(BASE);
+    expect(lines.join('\n')).toMatch(/not set up yet.*\/setup\?code=/);
+  });
+
+  it('needs the code from the log', async () => {
+    const server = await start();
+    const browser = new Browser(server);
+
+    const wrong = await browser.post('/setup', setupForm('AAAA-AAAA-AAAA'));
+    expect(wrong.status).toBe(400);
+    const page = await wrong.text();
+    expect(page).toContain('That setup code is not right');
+    // What was typed comes back, except secrets.
+    expect(page).toContain('value="smith-family"');
+    expect(page).not.toContain(MODEL_KEY);
+    expect(page).not.toContain(PASSWORD);
+    expect(await store.listMembers()).toEqual([]);
+  });
+
+  it('sets up the server and signs the administrator in', async () => {
+    const server = await start();
+    const code = await codeOf(server);
+    const browser = new Browser(server);
+
+    const done = await browser.post('/setup', setupForm(code.toLowerCase().replaceAll('-', ' ')));
+    expect(done.status).toBe(303);
+    expect(done.headers.get('location')).toBe('/admin?done=welcome');
+    expect(checked).toEqual([{ provider: 'openai', id: 'gpt-5.4-mini', apiKey: MODEL_KEY }]);
+
+    const admin = await (await browser.get('/admin?done=welcome')).text();
+    expect(admin).toContain('Atrium is ready');
+    expect(admin).toContain('priya@smith-family');
+    expect(admin).toContain('gpt-5.4-mini from OpenAI');
+    expect(admin).not.toContain(MODEL_KEY);
+
+    // Setup is over: the page is gone and the API answers.
+    expect((await browser.get('/setup')).headers.get('location')).toBe('/account');
+    expect((await browser.get('/v1/me')).status).toBe(401);
+
+    // The settings outlive a restart, with no environment.
+    const again = await start();
+    expect(again.serverName).toBe('smith-family');
+  });
+
+  it('saves nothing when the model check fails, and says why', async () => {
+    const server = await start();
+    const code = await codeOf(server);
+    modelProblem = 'The provider did not accept the API key.';
+
+    const response = await new Browser(server).post('/setup', setupForm(code));
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('did not accept the API key');
+    expect(await store.listMembers()).toEqual([]);
+    expect(await store.getSettings()).toEqual({});
+  });
+
+  it('checks the password and username before anything else', async () => {
+    const server = await start();
+    const code = await codeOf(server);
+    const browser = new Browser(server);
+
+    const short = await browser.post(
+      '/setup',
+      setupForm(code, { password: 'short', confirm: 'short' }),
+    );
+    expect(await short.text()).toContain('at least 12 characters');
+    const mismatch = await browser.post('/setup', setupForm(code, { confirm: `${PASSWORD}!` }));
+    expect(await mismatch.text()).toContain('not the same');
+    const handle = await browser.post('/setup', setupForm(code, { handle: 'Not Valid' }));
+    expect(await handle.text()).toContain('Usernames use lowercase letters');
+    expect(checked).toEqual([]);
+  });
+
+  it('uses what the environment fixes and asks only for the rest', async () => {
+    const model: ModelSettings = {
+      provider: 'openai',
+      id: 'llama3.1',
+      baseURL: 'http://ollama:11434/v1',
+    };
+    const server = await start({ serverName: 'family.example', model }, 'x'.repeat(32));
+    const code = await codeOf(server);
+    const browser = new Browser(server);
+
+    // Already running: the API works with the admin token while no administrator exists.
+    expect(lines.join('\n')).toContain('To add the first administrator');
+    const page = await (await browser.get('/setup')).text();
+    expect(page).toContain('family.example');
+    expect(page).toContain('llama3.1 on your own server');
+    expect(page).not.toContain('name="serverName"');
+    expect(page).not.toContain('name="provider"');
+
+    const done = await browser.post('/setup', {
+      code,
+      displayName: 'Priya',
+      handle: 'priya',
+      password: PASSWORD,
+      confirm: PASSWORD,
+    });
+    expect(done.status).toBe(303);
+    expect(checked).toEqual([]);
+    expect((await store.listMembers()).map((member) => [member.id, member.admin])).toEqual([
+      ['priya@family.example', true],
+    ]);
+  });
+});
+
+describe('administration', { timeout: 30_000 }, () => {
+  async function setUp() {
+    const server = await start();
+    const code = await codeOf(server);
+    const admin = new Browser(server);
+    await admin.post('/setup', setupForm(code));
+    return { server, admin };
+  }
+
+  async function invite(admin: Browser, fields: Record<string, string>) {
+    const response = await admin.submit('/admin', '/admin/invite', fields);
+    const page = await response.text();
+    const link = /value="(http:\/\/localhost\/join\/[^"]+)"/.exec(page)?.[1] ?? '';
+    return { response, page, path: link.slice(BASE.length) };
+  }
+
+  it('invites someone who chooses their own password', async () => {
+    const { server, admin } = await setUp();
+    const { page, path } = await invite(admin, { name: 'Mom', handle: '' });
+
+    expect(page).toContain('Send this link to Mom');
+    expect(page).toContain('Their username is <strong>mom</strong>');
+    expect(path).toMatch(/^\/join\/atl_/);
+
+    const mom = new Browser(server);
+    // Opening the link, as a chat app's preview does, uses nothing up.
+    expect((await mom.get(path)).status).toBe(200);
+    const welcome = await (await mom.get(path)).text();
+    expect(welcome).toContain('Welcome to Atrium, Mom');
+
+    const joined = await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    expect(joined.headers.get('location')).toBe('/account?done=welcome');
+    const own = await (await mom.get('/account?done=welcome')).text();
+    expect(own).toContain('Welcome to Atrium');
+    expect(own).not.toContain('Administration');
+
+    // The link worked once.
+    expect((await new Browser(server).get(path)).status).toBe(404);
+    // Mom signs in with her username from then on.
+    const again = new Browser(server);
+    const signIn = await again.post('/account/sign-in', {
+      username: 'mom',
+      password: PASSWORD,
+      next: '/account',
+    });
+    expect(signIn.headers.get('location')).toBe('/account');
+    // And cannot open the administration page.
+    expect((await again.get('/admin')).status).toBe(403);
+
+    const people = await (await admin.get('/admin')).text();
+    expect(people).toContain('Has joined');
+  });
+
+  it('refuses a taken username and keeps the people list honest', async () => {
+    const { admin } = await setUp();
+    await invite(admin, { name: 'Mom', handle: 'mom' });
+    const taken = await invite(admin, { name: 'Another Mom', handle: 'mom' });
+
+    expect(taken.response.status).toBe(400);
+    expect(taken.page).toContain('The username mom is taken');
+    const people = await (await admin.get('/admin')).text();
+    expect(people).toContain('Invited; the link works until');
+  });
+
+  it('sends a reset link that ends the old password', async () => {
+    const { server, admin } = await setUp();
+    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    await new Browser(server).post(path, { password: PASSWORD, confirm: PASSWORD });
+
+    const reset = await admin.submit('/admin', '/admin/members/mom/link');
+    const page = await reset.text();
+    expect(page).toContain('chooses a new password');
+    const link = /value="http:\/\/localhost(\/join\/[^"]+)"/.exec(page)?.[1] ?? '';
+    const next = 'a brand new password';
+    await new Browser(server).post(link, { password: next, confirm: next });
+
+    const old = await new Browser(server).post('/account/sign-in', {
+      username: 'mom',
+      password: PASSWORD,
+    });
+    expect(old.status).toBe(401);
+    const fresh = await new Browser(server).post('/account/sign-in', {
+      username: 'mom',
+      password: next,
+    });
+    expect(fresh.status).toBe(303);
+  });
+
+  it('makes and removes administrators, but never the last one', async () => {
+    const { admin } = await setUp();
+    await invite(admin, { name: 'Mom', handle: 'mom' });
+
+    await admin.submit('/admin', '/admin/members/mom/admin', { admin: 'true' });
+    expect((await store.listMembers()).filter((member) => member.admin)).toHaveLength(2);
+    await admin.submit('/admin', '/admin/members/mom/admin', { admin: 'false' });
+    // Not on yourself.
+    const self = await admin.submit('/admin', '/admin/members/priya/admin', { admin: 'false' });
+    expect(self.headers.get('location')).toBe('/admin?error=invalid#people');
+    expect((await store.listMembers()).filter((member) => member.admin)).toHaveLength(1);
+  });
+
+  it('removes a member with what was theirs', async () => {
+    const { admin } = await setUp();
+    await invite(admin, { name: 'Mom', handle: 'mom' });
+
+    const removed = await admin.submit('/admin', '/admin/members/mom/remove');
+    expect(removed.headers.get('location')).toBe('/admin?done=member-removed#people');
+    expect((await store.listMembers()).map((member) => member.id)).toEqual(['priya@smith-family']);
+  });
+
+  it('changes the address and the model, checking the model first', async () => {
+    const { server, admin } = await setUp();
+
+    const address = await admin.submit('/admin', '/admin/settings/address', {
+      publicUrl: 'https://atrium.example.com/',
+    });
+    expect(address.headers.get('location')).toBe('/admin?done=address-saved#server');
+    // Assistants can sign in now: the address turned on the sign-in routes.
+    const metadata = await server.fetch(
+      new Request(`${BASE}/.well-known/oauth-authorization-server`),
+    );
+    expect(metadata.status).toBe(200);
+    const bad = await admin.submit('/admin', '/admin/settings/address', {
+      publicUrl: 'http://x.example',
+    });
+    expect(bad.status).toBe(400);
+
+    // Leaving the key empty keeps the saved one.
+    const model = await admin.submit('/admin', '/admin/settings/model', {
+      provider: 'openai',
+      model: 'gpt-5.4',
+      apiKey: '',
+    });
+    expect(model.headers.get('location')).toBe('/admin?done=model-saved#server');
+    expect(checked.at(-1)).toEqual({ provider: 'openai', id: 'gpt-5.4', apiKey: MODEL_KEY });
+
+    modelProblem = 'The provider does not know that model.';
+    const refused = await admin.submit('/admin', '/admin/settings/model', {
+      provider: 'anthropic',
+      model: 'claude-x',
+      apiKey: 'sk-ant',
+    });
+    expect(await refused.text()).toContain('does not know that model');
+    expect((await store.getSettings()).model).toBe('gpt-5.4');
+  });
+
+  it('lets an administrator use their own key on the admin API', async () => {
+    const { server, admin } = await setUp();
+    const keyPage = await (await admin.submit('/account', '/account/keys')).text();
+    const key = /value="(atr_[^"]+)"/.exec(keyPage)?.[1] ?? '';
+    expect(keyPage).toContain('claude mcp add --transport http atrium http://localhost/mcp');
+
+    const api = (token: string) =>
+      server.fetch(
+        new Request(`${BASE}/v1/admin/members`, { headers: { authorization: `Bearer ${token}` } }),
+      );
+    expect((await api(key)).status).toBe(200);
+
+    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const mom = new Browser(server);
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    const momKey = /value="(atr_[^"]+)"/.exec(
+      await (await mom.submit('/account', '/account/keys')).text(),
+    )?.[1];
+    expect((await api(momKey ?? '')).status).toBe(401);
+
+    // Revoking keys ends them, and leaves the browser signed in.
+    await admin.submit('/account', '/account/keys/revoke');
+    expect((await api(key)).status).toBe(401);
+    expect((await admin.get('/account')).status).toBe(200);
+  });
+
+  it('changes a password and signs out other browsers', async () => {
+    const { server, admin } = await setUp();
+    const other = new Browser(server);
+    await other.post('/account/sign-in', { username: 'priya', password: PASSWORD });
+    expect((await other.get('/account')).status).toBe(200);
+
+    const wrong = await admin.submit('/account', '/account/password', {
+      current: 'not my password at all',
+      password: 'a new long password',
+      confirm: 'a new long password',
+    });
+    expect(wrong.headers.get('location')).toBe('/account?error=wrong-password#password');
+
+    const changed = await admin.submit('/account', '/account/password', {
+      current: PASSWORD,
+      password: 'a new long password',
+      confirm: 'a new long password',
+    });
+    expect(changed.headers.get('location')).toBe('/account?done=password-changed#password');
+    expect((await admin.get('/account')).status).toBe(200);
+    expect((await other.get('/account')).status).toBe(303);
+  });
+});
+
+describe('pieces', () => {
+  it('makes usernames from names', () => {
+    expect(handleFromName('Mary Jane')).toBe('mary-jane');
+    expect(handleFromName('  José Ñúñez ')).toBe('jose-nunez');
+    expect(handleFromName('李')).toBe('');
+  });
+
+  it('says plainly when the model’s server cannot be reached', async () => {
+    const problem = await checkModel({
+      provider: 'openai',
+      id: 'llama3.1',
+      baseURL: 'http://127.0.0.1:1/v1',
+    });
+    expect(problem).toContain('could not reach the model’s server');
+  });
+
+  it('never repeats a provider’s error text, which can hold the key', () => {
+    const error = Object.assign(new Error(`Incorrect API key provided: ${MODEL_KEY}`), {
+      status: 401,
+    });
+    const message = describeModelError(error);
+    expect(message).toContain('did not accept the API key');
+    expect(message).not.toContain(MODEL_KEY);
+    expect(describeModelError(Object.assign(new Error('x'), { status: 404 }))).toContain('model');
+    expect(describeModelError(Object.assign(new Error('x'), { status: 429 }))).toContain('credit');
+    expect(describeModelError(new Error(MODEL_KEY))).not.toContain(MODEL_KEY);
+  });
+});

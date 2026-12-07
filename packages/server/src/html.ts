@@ -21,7 +21,9 @@ const BASE_STYLE = `
   h1 { font-size: 20px; line-height: 1.3; margin: 0 0 12px; }
   p { margin: 0 0 12px; color: var(--muted); }
   label { display: block; font-weight: 600; margin-bottom: 6px; }
-  input, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+  input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+  select option { background: var(--panel); color: var(--ink); }
+  a { color: var(--accent); }
   textarea { resize: vertical; min-height: 88px; }
   .hint { font-size: 14px; margin-top: 6px; }
   .error { color: var(--danger); font-weight: 600; }

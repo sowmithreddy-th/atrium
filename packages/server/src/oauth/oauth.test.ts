@@ -179,6 +179,35 @@ describe('the sign-in page', () => {
     expect(again.status).toBe(400);
   });
 
+  it('signs in with a username and password', { timeout: 30_000 }, async () => {
+    const atrium = createAtrium({ store, placer, serverName: 'home.example' });
+    await atrium.accounts.setPassword('mom@home.example' as never, 'tomatoes grow in june');
+    const { requestId, html } = await openPage();
+    expect(html).toContain('name="username"');
+
+    const wrong = await submit({
+      request: requestId,
+      decision: 'allow',
+      username: 'mom',
+      password: 'not the password',
+    });
+    expect(wrong.status).toBe(401);
+    const page = await wrong.text();
+    expect(page).toContain('That username and password do not match.');
+    // The username stays filled in; the password does not.
+    expect(page).toContain('value="mom"');
+
+    const { params } = redirectParams(
+      await submit({
+        request: requestId,
+        decision: 'allow',
+        username: 'mom',
+        password: 'tomatoes grow in june',
+      }),
+    );
+    expect(params.get('code')).toBeTruthy();
+  });
+
   it('sends the member back with access_denied when they cancel', async () => {
     const { requestId } = await openPage();
 

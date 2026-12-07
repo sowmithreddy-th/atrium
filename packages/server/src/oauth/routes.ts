@@ -129,14 +129,27 @@ export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthO
       await atrium.connections.deny(requestId);
       return redirect(c, pending.redirectUri, { error: 'access_denied', ...reply });
     }
-    const key = typeof form.key === 'string' ? form.key.trim() : '';
+    const text = (name: string) => (typeof form[name] === 'string' ? form[name].trim() : '');
+    const key = text('key');
+    const username = text('username');
     try {
-      const { code } = await atrium.connections.approve(requestId, key);
+      const { code } = await atrium.connections.approve(
+        requestId,
+        key
+          ? { key }
+          : { username, password: typeof form.password === 'string' ? form.password : '' },
+      );
       return redirect(c, pending.redirectUri, { code, ...reply });
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'forbidden') {
-        const again = consentFor(requestId, pending.clientName, pending.redirectUri, error.message);
-        return page(c, again, 401);
+      if (
+        error instanceof AtriumError &&
+        (error.code === 'forbidden' || error.code === 'rate_limited')
+      ) {
+        const again = consentFor(requestId, pending.clientName, pending.redirectUri, {
+          error: error.message,
+          username: key ? undefined : username,
+        });
+        return page(c, again, error.code === 'rate_limited' ? 429 : 401);
       }
       throw error;
     }
@@ -232,14 +245,20 @@ export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthO
     );
   });
 
-  function consentFor(requestId: string, clientName: string, redirectUri: string, error?: string) {
+  function consentFor(
+    requestId: string,
+    clientName: string,
+    redirectUri: string,
+    again: { error?: string; username?: string | undefined } = {},
+  ) {
     return consentPage({
       requestId,
       clientName,
       serverName: atrium.serverName,
       returnTo: new URL(redirectUri).host,
       loopback: isLoopback(redirectUri),
-      ...(error === undefined ? {} : { error }),
+      ...(again.error === undefined ? {} : { error: again.error }),
+      ...(again.username ? { username: again.username } : {}),
     });
   }
 
@@ -251,7 +270,11 @@ function metadata(c: Context, body: Record<string, unknown>) {
   return c.json(body);
 }
 
-function page(c: Context, content: { html: string; csp: string }, status: 200 | 400 | 401 = 200) {
+function page(
+  c: Context,
+  content: { html: string; csp: string },
+  status: 200 | 400 | 401 | 429 = 200,
+) {
   c.header('Content-Security-Policy', content.csp);
   c.header('Cache-Control', 'no-store');
   return c.html(content.html, status);

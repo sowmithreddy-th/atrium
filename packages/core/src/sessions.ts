@@ -49,9 +49,14 @@ export function createSessions(deps: {
     /** Starts a session for the member whose access key this is, or returns undefined. */
     async start(memberToken: string): Promise<StartedSession | undefined> {
       const member = await authenticateMember(memberToken);
-      if (!member) {
-        return undefined;
-      }
+      return member ? this.startFor(member) : undefined;
+    },
+
+    /**
+     * Starts a session for a member whose identity the caller has already checked, for example
+     * with their password.
+     */
+    async startFor(member: PersonId): Promise<StartedSession> {
       const at = now();
       await store.deleteExpiredWebSessions(at);
       const token = SESSION_PREFIX + secret();

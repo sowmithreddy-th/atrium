@@ -1,0 +1,244 @@
+import type { Member, MemberAccount } from '@atrium-ai/core';
+import { escapeHtml, type Page, renderPage } from '../html.js';
+import { describeModel, type ModelSettings, type ServerSettings } from '../settings.js';
+import { action, banner, confirmed, copyBox, day, formToken, STYLE } from '../web/ui.js';
+
+/** Messages shown after an action. Only these fixed sentences are ever shown. */
+export const NOTICES = {
+  welcome: 'Atrium is ready. Invite the people who will use it.',
+  'made-admin': 'Done. They can now open this page.',
+  'admin-removed': 'Done. They are no longer an administrator.',
+  'member-removed': 'Removed, with everything that was theirs.',
+  'signed-out': 'Signed out everywhere. Their keys and connected assistants no longer work.',
+  'address-saved': 'Saved. Links and assistant sign-in now use this address.',
+  'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
+  'model-saved': 'Saved. New facts are sorted with this model from now on.',
+} as const;
+
+export type Notice = keyof typeof NOTICES;
+
+export const PROBLEMS = {
+  invalid: 'That did not work: check what you typed and try again.',
+  not_found: 'That person is no longer a member.',
+  forbidden: 'Someone must stay an administrator.',
+  expired: 'This page was open too long, or came from somewhere else. Please try again.',
+  internal: 'Something went wrong on the server. Please try again.',
+} as const;
+
+export type Problem = keyof typeof PROBLEMS;
+
+function handleOf(member: Member): string {
+  return member.id.slice(0, member.id.lastIndexOf('@'));
+}
+
+function statusOf(account: MemberAccount): string {
+  if (account.hasPassword) {
+    return 'Has joined';
+  }
+  if (account.linkExpiresAt) {
+    return `Invited; the link works until ${day(account.linkExpiresAt)}`;
+  }
+  return 'Has not chosen a password yet';
+}
+
+function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]): string {
+  const items = accounts.map((account) => {
+    const { member } = account;
+    const base = `/admin/members/${encodeURIComponent(handleOf(member))}`;
+    const self = member.id === me.id;
+    const badges = [
+      member.admin ? '<span class="badge">Administrator</span>' : '',
+      self ? '<span class="badge">You</span>' : '',
+    ].join('');
+    const link = action(
+      form,
+      `${base}/link`,
+      account.hasPassword ? 'Password reset link' : 'Invitation link',
+    );
+    const role = member.admin
+      ? action(form, `${base}/admin`, 'Remove administrator', { fields: { admin: 'false' } })
+      : action(form, `${base}/admin`, 'Make administrator', { fields: { admin: 'true' } });
+    const more = self
+      ? ''
+      : `<details><summary class="plain">More</summary><div class="stack">${role}${confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now')}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`)}</div></details>`;
+    return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
+  });
+  return `<ul class="items">${items.join('')}</ul>`;
+}
+
+function providerChoice(model: ModelSettings | undefined): 'openai' | 'anthropic' | 'own' {
+  if (!model) {
+    return 'openai';
+  }
+  return model.baseURL ? 'own' : model.provider;
+}
+
+/** The model fields, shared by the setup page and the administration page. */
+export function modelFields(input: {
+  model?: ModelSettings | undefined;
+  values?: Record<string, string> | undefined;
+  keyOptional?: boolean;
+}): string {
+  const values = input.values ?? {};
+  const chosen = values.provider ?? providerChoice(input.model);
+  const option = (value: string, label: string) =>
+    `<option value="${value}"${chosen === value ? ' selected' : ''}>${label}</option>`;
+  const model = values.model ?? input.model?.id ?? '';
+  const baseUrl = values.baseUrl ?? input.model?.baseURL ?? '';
+  return `<div>
+    <label for="provider">Who provides the model</label>
+    <select id="provider" name="provider">
+      ${option('openai', 'OpenAI')}
+      ${option('anthropic', 'Anthropic')}
+      ${option('own', 'A server of your own, such as Ollama')}
+    </select>
+  </div>
+  <div class="grid-2">
+    <div>
+      <label for="model">Model</label>
+      <input id="model" name="model" value="${escapeHtml(model)}" placeholder="gpt-5.4-mini" spellcheck="false" autocomplete="off" maxlength="200">
+      <p class="hint">Left empty with OpenAI, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+    </div>
+    <div>
+      <label for="apiKey">API key</label>
+      <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${input.keyOptional ? 'Leave empty to keep the saved key' : 'sk-…'}">
+      <p class="hint">Stored in Atrium’s database and used only to sort facts. Not needed for a server of your own.</p>
+    </div>
+  </div>
+  <div>
+    <label for="baseUrl">Your server’s address <span class="meta">Only for a server of your own</span></label>
+    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off">
+  </div>`;
+}
+
+function serverSection(form: string, settings: ServerSettings, origin: string): string {
+  const address = settings.fixed.publicUrl
+    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
+    : `<form method="post" action="/admin/settings/address" class="stack">
+    ${formToken(form)}
+    <div>
+      <label for="publicUrl">Web address</label>
+      <input id="publicUrl" name="publicUrl" value="${escapeHtml(settings.publicUrl ?? '')}" placeholder="${escapeHtml(origin.startsWith('https:') ? origin : 'https://atrium.example.com')}" spellcheck="false" autocomplete="off">
+      <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Atrium is used only on this computer or network.</p>
+    </div>
+    <div><button type="submit">Save address</button></div>
+  </form>`;
+  const model = settings.model
+    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>.</p>`
+    : '';
+  const modelForm = settings.fixed.model
+    ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
+    : `<details class="more"><summary>Change the model</summary>
+  <form method="post" action="/admin/settings/model" class="stack">
+    ${formToken(form)}
+    ${modelFields({ model: settings.model, keyOptional: true })}
+    <p class="hint">Atrium checks the model answers before saving it. The check is one tiny request.</p>
+    <div><button type="submit">Check and save</button></div>
+  </form>
+  </details>`;
+  return `<section aria-labelledby="server">
+  <h2 id="server">Server</h2>
+  <h3>Name</h3>
+  <p><strong>${escapeHtml(settings.serverName ?? '')}</strong>. It is part of every member’s address, so it cannot change.</p>
+  <h3>Web address</h3>
+  ${address}
+  <h3>The model that sorts facts</h3>
+  ${model}
+  ${modelForm}
+</section>`;
+}
+
+export function adminPage(input: {
+  form: string;
+  me: Member;
+  accounts: readonly MemberAccount[];
+  settings: ServerSettings;
+  origin: string;
+  notice?: Notice;
+  problem?: Problem;
+  message?: string;
+}): Page {
+  const { form, settings } = input;
+  const message = input.message
+    ? { text: input.message, alert: true }
+    : input.problem
+      ? { text: PROBLEMS[input.problem], alert: true }
+      : input.notice
+        ? { text: NOTICES[input.notice] }
+        : undefined;
+  return renderPage({
+    title: 'Atrium administration',
+    style: STYLE,
+    formsStayHere: true,
+    body: `<main class="page">
+<header>
+  <div><h1>Administration</h1><p>${escapeHtml(settings.serverName ?? '')}</p></div>
+  <nav><a href="/account">Your page</a>${action(form, '/account/sign-out', 'Sign out')}</nav>
+</header>
+${banner(message)}
+<section aria-labelledby="invite">
+  <h2 id="invite">Invite someone</h2>
+  <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
+  <form method="post" action="/admin/invite" class="stack">
+    ${formToken(form)}
+    <div class="grid-2">
+      <div>
+        <label for="name">Name</label>
+        <input id="name" name="name" required maxlength="100" placeholder="Mom" autocomplete="off">
+      </div>
+      <div>
+        <label for="handle">Username <span class="meta">Optional</span></label>
+        <input id="handle" name="handle" maxlength="64" placeholder="mom" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+    </div>
+    <p class="hint">The username is how others find them: mom becomes mom@${escapeHtml(settings.serverName ?? '')}. Left empty, it is made from the name.</p>
+    <div><button type="submit" class="primary">Create invitation link</button></div>
+  </form>
+</section>
+<section aria-labelledby="people">
+  <h2 id="people">People (${input.accounts.length})</h2>
+  <p>Someone who forgot their password gets a reset link here. A new link replaces the old one.</p>
+  ${peopleList(form, input.me, input.accounts)}
+</section>
+${serverSection(form, settings, input.origin)}
+</main>`,
+  });
+}
+
+export function linkPage(input: {
+  member: Member;
+  url: string;
+  expiresAt: Date;
+  invitation: boolean;
+}): Page {
+  const name = escapeHtml(input.member.displayName);
+  return renderPage({
+    title: `A link for ${input.member.displayName}`,
+    style: STYLE,
+    formsStayHere: true,
+    body: `<main class="page narrow"><section>
+<h1>Send this link to ${name}</h1>
+<p>${
+      input.invitation
+        ? `${name} opens it, chooses a password, and lands on their own page.`
+        : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`
+    }</p>
+${copyBox('link', 'Link', input.url)}
+<p class="hint">It works once, until ${day(input.expiresAt)}. Whoever opens it can set ${name}’s password, so send it only to them, in a private message.</p>
+<p>Their username is <strong>${escapeHtml(handleOf(input.member))}</strong>.</p>
+<p><a href="/admin#people">Back to administration</a></p>
+</section></main>`,
+  });
+}
+
+export function notAdminPage(): Page {
+  return renderPage({
+    title: 'Administrators only',
+    style: STYLE,
+    body: `<main class="page narrow"><section>
+<h1>Administrators only</h1>
+<p>This page is for whoever runs Atrium.</p>
+<p><a href="/account">Go to your page</a></p>
+</section></main>`,
+  });
+}

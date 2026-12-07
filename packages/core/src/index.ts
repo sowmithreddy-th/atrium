@@ -1,3 +1,4 @@
+export { SIGN_IN_LINK_TTL, type SignInProof } from './accounts.js';
 export {
   type AccessOverview,
   type Atrium,
@@ -21,12 +22,15 @@ export type {
   Connection,
   Credential,
   Member,
+  MemberAccount,
   Memory,
   PlacedBy,
   RegisteredClient,
+  SignInLink,
   StoredPlacement,
   WebSession,
 } from './model.js';
+export { PASSWORD_LENGTH, passwordProblem } from './passwords.js';
 export { InvalidPersonIdError, isPersonId, type PersonId, parsePersonId } from './person-id.js';
 export { rankByQuestion } from './rank.js';
 export { SESSION_TTL, type StartedSession } from './sessions.js';

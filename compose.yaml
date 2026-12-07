@@ -1,11 +1,11 @@
-# Starts Atrium with its data in a named volume. Put the settings in a .env file beside this one:
+# Starts Atrium with its data in a named volume:
 #
-#   ATRIUM_SERVER_NAME=family.example
-#   ATRIUM_ADMIN_TOKEN=...            (openssl rand -hex 32)
-#   ATRIUM_MODEL_PROVIDER=openai      (or anthropic)
-#   ATRIUM_MODEL=gpt-5.4-mini
-#   OPENAI_API_KEY=...                (or ANTHROPIC_API_KEY)
-#   ATRIUM_PUBLIC_URL=https://...     (optional: lets ChatGPT and Claude sign in)
+#   docker compose up -d
+#   docker compose logs atrium      (shows the link that opens the setup page)
+#
+# Nothing needs configuring first: the setup page asks for the server's name, the model and your
+# own account. To fix settings instead, put them in a .env file beside this one; whatever it sets
+# cannot be changed on the pages. See website/src/content/docs/reference/configuration.md.
 
 services:
   atrium:
@@ -14,7 +14,9 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - atrium-data:/data
 

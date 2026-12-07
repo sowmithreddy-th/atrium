@@ -5,21 +5,12 @@ import {
   DEFAULT_REDIRECT_DOMAINS,
   parseNamedHosts,
 } from './oauth/policy.js';
-
-/** `https://host[:port]` with no path, or http on localhost. Undefined if not acceptable. */
-function publicOrigin(value: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return undefined;
-  }
-  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  const plain = (url.pathname === '/' || url.pathname === '') && !url.search && !url.hash;
-  return plain && (url.protocol === 'https:' || (url.protocol === 'http:' && local))
-    ? url.origin
-    : undefined;
-}
+import {
+  checkServerName,
+  type EnvironmentSettings,
+  type ModelSettings,
+  publicOrigin,
+} from './settings.js';
 
 function namedHosts(fallback: string) {
   return z
@@ -35,53 +26,69 @@ function namedHosts(fallback: string) {
     });
 }
 
-function required(message: string, minLength = 1) {
-  return z.string({ error: message }).min(minLength, message);
-}
+/** An unset variable and an empty one mean the same: not set. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
 const schema = z.object({
-  ATRIUM_SERVER_NAME: required(
-    'is required: the host name after the @ in member addresses, such as family.example',
+  ATRIUM_SERVER_NAME: optional(z.string()).refine(
+    (value) => value === undefined || 'name' in checkServerName(value),
+    { error: 'must be a host name such as family.example' },
   ),
-  ATRIUM_ADMIN_TOKEN: required(
-    'is required and must be at least 32 characters (try `openssl rand -hex 32`)',
-    32,
+  ATRIUM_ADMIN_TOKEN: optional(
+    z.string().min(32, 'must be at least 32 characters (try `openssl rand -hex 32`)'),
   ),
   ATRIUM_DATABASE: z.string().min(1).default('atrium.db'),
   ATRIUM_HOST: z.string().min(1).default('127.0.0.1'),
   ATRIUM_PORT: z.coerce.number().int().min(0).max(65_535).default(8080),
-  ATRIUM_MODEL_PROVIDER: z.enum(['anthropic', 'openai'], {
-    error: 'must be "anthropic" or "openai"',
+  ATRIUM_MODEL_PROVIDER: optional(
+    z.enum(['anthropic', 'openai'], { error: 'must be "anthropic" or "openai"' }),
+  ),
+  ATRIUM_MODEL: optional(z.string()),
+  ATRIUM_MODEL_BASE_URL: optional(z.url()),
+  ATRIUM_PUBLIC_URL: optional(
+    z.url({ error: 'must be a URL such as https://atrium.example' }),
+  ).refine((value) => value === undefined || publicOrigin(value) !== undefined, {
+    error:
+      'must be an https origin with no path, such as https://atrium.example (http is allowed only for localhost)',
   }),
-  ATRIUM_MODEL: required('is required: the model id the filter uses'),
-  ATRIUM_MODEL_BASE_URL: z.url().optional(),
-  ATRIUM_PUBLIC_URL: z
-    .url({ error: 'must be a URL such as https://atrium.example' })
-    .optional()
-    .refine((value) => value === undefined || publicOrigin(value) !== undefined, {
-      error:
-        'must be an https origin with no path, such as https://atrium.example (http is allowed only for localhost)',
-    }),
   ATRIUM_OAUTH_CLIENT_HOSTS: namedHosts(DEFAULT_CLIENT_HOSTS),
   ATRIUM_OAUTH_REDIRECT_DOMAINS: namedHosts(DEFAULT_REDIRECT_DOMAINS),
-  ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  OPENAI_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_API_KEY: optional(z.string()),
+  OPENAI_API_KEY: optional(z.string()),
 });
 
-/** The provider's key is required, except for an OpenAI-compatible server of your own. */
-const withKey = schema.superRefine((values, context) => {
-  if (values.ATRIUM_MODEL_PROVIDER === 'anthropic' && !values.ANTHROPIC_API_KEY) {
+/**
+ * The model is set in the environment as a whole or not at all: once `ATRIUM_MODEL_PROVIDER` is
+ * set, the rest it needs must be too.
+ */
+const withModel = schema.superRefine((values, context) => {
+  const provider = values.ATRIUM_MODEL_PROVIDER;
+  if (provider === undefined) {
+    if (values.ATRIUM_MODEL !== undefined || values.ATRIUM_MODEL_BASE_URL !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['ATRIUM_MODEL_PROVIDER'],
+        message: 'is required when ATRIUM_MODEL or ATRIUM_MODEL_BASE_URL is set',
+      });
+    }
+    return;
+  }
+  if (values.ATRIUM_MODEL === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['ATRIUM_MODEL'],
+      message: 'is required when ATRIUM_MODEL_PROVIDER is set: the model id the filter uses',
+    });
+  }
+  if (provider === 'anthropic' && !values.ANTHROPIC_API_KEY) {
     context.addIssue({
       code: 'custom',
       path: ['ANTHROPIC_API_KEY'],
       message: 'is required when ATRIUM_MODEL_PROVIDER is anthropic',
     });
   }
-  if (
-    values.ATRIUM_MODEL_PROVIDER === 'openai' &&
-    !values.ATRIUM_MODEL_BASE_URL &&
-    !values.OPENAI_API_KEY
-  ) {
+  if (provider === 'openai' && !values.ATRIUM_MODEL_BASE_URL && !values.OPENAI_API_KEY) {
     context.addIssue({
       code: 'custom',
       path: ['OPENAI_API_KEY'],
@@ -92,26 +99,22 @@ const withKey = schema.superRefine((values, context) => {
 });
 
 export interface Config {
-  readonly serverName: string;
-  readonly adminToken: string;
   readonly database: string;
   readonly host: string;
   readonly port: number;
-  /** The public origin; when set, assistants can connect by signing in. */
-  readonly publicUrl?: string | undefined;
+  /** Lets scripts use the administrator API; optional, since administrators can use their keys. */
+  readonly adminToken?: string | undefined;
   readonly clientPolicy: ClientPolicy;
-  readonly model: {
-    readonly provider: 'anthropic' | 'openai';
-    readonly id: string;
-    readonly baseURL?: string;
-    /** Never logged or returned. */
-    readonly apiKey?: string;
-  };
+  /** Settings fixed by the environment. Whatever is missing is asked for by the setup page. */
+  readonly environment: EnvironmentSettings;
 }
 
-/** Reads the configuration from environment variables, or throws listing every problem. */
+/**
+ * Reads the configuration from environment variables, or throws listing every problem. Nothing is
+ * required: a server started with no settings asks for them on its setup page.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = withKey.safeParse(env);
+  const result = withModel.safeParse(env);
   if (!result.success) {
     const problems = result.error.issues.map(
       (issue) => `  ${issue.path.join('.')} ${issue.message}`,
@@ -119,24 +122,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Atrium cannot start. Fix these settings:\n${problems.join('\n')}`);
   }
   const values = result.data;
-  const apiKey =
-    values.ATRIUM_MODEL_PROVIDER === 'anthropic' ? values.ANTHROPIC_API_KEY : values.OPENAI_API_KEY;
-  return {
-    serverName: values.ATRIUM_SERVER_NAME,
-    adminToken: values.ATRIUM_ADMIN_TOKEN,
-    database: values.ATRIUM_DATABASE,
-    host: values.ATRIUM_HOST,
-    port: values.ATRIUM_PORT,
-    ...(values.ATRIUM_PUBLIC_URL ? { publicUrl: publicOrigin(values.ATRIUM_PUBLIC_URL) } : {}),
-    clientPolicy: {
-      clientHosts: values.ATRIUM_OAUTH_CLIENT_HOSTS,
-      redirectDomains: values.ATRIUM_OAUTH_REDIRECT_DOMAINS,
-    },
-    model: {
+  let model: ModelSettings | undefined;
+  if (values.ATRIUM_MODEL_PROVIDER && values.ATRIUM_MODEL) {
+    const apiKey =
+      values.ATRIUM_MODEL_PROVIDER === 'anthropic'
+        ? values.ANTHROPIC_API_KEY
+        : values.OPENAI_API_KEY;
+    model = {
       provider: values.ATRIUM_MODEL_PROVIDER,
       id: values.ATRIUM_MODEL,
       ...(values.ATRIUM_MODEL_BASE_URL ? { baseURL: values.ATRIUM_MODEL_BASE_URL } : {}),
       ...(apiKey ? { apiKey } : {}),
+    };
+  }
+  const serverName = values.ATRIUM_SERVER_NAME && checkServerName(values.ATRIUM_SERVER_NAME);
+  return {
+    database: values.ATRIUM_DATABASE,
+    host: values.ATRIUM_HOST,
+    port: values.ATRIUM_PORT,
+    ...(values.ATRIUM_ADMIN_TOKEN ? { adminToken: values.ATRIUM_ADMIN_TOKEN } : {}),
+    clientPolicy: {
+      clientHosts: values.ATRIUM_OAUTH_CLIENT_HOSTS,
+      redirectDomains: values.ATRIUM_OAUTH_REDIRECT_DOMAINS,
+    },
+    environment: {
+      ...(serverName && 'name' in serverName ? { serverName: serverName.name } : {}),
+      ...(values.ATRIUM_PUBLIC_URL ? { publicUrl: publicOrigin(values.ATRIUM_PUBLIC_URL) } : {}),
+      ...(model ? { model } : {}),
     },
   };
 }

@@ -1,0 +1,100 @@
+import { PASSWORD_LENGTH } from '@atrium-ai/core';
+import { modelFields } from '../admin/pages.js';
+import { escapeHtml, type Page, renderPage } from '../html.js';
+import { describeModel, type ModelSettings } from '../settings.js';
+import { STYLE } from '../web/ui.js';
+
+export interface SetupView {
+  /** The name, if it can no longer be chosen here. */
+  readonly fixedServerName?: string | undefined;
+  /** The public address, if it is set in the environment. */
+  readonly fixedPublicUrl?: string | undefined;
+  /** The model, if it is set in the environment. */
+  readonly fixedModel?: ModelSettings | undefined;
+  /** A model saved earlier, offered again. */
+  readonly savedModel?: ModelSettings | undefined;
+  /** The address this page was opened at, offered as the public address when it is https. */
+  readonly suggestedPublicUrl?: string | undefined;
+}
+
+export function setupPage(
+  input: SetupView & { values?: Record<string, string>; error?: string },
+): Page {
+  const values = input.values ?? {};
+  const value = (name: string, fallback = '') => escapeHtml(values[name] ?? fallback);
+
+  const name = input.fixedServerName
+    ? `<p>The server is called <strong>${escapeHtml(input.fixedServerName)}</strong>.</p>`
+    : `<div>
+    <label for="serverName">Name of this Atrium</label>
+    <input id="serverName" name="serverName" required maxlength="253" value="${value('serverName')}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off">
+    <p class="hint">It becomes part of everyone’s address, like mom@smith-family, and cannot change later. If people will reach Atrium on the internet, its domain is a good choice, such as family.example.com.</p>
+  </div>`;
+  const address = input.fixedPublicUrl
+    ? `<p>People reach it at <strong>${escapeHtml(input.fixedPublicUrl)}</strong>.</p>`
+    : `<div>
+    <label for="publicUrl">Web address <span class="meta">Optional</span></label>
+    <input id="publicUrl" name="publicUrl" value="${value('publicUrl', input.suggestedPublicUrl)}" placeholder="https://atrium.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
+    <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
+  </div>`;
+  const model = input.fixedModel
+    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, set in the server’s environment.</p>`
+    : `<p>Atrium asks a language model whether each fact is safe to share. Saving a fact costs a small fraction of a cent.</p>
+  ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined })}`;
+
+  return renderPage({
+    title: 'Set up Atrium',
+    style: STYLE,
+    formsStayHere: true,
+    body: `<main class="page">
+<header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
+${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
+<form method="post" action="/setup">
+<section aria-labelledby="code">
+  <h2 id="code">Setup code</h2>
+  <p>The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>.</p>
+  <label for="setupCode" class="visually-hidden">Setup code</label>
+  <input id="setupCode" name="code" required value="${value('code')}" placeholder="ABCD-EFGH-JKLM" autocapitalize="characters" spellcheck="false" autocomplete="off">
+</section>
+<section aria-labelledby="server">
+  <h2 id="server">This Atrium</h2>
+  <div class="stack">
+  ${name}
+  ${address}
+  </div>
+</section>
+<section aria-labelledby="model-heading">
+  <h2 id="model-heading">The model that sorts facts</h2>
+  <div class="stack">
+  ${model}
+  </div>
+</section>
+<section aria-labelledby="you">
+  <h2 id="you">You</h2>
+  <div class="stack">
+  <div class="grid-2">
+    <div>
+      <label for="displayName">Your name</label>
+      <input id="displayName" name="displayName" required maxlength="100" value="${value('displayName')}" placeholder="Priya" autocomplete="name">
+    </div>
+    <div>
+      <label for="handle">Username</label>
+      <input id="handle" name="handle" required maxlength="64" value="${value('handle')}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false">
+    </div>
+  </div>
+  <div>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required>
+    <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember.</p>
+  </div>
+  <div>
+    <label for="confirm">Type it again</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required>
+  </div>
+  </div>
+</section>
+<button type="submit" class="primary">Finish setup</button>
+</form>
+</main>`,
+  });
+}

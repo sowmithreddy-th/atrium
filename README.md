@@ -50,6 +50,25 @@ sequenceDiagram
   ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
 - **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure.
 
+## Run it
+
+```sh
+git clone https://github.com/sowmithreddy-th/atrium.git
+cd atrium
+docker compose up --detach
+docker compose logs atrium
+```
+
+The log shows a link to a setup page. It asks for a name, the model that sorts facts and your own
+account; then you invite people from the administration page with a link, and each chooses their
+own password. Members connect ChatGPT or Claude with their username and password, or Claude Code
+and Cursor with a key their page makes. The [quick start](https://sowmithreddy-th.github.io/atrium/start/quick-start/)
+walks through it.
+
+To run it on a hosting service instead:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sowmithreddy-th/atrium)
+
 ## Packages
 
 | Package                                            | Description                                                         | License    |
@@ -67,7 +86,7 @@ share what should stay private, and the
 [examples](examples) show Atrium in use from TypeScript, Python and a Claude assistant. The [technical report](docs/report)
 describes the design and how it was tested.
 
-The members' web page is added when it reaches a usable state. See the [roadmap](docs/roadmap.md).
+What comes next is in the [roadmap](docs/roadmap.md).
 
 ## Development
 

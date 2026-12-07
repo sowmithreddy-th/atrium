@@ -5,8 +5,10 @@ import type {
   Connection,
   Credential,
   Member,
+  MemberAccount,
   Memory,
   RegisteredClient,
+  SignInLink,
   WebSession,
 } from '../model.js';
 import type { PersonId } from '../person-id.js';
@@ -24,6 +26,9 @@ export class InMemoryStore implements AtriumStore {
   readonly connections = new Map<string, Connection>();
   readonly credentials = new Map<string, Credential>();
   readonly webSessions = new Map<string, WebSession>();
+  readonly passwords = new Map<PersonId, string>();
+  readonly links = new Map<string, SignInLink>();
+  readonly settings = new Map<string, string>();
 
   async addMember(member: Member) {
     if (this.members.has(member.id)) {
@@ -38,12 +43,83 @@ export class InMemoryStore implements AtriumStore {
   async listMembers() {
     return [...this.members.values()];
   }
+  async setAdmin(id: PersonId, admin: boolean) {
+    const member = this.members.get(id);
+    if (member) {
+      this.members.set(id, { ...member, admin });
+    }
+  }
+  async removeMember(id: PersonId) {
+    if (!this.members.delete(id)) {
+      return false;
+    }
+    const mine = (owner: PersonId) => owner === id;
+    for (const [key, owner] of this.tokens) if (mine(owner)) this.tokens.delete(key);
+    for (const [key, memory] of this.memories) if (mine(memory.owner)) this.memories.delete(key);
+    for (const [key, access] of this.access) {
+      if (mine(access.owner) || mine(access.viewer)) this.access.delete(key);
+    }
+    for (const [key, block] of this.blocks) {
+      if (mine(block.blocker) || mine(block.blocked)) this.blocks.delete(key);
+    }
+    this.audit.splice(0, this.audit.length, ...this.audit.filter((entry) => !mine(entry.subject)));
+    await this.deleteConnectionsOf(id);
+    await this.deleteWebSessionsOf(id);
+    this.passwords.delete(id);
+    for (const [key, link] of this.links) if (mine(link.member)) this.links.delete(key);
+    return true;
+  }
+  async listMemberAccounts(now: Date) {
+    return [...this.members.values()].map((member): MemberAccount => {
+      const link = [...this.links.values()].find(
+        (candidate) =>
+          candidate.member === member.id && !candidate.usedAt && candidate.expiresAt > now,
+      );
+      return { member, hasPassword: this.passwords.has(member.id), linkExpiresAt: link?.expiresAt };
+    });
+  }
+
+  async getPasswordHash(member: PersonId) {
+    return this.passwords.get(member);
+  }
+  async setPasswordHash(member: PersonId, hash: string) {
+    this.passwords.set(member, hash);
+  }
+
+  async replaceSignInLink(link: SignInLink) {
+    for (const [key, other] of this.links) if (other.member === link.member) this.links.delete(key);
+    this.links.set(link.hash, link);
+  }
+  async findSignInLink(hash: string) {
+    return this.links.get(hash);
+  }
+  async takeSignInLink(hash: string, at: Date) {
+    const link = this.links.get(hash);
+    if (!link) {
+      return undefined;
+    }
+    this.links.set(hash, { ...link, usedAt: link.usedAt ?? at });
+    return { link, alreadyUsed: link.usedAt !== undefined };
+  }
+
+  async getSettings() {
+    return Object.fromEntries(this.settings);
+  }
+  async putSettings(values: Readonly<Record<string, string | null>>) {
+    for (const [name, value] of Object.entries(values)) {
+      if (value === null) this.settings.delete(name);
+      else this.settings.set(name, value);
+    }
+  }
 
   async addToken(token: { hash: string; member: PersonId }) {
     this.tokens.set(token.hash, token.member);
   }
   async findTokenMember(hash: string) {
     return this.tokens.get(hash);
+  }
+  async countTokens(member: PersonId) {
+    return [...this.tokens.values()].filter((owner) => owner === member).length;
   }
   async revokeTokens(member: PersonId) {
     let count = 0;

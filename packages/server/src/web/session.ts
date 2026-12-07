@@ -1,0 +1,146 @@
+import { type Atrium, type Member, SESSION_TTL } from '@atrium-ai/core';
+import type { Context, MiddlewareHandler } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { createMiddleware } from 'hono/factory';
+import type { Page } from '../html.js';
+
+/** What the signed-in pages know about the request. */
+export type WebEnv = { Variables: { member: Member; session: string } };
+
+/** Pages a sign-in may return to. Anything else returns to the member's own page. */
+const RETURN_PATHS = new Set(['/account', '/admin']);
+
+export function returnPath(value: unknown): string {
+  return typeof value === 'string' && RETURN_PATHS.has(value) ? value : '/account';
+}
+
+/**
+ * The browser side of web sessions, shared by every page a member signs in to. The browser holds
+ * only a session cookie (HttpOnly, SameSite=Strict, and Secure with the `__Host-` prefix on
+ * HTTPS). Every form carries a token derived from the session, and forms another site started are
+ * refused. Pages carry no scripts.
+ */
+export function createWebSessions(options: { atrium: Atrium; publicUrl?: string | undefined }) {
+  const { atrium, publicUrl } = options;
+
+  /**
+   * HTTPS if this request came that way, or came to the public address, which is HTTPS behind a
+   * proxy that ends TLS. A browser on `http://localhost` keeps its plain cookie, so saving a public
+   * address does not sign it out.
+   */
+  const isSecure = (c: Context) => {
+    const url = new URL(c.req.url);
+    if (url.protocol === 'https:') {
+      return true;
+    }
+    if (!publicUrl) {
+      return false;
+    }
+    const target = new URL(publicUrl);
+    return target.protocol === 'https:' && url.host === target.host;
+  };
+  const cookieName = (c: Context) => (isSecure(c) ? '__Host-atrium-session' : 'atrium-session');
+
+  async function current(c: Context): Promise<{ token: string; member: Member } | null> {
+    const token = getCookie(c, cookieName(c));
+    const id = token ? await atrium.sessions.authenticate(token) : undefined;
+    if (!token || !id) {
+      return null;
+    }
+    try {
+      return { token, member: await atrium.getMember(id) };
+    } catch {
+      return null;
+    }
+  }
+
+  function keep(c: Context, token: string) {
+    setCookie(c, cookieName(c), token, {
+      path: '/',
+      httpOnly: true,
+      secure: isSecure(c),
+      sameSite: 'Strict',
+      maxAge: SESSION_TTL.idle / 1000,
+    });
+  }
+
+  function clear(c: Context) {
+    deleteCookie(c, cookieName(c), { path: '/', secure: isSecure(c) });
+  }
+
+  /** Signs a member in on this browser, ending nothing else. */
+  async function start(c: Context, member: Member['id']) {
+    const session = await atrium.sessions.startFor(member);
+    keep(c, session.token);
+  }
+
+  /** Requires a signed-in member; otherwise sends them to sign in and back. */
+  const signedIn = (back: '/account' | '/admin' = '/account') =>
+    createMiddleware<WebEnv>(async (c, next) => {
+      const session = await current(c);
+      if (!session) {
+        clear(c);
+        return c.redirect(
+          back === '/account' ? '/account/sign-in' : `/account/sign-in?next=${back}`,
+          303,
+        );
+      }
+      c.set('member', session.member);
+      c.set('session', session.token);
+      await next();
+    });
+
+  return {
+    current,
+    keep,
+    clear,
+    start,
+    signedIn,
+    isSecure,
+    formToken: (session: string) => atrium.sessions.formToken(session),
+    checkFormToken: (session: string, given: string) =>
+      atrium.sessions.checkFormToken(session, given),
+  };
+}
+
+export type WebSessions = ReturnType<typeof createWebSessions>;
+
+/** Pages are never stored by the browser or a proxy. */
+export const noStore: MiddlewareHandler = async (c, next) => {
+  await next();
+  c.res.headers.set('Cache-Control', 'no-store');
+};
+
+/**
+ * Refuses a form posted from another site before anything else runs. Browsers that do not send
+ * Sec-Fetch-Site are still held by the SameSite cookie and the form token.
+ */
+export const sameSiteForms: MiddlewareHandler = async (c, next) => {
+  const site = c.req.header('sec-fetch-site');
+  if (c.req.method === 'POST' && site && site !== 'same-origin') {
+    return c.text('Forms may only be sent from this site.', 403);
+  }
+  await next();
+};
+
+export function page(c: Context, content: Page, status: 200 | 400 | 401 | 403 | 404 | 429 = 200) {
+  c.header('Content-Security-Policy', content.csp);
+  return c.html(content.html, status);
+}
+
+/** A form's text fields; files and repeated names are ignored. */
+export async function formFields(c: Context): Promise<Record<string, string>> {
+  const raw = await c.req.parseBody();
+  const fields: Record<string, string> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (typeof value === 'string') {
+      fields[name] = value;
+    }
+  }
+  return fields;
+}
+
+/** The address people use to reach this server: the public URL, or the one this request used. */
+export function siteOrigin(c: Context, publicUrl: string | undefined): string {
+  return publicUrl ?? new URL(c.req.url).origin;
+}

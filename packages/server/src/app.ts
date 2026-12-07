@@ -6,7 +6,8 @@ import { cors } from 'hono/cors';
 import { createMiddleware } from 'hono/factory';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
-import { createAccountRoutes } from './account/routes.js';
+import { createAccountRoutes, createJoinRoutes } from './account/routes.js';
+import { createAdminRoutes, type ServerControl } from './admin/routes.js';
 import { handleMcpRequest } from './mcp.js';
 import { createClientResolver } from './oauth/clients.js';
 import {
@@ -26,11 +27,15 @@ import {
   memoryView,
   sharedMemoryView,
 } from './views.js';
+import { createWebSessions } from './web/session.js';
 
 export interface AppOptions {
   readonly atrium: Atrium;
-  /** Token for the administrator routes under `/v1/admin`. */
-  readonly adminToken: string;
+  /**
+   * A token for the administrator routes under `/v1/admin`, for scripts. Administrators can use
+   * their own access keys there too.
+   */
+  readonly adminToken?: string | undefined;
   /** Reported to MCP clients. */
   readonly version?: string;
   /**
@@ -42,6 +47,11 @@ export interface AppOptions {
   readonly clientPolicy?: ClientPolicy | undefined;
   /** Used to read assistants' client metadata documents. */
   readonly fetch?: typeof fetch | undefined;
+  /**
+   * How the administration page reads and changes the server's settings. Without it the page
+   * shows the name and address and changes nothing.
+   */
+  readonly control?: ServerControl | undefined;
 }
 
 export const DEFAULT_CLIENT_POLICY: ClientPolicy = {
@@ -79,11 +89,21 @@ const schemas = {
 };
 
 /**
- * The Atrium HTTP API. Members authenticate with `Authorization: Bearer <token>`; the
- * administrator with the admin token. Errors are RFC 9457 problem details.
+ * The Atrium HTTP API and web pages. Members authenticate with `Authorization: Bearer <token>`;
+ * administrators with their own key or the admin token. Errors are RFC 9457 problem details.
  */
 export function createApp(options: AppOptions) {
   const { atrium, adminToken, publicUrl, version = '0.0.0' } = options;
+  const sessions = createWebSessions({ atrium, publicUrl });
+  const control: ServerControl = options.control ?? {
+    settings: () => ({
+      serverName: atrium.serverName,
+      publicUrl,
+      fixed: { serverName: true, publicUrl: true, model: true },
+    }),
+    changeModel: async () => 'This server’s settings cannot be changed here.',
+    changePublicUrl: async () => 'This server’s settings cannot be changed here.',
+  };
   const app = new Hono<Env>();
 
   app.use(secureHeaders());
@@ -100,8 +120,9 @@ export function createApp(options: AppOptions) {
 
   const admin = new Hono<Env>();
   admin.use(async (c, next) => {
-    if (!sameSecret(bearer(c), adminToken)) {
-      return problem(c, 'unauthorized', 'The admin token is missing or wrong.');
+    const token = bearer(c);
+    if (!(adminToken && sameSecret(token, adminToken)) && !(await isAdminKey(token))) {
+      return problem(c, 'unauthorized', 'An administrator’s key or the admin token is needed.');
     }
     await next();
   });
@@ -135,7 +156,22 @@ export function createApp(options: AppOptions) {
   }
 
   app.get('/', (c) => c.redirect('/account', 302));
-  app.route('/account', createAccountRoutes({ atrium, publicUrl }));
+  app.route('/account', createAccountRoutes({ atrium, sessions, publicUrl }));
+  app.route('/join', createJoinRoutes({ atrium, sessions }));
+  app.route('/admin', createAdminRoutes({ atrium, sessions, control }));
+
+  /** True if the token is the access key of an administrator. */
+  async function isAdminKey(token: string | undefined): Promise<boolean> {
+    const id = token ? await atrium.authenticate(token) : undefined;
+    if (!id) {
+      return false;
+    }
+    try {
+      return (await atrium.getMember(id)).admin;
+    } catch {
+      return false;
+    }
+  }
 
   /** Accepts a member's own token, or at `/mcp` an assistant's OAuth access token. */
   const authenticate = (allowAssistants: boolean) =>

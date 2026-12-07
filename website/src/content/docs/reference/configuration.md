@@ -4,30 +4,39 @@ title: Configuration
 description: Every setting of the Atrium server.
 ---
 
-Atrium is configured with environment variables, or with a `.env` file when run with Docker Compose.
-It refuses to start, and says which setting is wrong, if a required one is missing or invalid.
+Nothing needs configuring: a server started with no settings asks for its name, its model and the
+first administrator on its [setup page](../../guides/run-a-server/#start-it), and keeps them in its
+database. The administration page can later change the web address and the model.
+
+Any setting can instead be given as an environment variable, or in a `.env` file when run with Docker
+Compose. A setting given that way wins, and the pages show it but cannot change it. Atrium refuses to
+start, and says which setting is wrong, if one is invalid.
 
 ## Server
 
 | Variable             | Default     | Meaning                                                               |
 | -------------------- | ----------- | --------------------------------------------------------------------- |
-| `ATRIUM_SERVER_NAME` | (required)  | The host name in member addresses, such as `family.example`           |
-| `ATRIUM_ADMIN_TOKEN` | (required)  | At least 32 characters; used to add members and issue their keys      |
+| `ATRIUM_SERVER_NAME` |             | The host name in member addresses, such as `family.example`           |
 | `ATRIUM_PUBLIC_URL`  |             | The HTTPS address members use; turns on sign-in for hosted assistants |
+| `ATRIUM_ADMIN_TOKEN` |             | At least 32 characters; lets scripts use the admin API                |
 | `ATRIUM_DATABASE`    | `atrium.db` | Path of the SQLite file (`/data/atrium.db` in the container)          |
 | `ATRIUM_HOST`        | `127.0.0.1` | Address to listen on (`0.0.0.0` in the container)                     |
 | `ATRIUM_PORT`        | `8080`      | Port to listen on                                                     |
 
 ## Filter model
 
-| Variable                | Default    | Meaning                                                                       |
-| ----------------------- | ---------- | ----------------------------------------------------------------------------- |
-| `ATRIUM_MODEL_PROVIDER` | (required) | `anthropic` or `openai`                                                       |
-| `ATRIUM_MODEL`          | (required) | The model the filter uses                                                     |
-| `ATRIUM_MODEL_BASE_URL` |            | An OpenAI-compatible server, for example a local Ollama                       |
-| `ANTHROPIC_API_KEY`     |            | Required when the provider is `anthropic`                                     |
-| `OPENAI_API_KEY`        |            | Required when the provider is `openai`, unless `ATRIUM_MODEL_BASE_URL` is set |
+The model is set whole or not at all: once `ATRIUM_MODEL_PROVIDER` is set, the rest it needs must
+be too.
 
+| Variable                | Meaning                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `ATRIUM_MODEL_PROVIDER` | `anthropic` or `openai`                                                       |
+| `ATRIUM_MODEL`          | The model the filter uses; required with the provider                         |
+| `ATRIUM_MODEL_BASE_URL` | An OpenAI-compatible server, for example a local Ollama                       |
+| `ANTHROPIC_API_KEY`     | Required when the provider is `anthropic`                                     |
+| `OPENAI_API_KEY`        | Required when the provider is `openai`, unless `ATRIUM_MODEL_BASE_URL` is set |
+
+A key entered on the setup or administration page is stored in the database, so backups hold it too.
 See [choose a model](../../guides/choose-a-model/).
 
 ## Assistant sign-in
@@ -44,13 +53,16 @@ See the [MCP connector reference](../mcp/) for what each list controls.
 
 ## Limits
 
-| Limit                        | Value              |
-| ---------------------------- | ------------------ |
-| Statements per save          | 50                 |
-| Characters per statement     | 1,000              |
-| Request body                 | 256 KB             |
-| Memories returned per answer | 25 (10 by default) |
-| Web session, idle            | 7 days             |
-| Web session, at most         | 30 days            |
-| Connector access token       | 1 hour             |
-| Unused assistant connection  | 90 days            |
+| Limit                          | Value                            |
+| ------------------------------ | -------------------------------- |
+| Statements per save            | 50                               |
+| Characters per statement       | 1,000                            |
+| Request body                   | 256 KB                           |
+| Memories returned per answer   | 25 (10 by default)               |
+| Password                       | 12 to 200 characters             |
+| Wrong passwords before a pause | 5, then 30 s, doubling to 15 min |
+| Sign-in or invitation link     | 7 days, used once                |
+| Web session, idle              | 7 days                           |
+| Web session, at most           | 30 days                          |
+| Connector access token         | 1 hour                           |
+| Unused assistant connection    | 90 days                          |

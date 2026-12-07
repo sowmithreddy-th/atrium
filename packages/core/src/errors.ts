@@ -9,7 +9,9 @@ export type AtriumErrorCode =
    * The person cannot be asked or reached. Returned for every reason (no such person, no
    * approval, a block) so the answer reveals nothing about which.
    */
-  | 'not_available';
+  | 'not_available'
+  /** Too many failed attempts; try again later. */
+  | 'rate_limited';
 
 /** An expected failure that a caller can act on. Anything else is a bug or an outage. */
 export class AtriumError extends Error {

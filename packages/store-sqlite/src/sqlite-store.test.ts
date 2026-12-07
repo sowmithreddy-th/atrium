@@ -166,7 +166,7 @@ describe('connected assistants', () => {
       codeChallenge: challengeOf(verifier),
       resource,
     });
-    const { code } = await atrium.connections.approve(id, token);
+    const { code } = await atrium.connections.approve(id, { key: token });
     return atrium.connections.exchangeCode({
       code,
       clientId: 'https://claude.ai/oauth/client',

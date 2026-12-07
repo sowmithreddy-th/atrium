@@ -1,0 +1,205 @@
+import { randomBytes } from 'node:crypto';
+import {
+  type Atrium,
+  AtriumError,
+  type AtriumStore,
+  createAtrium,
+  type Placer,
+  parsePersonId,
+} from '@atrium-ai/core';
+import { Hono } from 'hono';
+import type { ServerControl } from './admin/routes.js';
+import { createApp } from './app.js';
+import type { Config } from './config.js';
+import { problem } from './problems.js';
+import {
+  type ModelSettings,
+  publicOrigin,
+  readSettings,
+  type ServerSettings,
+  saveSettings,
+} from './settings.js';
+import { createSetupRoutes, newSetupCode } from './setup/routes.js';
+import { createWebSessions } from './web/session.js';
+
+export interface ServerOptions {
+  readonly store: AtriumStore;
+  readonly config: Pick<Config, 'adminToken' | 'clientPolicy' | 'environment'>;
+  readonly version: string;
+  /** Builds the filter for a model. */
+  readonly createPlacer: (model: ModelSettings) => Placer;
+  /** Sends a model one tiny request; returns a problem in words, or undefined. */
+  readonly checkModel: (model: ModelSettings) => Promise<string | undefined>;
+  readonly fetch?: typeof fetch | undefined;
+  /** Where the setup code and other notices go. */
+  readonly log?: (line: string) => void;
+}
+
+/**
+ * A whole Atrium server. Until it has a name and a model it shows only its setup page; once set
+ * up it runs the API and pages, and the administration page can change its address and model
+ * without a restart. Settings in the environment always win and cannot be changed on the pages.
+ */
+export async function createServer(options: ServerOptions) {
+  const { store, config } = options;
+  const log = options.log ?? console.log;
+  const code = newSetupCode((size) => randomBytes(size));
+
+  let settings: ServerSettings = await readSettings(store, config.environment);
+  let atrium: Atrium | undefined;
+  let app: ReturnType<typeof createApp> | undefined;
+
+  /** The placer the service holds; its model can be replaced while the server runs. */
+  let placer: Placer | undefined;
+  const delegate: Placer = {
+    placeMany: (texts) => {
+      if (!placer) {
+        throw new Error('No model is set up.');
+      }
+      return placer.placeMany(texts);
+    },
+  };
+
+  const control: ServerControl = {
+    settings: () => settings,
+    async changeModel(model) {
+      if (settings.fixed.model) {
+        return 'The model is set in the server’s environment; change it there.';
+      }
+      const problem = await options.checkModel(model);
+      if (problem) {
+        return problem;
+      }
+      await saveSettings(store, { model });
+      settings = { ...settings, model };
+      placer = options.createPlacer(model);
+      return undefined;
+    },
+    async changePublicUrl(url) {
+      if (settings.fixed.publicUrl) {
+        return 'The web address is set in the server’s environment; change it there.';
+      }
+      const origin = url === undefined ? undefined : publicOrigin(url);
+      if (url !== undefined && !origin) {
+        return 'The web address must start with https:// and have nothing after the name, such as https://atrium.example.com.';
+      }
+      await saveSettings(store, { publicUrl: origin ?? null });
+      settings = { ...settings, publicUrl: origin };
+      build();
+      return undefined;
+    },
+  };
+
+  /** Builds the service, once, and the app, again whenever the address changes. */
+  function build() {
+    if (!settings.serverName || !settings.model) {
+      return;
+    }
+    placer ??= options.createPlacer(settings.model);
+    atrium ??= createAtrium({ store, placer: delegate, serverName: settings.serverName });
+    app = createApp({
+      atrium,
+      adminToken: config.adminToken,
+      version: options.version,
+      publicUrl: settings.publicUrl,
+      clientPolicy: config.clientPolicy,
+      fetch: options.fetch,
+      control,
+    });
+  }
+
+  async function hasAdmin(): Promise<boolean> {
+    return (await store.listMembers()).some((member) => member.admin);
+  }
+
+  const setup = createSetupRoutes({
+    code,
+    async view() {
+      const members = (await store.listMembers()).length;
+      return {
+        // The name is part of every address, so it is fixed once the service runs or anyone joined.
+        fixedServerName: atrium?.serverName ?? (members > 0 ? settings.serverName : undefined),
+        fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : undefined,
+        fixedModel: settings.fixed.model ? settings.model : undefined,
+        savedModel: settings.fixed.model ? undefined : settings.model,
+      };
+    },
+    done: hasAdmin,
+    checkModel: options.checkModel,
+    async finish(input) {
+      await saveSettings(store, {
+        ...(input.serverName ? { serverName: input.serverName } : {}),
+        ...(input.publicUrl ? { publicUrl: input.publicUrl } : {}),
+        ...(input.model ? { model: input.model } : {}),
+      });
+      settings = await readSettings(store, config.environment);
+      if (input.model) {
+        placer = options.createPlacer(input.model);
+      }
+      build();
+      if (!atrium) {
+        return { problem: 'The server still needs a name and a model.' };
+      }
+      try {
+        const member = await atrium.addMember({
+          handle: input.handle,
+          displayName: input.displayName,
+          admin: true,
+        });
+        await atrium.accounts.setPassword(member.id, input.password);
+        return { member: member.id };
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return { problem: `The username ${input.handle} is taken. Choose another.` };
+        }
+        throw error;
+      }
+    },
+    async signIn(c, member) {
+      if (atrium) {
+        const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
+        await sessions.start(c, parsePersonId(member).id);
+      }
+    },
+  });
+
+  build();
+
+  const server = new Hono();
+  server.get('/healthz', (c) => c.json({ status: 'ok' }));
+  server.route('/setup', setup);
+  server.all('*', (c) => {
+    if (app) {
+      return app.fetch(c.req.raw);
+    }
+    const path = new URL(c.req.url).pathname;
+    if (path.startsWith('/v1/') || path === '/mcp' || path.startsWith('/oauth/')) {
+      return problem(
+        c,
+        'not_set_up',
+        'This Atrium is not set up yet. Open /setup in a browser to finish setting it up.',
+      );
+    }
+    return c.redirect('/setup', 302);
+  });
+
+  return {
+    fetch: server.fetch,
+    /** Prints how to finish setting up, while no administrator exists. */
+    async announce(origin: string) {
+      if (await hasAdmin()) {
+        return;
+      }
+      const link = `${origin}/setup?code=${code}`;
+      log(
+        app
+          ? `To add the first administrator, open ${link}`
+          : `Atrium is not set up yet. To set it up, open ${link}`,
+      );
+      log(`Setup code: ${code}`);
+    },
+    get serverName() {
+      return atrium?.serverName;
+    },
+  };
+}
