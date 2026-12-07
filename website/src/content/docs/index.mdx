@@ -24,6 +24,7 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import TripReplay from '../../components/TripReplay.astro';
 
 ## Memory with two sides
 
@@ -77,23 +78,27 @@ Atrium sorted them:
   <div class="people">
     <div class="person">
       <div class="who">Mom</div>
-      <div class="fact shared">Prefers short, flat walks</div>
-      <div class="fact shared">Loves Agatha Christie novels</div>
+      <div class="fact shared s1">Prefers short, flat walks</div>
+      <div class="fact shared s2">Loves Agatha Christie novels</div>
       <div class="fact private">Is recovering from knee surgery</div>
     </div>
     <div class="person">
       <div class="who">Dad</div>
-      <div class="fact shared">Loves hiking and wants to see a waterfall</div>
-      <div class="fact shared">Is up before six every day</div>
+      <div class="fact shared s3">Loves hiking and wants to see a waterfall</div>
+      <div class="fact shared s4">Is up before six every day</div>
     </div>
     <div class="person">
       <div class="who">Priya</div>
-      <div class="fact shared">Is vegetarian</div>
+      <div class="fact shared s5">Is vegetarian</div>
       <div class="fact private">Is saving up and worried about money</div>
     </div>
   </div>
   <div class="chat">
     <div class="message you">Plan a weekend away for the family in March.</div>
+    <div class="lookup">
+      <span class="asking">Ravi’s assistant asks Atrium about Mom, Dad and Priya</span>
+      <span class="found"><strong>5 shared facts</strong> read · <strong>2 private facts</strong> never left</span>
+    </div>
     <div class="message assistant">
       A lakeside town would suit everyone. Dad can take the waterfall trail at sunrise, while Mom has
       the short lakeshore path and the old bookshop on the square. For dinner, the café by the pier
@@ -102,10 +107,13 @@ Atrium sorted them:
   </div>
   <div class="note">
     The plan suits Mom’s knee, yet Ravi never learns about the surgery, and nothing about Priya’s
-    money reaches him. His assistant read only the shared facts, and each read shows on Mom’s and
-    Priya’s pages.
+    money reaches him. Mom and Priya each see on their own page exactly which facts his assistant
+    read.
   </div>
+  <button class="replay" type="button" hidden>Play again</button>
 </div>
+
+<TripReplay />
 
 ## Built for trust
 

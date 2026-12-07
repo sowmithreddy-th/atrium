@@ -20,9 +20,10 @@ a new link.
   someone you approved.
 - **Ask for access** to someone else's shared memories, or stop reading someone.
 - **Block someone**: removes all access between you in both directions.
-- **Read your audit log**: who read your shared memories, which ones and when.
-- **Connect an assistant**: copy the connector address for ChatGPT or Claude, or make an access key
-  for Claude Code or Cursor, shown with the exact command to paste. See
+- **See what people's assistants saw**: each time someone's assistant asked about you, the shared
+  memories it received and when. Your private ones are never among them.
+- **Connect an assistant**: choose yours, such as ChatGPT, Claude or Cursor, and follow its own
+  steps, with your server's address already filled in. See
   [connect an assistant](../connect-an-assistant/).
 - **Disconnect an assistant** you connected, or revoke every key you made.
 - **Change your password.** Every other browser is signed out.

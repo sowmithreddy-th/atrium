@@ -10,6 +10,7 @@ import {
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, banner, confirmed, date, day, formError, formToken, STYLE } from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
+import { READS_STYLE, readsSection } from './reads.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
@@ -228,6 +229,8 @@ export function accountPage(input: {
   blocks: readonly Block[];
   connections: readonly Connection[];
   reads: readonly AuditEntry[];
+  /** Display names of the people in `reads`, by address. */
+  names?: Readonly<Record<string, string>>;
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
@@ -282,15 +285,11 @@ export function accountPage(input: {
     })),
     'You have not blocked anyone.',
   );
-  const reads =
-    input.reads.length === 0
-      ? '<p class="empty">No one has read your shared memories yet.</p>'
-      : `<ul class="items">${input.reads
-          .map(
-            (entry) =>
-              `<li><span class="item-text">${escapeHtml(entry.reader)}<span class="meta">Read ${entry.memoryIds.length} ${entry.memoryIds.length === 1 ? 'memory' : 'memories'} on ${date(entry.at)}</span></span></li>`,
-          )
-          .join('')}</ul>`;
+  const reads = readsSection({
+    reads: input.reads,
+    memories: input.memories,
+    names: input.names ?? {},
+  });
   const password = input.hasPassword
     ? `<p>Changing it signs you out everywhere else.</p>
   <form method="post" action="/account/password" class="stack">
@@ -313,7 +312,7 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
-    style: STYLE + KEY_STYLE,
+    style: STYLE + KEY_STYLE + READS_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <header>
@@ -354,7 +353,7 @@ ${statusBanner(input)}
   </form>
 </section>
 <section aria-labelledby="reads">
-  <h2 id="reads">Who read your shared memories</h2>
+  <h2 id="reads">What people’s assistants saw</h2>
   ${reads}
 </section>
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin })}

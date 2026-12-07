@@ -1,0 +1,29 @@
+---
+// Plays the family weekend on the front page. The markup and styles are in index.mdx and theme.css.
+---
+
+<script>
+  // Plays the family weekend once it scrolls into view. Without scripts, or for anyone who asks
+  // their system for less motion, the finished picture simply shows.
+  const trip = document.querySelector<HTMLElement>('.trip');
+  const replay = trip?.querySelector<HTMLButtonElement>('.replay');
+  if (trip && replay && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const play = () => {
+      trip.classList.remove('playing');
+      void trip.offsetWidth;
+      trip.classList.add('playing');
+    };
+    trip.classList.add('ready');
+    new IntersectionObserver(
+      (entries, observer) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          play();
+        }
+      },
+      { threshold: 0.4 },
+    ).observe(trip);
+    replay.hidden = false;
+    replay.addEventListener('click', play);
+  }
+</script>

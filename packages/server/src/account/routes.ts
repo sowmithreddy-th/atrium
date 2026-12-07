@@ -1,4 +1,4 @@
-import { type Atrium, AtriumError, LIMITS } from '@atrium-ai/core';
+import { type Atrium, AtriumError, type AuditEntry, LIMITS } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import {
   formFields,
@@ -22,6 +22,25 @@ import {
   type SaveSummary,
   signInPage,
 } from './pages.js';
+
+/** The display names of the people who read a member's memories; anyone removed since keeps their address. */
+async function readerNames(
+  atrium: Atrium,
+  reads: readonly AuditEntry[],
+): Promise<Record<string, string>> {
+  const readers = [...new Set(reads.map((entry) => entry.reader))];
+  const found = await Promise.all(
+    readers.map((reader) =>
+      atrium.getMember(reader).then(
+        (member) => member.displayName,
+        () => undefined,
+      ),
+    ),
+  );
+  return Object.fromEntries(
+    readers.flatMap((reader, index) => (found[index] ? [[reader, found[index]]] : [])),
+  );
+}
 
 /** Where each kind of action returns to on the page. */
 type Section = 'add' | 'memories' | 'people' | 'assistants' | 'password' | 'blocked';
@@ -89,6 +108,7 @@ export function createAccountRoutes(options: {
       atrium.countKeys(member.id),
       atrium.accounts.hasPassword(member.id),
     ]);
+    const names = await readerNames(atrium, reads);
     return page(
       c,
       accountPage({
@@ -99,6 +119,7 @@ export function createAccountRoutes(options: {
         blocks,
         connections,
         reads,
+        names,
         publicUrl,
         keys,
         hasPassword,

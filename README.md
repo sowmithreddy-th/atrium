@@ -50,7 +50,14 @@ sequenceDiagram
 ```
 
 - **Permission first.** A person's shared facts are read only by people they approved, and every read is
-  recorded where they can see it.
+  recorded where they can see it: which facts each person's assistant received, and that the private
+  ones were never among them.
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/assistants-saw-dark.png">
+    <img alt="Mom's page: Ravi's assistant saw two of her shared facts and Priya's saw one; neither saw her private memory." src="docs/images/assistants-saw-light.png" width="560">
+  </picture>
+
 - **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as
   ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
 - **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure.

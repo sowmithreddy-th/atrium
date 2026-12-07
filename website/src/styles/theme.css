@@ -216,10 +216,129 @@
   color: var(--sl-color-white);
 }
 
+.trip .lookup {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-3);
+  text-align: center;
+}
+
+.trip .lookup strong {
+  color: var(--sl-color-white);
+  font-weight: 600;
+}
+
+.trip .replay {
+  margin-top: 0.75rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 999px;
+  background: none;
+  color: var(--sl-color-gray-2);
+  font: inherit;
+  font-size: var(--sl-text-xs);
+  cursor: pointer;
+}
+
+.trip .replay:hover {
+  color: var(--sl-color-white);
+  border-color: var(--sl-color-gray-3);
+}
+
 .trip .note {
   margin-top: 1rem;
   font-size: var(--sl-text-sm);
   color: var(--sl-color-gray-3);
+}
+
+/* The replay. The script adds `ready` and then `playing`; without it, the finished picture shows. */
+.trip.ready :is(.message, .lookup > *, .note, .replay) {
+  opacity: 0;
+}
+
+.trip.ready .fact {
+  opacity: 0.45;
+}
+
+.trip.playing :is(.message, .lookup > *, .note, .replay) {
+  animation: trip-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.trip.playing .message.you {
+  animation-delay: 0.2s;
+}
+.trip.playing .lookup .asking {
+  animation-delay: 0.9s;
+}
+.trip.playing .fact.shared {
+  animation: trip-shared 0.45s ease-out both;
+}
+.trip.playing .s1 {
+  animation-delay: 1.4s;
+}
+.trip.playing .s2 {
+  animation-delay: 1.6s;
+}
+.trip.playing .s3 {
+  animation-delay: 1.8s;
+}
+.trip.playing .s4 {
+  animation-delay: 2s;
+}
+.trip.playing .s5 {
+  animation-delay: 2.2s;
+}
+.trip.playing .fact.private {
+  animation: trip-kept 0.6s ease-out 2.5s both;
+}
+.trip.playing .lookup .found {
+  animation-delay: 2.8s;
+}
+.trip.playing .message.assistant {
+  animation-delay: 3.6s;
+}
+.trip.playing .note {
+  animation-delay: 4.6s;
+}
+.trip.playing .replay {
+  animation-delay: 5.2s;
+}
+
+@keyframes trip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes trip-shared {
+  from {
+    opacity: 0.45;
+  }
+  40% {
+    background: color-mix(in srgb, var(--atrium-shared) 22%, transparent);
+  }
+  to {
+    opacity: 1;
+    background: color-mix(in srgb, var(--atrium-shared) 10%, transparent);
+  }
+}
+
+@keyframes trip-kept {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Starlight spaces every block after the first; inside a grid that pushes all but the first cell down. */
