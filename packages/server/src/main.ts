@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { serve } from '@hono/node-server';
+import { resetPassword, USAGE } from './cli.js';
 import { loadConfig } from './config.js';
 import { checkModel, createPlacer } from './model.js';
 import { createServer } from './server.js';
@@ -9,8 +10,30 @@ import { createServer } from './server.js';
 const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 async function main() {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === 'help' || command === '--help' || command === '-h') {
+    console.log(USAGE);
+    return;
+  }
+  if (command === '--version' || command === '-v') {
+    console.log(VERSION);
+    return;
+  }
+  if (command !== undefined && command !== 'reset-password') {
+    console.error(`Unknown command: ${command}\n\n${USAGE}`);
+    process.exit(2);
+  }
+
   const config = loadConfig();
   const store = SqliteStore.open(config.database);
+  if (command === 'reset-password') {
+    try {
+      console.log(await resetPassword(store, config, args[0]));
+    } finally {
+      store.close();
+    }
+    return;
+  }
   const atrium = await createServer({
     store,
     config,

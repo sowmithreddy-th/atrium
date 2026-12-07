@@ -81,6 +81,13 @@ curl -X POST localhost:8080/v1/memories \
 
 The full reference is in [docs/api.md](../../docs/api.md).
 
+If the only administrator forgets their password, make a reset link on the server's machine:
+
+```sh
+docker compose exec atrium node dist/main.js reset-password priya   # with Docker
+node packages/server/dist/main.js reset-password priya              # with Node.js
+```
+
 ## The pages
 
 Members sign in at `/account` with their username and password, or an access key. There they add

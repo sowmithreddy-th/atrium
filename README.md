@@ -6,6 +6,11 @@ Every fact is sorted as it's learned, so people's AIs can ask about each other a
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
+  <img alt="A member's Atrium page: two facts shared, one kept private because it is about health, and a bank PIN that was never stored." src="docs/images/member-page-light.png" width="640">
+</picture>
+
 > **Status:** early development. The design is settled and the packages below are being built in the open.
 > Nothing is ready for production use yet.
 

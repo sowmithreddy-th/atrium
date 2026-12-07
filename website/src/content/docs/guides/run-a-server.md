@@ -70,6 +70,12 @@ When someone forgets their password, choose **Password reset link** beside their
 that. Their old password stops working once they choose a new one, and they are signed out of other
 browsers.
 
+If the only administrator forgets their password, make a reset link on the server itself:
+
+```sh
+docker compose exec atrium node dist/main.js reset-password priya
+```
+
 **Sign out everywhere** ends a person's access keys and connected assistants, for a lost phone or a
 leaked key. **Remove** deletes them and everything that was theirs. **Make administrator** lets them
 open the administration page too; Atrium always keeps at least one administrator.

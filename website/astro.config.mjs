@@ -47,6 +47,7 @@ export default defineConfig({
             { label: 'Connect an assistant', slug: 'guides/connect-an-assistant' },
             { label: 'Manage your memories', slug: 'guides/manage-your-memories' },
             { label: 'Choose a model', slug: 'guides/choose-a-model' },
+            { label: 'Troubleshooting', slug: 'guides/troubleshooting' },
           ],
         },
         {
