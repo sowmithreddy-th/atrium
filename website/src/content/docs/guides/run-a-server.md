@@ -7,12 +7,22 @@ description: Run Atrium for a family or a team, with HTTPS, backups and updates.
 An Atrium server is one process and one SQLite file. This guide covers running it for real: where the
 data lives, how members reach it securely, and how to keep it backed up.
 
-## Requirements
+## Choose where it runs
 
-- A machine that stays on: a small cloud server, a home server or a NAS that runs containers.
-- Docker, or Node.js 22.
-- A domain name, if members or their assistants will connect from outside your network.
-- A model for the filter. See [choose a model](../choose-a-model/).
+Atrium has to be running whenever someone's assistant saves or asks something, so it needs a computer
+that stays on. ChatGPT, Claude, Gemini and Perplexity also run on their companies' computers, not
+yours: they can reach Atrium only at a public HTTPS address, such as `https://atrium.example.com`.
+Claude Code, Cursor and VS Code run on your own computer and can reach it anywhere.
+
+| Where | Assistants that can connect | Best for | What to know |
+| ----- | --------------------------- | -------- | ------------ |
+| [A hosting service](#on-a-hosting-service) | All of them | Most families and teams | Always on, with HTTPS included. Costs a few dollars a month. |
+| [A computer at home, with a tunnel](#on-a-computer-at-home) | All of them | Keeping the data in your home | Free. The computer must stay on and awake, or assistants cannot reach Atrium. |
+| [Your own computer only](#start-it) | Claude Code, Cursor and VS Code | Trying it out | Nothing outside the computer can reach it. |
+
+Whichever you choose, the computer needs Docker (or Node.js 22), and Atrium needs a model for the
+filter; see [choose a model](../choose-a-model/).
+The address must not change once people have connected: their assistants keep it.
 
 ## Start it
 
@@ -42,13 +52,42 @@ page then asks only for what the file leaves out, and the pages cannot change wh
 
 The repository includes a [Render](https://render.com) blueprint, `render.yaml`: one web service
 with a 1 GB disk for the database. Create a Blueprint from the repository, then open the service's
-logs for the setup code and open `/setup` on its address. Any service that runs a Docker image with a
-persistent disk mounted at `/data` works the same way.
+logs for the setup code and open `/setup` on its address. Render gives the service an HTTPS address
+such as `https://atrium-x1y2.onrender.com`; put it in the setup page's web address, or use your own
+domain. Any service that runs a Docker image with a persistent disk mounted at `/data` works the same
+way.
+
+### On a computer at home
+
+A tunnel gives a computer at home a public HTTPS address without opening anything on your router: the
+computer connects out to the tunnel service, and requests come back through that connection. Start
+Atrium as above, then choose one:
+
+- **[Tailscale Funnel](https://tailscale.com/kb/1223/tailscale-funnel)**, if you have no domain.
+  Install Tailscale on the computer, sign in, and run:
+
+  ```sh
+  tailscale funnel --bg 8080
+  ```
+
+  It prints an address such as `https://home-pc.tail1234.ts.net`, which stays the same and keeps
+  working after a restart. The first time, Tailscale asks you to allow Funnel for your account.
+- **[Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/)**, if your domain is on Cloudflare.
+  In the Cloudflare dashboard, create a tunnel, install its connector on the computer as it shows you,
+  and publish a hostname such as `atrium.example.com` pointing to `http://localhost:8080`. Cloudflare's
+  quick tunnels are not suitable: their address changes every time they start.
+
+Then put the address in the setup page's web address, or later under **Server** on the administration
+page. The tunnel provides HTTPS, so skip the next section.
+
+For the computer to stay reachable, let Docker start when it starts (in Docker Desktop, **Start Docker
+Desktop when you sign in**), and turn off sleep. Atrium starts with Docker, because `compose.yaml`
+restarts it unless you stopped it yourself.
 
 ## Serve it over HTTPS
 
-Passwords and keys travel with requests, so anything beyond your own machine must use HTTPS. Any
-reverse proxy works. With [Caddy](https://caddyserver.com), which obtains certificates by itself:
+Passwords and keys travel with requests, so anything beyond your own machine must use HTTPS. Hosting
+services and tunnels provide it; on your own server, any reverse proxy works. With [Caddy](https://caddyserver.com), which obtains certificates by itself:
 
 ```text title="Caddyfile"
 atrium.example.com {
