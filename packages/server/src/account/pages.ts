@@ -8,17 +8,8 @@ import {
   PASSWORD_LENGTH,
 } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
-import {
-  action,
-  banner,
-  confirmed,
-  copyBox,
-  date,
-  day,
-  formError,
-  formToken,
-  STYLE,
-} from '../web/ui.js';
+import { action, banner, confirmed, date, day, formError, formToken, STYLE } from '../web/ui.js';
+import { assistantsSection, KEY_STYLE } from './assistants.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
@@ -224,78 +215,6 @@ export function linkGonePage(): Page {
   });
 }
 
-export function keyPage(input: { key: string; origin: string }): Page {
-  const mcp = `${input.origin}/mcp`;
-  const claude = `claude mcp add --transport http atrium ${mcp} --header "Authorization: Bearer ${input.key}"`;
-  const json = JSON.stringify(
-    { mcpServers: { atrium: { url: mcp, headers: { Authorization: `Bearer ${input.key}` } } } },
-    null,
-    2,
-  );
-  return renderPage({
-    title: 'Your new access key',
-    style: STYLE,
-    formsStayHere: true,
-    body: `<main class="page">
-<section>
-<h1>Your new access key</h1>
-<p class="warning">This is the only time it is shown. Anyone who has it can act as you, so put it only into a program you trust.</p>
-${copyBox('key', 'Access key', input.key)}
-<h2 class="spaced">Claude Code</h2>
-<p>Run this in a terminal:</p>
-<pre>${escapeHtml(claude)}</pre>
-<h2 class="spaced">Cursor and other programs</h2>
-<p>Add this to the program’s MCP settings file:</p>
-<pre>${escapeHtml(json)}</pre>
-<p class="hint">Then ask it something like “Remember that I’m vegetarian” or “What should I get Mom for her birthday?”</p>
-<p><a href="/account#assistants">Back to your page</a></p>
-</section>
-</main>`,
-  });
-}
-
-function assistantsSection(input: {
-  form: string;
-  connections: readonly Connection[];
-  publicUrl: string | undefined;
-  keys: number;
-  admin: boolean;
-}) {
-  const { form } = input;
-  const connections =
-    input.connections.length === 0
-      ? '<p class="empty">None connected yet.</p>'
-      : `<ul class="items">${input.connections
-          .map(
-            (connection) =>
-              `<li><span class="item-text">${escapeHtml(connection.clientName)}<span class="meta">Connected ${date(connection.createdAt)}, last used ${date(connection.lastUsedAt)}</span></span><span class="row-actions">${confirmed(form, `/account/assistants/${encodeURIComponent(connection.id)}/remove`, 'Disconnect', 'Disconnect now')}</span></li>`,
-          )
-          .join('')}</ul>`;
-  const hosted = input.publicUrl
-    ? `<p>In the assistant’s settings, add a custom connector (it may be called an MCP server) with this address. When it asks, sign in with your username and password.</p>
-  ${copyBox('connector', 'Connector address', `${input.publicUrl}/mcp`)}`
-    : `<p>These connect over the internet, so this server needs a public web address first.${
-        input.admin
-          ? ' You can add one under <a href="/admin#server">Server</a> on the administration page.'
-          : ' Whoever runs Atrium can add one.'
-      }</p>`;
-  const keys =
-    input.keys === 0
-      ? ''
-      : `<details class="more"><summary>You have ${input.keys} ${input.keys === 1 ? 'key' : 'keys'}. Revoke them</summary>${action(form, '/account/keys/revoke', 'Revoke every key now', { danger: true })}</details>`;
-  return `<section aria-labelledby="assistants">
-  <h2 id="assistants">Your AI assistants</h2>
-  <p>Connect your assistant and it saves what you tell it about yourself, and asks Atrium about people who approved you.</p>
-  ${connections}
-  <h3>ChatGPT, Claude, Gemini or Perplexity</h3>
-  ${hosted}
-  <h3>Claude Code, Cursor and other programs</h3>
-  <p>These use an access key. Make one and Atrium shows you exactly what to paste.</p>
-  ${action(form, '/account/keys', 'Make a key')}
-  ${keys}
-</section>`;
-}
-
 export function accountPage(input: {
   form: string;
   member: Member;
@@ -394,7 +313,7 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
-    style: STYLE,
+    style: STYLE + KEY_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <header>

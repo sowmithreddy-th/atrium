@@ -24,40 +24,83 @@ instructions, and it is told not to save it as a memory of you.
 
 ## Connect
 
-<Tabs>
-<TabItem label="ChatGPT, Claude, Gemini, Perplexity">
+The easiest way is your own Atrium page: under **Your AI assistants**, choose your assistant and
+follow the steps there, with your server's address already filled in. The same steps are below.
 
-Hosted assistants connect by signing in, which needs the server to be reachable over HTTPS with its
-web address set on the administration page. See [run a server](../run-a-server/).
+ChatGPT, Claude, Gemini and Perplexity run on the internet, so they can only reach an Atrium that is
+on the internet too, with an HTTPS address set on the administration page. See
+[run a server](../run-a-server/#serve-it-over-https). Claude Code, Cursor and VS Code run on your own
+computer and work with any Atrium, including one at `localhost`.
 
-1. On your Atrium page, under **Your AI assistants**, copy the connector address, such as
-   `https://atrium.example.com/mcp`.
-2. In your assistant's settings, add a custom connector (also called an MCP server) with that
-   address.
-3. The assistant opens Atrium's sign-in page. Enter your username and password and choose **Allow**.
-4. The page names the assistant and the site you will return to. Both come from the server's own
-   lists, never from the assistant's claims.
+<Tabs syncKey="assistant">
+<TabItem label="ChatGPT">
 
-The connection keeps working until you remove it. A connection unused for 90 days ends by itself.
+1. On **chatgpt.com**, open **Settings**, then **Apps** (called **Connectors** on some plans), then
+   **Advanced settings**, and turn on **Developer mode**.
+2. Back in **Apps**, choose **Create**. Name it Atrium, paste the address from your Atrium page,
+   such as `https://atrium.example.com/mcp`, and choose **OAuth** if it asks how to sign in.
+3. Atrium's sign-in page opens. Sign in and choose **Allow**.
+4. In a chat, press **+** and choose Atrium.
+
+ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need
+to allow it first.
+
+</TabItem>
+<TabItem label="Claude">
+
+1. On **claude.ai**, open **Customize**, then **Connectors**. Press **+ Add**, then **Add custom
+   connector**.
+2. Paste the address from your Atrium page and press **Continue**, then **Add**.
+3. If it shows **Connect**, press it. Atrium's sign-in page opens. Sign in and choose **Allow**.
+4. In a chat, press **+**, then **Connectors**, and turn Atrium on.
+
+The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under
+**Organization settings**, then **Connectors**, and members press **Connect**. Claude only reaches
+addresses on the standard HTTPS port, with no port number in them.
+
+</TabItem>
+<TabItem label="Gemini">
+
+1. On **gemini.google.com**, open **Settings**, then **Connected Apps**.
+2. Under **Custom apps**, choose **Add a custom app** and paste the address from your Atrium page.
+3. Atrium's sign-in page opens. Sign in and choose **Allow**.
+4. In a chat, type **@** and choose Atrium.
+
+Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps
+Activity turned on.
+
+</TabItem>
+<TabItem label="Perplexity">
+
+1. On **perplexity.ai**, open **Settings**, then **Connectors**. Choose **+ Custom connector**, then
+   **Remote**.
+2. Name it Atrium and paste the address from your Atrium page. Tick the box that says you understand
+   the risks, and choose **Add**.
+3. Press **Connect** on the new card. Atrium's sign-in page opens. Sign in and choose **Allow**.
+4. Turn Atrium on in each conversation where you want it.
+
+Custom connectors need a Pro, Max or Enterprise plan, and are added on the website.
 
 </TabItem>
 <TabItem label="Claude Code">
 
-On your Atrium page, under **Your AI assistants**, choose **Make a key**. Atrium shows the key once,
-with the command below already filled in:
+On your Atrium page, under **Your AI assistants**, choose **Claude Code**, then **Make a key and show
+the steps**. Atrium shows one command, with your key and address filled in:
 
 ```sh
-claude mcp add --transport http atrium https://atrium.example.com/mcp \
-  --header "Authorization: Bearer $ATRIUM_TOKEN"
+claude mcp add --transport http --scope user atrium https://atrium.example.com/mcp \
+  --header "Authorization: Bearer atr_…"
 ```
 
-For a server on your own computer, the address is `http://localhost:8080/mcp`.
+Run it in a terminal, then type `/mcp` in Claude Code to see Atrium connected. For a server on your
+own computer, the address is `http://localhost:8080/mcp`.
 
 </TabItem>
-<TabItem label="Cursor and others">
+<TabItem label="Cursor">
 
-Any client that reads an `mcpServers` file. **Make a key** on your Atrium page shows this with your
-key and address filled in:
+On your Atrium page, choose **Cursor**, then **Make a key and show the steps**. In Cursor, open
+**Settings**, then **MCP**, and add a new MCP server; Cursor opens its settings file, `mcp.json`.
+Paste in what Atrium shows:
 
 ```json
 {
@@ -70,8 +113,39 @@ key and address filled in:
 }
 ```
 
+Save the file and restart Cursor.
+
+</TabItem>
+<TabItem label="VS Code">
+
+On your Atrium page, choose **VS Code**, then **Make a key and show the steps**. In VS Code, run
+**MCP: Open User Configuration** from the Command Palette and paste in what Atrium shows:
+
+```json
+{
+  "servers": {
+    "atrium": {
+      "type": "http",
+      "url": "https://atrium.example.com/mcp",
+      "headers": { "Authorization": "Bearer atr_…" }
+    }
+  }
+}
+```
+
+Save the file, and in Copilot Chat switch to **Agent** mode.
+
 </TabItem>
 </Tabs>
+
+## Check it works
+
+Ask your assistant: *"Remember that I'm vegetarian."* The fact appears under **Your memories** on
+your Atrium page. Hosted assistants also appear under **Your AI assistants**, with when they were last
+used. If something does not work, see [troubleshooting](../troubleshooting/#assistants).
+
+These menus belong to each company and change from time to time. If a step no longer matches,
+[tell us](https://github.com/sowmithreddy-th/atrium/issues/new/choose).
 
 <Aside type="caution" title="Your key is a password">
   Anyone with your access key can act as you. Put it only into an assistant you trust. If it

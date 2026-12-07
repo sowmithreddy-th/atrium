@@ -69,7 +69,7 @@ behind a load balancer.
 Claude Code:
 
 ```sh
-claude mcp add --transport http atrium https://atrium.example/mcp \
+claude mcp add --transport http --scope user atrium https://atrium.example/mcp \
   --header "Authorization: Bearer $ATRIUM_TOKEN"
 ```
 

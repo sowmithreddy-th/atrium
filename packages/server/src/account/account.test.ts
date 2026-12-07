@@ -326,6 +326,37 @@ describe('the page', () => {
     await expect(atrium.connections.list('mom@home.example')).resolves.toEqual([]);
   });
 
+  it('gives each assistant its own steps', async () => {
+    const offline = await (await signedIn('mom')).page();
+    for (const name of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity', 'Claude Code', 'Cursor']) {
+      expect(offline).toContain(`<summary class="plain">${name}<`);
+    }
+    expect(offline).toContain('this Atrium is not on the internet yet');
+    expect(offline).not.toContain('/mcp');
+
+    const publicUrl = 'https://atrium.example.com';
+    app = createApp({ atrium, adminToken: ADMIN, publicUrl });
+    const ravi = new Browser(app, publicUrl);
+    await ravi.post('/account/sign-in', { key: await addMember('ravi') });
+    const online = await ravi.page();
+    expect(online).toContain('Add custom connector');
+    expect(online).toContain('value="https://atrium.example.com/mcp"');
+    expect(online).not.toContain('not on the internet yet');
+  });
+
+  it('shows the key inside the steps for the program chosen', async () => {
+    const mom = await signedIn('mom');
+    const cursor = await (await mom.submit('/account/keys', { tool: 'cursor' })).text();
+    expect(cursor).toContain('<h1>Connect Cursor</h1>');
+    expect(cursor).toContain('mcp.json');
+    const key = /Bearer (atr_[\w-]+)/.exec(cursor)?.[1] ?? '';
+    await expect(atrium.authenticate(key)).resolves.toBe('mom@home.example');
+
+    const unknown = await (await mom.submit('/account/keys', { tool: '<script>' })).text();
+    expect(unknown).toContain('<h1>Connect your program</h1>');
+    expect(unknown).not.toContain('<script>');
+  });
+
   it('shows only its own fixed messages, whatever the address says', async () => {
     const browser = await signedIn('mom');
 

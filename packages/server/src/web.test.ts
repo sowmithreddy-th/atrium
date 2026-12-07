@@ -378,9 +378,14 @@ describe('administration', { timeout: 30_000 }, () => {
 
   it('lets an administrator use their own key on the admin API', async () => {
     const { server, admin } = await setUp();
-    const keyPage = await (await admin.submit('/account', '/account/keys')).text();
-    const key = /value="(atr_[^"]+)"/.exec(keyPage)?.[1] ?? '';
-    expect(keyPage).toContain('claude mcp add --transport http atrium http://localhost/mcp');
+    const keyPage = await (
+      await admin.submit('/account', '/account/keys', { tool: 'claude-code' })
+    ).text();
+    const key = /Bearer (atr_[\w-]+)/.exec(keyPage)?.[1] ?? '';
+    expect(keyPage).toContain('<h1>Connect Claude Code</h1>');
+    expect(keyPage).toContain(
+      'claude mcp add --transport http --scope user atrium http://localhost/mcp',
+    );
 
     const api = (token: string) =>
       server.fetch(

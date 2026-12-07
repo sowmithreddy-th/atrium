@@ -1,0 +1,204 @@
+import type { Connection } from '@atrium-ai/core';
+import { escapeHtml, type Page, renderPage } from '../html.js';
+import { action, confirmed, copyBox, date, STYLE } from '../web/ui.js';
+
+/**
+ * How to connect each assistant, written as the exact clicks its own help pages give (checked
+ * December 2026). Menus move: when one does, change it here and in the connect-an-assistant guide.
+ */
+
+/** Programs that connect with an access key instead of signing in. */
+export const KEY_TOOLS = ['claude-code', 'cursor', 'vscode', 'other'] as const;
+export type KeyTool = (typeof KEY_TOOLS)[number];
+
+export function keyTool(value: string | undefined): KeyTool {
+  return (KEY_TOOLS as readonly string[]).includes(value ?? '') ? (value as KeyTool) : 'other';
+}
+
+const TRY_IT =
+  '<p class="hint">To check it works, ask it: “Remember that I’m vegetarian.” The fact appears under <strong>Your memories</strong> on your page.</p>';
+
+function steps(items: readonly string[]): string {
+  return `<ol class="steps">${items.map((item) => `<li>${item}</li>`).join('')}</ol>`;
+}
+
+function choice(name: string, where: string, body: string): string {
+  return `<details class="choice"><summary class="plain">${escapeHtml(name)}<span class="where">${escapeHtml(where)}</span></summary><div class="choice-body">${body}</div></details>`;
+}
+
+type SignInAssistant = 'chatgpt' | 'claude' | 'gemini' | 'perplexity';
+
+function hostedSteps(connector: string, publicUrl: string): Record<SignInAssistant, string> {
+  const address = (id: string) => copyBox(`connector-${id}`, 'Atrium’s address', connector);
+  const signIn =
+    'A page from this Atrium opens. Sign in with your username and password, and choose <strong>Allow</strong>.';
+  const portNote = new URL(publicUrl).port
+    ? '<p class="hint">Claude only connects to addresses without a port number, such as <code>https://atrium.example.com</code>. Ask whoever runs Atrium to serve it on the standard port.</p>'
+    : '';
+  return {
+    chatgpt: `${steps([
+      'On <strong>chatgpt.com</strong>, open <strong>Settings</strong>, then <strong>Apps</strong> (called <strong>Connectors</strong> on some plans), then <strong>Advanced settings</strong>, and turn on <strong>Developer mode</strong>.',
+      `Back in <strong>Apps</strong>, choose <strong>Create</strong>. Name it Atrium, paste this address, and choose <strong>OAuth</strong> if it asks how to sign in.${address('chatgpt')}`,
+      signIn,
+      'In a chat, press <strong>+</strong> and choose Atrium.',
+    ])}<p class="hint">ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need to allow it first.</p>`,
+    claude: `${steps([
+      'On <strong>claude.ai</strong>, open <strong>Customize</strong>, then <strong>Connectors</strong>. Press <strong>+ Add</strong>, then <strong>Add custom connector</strong>.',
+      `Paste this address and press <strong>Continue</strong>, then <strong>Add</strong>.${address('claude')}`,
+      `If it shows <strong>Connect</strong>, press it. ${signIn}`,
+      'In a chat, press <strong>+</strong>, then <strong>Connectors</strong>, and turn Atrium on.',
+    ])}${portNote}<p class="hint">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under <strong>Organization settings</strong>, then <strong>Connectors</strong>, and you press <strong>Connect</strong>.</p>`,
+    gemini: `${steps([
+      'On <strong>gemini.google.com</strong>, open <strong>Settings</strong>, then <strong>Connected Apps</strong>.',
+      `Under <strong>Custom apps</strong>, choose <strong>Add a custom app</strong> and paste this address.${address('gemini')}`,
+      signIn,
+      'In a chat, type <strong>@</strong> and choose Atrium.',
+    ])}<p class="hint">Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps Activity turned on.</p>`,
+    perplexity: `${steps([
+      'On <strong>perplexity.ai</strong>, open <strong>Settings</strong>, then <strong>Connectors</strong>. Choose <strong>+ Custom connector</strong>, then <strong>Remote</strong>.',
+      `Name it Atrium and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address('perplexity')}`,
+      `Press <strong>Connect</strong> on the new card. ${signIn}`,
+      'Turn Atrium on in each conversation where you want it.',
+    ])}<p class="hint">Custom connectors need a Pro, Max or Enterprise plan, and are added on the website.</p>`,
+  };
+}
+
+function notOnline(admin: boolean): string {
+  return `<p>This one connects over the internet, and this Atrium is not on the internet yet: it needs a public web address with HTTPS.${
+    admin
+      ? ' Add one under <a href="/admin#server">Server</a> on the administration page.'
+      : ' Ask whoever runs Atrium to add one.'
+  } Until then, Claude Code, Cursor and VS Code work.</p>`;
+}
+
+function keyChoice(form: string, tool: KeyTool, intro: string): string {
+  return `<p>${intro}</p>${action(form, '/account/keys', 'Make a key and show the steps', { fields: { tool } })}`;
+}
+
+export function assistantsSection(input: {
+  form: string;
+  connections: readonly Connection[];
+  publicUrl: string | undefined;
+  keys: number;
+  admin: boolean;
+}): string {
+  const { form } = input;
+  const connected =
+    input.connections.length === 0
+      ? ''
+      : `<h3>Connected</h3><ul class="items">${input.connections
+          .map(
+            (connection) =>
+              `<li><span class="item-text">${escapeHtml(connection.clientName)}<span class="meta">Connected ${date(connection.createdAt)}, last used ${date(connection.lastUsedAt)}</span></span><span class="row-actions">${confirmed(form, `/account/assistants/${encodeURIComponent(connection.id)}/remove`, 'Disconnect', 'Disconnect now')}</span></li>`,
+          )
+          .join('')}</ul>`;
+  const hosted = input.publicUrl
+    ? hostedSteps(`${input.publicUrl}/mcp`, input.publicUrl)
+    : undefined;
+  const signsIn = (id: SignInAssistant) => (hosted ? hosted[id] : notOnline(input.admin));
+  const keys =
+    input.keys === 0
+      ? ''
+      : `<details class="more"><summary>You have made ${input.keys} ${input.keys === 1 ? 'key' : 'keys'}. Revoke them</summary>${action(form, '/account/keys/revoke', 'Revoke every key now', { danger: true })}</details>`;
+  return `<section aria-labelledby="assistants">
+  <h2 id="assistants">Your AI assistants</h2>
+  <p>Connect the assistant you already use. It saves what you tell it about yourself, and when you ask about someone who approved you, it reads what they shared.</p>
+  ${connected}
+  <h3>Connect an assistant</h3>
+  <p class="hint">Choose yours to see the steps.</p>
+  <div class="choices">
+  ${choice('ChatGPT', 'website', signsIn('chatgpt'))}
+  ${choice('Claude', 'website and apps', signsIn('claude'))}
+  ${choice('Gemini', 'website and apps', signsIn('gemini'))}
+  ${choice('Perplexity', 'website', signsIn('perplexity'))}
+  ${choice('Claude Code', 'terminal', keyChoice(form, 'claude-code', 'Atrium makes a key and shows you one command to run.'))}
+  ${choice('Cursor', 'code editor', keyChoice(form, 'cursor', 'Atrium makes a key and shows you what to paste into Cursor’s settings.'))}
+  ${choice('VS Code', 'with GitHub Copilot', keyChoice(form, 'vscode', 'Atrium makes a key and shows you what to paste into VS Code’s settings.'))}
+  ${choice('Something else', 'any program that supports MCP', keyChoice(form, 'other', 'Atrium makes a key and shows the address and settings most programs ask for.'))}
+  </div>
+  ${input.publicUrl ? TRY_IT : ''}
+  ${keys}
+</section>`;
+}
+
+function keySteps(tool: KeyTool, mcp: string, key: string): { name: string; body: string } {
+  const header = `Bearer ${key}`;
+  const json = (value: unknown) => `<pre>${escapeHtml(JSON.stringify(value, null, 2))}</pre>`;
+  switch (tool) {
+    case 'claude-code':
+      return {
+        name: 'Claude Code',
+        body: steps([
+          `Open a terminal and run this command:<pre>${escapeHtml(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}</pre>`,
+          'Start Claude Code and type <strong>/mcp</strong>. Atrium is listed as connected.',
+        ]),
+      };
+    case 'cursor':
+      return {
+        name: 'Cursor',
+        body: steps([
+          'In Cursor, open <strong>Settings</strong>, then <strong>MCP</strong>, and choose to add a new MCP server. Cursor opens its settings file, <code>mcp.json</code>.',
+          `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json({ mcpServers: { atrium: { url: mcp, headers: { Authorization: header } } } })}`,
+          'Save the file and restart Cursor. Atrium appears in the MCP list.',
+        ]),
+      };
+    case 'vscode':
+      return {
+        name: 'VS Code',
+        body: steps([
+          'In VS Code, open the Command Palette (<strong>Ctrl+Shift+P</strong>, or <strong>Cmd+Shift+P</strong> on a Mac) and run <strong>MCP: Open User Configuration</strong>.',
+          `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json({ servers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}`,
+          'Save the file. In Copilot Chat, switch to <strong>Agent</strong> mode; Atrium’s tools are in the tools list.',
+        ]),
+      };
+    case 'other':
+      return {
+        name: 'your program',
+        body: `<p>Add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json({ mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}`,
+      };
+  }
+}
+
+export function keyPage(input: { key: string; origin: string; tool: KeyTool }): Page {
+  const mcp = `${input.origin}/mcp`;
+  const chosen = keySteps(input.tool, mcp, input.key);
+  const others = KEY_TOOLS.filter((tool) => tool !== input.tool)
+    .map((tool) => {
+      const other = keySteps(tool, mcp, input.key);
+      return choice(tool === 'other' ? 'Something else' : other.name, '', other.body);
+    })
+    .join('');
+  return renderPage({
+    title: 'Your new access key',
+    style: STYLE + KEY_STYLE,
+    formsStayHere: true,
+    body: `<main class="page">
+<section>
+<h1>Connect ${escapeHtml(chosen.name)}</h1>
+<p class="warning">Your new key is in the steps below. This is the only time it is shown. Anyone who has it can act as you, so put it only into a program you trust.</p>
+${chosen.body}
+${TRY_IT}
+<h2 class="spaced">Using another program?</h2>
+<p class="hint">The same key works there too.</p>
+<div class="choices">${others}</div>
+<p class="spaced"><a href="/account#assistants">Back to your page</a></p>
+</section>
+</main>`,
+  });
+}
+
+/** The choices and numbered steps, shared by the member page and the key page. */
+export const KEY_STYLE = `
+  .choices { display: grid; gap: 8px; margin-top: 8px; }
+  details.choice { border: 1px solid var(--line); border-radius: 10px; }
+  details.choice summary { border: 0; padding: 12px 14px; font-size: 15px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  details.choice summary::after { content: '+'; color: var(--muted); font-weight: 400; }
+  details.choice[open] summary::after { content: '–'; }
+  details.choice[open] summary { margin-bottom: 0; border-bottom: 1px solid var(--line); }
+  .where { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .choice-body { padding: 4px 14px 14px; }
+  ol.steps { margin: 8px 0 0; padding-left: 22px; }
+  ol.steps li { margin-top: 10px; }
+  ol.steps li label { display: block; margin-top: 8px; }
+  code { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+`;

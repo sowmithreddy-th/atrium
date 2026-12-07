@@ -10,10 +10,10 @@ import {
   type WebEnv,
   type WebSessions,
 } from '../web/session.js';
+import { keyPage, keyTool } from './assistants.js';
 import {
   accountPage,
   joinPage,
-  keyPage,
   linkGonePage,
   NOTICES,
   type Notice,
@@ -246,7 +246,7 @@ export function createAccountRoutes(options: {
       return back(c, 'error=expired', 'assistants');
     }
     const key = await atrium.issueToken(c.var.member.id);
-    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl) }));
+    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl), tool: keyTool(form.tool) }));
   });
 
   app.post(
