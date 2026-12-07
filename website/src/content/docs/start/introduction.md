@@ -55,3 +55,4 @@ assistants to it.
 
 - [Quick start](../quick-start/): run a server and ask your first question.
 - [How it works](../how-it-works/): placements, approvals, asking and the audit log in detail.
+- [Your privacy](../privacy/): what happens to what you tell Atrium, in plain words.

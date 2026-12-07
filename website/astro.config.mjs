@@ -38,6 +38,7 @@ export default defineConfig({
             { label: 'Introduction', slug: 'start/introduction' },
             { label: 'Quick start', slug: 'start/quick-start' },
             { label: 'How it works', slug: 'start/how-it-works' },
+            { label: 'Your privacy', slug: 'start/privacy' },
           ],
         },
         {

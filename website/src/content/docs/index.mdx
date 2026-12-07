@@ -53,6 +53,60 @@ private rooms behind it.
 Nobody sorts hundreds of memories by hand: a filter places each fact as it is saved, and when it is
 unsure, it chooses the more private side. You can see and change every placement.
 
+## What it helps with
+
+<div class="scenarios">
+  <div class="scenario">
+    <div class="ask">“Plan a weekend away we’ll all enjoy.”</div>
+    <p>Your assistant reads what each person chose to share, and plans around all of them.</p>
+  </div>
+  <div class="scenario">
+    <div class="ask">“What should I get Mom for her birthday?”</div>
+    <p>A gift from what she actually likes, with the reason for each idea.</p>
+  </div>
+  <div class="scenario">
+    <div class="ask">“Has anyone on the team moved a database to Postgres?”</div>
+    <p>Find who knows, without anyone sharing their private notes.</p>
+  </div>
+</div>
+
+Here is the weekend, in a family where Ravi asks his assistant. Each person saved a few facts, and
+Atrium sorted them:
+
+<div class="trip">
+  <div class="people">
+    <div class="person">
+      <div class="who">Mom</div>
+      <div class="fact shared">Prefers short, flat walks</div>
+      <div class="fact shared">Loves Agatha Christie novels</div>
+      <div class="fact private">Is recovering from knee surgery</div>
+    </div>
+    <div class="person">
+      <div class="who">Dad</div>
+      <div class="fact shared">Loves hiking and wants to see a waterfall</div>
+      <div class="fact shared">Is up before six every day</div>
+    </div>
+    <div class="person">
+      <div class="who">Priya</div>
+      <div class="fact shared">Is vegetarian</div>
+      <div class="fact private">Is saving up and worried about money</div>
+    </div>
+  </div>
+  <div class="chat">
+    <div class="message you">Plan a weekend away for the family in March.</div>
+    <div class="message assistant">
+      A lakeside town would suit everyone. Dad can take the waterfall trail at sunrise, while Mom has
+      the short lakeshore path and the old bookshop on the square. For dinner, the café by the pier
+      has a full vegetarian menu for Priya.
+    </div>
+  </div>
+  <div class="note">
+    The plan suits Mom’s knee, yet Ravi never learns about the surgery, and nothing about Priya’s
+    money reaches him. His assistant read only the shared facts, and each read shows on Mom’s and
+    Priya’s pages.
+  </div>
+</div>
+
 ## Built for trust
 
 <CardGrid>

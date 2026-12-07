@@ -1,0 +1,55 @@
+---
+
+title: Your privacy
+description: What Atrium does with your memories, who can read them, and what it cannot protect.
+---
+
+This page says, in plain words, what happens to what you tell Atrium. The
+[security model](../../research/security-model/) has the detail and how each point is tested.
+
+## What Atrium never does
+
+- **It never shows a private fact to anyone but you.** Not to people you approved, not to the
+  administrator, not to anyone's assistant but your own.
+- **It never keeps what should not be kept.** Passwords, PINs, ID and card numbers, street addresses
+  and a few deeply personal matters are not saved at all, not even in the database file.
+- **It never lets someone read you without your approval.** People ask first; you approve or
+  decline, and you can block anyone at any time.
+- **It never tells someone why they were refused.** Not approved, blocked or no such person all get
+  the same answer, so blocking someone is invisible to them.
+- **It never sends anything home.** There is no telemetry, no analytics and no account with us.
+  Atrium is a program you run, not a service we host.
+
+## What you can always do
+
+- **See every fact and where it was placed.** Each private one says why.
+- **Move any fact** between shared and private, or **delete** it.
+- **See every read** of your shared facts: who and when.
+- **Disconnect any assistant** and **revoke any key**, at once.
+
+## Where your words go
+
+Your facts are stored in one database file on the server your group runs. Two things leave it:
+
+- **Each fact you save goes to the model the server uses**, once, so the filter can place it. Choose a
+  model on your own computer, such as Ollama, and nothing leaves at all.
+- **Shared facts go to the assistants of people you approved**, when they ask. What their assistant
+  does with them afterwards is up to them, as with anything you tell a friend.
+
+## Who you are trusting
+
+- **Whoever runs the server.** The pages and the API give an administrator no way to read memories,
+  but anyone with the machine or the database file can. Run Atrium yourself, or let someone you
+  trust run it.
+- **The filter.** A model decides each placement, so it can be wrong. When it is unsure, it keeps the
+  fact private, and you can move any fact yourself. On our [benchmarks](../../research/leak-benchmark/)
+  it shared none of the private statements written to slip past it.
+
+## Signing in
+
+Passwords are stored only as scrypt hashes. Keys, sign-in links and sessions are stored as hashes
+too, so a copy of the database does not let anyone sign in. The pages run no scripts, and the only
+cookie is the one that keeps you signed in.
+
+Found a problem? Report it privately through the
+[security policy](https://github.com/sowmithreddy-th/atrium/security/policy).
