@@ -48,7 +48,8 @@ async function main() {
       const name = atrium.serverName ? ` as ${atrium.serverName}` : '';
       console.log(`Atrium ${VERSION} is listening on port ${info.port}${name}`);
       // Inside a container the address it listens on is not the one a browser uses.
-      const host = config.environment.publicUrl ?? `http://localhost:${info.port}`;
+      const host =
+        config.environment.publicUrl ?? `http://localhost:${config.browserPort ?? info.port}`;
       await atrium.announce(host);
     },
   );

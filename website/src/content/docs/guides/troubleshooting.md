@@ -23,8 +23,8 @@ stops accepting any; restart Atrium and use the new code it prints.
 
 **The page does not open at `localhost:8080`.** Check the server is running with
 `docker compose ps`. If another program already uses port 8080, Docker says so when Atrium starts.
-Change the first number in `compose.yaml`, for example to `"127.0.0.1:8081:8080"`, run
-`docker compose up -d` and open `localhost:8081`.
+Put `ATRIUM_HOST_PORT=8081` in a `.env` file beside `compose.yaml`, run `docker compose up -d`, and
+open the link Atrium prints, which now uses port 8081.
 
 **Atrium stops at once with "Atrium cannot start. Fix these settings".** A setting in `.env` or the
 environment is wrong; the message names each one and why. Everything there is optional, so you can

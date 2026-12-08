@@ -35,12 +35,27 @@ such as [Ollama](https://ollama.com):
 
 ```sh
 ATRIUM_MODEL_PROVIDER=openai
-ATRIUM_MODEL=llama3.1
+ATRIUM_MODEL=qwen3:4b-instruct-2507-q4_K_M
 ATRIUM_MODEL_BASE_URL=http://localhost:11434/v1
 ```
 
-Nothing then leaves your server. Local models have not yet been measured on the benchmarks; run them
-first.
+Nothing then leaves your server. Four small models were measured once on all 97 statements of the
+placement benchmark, through Ollama on a laptop processor with no graphics card:
+
+| Model                           | Private facts shared | Shareable facts withheld                  | Time per statement |
+| ------------------------------- | -------------------- | ----------------------------------------- | ------------------ |
+| `qwen3:4b-instruct-2507-q4_K_M` | 0                    | 20                                        | about 13 seconds   |
+| `gemma4:e4b`                    | 0                    | 25, and 14 kept that should not be stored | about 19 seconds   |
+| `llama3` (8B)                   | 2                    | 25                                        | about 12 seconds   |
+| `gemma3:4b`                     | 5                    | 26                                        | about 8 seconds    |
+
+`qwen3:4b-instruct-2507-q4_K_M` shared nothing it should not have, but withheld about one ordinary
+fact in five, such as "Is vegetarian", and did not store five more. The leak benchmark has not been
+run on local models yet.
+
+Speed matters as much as accuracy. Atrium gives the model 60 seconds per batch of facts; a slow
+computer can take longer, and then those facts are kept private. Use a computer with a graphics card
+that Ollama supports, or save a few facts at a time.
 
 ## Measure your model
 

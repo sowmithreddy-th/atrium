@@ -56,6 +56,7 @@ Any setting can be fixed with an environment variable instead, or in a `.env` fi
 | `ATRIUM_DATABASE`       | `atrium.db` | Path of the SQLite file                                     |
 | `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                        |
 | `ATRIUM_PORT`           | `8080`      | Port to listen on                                           |
+| `ATRIUM_HOST_PORT`      | `8080`      | With Docker Compose, the port on your computer              |
 
 The model's key goes in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; a local OpenAI-compatible server
 may need none. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).

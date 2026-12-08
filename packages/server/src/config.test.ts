@@ -36,6 +36,12 @@ describe('loadConfig', () => {
     });
   });
 
+  it('reads the port a browser uses, for the setup link', () => {
+    expect(loadConfig({ ATRIUM_HOST_PORT: '8081' }).browserPort).toBe(8081);
+    expect(loadConfig({}).browserPort).toBeUndefined();
+    expect(() => loadConfig({ ATRIUM_HOST_PORT: 'eighty' })).toThrow(/ATRIUM_HOST_PORT/);
+  });
+
   it('reads an OpenAI-compatible server address', () => {
     const config = loadConfig({
       ...valid,

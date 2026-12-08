@@ -13,7 +13,11 @@ services:
     image: atrium:local
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080"
+      # To use another port on this computer, put ATRIUM_HOST_PORT=8081 in .env.
+      - "127.0.0.1:${ATRIUM_HOST_PORT:-8080}:8080"
+    environment:
+      # Lets the link Atrium prints at start use the same port.
+      ATRIUM_HOST_PORT: ${ATRIUM_HOST_PORT:-8080}
     env_file:
       - path: .env
         required: false

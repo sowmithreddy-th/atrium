@@ -41,6 +41,7 @@ const schema = z.object({
   ATRIUM_DATABASE: z.string().min(1).default('atrium.db'),
   ATRIUM_HOST: z.string().min(1).default('127.0.0.1'),
   ATRIUM_PORT: z.coerce.number().int().min(0).max(65_535).default(8080),
+  ATRIUM_HOST_PORT: optional(z.coerce.number().int().min(1).max(65_535)),
   ATRIUM_MODEL_PROVIDER: optional(
     z.enum(['anthropic', 'openai'], { error: 'must be "anthropic" or "openai"' }),
   ),
@@ -102,6 +103,11 @@ export interface Config {
   readonly database: string;
   readonly host: string;
   readonly port: number;
+  /**
+   * The port a browser on this machine uses, when it is not `port`: Docker can publish the server
+   * on another one. Only the setup link printed at start uses it.
+   */
+  readonly browserPort?: number | undefined;
   /** Lets scripts use the administrator API; optional, since administrators can use their keys. */
   readonly adminToken?: string | undefined;
   readonly clientPolicy: ClientPolicy;
@@ -140,6 +146,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     database: values.ATRIUM_DATABASE,
     host: values.ATRIUM_HOST,
     port: values.ATRIUM_PORT,
+    ...(values.ATRIUM_HOST_PORT ? { browserPort: values.ATRIUM_HOST_PORT } : {}),
     ...(values.ATRIUM_ADMIN_TOKEN ? { adminToken: values.ATRIUM_ADMIN_TOKEN } : {}),
     clientPolicy: {
       clientHosts: values.ATRIUM_OAUTH_CLIENT_HOSTS,
