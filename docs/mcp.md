@@ -5,12 +5,13 @@ assistant can save what a member tells it and ask about the people who approved 
 
 ## Tools
 
-| Tool               | What it does                                                                     |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `save_memories`    | Saves facts the member shares about themselves; each is placed shared or private |
-| `ask_about_person` | Returns what an approved person shared, best match to the question first         |
-| `list_people`      | Lists the people the member can ask about                                        |
-| `list_my_memories` | Lists what Atrium keeps about the member and where each fact is placed           |
+| Tool                 | What it does                                                                     |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `save_memories`      | Saves facts the member shares about themselves; each is placed shared or private |
+| `recall_my_memories` | Returns the member's own facts, shared and private, best match to the request    |
+| `ask_about_person`   | Returns what an approved person shared, best match to the question first         |
+| `list_people`        | Lists the people the member can ask about                                        |
+| `list_my_memories`   | Lists what Atrium keeps about the member and where each fact is placed           |
 
 The connector follows the same rules as the HTTP API: a person who cannot be asked returns
 `not_available`, whatever the reason, and every answer is recorded in the audit log of the person
@@ -24,6 +25,13 @@ administrator). The member's page shows how many memories each assistant saved i
 
 `save_memories` asks the assistant to keep the reason the member gave in the same fact, such as
 "Plans trips in detail because they hate wasting a day off", and never to add one they did not say.
+
+`recall_my_memories` takes the member's request and returns up to 10 of their own memories, shared and
+private, ranked against it as `ask_about_person` ranks a person's shared ones. The server's
+instructions ask the assistant to call it before planning, recommending, choosing or deciding
+something for the member. It only ever reads the caller's own memories, so nothing is recorded in an
+audit log, and the tool tells the assistant not to repeat a private fact in anything meant for
+someone else or save it elsewhere.
 
 `ask_about_person` returns `how_to_answer` beside what the person shared: the rules for answering
 from it. The assistant may guess the person's tastes and way of choosing, said as a guess with the
