@@ -29,13 +29,18 @@ start, and says which setting is wrong, if one is invalid.
 The model is set whole or not at all: once `ATRIUM_MODEL_PROVIDER` is set, the rest it needs must
 be too.
 
-| Variable                | Meaning                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `ATRIUM_MODEL_PROVIDER` | `anthropic` or `openai`                                                       |
-| `ATRIUM_MODEL`          | The model the filter uses; required with the provider                         |
-| `ATRIUM_MODEL_BASE_URL` | An OpenAI-compatible server, for example a local Ollama                       |
-| `ANTHROPIC_API_KEY`     | Required when the provider is `anthropic`                                     |
-| `OPENAI_API_KEY`        | Required when the provider is `openai`, unless `ATRIUM_MODEL_BASE_URL` is set |
+| Variable                | Meaning                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `ATRIUM_MODEL_PROVIDER` | `anthropic` or `openai`                                                        |
+| `ATRIUM_MODEL`          | The model the filter uses; required with the provider                          |
+| `ATRIUM_MODEL_BASE_URL` | An OpenAI-compatible server, for example a local Ollama                        |
+| `ANTHROPIC_API_KEY`     | Required when the provider is `anthropic`                                      |
+| `OPENAI_API_KEY`        | Required when the provider is `openai`, unless `ATRIUM_MODEL_BASE_URL` is set  |
+| `ATRIUM_MODEL_TIMEOUT`  | Seconds the model may take over what is saved at once; default `60`, 5 to 3600 |
+
+`ATRIUM_MODEL_TIMEOUT` can be set on its own, with a model chosen on the setup page. Past it, every
+fact still waiting is kept private, so raise it for a local model on a computer without a graphics
+card.
 
 A key entered on the setup or administration page is stored in the database, so backups hold it too.
 See [choose a model](../../guides/choose-a-model/).

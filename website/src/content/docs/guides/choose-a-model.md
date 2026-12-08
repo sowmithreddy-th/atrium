@@ -53,9 +53,19 @@ placement benchmark, through Ollama on a laptop processor with no graphics card:
 fact in five, such as "Is vegetarian", and did not store five more. The leak benchmark has not been
 run on local models yet.
 
-Speed matters as much as accuracy. Atrium gives the model 60 seconds per batch of facts; a slow
-computer can take longer, and then those facts are kept private. Use a computer with a graphics card
-that Ollama supports, or save a few facts at a time.
+Speed matters as much as accuracy. Atrium gives the model 60 seconds for what is saved at once, and
+whatever it has not decided by then is kept private. On a laptop processor a small model takes 10 to
+20 seconds a fact, and the first request also loads the model from disk, so a handful of facts
+already runs past a minute and every one of them comes out private. Give it longer:
+
+```sh
+ATRIUM_MODEL_TIMEOUT=900
+```
+
+That is fifteen minutes, enough for a few dozen facts. The setup page's model check waits as long.
+An assistant may stop waiting for its save before then; the facts are still placed and saved, and
+the member page shows them. A computer with a graphics card that Ollama supports needs none of
+this.
 
 ## Measure your model
 

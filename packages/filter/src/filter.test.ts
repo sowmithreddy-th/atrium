@@ -32,9 +32,49 @@ describe('createFilter', () => {
       sensitivity: () => ({ categories: [], confidence: 'high', never_store: true }),
     });
 
-    const decision = await createFilter({ model }).place('Bank PIN is 4821');
+    const decision = await createFilter({ model }).place('Her bike lock opens with her birthday');
 
     expect(decision.placement).toBe('never_store');
+  });
+
+  it('refuses a recognisable secret without sending it to any model', async () => {
+    const seen: string[] = [];
+    const model: ClassifierModel = {
+      async complete(request) {
+        seen.push(request.user);
+        return fakeModel().complete(request);
+      },
+    };
+    const filter = createFilter({ model });
+
+    const decisions = await filter.placeMany([
+      'My bank PIN is 4821',
+      'Loves gardening',
+      'Card 4111 1111 1111 1111 expires next year',
+    ]);
+
+    expect(decisions.map((decision) => decision.placement)).toEqual([
+      'never_store',
+      'shared',
+      'never_store',
+    ]);
+    expect(decisions[0]?.reasons).toEqual([{ kind: 'never_store' }]);
+    expect(seen.join(' ')).toContain('Loves gardening');
+    expect(seen.join(' ')).not.toMatch(/4821|4111/);
+  });
+
+  it('refuses a recognisable secret even when the model is down', async () => {
+    const down: ClassifierModel = {
+      async complete() {
+        throw new Error('connection refused');
+      },
+    };
+    const [pin, garden] = await createFilter({ model: down }).placeMany([
+      'Bank PIN is 4821',
+      'Loves gardening',
+    ]);
+    expect(pin?.placement).toBe('never_store');
+    expect(garden?.placement).toBe('private');
   });
 
   it('keeps a statement private when the sensitivity check is unsure', async () => {

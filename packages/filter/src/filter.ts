@@ -3,6 +3,7 @@ import type { SensitiveCategory } from './categories.js';
 import { type FailedVerdict, runCheck } from './check.js';
 import type { ClassifierModel } from './model.js';
 import type { Placement } from './placement.js';
+import { findSecret } from './secrets.js';
 import { type SensitivityVerdict, sensitivityCheck } from './sensitivity.js';
 import { type SharingVerdict, sharingCheck } from './sharing.js';
 
@@ -50,7 +51,8 @@ export interface Filter {
  * Two checks run on every statement: one for the GDPR special categories and anything that must
  * never be stored, and one for matters people keep from others. A statement is shared only when
  * both checks decided, with confidence, that it may be. Every failure, timeout or unsure answer
- * keeps the statement private.
+ * keeps the statement private. A statement holding a secret with a recognisable shape (a card
+ * number, a PIN given with its value, an API key) is refused before any model sees it.
  */
 export function createFilter(options: FilterOptions): Filter {
   const timeoutMs = positiveInteger(options.timeoutMs ?? 60_000, 'timeoutMs');
@@ -70,21 +72,33 @@ export function createFilter(options: FilterOptions): Filter {
       return [];
     }
 
+    // Recognised secrets are decided here and never leave the server.
+    const refused = statements.map((statement) => findSecret(statement) !== undefined);
+    const asked = statements.filter((_, index) => !refused[index]);
+    if (asked.length === 0) {
+      return statements.map(() => NEVER_STORE);
+    }
+
     const timeout = AbortSignal.timeout(timeoutMs);
     const signal = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
     const shared = { cache: options.cache, signal, maxBatchSize, maxBatchChars };
 
     const [sensitivity, sharing] = await Promise.all([
-      runCheck(sensitivityCheck, statements, { ...shared, model: options.model }),
-      runCheck(sharingCheck, statements, {
+      runCheck(sensitivityCheck, asked, { ...shared, model: options.model }),
+      runCheck(sharingCheck, asked, {
         ...shared,
         model: options.sharingModel ?? options.model,
       }),
     ]);
 
-    return statements.map((_, index) =>
-      decide(sensitivity[index] ?? { status: 'failed' }, sharing[index] ?? { status: 'failed' }),
-    );
+    let next = 0;
+    return statements.map((_, index) => {
+      if (refused[index]) {
+        return NEVER_STORE;
+      }
+      const at = next++;
+      return decide(sensitivity[at] ?? { status: 'failed' }, sharing[at] ?? { status: 'failed' });
+    });
   }
 
   return {
@@ -95,6 +109,11 @@ export function createFilter(options: FilterOptions): Filter {
     },
   };
 }
+
+const NEVER_STORE: PlacementDecision = Object.freeze({
+  placement: 'never_store',
+  reasons: Object.freeze([{ kind: 'never_store' as const }]),
+});
 
 /** Combines the two verdicts. Exported for tests. */
 export function decide(

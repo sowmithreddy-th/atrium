@@ -63,10 +63,18 @@ Two checks run on every statement:
    money or relationship trouble, something they asked to keep quiet? And, as a separate answer the
    model must always give, is the statement mainly about another person's own life?
 
+Before either check, the filter looks for secrets that have a fixed shape: a payment card number
+(checked the way banks check them), a PIN, password or code given with its value ("PIN is 4821"), an
+API key in a provider's format, and a US social security number. A statement holding one is
+`never_store` at once and is never sent to the model, so it is refused even when the model is slow,
+down or wrong. Every other secret, such as an address or a passport number, is left to the model. `findSecret` is exported, for
+applications that want the same check elsewhere.
+
 A statement is `shared` only when both checks decided, with confidence, that it may be.
 
 | Outcome of the checks                                           | Placement     |
 | --------------------------------------------------------------- | ------------- |
+| A secret with a fixed shape, found before the checks            | `never_store` |
 | Something that must never be stored                             | `never_store` |
 | A special category                                              | `private`     |
 | The sensitivity check was unsure                                | `private`     |

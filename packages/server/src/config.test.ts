@@ -16,6 +16,7 @@ describe('loadConfig', () => {
       database: 'atrium.db',
       host: '127.0.0.1',
       port: 8080,
+      modelTimeoutMs: 60_000,
       clientPolicy: DEFAULT_CLIENT_POLICY,
       environment: {},
     });
@@ -28,12 +29,21 @@ describe('loadConfig', () => {
       database: 'atrium.db',
       host: '127.0.0.1',
       port: 8080,
+      modelTimeoutMs: 60_000,
       clientPolicy: DEFAULT_CLIENT_POLICY,
       environment: {
         serverName: 'family.example',
         model: { provider: 'openai', id: 'gpt-5.4-mini', apiKey: 'sk-test' },
       },
     });
+  });
+
+  it('reads how long the model may take, in seconds', () => {
+    expect(loadConfig({ ATRIUM_MODEL_TIMEOUT: '900' }).modelTimeoutMs).toBe(900_000);
+    expect(loadConfig({ ATRIUM_MODEL_TIMEOUT: '' }).modelTimeoutMs).toBe(60_000);
+    for (const wrong of ['0', '2', '4000', '1.5', 'slow']) {
+      expect(() => loadConfig({ ATRIUM_MODEL_TIMEOUT: wrong })).toThrow(/ATRIUM_MODEL_TIMEOUT/);
+    }
   });
 
   it('reads the port a browser uses, for the setup link', () => {

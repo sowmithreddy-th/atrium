@@ -5,8 +5,8 @@ import { openAIModel } from '@atrium-ai/filter/openai';
 import OpenAI from 'openai';
 import type { ModelSettings } from './settings.js';
 
-/** How long the check before saving a model may take. */
-const CHECK_TIMEOUT = 20_000;
+/** How long the filter waits for the model when nothing else is set: `ATRIUM_MODEL_TIMEOUT`. */
+export const DEFAULT_MODEL_TIMEOUT = 60_000;
 
 export function createModel(
   model: ModelSettings,
@@ -25,8 +25,8 @@ export function createModel(
 const createOnce = (model: ModelSettings) => createModel(model, { maxRetries: 0 });
 
 /** The filter for a model, as the server uses it. */
-export function createPlacer(model: ModelSettings) {
-  return createFilter({ model: createModel(model), cache: new MemoryVerdictCache() });
+export function createPlacer(model: ModelSettings, timeoutMs = DEFAULT_MODEL_TIMEOUT) {
+  return createFilter({ model: createModel(model), cache: new MemoryVerdictCache(), timeoutMs });
 }
 
 /**
@@ -35,17 +35,22 @@ export function createPlacer(model: ModelSettings) {
  */
 export async function checkModel(
   model: ModelSettings,
-  create: (model: ModelSettings) => ClassifierModel = createOnce,
+  options: {
+    timeoutMs?: number;
+    create?: (model: ModelSettings) => ClassifierModel;
+  } = {},
 ): Promise<string | undefined> {
+  // The same wait as the filter's: a local model may first have to be loaded from disk.
+  const { timeoutMs = DEFAULT_MODEL_TIMEOUT, create = createOnce } = options;
   try {
     await create(model).complete({
       system: 'Reply with the JSON object {"ok": true} and nothing else.',
       user: 'Check.',
-      signal: AbortSignal.timeout(CHECK_TIMEOUT),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     return undefined;
   } catch (error) {
-    return describeModelError(error);
+    return describeModelError(error, timeoutMs);
   }
 }
 
@@ -53,7 +58,7 @@ export async function checkModel(
  * Why a model request failed, in words for the person setting it up. The provider's own message
  * is never shown: some repeat part of the key.
  */
-export function describeModelError(error: unknown): string {
+export function describeModelError(error: unknown, timeoutMs = DEFAULT_MODEL_TIMEOUT): string {
   const status =
     typeof error === 'object' && error !== null && 'status' in error
       ? (error as { status: unknown }).status
@@ -74,7 +79,7 @@ export function describeModelError(error: unknown): string {
     error instanceof Anthropic.APIUserAbortError ||
     (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
   ) {
-    return 'The model did not answer within 20 seconds. Try again, or check its address.';
+    return `The model did not answer within ${Math.round(timeoutMs / 1_000)} seconds. Try again, or check its address. A model running on a processor without a graphics card can need longer: set ATRIUM_MODEL_TIMEOUT.`;
   }
   if (
     error instanceof OpenAI.APIConnectionError ||

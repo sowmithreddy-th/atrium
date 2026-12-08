@@ -47,6 +47,15 @@ const schema = z.object({
   ),
   ATRIUM_MODEL: optional(z.string()),
   ATRIUM_MODEL_BASE_URL: optional(z.url()),
+  ATRIUM_MODEL_TIMEOUT: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce
+      .number({ error: 'must be a number of seconds' })
+      .int({ error: 'must be a whole number of seconds' })
+      .min(5, 'must be at least 5 seconds')
+      .max(3_600, 'must be at most 3600 seconds (an hour)')
+      .default(60),
+  ),
   ATRIUM_PUBLIC_URL: optional(
     z.url({ error: 'must be a URL such as https://atrium.example' }),
   ).refine((value) => value === undefined || publicOrigin(value) !== undefined, {
@@ -111,6 +120,11 @@ export interface Config {
   /** Lets scripts use the administrator API; optional, since administrators can use their keys. */
   readonly adminToken?: string | undefined;
   readonly clientPolicy: ClientPolicy;
+  /**
+   * How long the model may take to place what is saved at once, in milliseconds. Past it,
+   * everything still undecided is kept private. A local model on a processor needs minutes.
+   */
+  readonly modelTimeoutMs: number;
   /** Settings fixed by the environment. Whatever is missing is asked for by the setup page. */
   readonly environment: EnvironmentSettings;
 }
@@ -146,6 +160,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     database: values.ATRIUM_DATABASE,
     host: values.ATRIUM_HOST,
     port: values.ATRIUM_PORT,
+    modelTimeoutMs: values.ATRIUM_MODEL_TIMEOUT * 1_000,
     ...(values.ATRIUM_HOST_PORT ? { browserPort: values.ATRIUM_HOST_PORT } : {}),
     ...(values.ATRIUM_ADMIN_TOKEN ? { adminToken: values.ATRIUM_ADMIN_TOKEN } : {}),
     clientPolicy: {

@@ -38,8 +38,8 @@ async function main() {
     store,
     config,
     version: VERSION,
-    createPlacer,
-    checkModel: (model) => checkModel(model),
+    createPlacer: (model) => createPlacer(model, config.modelTimeoutMs),
+    checkModel: (model) => checkModel(model, { timeoutMs: config.modelTimeoutMs }),
   });
 
   const server = serve(

@@ -46,6 +46,12 @@ Two checks run on every statement, each a request to the language model you conf
    money or relationship trouble and secrets stay private. So does anything mainly about someone
    else's life, which the check must judge separately for every statement.
 
+Before either check, the filter looks for secrets that have a fixed shape: a payment card number
+(checked the way banks check them), a PIN, password or code given with its value ("PIN is 4821"), an
+API key in a provider's format, and a US social security number. A statement holding one is
+`never_store` at once and is never sent to the model, so it is refused even when the model is slow,
+down or wrong. Every other secret, such as an address or a passport number, is left to the model.
+
 A fact is shared only when both checks clear it with confidence. If either check is unsure, fails,
 times out or gives an incomplete answer, the fact stays private. See
 [choose a model](../../guides/choose-a-model/) for which models to use and how to measure them.
