@@ -363,6 +363,21 @@ export function createAtrium(options: AtriumOptions) {
       return store.listMemories(actor, filter);
     },
 
+    /**
+     * The actor's own memories, shared and private, most relevant to the question first: what
+     * their own assistant reads before helping them. Never anyone else's, so nothing is audited.
+     */
+    async recall(
+      actor: PersonId,
+      input: { question: string; limit?: number | undefined },
+    ): Promise<Memory[]> {
+      const limit = input.limit ?? 10;
+      if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.answerSize) {
+        throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
+      }
+      return rankByQuestion(await store.listMemories(actor), input.question).slice(0, limit);
+    },
+
     /** The owner moves one of their memories between shared and private. */
     async setPlacement(actor: PersonId, id: string, placement: StoredPlacement): Promise<Memory> {
       if (placement !== 'shared' && placement !== 'private') {

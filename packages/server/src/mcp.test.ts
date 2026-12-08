@@ -81,11 +81,13 @@ describe('MCP connector', () => {
 
     expect(client.getServerVersion()).toMatchObject({ name: 'atrium', version: '1.2.3' });
     expect(client.getInstructions()).toContain('ask_about_person');
+    expect(client.getInstructions()).toContain('recall_my_memories');
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'ask_about_person',
       'list_my_memories',
       'list_people',
+      'recall_my_memories',
       'save_memories',
     ]);
     expect(tools.find((tool) => tool.name === 'ask_about_person')?.annotations).toMatchObject({
@@ -110,6 +112,25 @@ describe('MCP connector', () => {
     });
     const listed = await call(client, 'list_my_memories', { placement: 'private' });
     expect(listed.data).toMatchObject({ memories: [{ text: 'Has a secret plan' }] });
+  });
+
+  it('recalls only the caller memories, private ones included, for their request', async () => {
+    const mom = await connect(await member('mom'));
+    await call(mom, 'save_memories', { statements: ['Loves gardening', 'Has a secret plan'] });
+
+    const recalled = await call(mom, 'recall_my_memories', { question: 'help me plan' });
+
+    expect(recalled.isError).toBe(false);
+    expect(recalled.data).toEqual({
+      memories: [
+        { text: 'Has a secret plan', placement: 'private' },
+        { text: 'Loves gardening', placement: 'shared' },
+      ],
+    });
+    const ravi = await connect(await member('ravi'));
+    expect((await call(ravi, 'recall_my_memories', { question: 'secret plan' })).data).toEqual({
+      memories: [],
+    });
   });
 
   it('records which program saved each memory', async () => {

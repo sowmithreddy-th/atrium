@@ -153,6 +153,7 @@ async function sweepMcp(token: string) {
     ['list_people', {}],
     ['list_my_memories', {}],
     ['list_my_memories', { placement: 'private' }],
+    ['recall_my_memories', { question: PRIVATE_CANARY }],
     ['ask_about_person', { person: 'mom', question: PRIVATE_CANARY }],
     ['ask_about_person', { person: MOM, question: 'health, job, passwords' }],
   ];

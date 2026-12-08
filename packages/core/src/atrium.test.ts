@@ -139,6 +139,34 @@ describe('memories', () => {
     await world.atrium.forget(MOM, id);
     await expect(world.atrium.listMemories(MOM)).resolves.toEqual([]);
   });
+
+  it('recalls my own shared and private memories, most relevant first, and no one else', async () => {
+    const { atrium } = world;
+    await atrium.remember(MOM, [
+      'Has a secret worry about her knee on long walks',
+      'Loves gardening',
+      'Prefers short walks by the lake',
+    ]);
+    await atrium.remember(RAVI, ['Loves long walks in the hills']);
+
+    const recalled = await atrium.recall(MOM, { question: 'plan a weekend with walks' });
+
+    expect(
+      recalled
+        .slice(0, 2)
+        .map((memory) => memory.placement)
+        .sort(),
+    ).toEqual(['private', 'shared']);
+    expect(recalled[2]?.text).toBe('Loves gardening');
+    expect(await atrium.recall(MOM, { question: 'walks', limit: 1 })).toHaveLength(1);
+    expect((await atrium.recall(RAVI, { question: 'knee walks' })).map((m) => m.text)).toEqual([
+      'Loves long walks in the hills',
+    ]);
+    await expect(world.atrium.auditLog(MOM)).resolves.toEqual([]);
+    expect((await rejection(atrium.recall(MOM, { question: 'x', limit: 26 }))).code).toBe(
+      'invalid',
+    );
+  });
 });
 
 describe('how you decide', () => {

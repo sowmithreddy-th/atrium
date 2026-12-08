@@ -11,12 +11,17 @@ approved you, without you having to think about Atrium at all.
 
 ## What your assistant can do
 
-| Tool               | What it does                                                         |
-| ------------------ | -------------------------------------------------------------------- |
-| `save_memories`    | Saves facts you share about yourself; each is placed by the filter   |
-| `ask_about_person` | Returns what an approved person shared, best match to the question   |
-| `list_people`      | Lists the people you can ask about                                   |
-| `list_my_memories` | Lists what Atrium keeps about you and where each fact is placed      |
+| Tool                 | What it does                                                          |
+| -------------------- | --------------------------------------------------------------------- |
+| `save_memories`      | Saves facts you share about yourself; each is placed by the filter    |
+| `recall_my_memories` | Returns your own facts, shared and private, that fit what you asked   |
+| `ask_about_person`   | Returns what an approved person shared, best match to the question    |
+| `list_people`        | Lists the people you can ask about                                    |
+| `list_my_memories`   | Lists what Atrium keeps about you and where each fact is placed       |
+
+Before it plans, recommends or decides something for you, your assistant reads your own facts that
+fit the request, private ones included, so the answer suits you. Only your own assistant can read
+them, and it is told not to repeat a private fact in anything meant for someone else.
 
 Ask your assistant something like *"What should I get Mom for her birthday?"* and it will look up what
 Mom shared before answering. What it reads about other people is marked as information, not
