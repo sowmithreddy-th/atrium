@@ -58,10 +58,8 @@ and when the filter is unsure, it chooses the more private placement.
   each person at the table.
 - **Find what you share.** "Find something Priya and I would both enjoy this Saturday." Something you
   both like, from what each of you shared.
-- **Look after someone.** "Dad is staying with us next week. Plan his days." Around what he enjoys and
-  what he can do.
-- **Get the small things right.** "What should I get Mom for her birthday?" From what she actually
-  likes, with the reason for each idea.
+- **Find the right gift.** "Find Mom a birthday gift under $200 that she would really enjoy." Ideas from
+  what she shared, like her short walks and her Agatha Christie novels, each with the reason it suits her.
 
 How someone decides is the part that helps most, so each person can answer ten short questions about
 it: a recent choice and what tipped it, what wins when two things they care about pull apart, a rule
