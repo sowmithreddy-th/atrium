@@ -6,9 +6,9 @@
 # Atrium
 
 **Your AI knows you. Atrium lets it know your people.**
-Connect the assistants your family, friends or team already use, like ChatGPT and Claude. Your AI can
-then draw on what each of them chose to share (what they know, what they have been through, how they
-choose) to plan with them, decide together, and solve problems one of them has already solved. Each fact
+Connect the assistants your family and friends already use, like ChatGPT and Claude. Your AI can then
+draw on what each of them chose to share (what they like, what they avoid, what they are
+planning) to plan with them, decide together, and get things right for each of them. Each fact
 is sorted as it is saved, so health, money and passwords never reach anyone else.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
@@ -27,8 +27,7 @@ is sorted as it is saved, so health, money and passwords never reach anyone else
 ## Why Atrium
 
 Your assistant knows you, but most of what you do involves other people: a trip the whole family has
-to enjoy, a move a friend made last year, a choice the team has to make, a problem someone you know has
-already solved. Their own assistants know all of that. Sharing that memory would let yours draw on it,
+to enjoy, a dinner where everyone can eat, a Saturday with a friend, a visit from a parent. Their own assistants know all of that. Sharing that memory would let yours draw on it,
 but today it is all or nothing: if another person's assistant could read your memory, it would read everything:
 your plans and tastes, and also your health, your money and your job search.
 
@@ -52,12 +51,12 @@ and when the filter is unsure, it chooses the more private placement.
 
 - **Plan together.** "Plan a weekend away the whole family will enjoy." It plans around everyone's
   tastes and limits.
-- **Decide together.** "Where should the five of us eat on Friday?" One answer that works for
-  everyone, with the reason for it.
-- **Learn from someone who has been there.** "Priya moved to Berlin last year. What would she tell me
-  before I go?" Her experience, without waiting for her to reply.
-- **Find who knows.** "Has anyone on the team moved a database to Postgres?" Who has done it, and what
-  they learned.
+- **Decide together.** "Where should the five of us eat on Friday?" Somewhere everyone can eat and will
+  like, with the reason for it.
+- **Cook for everyone.** "Everyone's coming for Sunday lunch. What should I make?" A menu that suits
+  each person at the table.
+- **Find what you share.** "Find something Priya and I would both enjoy this Saturday." Something you
+  both like, from what each of you shared.
 - **Look after someone.** "Dad is staying with us next week. Plan his days." Around what he enjoys and
   what he can do.
 - **Get the small things right.** "What should I get Mom for her birthday?" From what she actually
@@ -76,9 +75,6 @@ read.
   nobody: it hands over only what a person chose to share, and that person can see every read.
 - **Sharing by hand**, in a note or a group chat, means deciding fact by fact what others may know.
   Atrium sorts each fact as it is saved, and when it is unsure, it keeps the fact private.
-
-The same works for a small team ("has anyone here moved a database to Postgres?"), but families and
-friends are where it started.
 
 ## How it works
 

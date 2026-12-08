@@ -36,8 +36,6 @@ who may read what: only people you approved, and every read is recorded where yo
 
 - **Families and friends** who want their assistants to help with each other: gifts, plans, meals,
   trips.
-- **Small teams** that want their assistants to know who knows what, without sharing anyone's private
-  notes.
 - **Developers** building assistants or agents that need memory shared between people, with the
   privacy rules already solved.
 

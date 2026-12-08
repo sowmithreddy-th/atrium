@@ -1,7 +1,7 @@
 ---
 
 title: Run a server
-description: Run Atrium for a family or a team, with HTTPS, backups and updates.
+description: Run Atrium for your family or friends, with HTTPS, backups and updates.
 ---
 
 An Atrium server is one process and one SQLite file. This guide covers running it for real: where the
@@ -16,7 +16,7 @@ Claude Code, Cursor and VS Code run on your own computer and can reach it anywhe
 
 | Where                                                       | Assistants that can connect     | Best for                      | What to know                                                                  |
 | ----------------------------------------------------------- | ------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| [A hosting service](#on-a-hosting-service)                  | All of them                     | Most families and teams       | Always on, with HTTPS included. Costs a few dollars a month.                  |
+| [A hosting service](#on-a-hosting-service)                  | All of them                     | Most families and friends     | Always on, with HTTPS included. Costs a few dollars a month.                  |
 | [A computer at home, with a tunnel](#on-a-computer-at-home) | All of them                     | Keeping the data in your home | Free. The computer must stay on and awake, or assistants cannot reach Atrium. |
 | [Your own computer only](#start-it)                         | Claude Code, Cursor and VS Code | Trying it out                 | Nothing outside the computer can reach it.                                    |
 
