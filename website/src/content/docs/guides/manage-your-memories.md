@@ -13,7 +13,12 @@ a new link.
 
 - **Add memories**: write facts about yourself, one per line. The page tells you how many were shared,
   kept private and refused.
+- **Answer How you decide**: ten questions about how you choose, such as the best kind of gift for
+  you or what is worth paying more for. When someone asks their assistant how you would choose, your
+  own answer beats a guess. Each answer is placed shared or private like any memory, and a new answer
+  replaces the old one.
 - **See every memory** with its placement and, for a private one, the reason in plain words.
+- **Download your memories** as a file, with where each one is placed.
 - **Move a memory** between shared and private. Your choice is final: the filter will not change it.
 - **Delete a memory.** It is gone for good.
 - **Approve people**: see who asked to read your shared memories, approve or decline them, or remove

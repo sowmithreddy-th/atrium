@@ -3,6 +3,7 @@ import { InMemoryStore } from './__tests__/memory-store.js';
 import { createAtrium, type Placer } from './atrium.js';
 import { AtriumError } from './errors.js';
 import type { PersonId } from './person-id.js';
+import { decisionQuestion } from './questions.js';
 
 /** Places statements containing "secret" as private and "PIN" as never_store; shares the rest. */
 const placer: Placer = {
@@ -137,6 +138,90 @@ describe('memories', () => {
 
     await world.atrium.forget(MOM, id);
     await expect(world.atrium.listMemories(MOM)).resolves.toEqual([]);
+  });
+});
+
+describe('how you decide', () => {
+  let world: ReturnType<typeof setup>;
+  const question = decisionQuestion('rule_of_thumb');
+  const pick = decisionQuestion('pick_gift_kind');
+
+  beforeEach(async () => {
+    world = setup();
+    await world.atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+  });
+
+  it('keeps an answer with its question, placed like any memory', async () => {
+    const result = await world.atrium.answerQuestion(MOM, 'pick_gift_kind', {
+      answer: 'An experience',
+      reason: 'I have enough things',
+    });
+
+    expect(result.status).toBe('stored');
+    const [memory] = await world.atrium.listMemories(MOM);
+    expect(memory?.placement).toBe('shared');
+    expect(memory?.text.startsWith(`${pick?.text} An experience\n`)).toBe(true);
+  });
+
+  it('replaces the earlier answer to the same question and leaves other memories alone', async () => {
+    await world.atrium.remember(MOM, ['Loves gardening']);
+    await world.atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: 'Buy once, cry once' });
+    await world.atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: 'Eat where locals queue' });
+
+    const texts = (await world.atrium.listMemories(MOM)).map((memory) => memory.text);
+    expect(texts.sort()).toEqual([`${question?.text} Eat where locals queue`, 'Loves gardening']);
+  });
+
+  it('keeps a new answer private when the owner made the earlier one private', async () => {
+    const first = await world.atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: 'Buy once' });
+    const id = first.status === 'stored' ? first.memory.id : '';
+    await world.atrium.setPlacement(MOM, id, 'private');
+
+    const next = await world.atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: 'Buy twice' });
+
+    expect(next).toMatchObject({
+      status: 'stored',
+      memory: { placement: 'private', placedBy: 'owner' },
+    });
+  });
+
+  it('refuses a never_store answer and keeps the earlier one', async () => {
+    await world.atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: 'Buy once' });
+
+    const refused = await world.atrium.answerQuestion(MOM, 'rule_of_thumb', {
+      answer: 'My PIN is my birthday',
+    });
+
+    expect(refused.status).toBe('refused');
+    const texts = (await world.atrium.listMemories(MOM)).map((memory) => memory.text);
+    expect(texts).toEqual([`${question?.text} Buy once`]);
+  });
+
+  it('refuses unknown questions, empty answers and answers that are too long', async () => {
+    const { atrium } = world;
+    expect((await rejection(atrium.answerQuestion(MOM, 'nope', { answer: 'x' }))).code).toBe(
+      'not_found',
+    );
+    expect(
+      (await rejection(atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: ' ' }))).code,
+    ).toBe('invalid');
+    expect(
+      (await rejection(atrium.answerQuestion(MOM, 'rule_of_thumb', { answer: 'x'.repeat(601) })))
+        .code,
+    ).toBe('invalid');
+    expect(
+      (
+        await rejection(
+          atrium.answerQuestion(MOM, 'pick_gift_kind', {
+            answer: 'A surprise',
+            reason: 'x'.repeat(281),
+          }),
+        )
+      ).code,
+    ).toBe('invalid');
+    expect(
+      (await rejection(atrium.answerQuestion(RAVI, 'rule_of_thumb', { answer: 'x' }))).code,
+    ).toBe('not_found');
   });
 });
 

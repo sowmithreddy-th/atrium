@@ -6,10 +6,12 @@ import {
   type Member,
   type Memory,
   PASSWORD_LENGTH,
+  splitAnswer,
 } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, banner, confirmed, date, day, formError, formToken, STYLE } from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
+import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { READS_STYLE, readsSection } from './reads.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
@@ -85,7 +87,11 @@ function memoryList(form: string, memories: readonly Memory[], placement: 'share
         : action(form, `${base}/placement`, 'Share', { fields: { placement: 'shared' } });
     const why =
       placement === 'private' ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : '';
-    return `<li><span class="item-text">${escapeHtml(memory.text)}${why}<span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${move}${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
+    const answer = splitAnswer(memory.text);
+    const text = answer
+      ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>`
+      : escapeHtml(memory.text);
+    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${move}${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
   });
   return `<ul class="items">${items.join('')}</ul>`;
 }
@@ -312,7 +318,7 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
-    style: STYLE + KEY_STYLE + READS_STYLE,
+    style: STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <header>
@@ -330,6 +336,7 @@ ${statusBanner(input)}
     <div><button type="submit" class="primary">Save</button></div>
   </form>
 </section>
+${questionsSection(form, input.memories)}
 <section aria-labelledby="memories">
   <h2 id="memories">Your memories</h2>
   <p>People you approve can read what is shared. Private memories are only for you and the assistants you connect.</p>
@@ -337,6 +344,7 @@ ${statusBanner(input)}
   ${memoryList(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
   ${memoryList(form, input.memories, 'private')}
+  <p class="hint spaced"><a href="/account/export" download>Download your memories</a> as a file, with where each one is placed.</p>
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People</h2>

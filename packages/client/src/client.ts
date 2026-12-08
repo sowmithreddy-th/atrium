@@ -157,12 +157,16 @@ export class AtriumClient {
    * Fails with `not_available` for anyone else, whatever the reason.
    */
   async ask(about: PersonId, options: { question?: string; limit?: number } = {}): Promise<Answer> {
-    const raw = await this.#http.request<{ about: Wire<Member>; memories: Wire<SharedMemory>[] }>(
-      'POST',
-      '/v1/ask',
-      { about, ...options },
-    );
-    return { about: member(raw.about), memories: raw.memories.map(sharedMemory) };
+    const raw = await this.#http.request<{
+      about: Wire<Member>;
+      memories: Wire<SharedMemory>[];
+      guidance: string;
+    }>('POST', '/v1/ask', { about, ...options });
+    return {
+      about: member(raw.about),
+      memories: raw.memories.map(sharedMemory),
+      guidance: raw.guidance,
+    };
   }
 
   /** Who read the member's shared memories, newest first. */

@@ -1,4 +1,5 @@
 export { SIGN_IN_LINK_TTL, type SignInProof } from './accounts.js';
+export { answeringRules } from './answering.js';
 export {
   type AccessOverview,
   type Atrium,
@@ -32,6 +33,16 @@ export type {
 } from './model.js';
 export { PASSWORD_LENGTH, passwordProblem } from './passwords.js';
 export { InvalidPersonIdError, isPersonId, type PersonId, parsePersonId } from './person-id.js';
+export {
+  ANSWER_LENGTH,
+  answerText,
+  DECISION_QUESTIONS,
+  type DecisionQuestion,
+  decisionQuestion,
+  FOLLOW_UP_PREFIX,
+  splitAnswer,
+  TIPS_IT,
+} from './questions.js';
 export { rankByQuestion } from './rank.js';
 export { SESSION_TTL, type StartedSession } from './sessions.js';
 export type { AtriumStore } from './store.js';

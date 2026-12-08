@@ -1,5 +1,12 @@
 import { timingSafeEqual } from 'node:crypto';
-import { type Atrium, AtriumError, LIMITS, type PersonId, parsePersonId } from '@atrium-ai/core';
+import {
+  type Atrium,
+  AtriumError,
+  answeringRules,
+  LIMITS,
+  type PersonId,
+  parsePersonId,
+} from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -285,6 +292,7 @@ export function createApp(options: AppOptions) {
     return c.json({
       about: memberView(answer.about),
       memories: answer.memories.map(sharedMemoryView),
+      guidance: answeringRules(answer.about.displayName),
     });
   });
 

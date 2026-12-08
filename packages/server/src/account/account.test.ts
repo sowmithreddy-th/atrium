@@ -221,6 +221,60 @@ describe('the page', () => {
     expect(html).not.toContain('4821');
   });
 
+  it('answers a How you decide question, then changes the answer', async () => {
+    const browser = await signedIn('mom');
+    expect(await browser.page()).toContain('How you decide');
+
+    const first = await browser.submit('/account/questions/pick_gift_kind', {
+      answer: 'An experience',
+      reason: 'I have enough things',
+    });
+    expect(first.headers.get('location')).toBe('/account?saved=1.0.0#decide');
+    expect(await browser.page()).toContain('An experience, because I have enough things');
+
+    await browser.submit('/account/questions/pick_gift_kind', { answer: 'A surprise' });
+    const memories = await atrium.listMemories('mom@home.example');
+    expect(memories.map((memory) => memory.text)).toEqual([
+      'The best gift for you — something useful, an experience, or a surprise? A surprise',
+    ]);
+
+    const refused = await browser.submit('/account/questions/rule_of_thumb', {
+      answer: 'My PIN opens everything',
+    });
+    expect(refused.headers.get('location')).toBe('/account?saved=0.0.1#decide');
+    const missing = await browser.submit('/account/questions/nope', { answer: 'x' });
+    expect(missing.headers.get('location')).toBe('/account?error=not_found#decide');
+  });
+
+  it('downloads every memory with its placement, and only the member’s own', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/memories', {
+      statements: 'Loves gardening\nSees a doctor about her health',
+    });
+    const ravi = await signedIn('ravi');
+    await ravi.submit('/account/memories', { statements: 'Plays chess' });
+
+    const response = await mom.get('/account/export');
+
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('content-disposition')).toMatch(
+      /^attachment; filename="atrium-mom-\d{4}-\d{2}-\d{2}\.json"$/,
+    );
+    const file = (await response.json()) as {
+      format: string;
+      version: number;
+      member: { id: string };
+      memories: { text: string; placement: string; placedBy: string }[];
+    };
+    expect(file).toMatchObject({ format: 'atrium-memories', version: 1 });
+    expect(file.member.id).toBe('mom@home.example');
+    expect(file.memories.map((memory) => [memory.text, memory.placement]).sort()).toEqual([
+      ['Loves gardening', 'shared'],
+      ['Sees a doctor about her health', 'private'],
+    ]);
+    expect((await new Browser().get('/account/export')).status).not.toBe(200);
+  });
+
   it('shows what members wrote as text, never as markup', async () => {
     const browser = await signedIn('mom');
 

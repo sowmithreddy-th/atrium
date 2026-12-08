@@ -44,6 +44,7 @@ const askAboutPerson = betaZodTool({
       return JSON.stringify({
         person: answer.about.displayName,
         shared: answer.memories.map((memory) => memory.text),
+        how_to_answer: answer.guidance,
       });
     } catch (error) {
       if (error instanceof AtriumApiError && error.code === 'not_available') {
@@ -61,8 +62,8 @@ const reply = await client.beta.messages.toolRunner({
   thinking: { type: 'adaptive' },
   system:
     'You help the user with the people in their life. Before suggesting anything for a person, ' +
-    'look up what they shared. Base suggestions on what they shared and say which fact each one ' +
-    'comes from. Never invent facts about a person; if they shared nothing relevant, say so.',
+    'look up what they shared, and answer by the rules that come back with it: say which shared ' +
+    'fact each suggestion comes from, and mark anything beyond them as a guess with its reason.',
   tools: [listPeople, askAboutPerson],
   messages: [{ role: 'user', content: question }],
 });

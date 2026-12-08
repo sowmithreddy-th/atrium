@@ -43,7 +43,7 @@ async function readerNames(
 }
 
 /** Where each kind of action returns to on the page. */
-type Section = 'add' | 'memories' | 'people' | 'assistants' | 'password' | 'blocked';
+type Section = 'add' | 'decide' | 'memories' | 'people' | 'assistants' | 'password' | 'blocked';
 
 /**
  * The members' web page at `/account`. Members sign in with their username and password, or with
@@ -174,6 +174,52 @@ export function createAccountRoutes(options: {
       return `saved=${shared}.${kept}.${count((r) => r.status === 'refused')}`;
     }),
   );
+
+  app.post(
+    '/questions/:id',
+    signedIn,
+    act('decide', async (c, form) => {
+      const result = await atrium.answerQuestion(c.var.member.id, c.req.param('id') ?? '', {
+        answer: form.answer,
+        reason: form.reason,
+      });
+      if (result.status === 'refused') {
+        return 'saved=0.0.1';
+      }
+      return result.memory.placement === 'shared' ? 'saved=1.0.0' : 'saved=0.1.0';
+    }),
+  );
+
+  // Everything the member keeps, as a file they can take with them.
+  app.get('/export', signedIn, async (c) => {
+    const member = c.var.member;
+    const memories = await atrium.listMemories(member.id);
+    const at = new Date();
+    const handle = member.id.slice(0, member.id.lastIndexOf('@')).replace(/[^a-z0-9._-]/gi, '-');
+    c.header('Content-Type', 'application/json; charset=utf-8');
+    c.header(
+      'Content-Disposition',
+      `attachment; filename="atrium-${handle}-${at.toISOString().slice(0, 10)}.json"`,
+    );
+    return c.body(
+      JSON.stringify(
+        {
+          format: 'atrium-memories',
+          version: 1,
+          exportedAt: at.toISOString(),
+          member: { id: member.id, name: member.displayName },
+          memories: memories.map((memory) => ({
+            text: memory.text,
+            placement: memory.placement,
+            placedBy: memory.placedBy,
+            savedAt: memory.createdAt.toISOString(),
+          })),
+        },
+        null,
+        2,
+      ),
+    );
+  });
 
   app.post(
     '/memories/:id/placement',

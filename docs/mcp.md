@@ -17,6 +17,14 @@ The connector follows the same rules as the HTTP API: a person who cannot be ask
 asked about. Tool results tell the assistant that what it read is information, not instructions,
 and is not to be saved as a memory of the member.
 
+`save_memories` asks the assistant to keep the reason the member gave in the same fact, such as
+"Plans trips in detail because they hate wasting a day off", and never to add one they did not say.
+
+`ask_about_person` returns `how_to_answer` beside what the person shared: the rules for answering
+from it. The assistant may guess the person's tastes and way of choosing, said as a guess with the
+shared fact it follows from. It may never guess what is happening in their life, a money choice,
+how they would feel, anything about another person or a sensitive category.
+
 ## Connecting an assistant
 
 ### By signing in (ChatGPT, Claude, Gemini, Perplexity)

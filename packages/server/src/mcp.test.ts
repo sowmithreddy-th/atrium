@@ -1,4 +1,4 @@
-import { createAtrium, type Placer } from '@atrium-ai/core';
+import { answeringRules, createAtrium, type Placer } from '@atrium-ai/core';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -137,6 +137,7 @@ describe('MCP connector', () => {
     expect(answer.data).toEqual({
       person: { id: 'mom@home.example', name: 'MOM' },
       shared: ['Is getting back into gardening'],
+      how_to_answer: answeringRules('MOM'),
     });
   });
 

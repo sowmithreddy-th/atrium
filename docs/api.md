@@ -98,12 +98,28 @@ that member's shared memories, best match to the question first:
 ```json
 {
   "about": { "id": "mom@family.example", "displayName": "Mom", "createdAt": "…" },
-  "memories": [{ "id": "…", "text": "Is getting back into gardening", "createdAt": "…" }]
+  "memories": [{ "id": "…", "text": "Is getting back into gardening", "createdAt": "…" }],
+  "guidance": "Answer from what Mom shared, keeping three things apart…"
 }
 ```
 
 Private memories are never returned. Every answer that returns memories is recorded in the audit log
 of the person asked about. The question is not stored.
+
+`guidance` is for the model that writes the answer. It keeps three things apart: what the person
+shared, a guess about their tastes with the shared fact it follows from, and what they never shared.
+It never allows a guess about what is happening in their life, a money choice, how they would feel,
+another person, or a sensitive category. Pass it to your model along with the memories.
+
+A memory that starts with one of the [How you decide](#how-you-decide) questions is the person's
+answer to it.
+
+## How you decide
+
+Members can answer ten questions about how they choose on their page at `/account`, such as
+"Buying something big — do you research for weeks, or decide fast?". Each answer is kept as one
+memory holding the question and the answer, placed like any memory, and a new answer replaces the
+old one. A pick can carry a reason on a second line, `Follow-up: What tips it for you? <reason>`.
 
 ## Connected assistants
 

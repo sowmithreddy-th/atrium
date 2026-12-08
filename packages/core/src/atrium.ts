@@ -5,6 +5,7 @@ import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
 import type { Access, Block, Member, Memory, StoredPlacement } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
+import { ANSWER_LENGTH, answerText, decisionQuestion, splitAnswer } from './questions.js';
 import { rankByQuestion } from './rank.js';
 import { createSessions } from './sessions.js';
 import type { AtriumStore } from './store.js';
@@ -72,6 +73,31 @@ export function createAtrium(options: AtriumOptions) {
       throw new AtriumError('not_found', 'No such memory.');
     }
     return memory;
+  }
+
+  /** Places checked statements about the actor. Nothing is kept here; the caller stores them. */
+  async function place(actor: PersonId, texts: readonly string[]): Promise<RememberResult[]> {
+    const decisions = await placer.placeMany(texts);
+    const at = now();
+    return texts.map((text, index) => {
+      const decision = decisions[index];
+      if (!decision || decision.placement === 'never_store') {
+        return { status: 'refused', reasons: decision?.reasons ?? [] };
+      }
+      return {
+        status: 'stored',
+        memory: {
+          id: randomUUID(),
+          owner: actor,
+          text,
+          placement: decision.placement,
+          placedBy: 'filter',
+          reasons: decision.reasons,
+          createdAt: at,
+          updatedAt: at,
+        },
+      };
+    });
   }
 
   /** Someone other than the actor who may be reached: a member, with no block either way. */
@@ -235,31 +261,60 @@ export function createAtrium(options: AtriumOptions) {
         );
       }
 
-      const decisions = await placer.placeMany(texts);
-      const at = now();
-      const results: RememberResult[] = texts.map((text, index) => {
-        const decision = decisions[index];
-        if (!decision || decision.placement === 'never_store') {
-          return { status: 'refused', reasons: decision?.reasons ?? [] };
-        }
-        return {
-          status: 'stored',
-          memory: {
-            id: randomUUID(),
-            owner: actor,
-            text,
-            placement: decision.placement,
-            placedBy: 'filter',
-            reasons: decision.reasons,
-            createdAt: at,
-            updatedAt: at,
-          },
-        };
-      });
+      const results = await place(actor, texts);
       await store.addMemories(
         results.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
       );
       return results;
+    },
+
+    /**
+     * Keeps the actor's answer to one of the "How you decide" questions, in place of any earlier
+     * answer to it. The answer is placed like any memory. If the owner had made an earlier answer
+     * private, the new one stays private too. A refused answer leaves the earlier one as it was.
+     */
+    async answerQuestion(
+      actor: PersonId,
+      questionId: string,
+      input: { answer?: string | undefined; reason?: string | undefined },
+    ): Promise<RememberResult> {
+      await requireMember(actor);
+      const question = decisionQuestion(questionId);
+      if (!question) {
+        throw new AtriumError('not_found', 'There is no such question.');
+      }
+      if (
+        (input.answer ?? '').length > ANSWER_LENGTH.answer ||
+        (input.reason ?? '').length > ANSWER_LENGTH.reason
+      ) {
+        throw new AtriumError(
+          'invalid',
+          `Keep an answer to ${ANSWER_LENGTH.answer} characters and a reason to ${ANSWER_LENGTH.reason}.`,
+        );
+      }
+      const text = answerText(question, input);
+      if (!text) {
+        throw new AtriumError('invalid', 'Write an answer first.');
+      }
+
+      const earlier = (await store.listMemories(actor)).filter(
+        (memory) => splitAnswer(memory.text)?.question.id === question.id,
+      );
+      const [result] = await place(actor, [text]);
+      if (!result || result.status === 'refused') {
+        return result ?? { status: 'refused', reasons: [] };
+      }
+      const keptPrivate = earlier.some(
+        (memory) => memory.placedBy === 'owner' && memory.placement === 'private',
+      );
+      const memory: Memory = keptPrivate
+        ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
+        : result.memory;
+      await store.addMemories([memory]);
+      for (const old of earlier) {
+        await store.deleteMemory(old.id);
+      }
+      return { status: 'stored', memory };
     },
 
     listMemories(actor: PersonId, filter: { placement?: StoredPlacement | undefined } = {}) {

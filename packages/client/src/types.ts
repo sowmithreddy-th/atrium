@@ -42,6 +42,11 @@ export interface Answer {
   readonly about: Member;
   /** Best match to the question first. */
   readonly memories: readonly SharedMemory[];
+  /**
+   * How to answer from these memories: what may be guessed and what never. Give it to the model
+   * that writes the answer.
+   */
+  readonly guidance: string;
 }
 
 export interface Access {
