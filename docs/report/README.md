@@ -6,7 +6,9 @@ both were tested, including what the measurements taught us. References are in
 
 Every figure in the report comes from the [placement](../../benchmarks/placement) and
 [leak](../../benchmarks/leak) benchmarks, run with `--split all --repeat 3`, and from the server's
-[leak test](../../packages/server/src/leak.test.ts).
+[leak test](../../packages/server/src/leak.test.ts). The hosted-model figures were measured before the
+pattern check for secrets was added; the report explains why they still hold. The local-model figures are
+one run each, from the [choose-a-model guide](../../website/src/content/docs/guides/choose-a-model.md).
 
 ## Building the PDF
 
