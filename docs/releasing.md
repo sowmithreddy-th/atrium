@@ -76,7 +76,19 @@ Do these in order before the first release.
    publishes with no stored token at all.
 10. On GitHub, open the `atrium` package (your profile → _Packages_), check that it is public and
     linked to this repository.
-11. Point `compose.yaml` at the published image instead of building it locally.
+11. Check the install works as a stranger would see it, in an empty folder, signed out of
+    `ghcr.io`: download `compose.yaml` from
+    `https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml`, run
+    `docker compose up --detach`, and open the setup link. Until the first release there is no
+    published image, so `compose.yaml` alone cannot start Atrium; build it with
+    `compose.build.yaml` instead (see CONTRIBUTING.md).
+
+## How people update
+
+`compose.yaml` runs `ghcr.io/sowmithreddy-th/atrium:latest`, so `docker compose pull` and
+`docker compose up --detach` move a server to the newest release, as Immich and Home Assistant do.
+Nothing updates a server on its own. The server's GitHub release carries `compose.yaml` itself and
+notes with both commands; say in the notes when `compose.yaml` changed, so people download it again.
 
 ## Checking a release before it happens
 

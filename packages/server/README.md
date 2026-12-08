@@ -10,11 +10,17 @@ directly, a web page for members at `/account`, and one for administrators at `/
 
 ## Running it
 
-From the repository root:
+From the repository root, with the published image:
 
 ```sh
 docker compose up --detach
 docker compose logs atrium
+```
+
+To build the image from this repository instead, for example to try a change:
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml up --detach --build
 ```
 
 or, with Node.js 22:
@@ -57,6 +63,7 @@ Any setting can be fixed with an environment variable instead, or in a `.env` fi
 | `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                        |
 | `ATRIUM_PORT`           | `8080`      | Port to listen on                                           |
 | `ATRIUM_HOST_PORT`      | `8080`      | With Docker Compose, the port on your computer              |
+| `ATRIUM_VERSION`        | `latest`    | With Docker Compose, the version to run, such as `0.1`      |
 
 The model's key goes in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; a local OpenAI-compatible server
 may need none. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).

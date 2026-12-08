@@ -27,19 +27,23 @@ The address must not change once people have connected: their assistants keep it
 ## Start it
 
 ```sh
-git clone https://github.com/sowmithreddy-th/atrium.git
+mkdir atrium
 cd atrium
+curl -fsSLO https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml
 docker compose up --detach
 docker compose logs atrium
 ```
+
+In Windows PowerShell, type `curl.exe` instead of `curl`. The folder holds only `compose.yaml` and,
+if you add one, its `.env`; Docker downloads Atrium itself from
+`ghcr.io/sowmithreddy-th/atrium`.
 
 The log shows a link to the setup page, with a one-time setup code in it. Only someone who can read
 the server's log has the code, so nobody else can set up your server before you do. The page asks for
 the server's name, the model and your own account, and checks the model works before saving.
 
 The container runs as an unprivileged user, keeps its database in the `atrium-data` volume, restarts
-on failure and reports its health at `/healthz`. A published image will replace the local build at
-the first release.
+on failure and reports its health at `/healthz`.
 
 Compose publishes the server on `127.0.0.1:8080` only. Nothing outside the machine can reach it until
 you put a proxy in front of it.
@@ -150,12 +154,30 @@ Keep the key apart from the backups; together they open everything. To restore, 
 
 ## Update it
 
+Atrium does not update itself: nothing reaches into your server unless you ask. To hear when a new
+version is out, choose **Watch → Custom → Releases** on the
+[GitHub page](https://github.com/sowmithreddy-th/atrium), and read its release notes before
+updating.
+
+Take a backup, then, in the folder with your `compose.yaml`:
+
 ```sh
-git pull
-docker compose up --detach --build
+docker compose pull
+docker compose up --detach
 ```
 
-The database is upgraded automatically when the new version starts. Take a backup first.
+The first command downloads the new version; the second restarts Atrium on it. Your members, their
+memories and the settings stay in the `atrium-data` volume, and the database is upgraded
+automatically when the new version starts. `docker image prune` afterwards removes the old version
+from your disk.
+
+If the release notes say `compose.yaml` changed, download it again first, with the `curl` command
+from [Start it](#start-it).
+
+To stay on one version instead of the newest, put `ATRIUM_VERSION=0.1` (that version with its fixes)
+or an exact version such as `ATRIUM_VERSION=0.1.0` in `.env`.
+
+On a hosting service, redeploy the service from its dashboard.
 
 ## What leaves your server
 

@@ -130,11 +130,15 @@ one is published.
 ## Run it
 
 ```sh
-git clone https://github.com/sowmithreddy-th/atrium.git
+mkdir atrium
 cd atrium
+curl -fsSLO https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml
 docker compose up --detach
 docker compose logs atrium
 ```
+
+(In Windows PowerShell, type `curl.exe` instead of `curl`.) To update later, run
+`docker compose pull` and `docker compose up --detach` in the same folder.
 
 The log shows a link to a setup page. It asks for a name, the model that sorts facts and your own
 account; then you invite people from the administration page with a link, and each chooses their

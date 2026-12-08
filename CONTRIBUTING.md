@@ -40,17 +40,22 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 
 ## Repository layout
 
-| Path          | Contents                                                    |
-| ------------- | ----------------------------------------------------------- |
-| `packages/`   | Published packages, each with its own README and tests      |
-| `python/`     | The Python client; see its README for its own tools         |
-| `benchmarks/` | Measurements of the filter against invented people          |
-| `examples/`   | Small programs using Atrium; CI runs the quick starts       |
-| `docs/`       | Roadmap, HTTP API, MCP connector and how releases are made  |
-| `website/`    | The documentation site; see its README                      |
-| `scripts/`    | Repository checks run by `pnpm lint`                        |
-| `.github/`    | Continuous integration and issue and pull request templates |
-| `Dockerfile`  | The server image; CI builds and starts it on every change   |
+| Path                 | Contents                                                             |
+| -------------------- | -------------------------------------------------------------------- |
+| `packages/`          | Published packages, each with its own README and tests               |
+| `python/`            | The Python client; see its README for its own tools                  |
+| `benchmarks/`        | Measurements of the filter against invented people                   |
+| `examples/`          | Small programs using Atrium; CI runs the quick starts                |
+| `docs/`              | Roadmap, HTTP API, MCP connector and how releases are made           |
+| `website/`           | The documentation site; see its README                               |
+| `scripts/`           | Repository checks run by `pnpm lint`                                 |
+| `.github/`           | Continuous integration and issue and pull request templates          |
+| `Dockerfile`         | The server image; CI builds and starts it on every change            |
+| `compose.yaml`       | Runs the published image; also attached to every server release      |
+| `compose.build.yaml` | Added to `compose.yaml`, builds the image from your checkout instead |
+
+To run your own changes in Docker:
+`docker compose -f compose.yaml -f compose.build.yaml up --detach --build`.
 
 ## Pull requests
 

@@ -20,11 +20,15 @@ too: see [choose a model](../../guides/choose-a-model/).
    <TabItem label="Docker">
 
    ```sh
-   git clone https://github.com/sowmithreddy-th/atrium.git
+   mkdir atrium
    cd atrium
+   curl -fsSLO https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml
    docker compose up --detach
    docker compose logs atrium
    ```
+
+   This downloads one file, `compose.yaml`, and Docker fetches Atrium itself. In Windows
+   PowerShell, type `curl.exe` instead of `curl`.
 
    </TabItem>
    <TabItem label="Node.js">

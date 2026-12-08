@@ -25,6 +25,7 @@ start, and says which setting is wrong, if one is invalid.
 | `ATRIUM_HOST`           | `127.0.0.1`                      | Address to listen on (`0.0.0.0` in the container)                                          |
 | `ATRIUM_PORT`           | `8080`                           | Port to listen on                                                                          |
 | `ATRIUM_HOST_PORT`      | `8080`                           | With Docker Compose, the port on your computer that reaches Atrium                         |
+| `ATRIUM_VERSION`        | `latest`                         | With Docker Compose, the version to run: `0.1` for that version and its fixes, or `0.1.0`  |
 
 ### The encryption key
 

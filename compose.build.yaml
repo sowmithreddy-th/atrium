@@ -1,0 +1,11 @@
+# Builds Atrium from this repository instead of downloading the published image. Use it together
+# with compose.yaml, when changing Atrium or trying a change that is not released yet:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+#
+# The data volume is the same one, so a server can move between the two.
+
+services:
+  atrium:
+    build: .
+    image: atrium:local

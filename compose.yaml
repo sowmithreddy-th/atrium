@@ -6,11 +6,21 @@
 # Nothing needs configuring first: the setup page asks for the server's name, the model and your
 # own account. To fix settings instead, put them in a .env file beside this one; whatever it sets
 # cannot be changed on the pages. See website/src/content/docs/reference/configuration.md.
+#
+# To update to the newest version:
+#
+#   docker compose pull
+#   docker compose up -d
+#
+# To build Atrium from this repository instead of downloading it, add compose.build.yaml:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
 
 services:
   atrium:
-    build: .
-    image: atrium:local
+    # The published image. To stay on one version, put ATRIUM_VERSION=0.1 (fixes only) or an exact
+    # version such as ATRIUM_VERSION=0.1.0 in .env.
+    image: ghcr.io/sowmithreddy-th/atrium:${ATRIUM_VERSION:-latest}
     restart: unless-stopped
     ports:
       # To use another port on this computer, put ATRIUM_HOST_PORT=8081 in .env.

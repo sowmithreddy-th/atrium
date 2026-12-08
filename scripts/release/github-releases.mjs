@@ -12,6 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
 const image = (process.env.ATRIUM_IMAGE ?? 'ghcr.io/sowmithreddy-th/atrium').toLowerCase();
 const target = process.env.GITHUB_SHA ?? 'main';
+const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/atrium';
 
 /** The changelog's section for `version`, without its heading. */
 function changes(dir, version) {
@@ -32,10 +33,17 @@ const releases = [
   {
     tag: `@atrium-ai/server@${version('packages/server')}`,
     latest: true,
+    // Attached so the newest one is always at .../releases/latest/download/compose.yaml.
+    assets: ['compose.yaml'],
     notes: [
       changes('packages/server', version('packages/server')),
+      '### Update',
+      'Take a backup, then, in the folder with your `compose.yaml`:',
+      '```sh\ndocker compose pull\ndocker compose up --detach\n```',
       '### Install',
-      `\`\`\`sh\ndocker pull ${image}:${version('packages/server')}\n\`\`\``,
+      `\`\`\`sh\nmkdir atrium\ncd atrium\ncurl -fsSLO https://github.com/${repository}/releases/latest/download/compose.yaml\ndocker compose up --detach\ndocker compose logs atrium\n\`\`\``,
+      'In Windows PowerShell, type `curl.exe` instead of `curl`.',
+      `The image on its own: \`docker pull ${image}:${version('packages/server')}\``,
     ],
   },
   {
@@ -99,6 +107,7 @@ for (const release of releases) {
       '--notes-file',
       notes,
       `--latest=${release.latest === true}`,
+      ...(release.assets ?? []).map((asset) => path.join(root, asset)),
     ],
     { stdio: 'inherit' },
   );
