@@ -6,9 +6,10 @@
 # Atrium
 
 **Your AI knows you. Atrium lets it know your people.**
-Family and friends connect the assistants they already use, like ChatGPT and Claude. Each fact is sorted
-as it's saved: tastes and plans are shared with the people they approve, health and money stay private,
-and passwords are never kept.
+Connect the assistants your family, friends or team already use, like ChatGPT and Claude. Your AI can
+then draw on what each of them chose to share (what they know, what they have been through, how they
+choose) to plan with them, decide together, and solve problems one of them has already solved. Each fact
+is sorted as it is saved, so health, money and passwords never reach anyone else.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
@@ -25,9 +26,10 @@ and passwords are never kept.
 
 ## Why Atrium
 
-Your assistant knows you, but not the people you plan for, so it cannot pick Mom's gift or a weekend
-the whole family will enjoy. Their own assistants know them. Sharing that memory would fix it, but
-today it is all or nothing: if another person's assistant could read your memory, it would read everything:
+Your assistant knows you, but most of what you do involves other people: a trip the whole family has
+to enjoy, a move a friend made last year, a choice the team has to make, a problem someone you know has
+already solved. Their own assistants know all of that. Sharing that memory would let yours draw on it,
+but today it is all or nothing: if another person's assistant could read your memory, it would read everything:
 your plans and tastes, and also your health, your money and your job search.
 
 Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
@@ -45,6 +47,25 @@ and when the filter is unsure, it chooses the more private placement.
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
   <img alt="Mom's Atrium page: her numbers at the top, then her memories, with the walks and the books shared and the knee surgery kept private because it is about health." src="docs/images/member-page-light.png" width="640">
 </picture>
+
+## What it helps with
+
+- **Plan together.** "Plan a weekend away the whole family will enjoy." It plans around everyone's
+  tastes and limits.
+- **Decide together.** "Where should the five of us eat on Friday?" One answer that works for
+  everyone, with the reason for it.
+- **Learn from someone who has been there.** "Priya moved to Berlin last year. What would she tell me
+  before I go?" Her experience, without waiting for her to reply.
+- **Find who knows.** "Has anyone on the team moved a database to Postgres?" Who has done it, and what
+  they learned.
+- **Look after someone.** "Dad is staying with us next week. Plan his days." Around what he enjoys and
+  what he can do.
+- **Get the small things right.** "What should I get Mom for her birthday?" From what she actually
+  likes, with the reason for each idea.
+
+In every case your assistant reads only what each person chose to share, and only if they approved
+you. Atrium does not speak for anyone: your assistant uses what they shared, and they can see every
+read.
 
 ## How it is different
 

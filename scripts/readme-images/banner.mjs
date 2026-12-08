@@ -46,7 +46,7 @@ p { margin: 0 0 26px; font-size: 21px; line-height: 1.45; color: ${t.muted}; max
 <div class="text">
   <div class="brand">${logo('#C4553A')}<span>Atrium</span></div>
   <h1>Your AI knows you.<br>Atrium lets it know your people.</h1>
-  <p>Your assistant can ask about the people you know, and hears only what they chose to share.</p>
+  <p>Your assistant draws on what the people you know chose to share, to plan, decide and solve problems with them.</p>
   <div class="tags"><span>Open source</span><span>Self-hosted</span><span>Works with ChatGPT, Claude, Gemini and Cursor</span></div>
 </div>
 <div class="art">${hero}</div>

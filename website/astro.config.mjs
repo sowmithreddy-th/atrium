@@ -16,7 +16,7 @@ export default defineConfig({
     starlight({
       title: 'Atrium',
       description:
-        'Your AI knows you. Atrium lets it know your people. Family and friends connect the assistants they already use; each fact is sorted as it is saved, so only what a person chose to share is ever read.',
+        'Your AI knows you. Atrium lets it know your people: it draws on what your family, friends or team chose to share to plan, decide and solve problems with them, while their private facts stay private.',
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
