@@ -38,9 +38,10 @@ Your facts are stored in one database file on the server your group runs. Two th
 
 ## Who you are trusting
 
-- **Whoever runs the server.** The pages and the API give an administrator no way to read memories,
-  but anyone with the machine or the database file can. Run Atrium yourself, or let someone you
-  trust run it.
+- **Whoever runs the server.** The pages and the API give an administrator no way to read memories.
+  The database file is locked with an encryption key, so a copy of the file or a backup shows only
+  scrambled text. But the server keeps the key beside it to do its work, so anyone who controls the
+  machine itself can read everything. Run Atrium yourself, or let someone you trust run it.
 - **The filter.** A model decides each placement, so it can be wrong. When it is unsure, it keeps the
   fact private, and you can move any fact yourself. On our [benchmarks](../../research/leak-benchmark/)
   it shared none of the private statements written to slip past it.

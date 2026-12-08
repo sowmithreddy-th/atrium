@@ -17,37 +17,91 @@ import type {
   WebSession,
 } from '@atrium-ai/core';
 import Database from 'better-sqlite3';
+import { FieldCipher, isLocked } from './cipher.js';
 import { MIGRATIONS } from './migrations.js';
 
 type Row = Record<string, unknown>;
 
+/** Locks values on the way into the file and opens them on the way out. */
+interface Locker {
+  lock(value: string, place: string): string;
+  open(value: string, place: string): string;
+}
+
+/** The setting that proves a key is the one the database was locked with. */
+const KEY_CHECK = 'encryption_check';
+
+/** Without a key, values are written as they are, and a locked one cannot be read. */
+const NO_KEY: Locker = {
+  lock: (value) => value,
+  open(value) {
+    if (isLocked(value)) {
+      throw new Error('This database is locked with an encryption key, and none was given.');
+    }
+    return value;
+  },
+};
+
+/** With a key, every value is locked; a value from before the key was set is read as it is. */
+function keyLocker(key: string): Locker {
+  const cipher = new FieldCipher(key);
+  return {
+    lock: (value, place) => cipher.lock(value, place),
+    open: (value, place) => (isLocked(value) ? cipher.open(value, place) : value),
+  };
+}
+
+const memoryText = (id: string) => `memory:${id}:text`;
+const memoryReasons = (id: string) => `memory:${id}:reasons`;
+const setting = (name: string) => `setting:${name}`;
+
 /**
  * An `AtriumStore` in a SQLite file. Open it with `SqliteStore.open(path)`; pass `':memory:'` for a
  * database that lives only as long as the process.
+ *
+ * Given `{ key }`, it locks what the file keeps about people (each memory's text and reasons, and
+ * every setting, the model's API key among them) so a copy of the file cannot be read without the
+ * key. The first time a key is given to an unlocked file, everything already in it is locked and the
+ * old readable copies are wiped from the file. A locked file opened without its key, or with
+ * another key, refuses to open.
  */
 export class SqliteStore implements AtriumStore {
   readonly #db: Database.Database;
+  readonly #locker: Locker;
 
-  private constructor(db: Database.Database) {
+  private constructor(db: Database.Database, locker: Locker) {
     this.#db = db;
+    this.#locker = locker;
   }
 
-  static open(path: string): SqliteStore {
+  static open(path: string, options: { key?: string | undefined } = {}): SqliteStore {
     const db = new Database(path);
     try {
       db.pragma('journal_mode = WAL');
       db.pragma('foreign_keys = ON');
       db.pragma('busy_timeout = 5000');
+      // A deleted memory is overwritten in the file, not only unlinked.
+      db.pragma('secure_delete = ON');
       migrate(db);
+      const locker = options.key === undefined ? NO_KEY : keyLocker(options.key);
+      if (lockEverything(db, locker, options.key !== undefined) && path !== ':memory:') {
+        // Rewrites the file without the pages that held the readable copies.
+        db.exec('VACUUM');
+        db.pragma('wal_checkpoint(TRUNCATE)');
+      }
+      return new SqliteStore(db, locker);
     } catch (error) {
       db.close();
       throw error;
     }
-    return new SqliteStore(db);
   }
 
   close(): void {
     this.#db.close();
+  }
+
+  #toMemory(row: Row): Memory {
+    return toMemory(row, this.#locker);
   }
 
   async addMember(member: Member) {
@@ -170,7 +224,11 @@ export class SqliteStore implements AtriumStore {
       name: string;
       value: string;
     }[];
-    return Object.fromEntries(rows.map((row) => [row.name, row.value]));
+    return Object.fromEntries(
+      rows
+        .filter((row) => row.name !== KEY_CHECK)
+        .map((row) => [row.name, this.#locker.open(row.value, setting(row.name))]),
+    );
   }
 
   async putSettings(values: Readonly<Record<string, string | null>>) {
@@ -183,7 +241,7 @@ export class SqliteStore implements AtriumStore {
         if (value === null) {
           remove.run(name);
         } else {
-          put.run(name, value);
+          put.run(name, this.#locker.lock(value, setting(name)));
         }
       }
     })();
@@ -229,10 +287,10 @@ export class SqliteStore implements AtriumStore {
         insert.run(
           memory.id,
           memory.owner,
-          memory.text,
+          this.#locker.lock(memory.text, memoryText(memory.id)),
           memory.placement,
           memory.placedBy,
-          JSON.stringify(memory.reasons),
+          this.#locker.lock(JSON.stringify(memory.reasons), memoryReasons(memory.id)),
           via?.kind ?? null,
           via?.kind === 'assistant' ? via.name : null,
           memory.createdAt.getTime(),
@@ -244,7 +302,7 @@ export class SqliteStore implements AtriumStore {
 
   async getMemory(id: string) {
     const row = this.#db.prepare('SELECT * FROM memories WHERE id = ?').get(id) as Row | undefined;
-    return row && toMemory(row);
+    return row && this.#toMemory(row);
   }
 
   async listMemories(owner: PersonId, filter: { placement?: StoredPlacement | undefined } = {}) {
@@ -259,7 +317,7 @@ export class SqliteStore implements AtriumStore {
             .prepare('SELECT * FROM memories WHERE owner = ? ORDER BY created_at DESC, rowid DESC')
             .all(owner)
     ) as Row[];
-    return rows.map(toMemory);
+    return rows.map((row) => this.#toMemory(row));
   }
 
   async setPlacement(
@@ -540,6 +598,63 @@ export class SqliteStore implements AtriumStore {
   }
 }
 
+/**
+ * Checks the key against the database and locks anything still readable. Returns true when it
+ * locked something, so the caller can wipe the old copies from the file.
+ */
+function lockEverything(db: Database.Database, locker: Locker, keyed: boolean): boolean {
+  const check = db.prepare('SELECT value FROM settings WHERE name = ?').get(KEY_CHECK) as
+    | { value: string }
+    | undefined;
+  if (!keyed) {
+    if (check) {
+      throw new Error('This database is locked with an encryption key, and none was given.');
+    }
+    return false;
+  }
+  if (check) {
+    try {
+      locker.open(check.value, setting(KEY_CHECK));
+    } catch {
+      throw new Error('This encryption key does not open this database.');
+    }
+  }
+  const memories = (db.prepare('SELECT id, text, reasons FROM memories').all() as Row[]).filter(
+    (row) => !isLocked(row.text as string) || !isLocked(row.reasons as string),
+  );
+  const settings = (db.prepare('SELECT name, value FROM settings').all() as Row[]).filter(
+    (row) => !isLocked(row.value as string),
+  );
+  if (check && memories.length === 0 && settings.length === 0) {
+    return false;
+  }
+  const lock = (value: string, place: string) =>
+    isLocked(value) ? value : locker.lock(value, place);
+  db.transaction(() => {
+    const updateMemory = db.prepare('UPDATE memories SET text = ?, reasons = ? WHERE id = ?');
+    for (const row of memories) {
+      const id = row.id as string;
+      updateMemory.run(
+        lock(row.text as string, memoryText(id)),
+        lock(row.reasons as string, memoryReasons(id)),
+        id,
+      );
+    }
+    const updateSetting = db.prepare('UPDATE settings SET value = ? WHERE name = ?');
+    for (const row of settings) {
+      const name = row.name as string;
+      updateSetting.run(locker.lock(row.value as string, setting(name)), name);
+    }
+    if (!check) {
+      db.prepare('INSERT INTO settings (name, value) VALUES (?, ?)').run(
+        KEY_CHECK,
+        locker.lock('atrium', setting(KEY_CHECK)),
+      );
+    }
+  })();
+  return memories.length > 0 || settings.length > 0;
+}
+
 function migrate(db: Database.Database) {
   const applied = db.pragma('user_version', { simple: true }) as number;
   if (applied > MIGRATIONS.length) {
@@ -577,14 +692,15 @@ function toSignInLink(row: Row): SignInLink {
   };
 }
 
-function toMemory(row: Row): Memory {
+function toMemory(row: Row, locker: Locker): Memory {
+  const id = row.id as string;
   return {
-    id: row.id as string,
+    id,
     owner: row.owner as PersonId,
-    text: row.text as string,
+    text: locker.open(row.text as string, memoryText(id)),
     placement: row.placement as StoredPlacement,
     placedBy: row.placed_by as PlacedBy,
-    reasons: JSON.parse(row.reasons as string) as Memory['reasons'],
+    reasons: JSON.parse(locker.open(row.reasons as string, memoryReasons(id))) as Memory['reasons'],
     ...savedVia(row),
     createdAt: new Date(row.created_at as number),
     updatedAt: new Date(row.updated_at as number),

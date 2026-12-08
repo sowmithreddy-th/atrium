@@ -14,6 +14,7 @@ import {
 } from '../web/session.js';
 import {
   adminPage,
+  type KeyStatus,
   linkPage,
   NOTICES,
   type Notice,
@@ -25,13 +26,17 @@ import {
 /** How the administration page reads and changes the server's own settings. */
 export interface ServerControl {
   settings(): ServerSettings;
+  /** How the database is locked, or undefined when it is not (a database kept only in memory). */
+  encryption(): KeyStatus | undefined;
+  /** The key, for an administrator to keep a copy; records that one was taken. */
+  downloadKey(): Promise<string | undefined>;
   /** Checks that the model answers, then saves it and uses it. Returns a problem, if any. */
   changeModel(model: ModelSettings): Promise<string | undefined>;
   /** Saves the public address, or removes it with undefined. Returns a problem, if any. */
   changePublicUrl(url: string | undefined): Promise<string | undefined>;
 }
 
-type Section = 'invite' | 'people' | 'server';
+type Section = 'invite' | 'people' | 'server' | 'key';
 
 /**
  * The administrator's web page at `/admin`: invite people, send sign-in links, remove members and
@@ -70,6 +75,7 @@ export function createAdminRoutes(options: {
         me: c.var.member,
         accounts: await atrium.listAccounts(),
         settings: control.settings(),
+        encryption: control.encryption(),
         origin: origin(c),
         ...status,
       }),
@@ -186,6 +192,26 @@ export function createAdminRoutes(options: {
       const member = await target(c, { notSelf: true });
       await atrium.removeMember(member.id);
       return 'done=member-removed';
+    }),
+  );
+
+  app.post(
+    '/key',
+    act('key', async (c) => {
+      const key = await control.downloadKey();
+      if (!key) {
+        return 'done=no-key';
+      }
+      const name = (control.settings().serverName ?? 'atrium').replace(/[^a-z0-9.-]/gi, '-');
+      return c.body(
+        `${key}
+`,
+        200,
+        {
+          'content-type': 'text/plain; charset=utf-8',
+          'content-disposition': `attachment; filename="${name}.key"`,
+        },
+      );
     }),
   );
 

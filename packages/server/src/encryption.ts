@@ -1,0 +1,56 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { newKey, SqliteStore } from '@atrium-ai/store-sqlite';
+import type { Config } from './config.js';
+
+/** Where the key that locks the database came from, as the administration page shows it. */
+export interface Encryption {
+  readonly source: 'environment' | 'file';
+  /** The key file, when the key is kept in one. */
+  readonly path?: string | undefined;
+  readonly key: string;
+}
+
+/**
+ * Opens the database locked with its key: the one in `ATRIUM_ENCRYPTION_KEY`, else the one in the
+ * key file. With neither, it makes a key and writes the key file, only once the database has
+ * opened with it, so a locked database whose key went missing is never given a new one.
+ */
+export function openDatabase(config: Pick<Config, 'database' | 'encryptionKey' | 'keyFile'>): {
+  store: SqliteStore;
+  encryption?: Encryption;
+  /** True when this start made the key file. */
+  created: boolean;
+} {
+  if (config.encryptionKey) {
+    const store = SqliteStore.open(config.database, { key: config.encryptionKey });
+    return {
+      store,
+      encryption: { source: 'environment', key: config.encryptionKey },
+      created: false,
+    };
+  }
+  const path = config.keyFile;
+  if (!path) {
+    return { store: SqliteStore.open(config.database), created: false };
+  }
+  if (existsSync(path)) {
+    const key = readFileSync(path, 'utf8').trim();
+    const store = SqliteStore.open(config.database, { key });
+    return { store, encryption: { source: 'file', path, key }, created: false };
+  }
+  const key = newKey();
+  let store: SqliteStore;
+  try {
+    store = SqliteStore.open(config.database, { key });
+  } catch (error) {
+    if (error instanceof Error && /does not open/.test(error.message)) {
+      throw new Error(
+        `The database is locked, but its key file ${path} is missing. Put the key back in that file, or give it in ATRIUM_ENCRYPTION_KEY.`,
+      );
+    }
+    throw error;
+  }
+  // Readable by the server's own user only; never replaces a file that appeared meanwhile.
+  writeFileSync(path, `${key}\n`, { mode: 0o600, flag: 'wx' });
+  return { store, encryption: { source: 'file', path, key }, created: true };
+}

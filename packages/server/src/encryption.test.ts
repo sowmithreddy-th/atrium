@@ -1,0 +1,67 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { openDatabase } from './encryption.js';
+
+const folders: string[] = [];
+
+function paths() {
+  const folder = mkdtempSync(join(tmpdir(), 'atrium-key-'));
+  folders.push(folder);
+  return { database: join(folder, 'atrium.db'), keyFile: join(folder, 'atrium.key') };
+}
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+describe('openDatabase', () => {
+  it('makes a key file on the first start and uses it after', async () => {
+    const config = paths();
+
+    const first = openDatabase(config);
+    await first.store.putSettings({ server_name: 'family.example' });
+    first.store.close();
+    expect(first.created).toBe(true);
+    expect(first.encryption).toMatchObject({ source: 'file', path: config.keyFile });
+    const key = readFileSync(config.keyFile, 'utf8').trim();
+    expect(first.encryption?.key).toBe(key);
+    if (process.platform !== 'win32') {
+      expect(statSync(config.keyFile).mode & 0o777).toBe(0o600);
+    }
+
+    const second = openDatabase(config);
+    expect(second.created).toBe(false);
+    await expect(second.store.getSettings()).resolves.toEqual({ server_name: 'family.example' });
+    second.store.close();
+  });
+
+  it('never makes a new key for a locked database whose key file went missing', () => {
+    const config = paths();
+    openDatabase(config).store.close();
+    rmSync(config.keyFile);
+
+    expect(() => openDatabase(config)).toThrow(/key file .* is missing/);
+    expect(existsSync(config.keyFile)).toBe(false);
+  });
+
+  it('takes the key from the environment, and writes no file', () => {
+    const config = { ...paths(), encryptionKey: Buffer.alloc(32, 3).toString('base64') };
+
+    const { store, encryption, created } = openDatabase(config);
+    store.close();
+
+    expect(encryption).toEqual({ source: 'environment', key: config.encryptionKey });
+    expect(created).toBe(false);
+    expect(existsSync(config.keyFile)).toBe(false);
+  });
+
+  it('locks nothing for a database kept only in memory', () => {
+    const { store, encryption } = openDatabase({ database: ':memory:' });
+    store.close();
+    expect(encryption).toBeUndefined();
+  });
+});

@@ -11,6 +11,7 @@ import { Hono } from 'hono';
 import type { ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
+import type { Encryption } from './encryption.js';
 import { problem } from './problems.js';
 import {
   type ModelSettings,
@@ -22,10 +23,15 @@ import {
 import { createSetupRoutes, newSetupCode } from './setup/routes.js';
 import { createWebSessions } from './web/session.js';
 
+/** When an administrator last downloaded the encryption key. */
+const KEY_SAVED = 'key_saved_at';
+
 export interface ServerOptions {
   readonly store: AtriumStore;
   readonly config: Pick<Config, 'adminToken' | 'clientPolicy' | 'environment'>;
   readonly version: string;
+  /** The key that locks the database, so the administration page can offer a copy. */
+  readonly encryption?: Encryption | undefined;
   /** Builds the filter for a model. */
   readonly createPlacer: (model: ModelSettings) => Placer;
   /** Sends a model one tiny request; returns a problem in words, or undefined. */
@@ -46,6 +52,8 @@ export async function createServer(options: ServerOptions) {
   const code = newSetupCode((size) => randomBytes(size));
 
   let settings: ServerSettings = await readSettings(store, config.environment);
+  const savedAt = (await store.getSettings())[KEY_SAVED];
+  let keySavedAt = savedAt ? new Date(savedAt) : undefined;
   let atrium: Atrium | undefined;
   let app: ReturnType<typeof createApp> | undefined;
 
@@ -62,6 +70,20 @@ export async function createServer(options: ServerOptions) {
 
   const control: ServerControl = {
     settings: () => settings,
+    encryption: () =>
+      options.encryption && {
+        source: options.encryption.source,
+        path: options.encryption.path,
+        savedAt: keySavedAt,
+      },
+    async downloadKey() {
+      if (!options.encryption) {
+        return undefined;
+      }
+      keySavedAt = new Date();
+      await store.putSettings({ [KEY_SAVED]: keySavedAt.toISOString() });
+      return options.encryption.key;
+    },
     async changeModel(model) {
       if (settings.fixed.model) {
         return 'The model is set in the server’s environment; change it there.';

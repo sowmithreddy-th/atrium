@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { serve } from '@hono/node-server';
 import { resetPassword, USAGE } from './cli.js';
 import { loadConfig } from './config.js';
+import { openDatabase } from './encryption.js';
 import { checkModel, createPlacer } from './model.js';
 import { createServer } from './server.js';
 
@@ -25,7 +25,12 @@ async function main() {
   }
 
   const config = loadConfig();
-  const store = SqliteStore.open(config.database);
+  const { store, encryption, created } = openDatabase(config);
+  if (created && encryption?.path) {
+    console.log(
+      `Made an encryption key in ${encryption.path}. Every memory is locked with it. Keep a copy somewhere other than this server: without it, the database and its backups cannot be opened.`,
+    );
+  }
   if (command === 'reset-password') {
     try {
       console.log(await resetPassword(store, config, args[0]));
@@ -37,6 +42,7 @@ async function main() {
   const atrium = await createServer({
     store,
     config,
+    encryption,
     version: VERSION,
     createPlacer: (model) => createPlacer(model, config.modelTimeoutMs),
     checkModel: (model) => checkModel(model, { timeoutMs: config.modelTimeoutMs }),

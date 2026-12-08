@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@atrium-ai/core';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
+import { newKey } from './cipher.js';
 import { MIGRATIONS } from './migrations.js';
 import { SqliteStore } from './sqlite-store.js';
 
@@ -342,5 +343,105 @@ describe('connected assistants', () => {
     await expect(store.listMembers()).resolves.toHaveLength(1);
     await expect(store.listConnections(MOM)).resolves.toEqual([]);
     await expect(store.findWebSession('none')).resolves.toBeUndefined();
+  });
+});
+
+describe('encryption key', () => {
+  function folderPath() {
+    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    folders.push(folder);
+    return { folder, path: join(folder, 'atrium.db') };
+  }
+
+  /** Every byte the database left in its folder, as text that a search can run over. */
+  function onDisk(folder: string): string {
+    return readdirSync(folder)
+      .map((name) => readFileSync(join(folder, name)).toString('latin1'))
+      .join('');
+  }
+
+  async function fill(store: SqliteStore) {
+    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    await atrium.remember(MOM, ['Loves Quillfeather jazz', 'Has a secret Zarthwick loan']);
+    await store.putSettings({ model_api_key: 'sk-Plumbrook-key' });
+  }
+
+  it('locks memories, reasons and settings in the file, and reads them back with the key', async () => {
+    const { folder, path } = folderPath();
+    const key = newKey();
+    const store = SqliteStore.open(path, { key });
+    await fill(store);
+    store.close();
+
+    const text = onDisk(folder);
+    for (const word of ['Quillfeather', 'Zarthwick', 'secret', 'Plumbrook']) {
+      expect(text).not.toContain(word);
+    }
+
+    const again = SqliteStore.open(path, { key });
+    open.push(again);
+    const memories = await again.listMemories(MOM);
+    expect(memories.map((memory) => memory.text).sort()).toEqual([
+      'Has a secret Zarthwick loan',
+      'Loves Quillfeather jazz',
+    ]);
+    expect(memories.find((memory) => memory.placement === 'private')?.reasons).toEqual([
+      { kind: 'kept_private', note: 'secret' },
+    ]);
+    await expect(again.getSettings()).resolves.toEqual({ model_api_key: 'sk-Plumbrook-key' });
+  });
+
+  it('locks a file written before there was a key, and wipes the readable copies', async () => {
+    const { folder, path } = folderPath();
+    const plain = SqliteStore.open(path);
+    await fill(plain);
+    plain.close();
+    expect(onDisk(folder)).toContain('Zarthwick');
+
+    const key = newKey();
+    const locked = SqliteStore.open(path, { key });
+    locked.close();
+
+    const text = onDisk(folder);
+    expect(text).not.toContain('Zarthwick');
+    expect(text).not.toContain('Plumbrook');
+    const again = SqliteStore.open(path, { key });
+    open.push(again);
+    expect((await again.listMemories(MOM)).map((memory) => memory.text).sort()).toEqual([
+      'Has a secret Zarthwick loan',
+      'Loves Quillfeather jazz',
+    ]);
+  });
+
+  it('refuses to open a locked file without its key, or with another key', async () => {
+    const { path } = folderPath();
+    const store = SqliteStore.open(path, { key: newKey() });
+    await fill(store);
+    store.close();
+
+    expect(() => SqliteStore.open(path)).toThrow(/locked with an encryption key/);
+    expect(() => SqliteStore.open(path, { key: newKey() })).toThrow(/does not open/);
+    expect(() => SqliteStore.open(path, { key: 'too short' })).toThrow(/32 bytes/);
+  });
+
+  it('does not open a locked value moved to another memory', async () => {
+    const { path } = folderPath();
+    const key = newKey();
+    const store = SqliteStore.open(path, { key });
+    await fill(store);
+    store.close();
+
+    const db = new Database(path);
+    const rows = db.prepare('SELECT id, text FROM memories ORDER BY id').all() as {
+      id: string;
+      text: string;
+    }[];
+    db.prepare('UPDATE memories SET text = ? WHERE id = ?').run(rows[0]?.text, rows[1]?.id);
+    db.close();
+
+    const again = SqliteStore.open(path, { key });
+    open.push(again);
+    await expect(again.listMemories(MOM)).rejects.toThrow();
   });
 });

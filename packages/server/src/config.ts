@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
   type ClientPolicy,
@@ -39,6 +40,11 @@ const schema = z.object({
     z.string().min(32, 'must be at least 32 characters (try `openssl rand -hex 32`)'),
   ),
   ATRIUM_DATABASE: z.string().min(1).default('atrium.db'),
+  ATRIUM_ENCRYPTION_KEY: optional(z.string()).refine(
+    (value) => value === undefined || Buffer.from(value, 'base64').length === 32,
+    { error: 'must be 32 bytes written as base64 (try `openssl rand -base64 32`)' },
+  ),
+  ATRIUM_KEY_FILE: optional(z.string().min(1)),
   ATRIUM_HOST: z.string().min(1).default('127.0.0.1'),
   ATRIUM_PORT: z.coerce.number().int().min(0).max(65_535).default(8080),
   ATRIUM_HOST_PORT: optional(z.coerce.number().int().min(1).max(65_535)),
@@ -110,6 +116,13 @@ const withModel = schema.superRefine((values, context) => {
 
 export interface Config {
   readonly database: string;
+  /** The key that locks the database, when it is given in the environment. */
+  readonly encryptionKey?: string | undefined;
+  /**
+   * Where the key is kept when it is not in the environment: made there on the first start. Absent
+   * for a database that lives only in memory.
+   */
+  readonly keyFile?: string | undefined;
   readonly host: string;
   readonly port: number;
   /**
@@ -158,6 +171,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const serverName = values.ATRIUM_SERVER_NAME && checkServerName(values.ATRIUM_SERVER_NAME);
   return {
     database: values.ATRIUM_DATABASE,
+    ...(values.ATRIUM_ENCRYPTION_KEY ? { encryptionKey: values.ATRIUM_ENCRYPTION_KEY.trim() } : {}),
+    ...(values.ATRIUM_DATABASE === ':memory:'
+      ? {}
+      : {
+          keyFile: values.ATRIUM_KEY_FILE ?? join(dirname(values.ATRIUM_DATABASE), 'atrium.key'),
+        }),
     host: values.ATRIUM_HOST,
     port: values.ATRIUM_PORT,
     modelTimeoutMs: values.ATRIUM_MODEL_TIMEOUT * 1_000,

@@ -136,8 +136,17 @@ docker compose cp atrium:/data/atrium.db ./atrium-backup.db
 docker compose start
 ```
 
-Keep backups encrypted and somewhere other than the server. They contain every member's private
-memories and the model's API key.
+The memories and the model's API key in that file are locked with the server's encryption key,
+kept beside it in `/data/atrium.key`. A backup of the database alone cannot be read, and so it
+also cannot be restored without the key. **Keep a copy of the key somewhere other than the server**,
+such as a password manager: download it from the administration page, or copy it once:
+
+```sh
+docker compose cp atrium:/data/atrium.key ./atrium.key
+```
+
+Keep the key apart from the backups; together they open everything. To restore, put both back in
+`/data`. If the key is lost, the memories cannot be opened again by anyone.
 
 ## Update it
 

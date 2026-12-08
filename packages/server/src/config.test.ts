@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import { loadConfig } from './config.js';
@@ -14,6 +15,7 @@ describe('loadConfig', () => {
   it('needs nothing: a server with no settings asks for them on its setup page', () => {
     expect(loadConfig({})).toEqual({
       database: 'atrium.db',
+      keyFile: 'atrium.key',
       host: '127.0.0.1',
       port: 8080,
       modelTimeoutMs: 60_000,
@@ -27,6 +29,7 @@ describe('loadConfig', () => {
     expect(loadConfig(valid)).toEqual({
       adminToken: 'x'.repeat(32),
       database: 'atrium.db',
+      keyFile: 'atrium.key',
       host: '127.0.0.1',
       port: 8080,
       modelTimeoutMs: 60_000,
@@ -36,6 +39,19 @@ describe('loadConfig', () => {
         model: { provider: 'openai', id: 'gpt-5.4-mini', apiKey: 'sk-test' },
       },
     });
+  });
+
+  it('keeps the encryption key beside the database, or takes it from the environment', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    expect(loadConfig({ ATRIUM_DATABASE: '/data/atrium.db' }).keyFile).toBe(
+      join('/data', 'atrium.key'),
+    );
+    expect(loadConfig({ ATRIUM_KEY_FILE: '/secrets/atrium.key' }).keyFile).toBe(
+      '/secrets/atrium.key',
+    );
+    expect(loadConfig({ ATRIUM_DATABASE: ':memory:' }).keyFile).toBeUndefined();
+    expect(loadConfig({ ATRIUM_ENCRYPTION_KEY: key }).encryptionKey).toBe(key);
+    expect(() => loadConfig({ ATRIUM_ENCRYPTION_KEY: 'short' })).toThrow(/ATRIUM_ENCRYPTION_KEY/);
   });
 
   it('reads how long the model may take, in seconds', () => {

@@ -13,6 +13,7 @@ export const NOTICES = {
   'address-saved': 'Saved. Links and assistant sign-in now use this address.',
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
   'model-saved': 'Saved. New facts are sorted with this model from now on.',
+  'no-key': 'This server keeps its database only in memory, so there is no key to save.',
 } as const;
 
 export type Notice = keyof typeof NOTICES;
@@ -26,6 +27,43 @@ export const PROBLEMS = {
 } as const;
 
 export type Problem = keyof typeof PROBLEMS;
+
+/** How the database is locked, as this page shows it. */
+export interface KeyStatus {
+  readonly source: 'environment' | 'file';
+  readonly path?: string | undefined;
+  /** When an administrator last downloaded a copy. */
+  readonly savedAt?: Date | undefined;
+}
+
+/** Until someone has a copy of the key, a reminder at the top of the page. */
+function keyReminder(key: KeyStatus | undefined): string {
+  if (key?.source !== 'file' || key.savedAt) {
+    return '';
+  }
+  return '<p class="notice alert" role="alert">Save a copy of the encryption key. Without it, nobody can open a backup of this server’s memories. <a href="#key">Download it below</a>.</p>';
+}
+
+function keySection(form: string, key: KeyStatus | undefined): string {
+  if (!key) {
+    return '';
+  }
+  const where =
+    key.source === 'environment'
+      ? 'the key in <code>ATRIUM_ENCRYPTION_KEY</code>, in the server’s environment'
+      : `a key kept in <code>${escapeHtml(key.path ?? '')}</code> on this server`;
+  const copy =
+    key.source === 'environment'
+      ? '<p>You set that value yourself, so keep your copy of it safe.</p>'
+      : `${action(form, '/admin/key', 'Download the key')}
+  <p class="hint">${key.savedAt ? `A copy was last downloaded on ${day(key.savedAt)}.` : 'Nobody has downloaded a copy yet.'}</p>`;
+  return `<section aria-labelledby="key">
+  <h2 id="key">Encryption key</h2>
+  <p>Every memory, and the model’s API key, is locked in the database with ${where}. A copy of the database without the key shows only scrambled text.</p>
+  <p><strong>Keep a copy of the key somewhere other than this server</strong>, such as a password manager. To restore a backup you need both the backup and the key. If the key is lost, nobody can open the memories again, not even you.</p>
+  ${copy}
+</section>`;
+}
 
 function handleOf(member: Member): string {
   return member.id.slice(0, member.id.lastIndexOf('@'));
@@ -153,6 +191,7 @@ export function adminPage(input: {
   me: Member;
   accounts: readonly MemberAccount[];
   settings: ServerSettings;
+  encryption?: KeyStatus | undefined;
   origin: string;
   notice?: Notice;
   problem?: Problem;
@@ -176,6 +215,7 @@ export function adminPage(input: {
   <nav><a href="/account">Your page</a>${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${banner(message)}
+${keyReminder(input.encryption)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
   <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
@@ -201,6 +241,7 @@ ${banner(message)}
   ${peopleList(form, input.me, input.accounts)}
 </section>
 ${serverSection(form, settings, input.origin)}
+${keySection(form, input.encryption)}
 </main>`,
   });
 }

@@ -3,6 +3,7 @@ import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { handleFromName } from './admin/routes.js';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
+import type { Encryption } from './encryption.js';
 import { checkModel, describeModelError } from './model.js';
 import { createServer } from './server.js';
 import type { EnvironmentSettings, ModelSettings } from './settings.js';
@@ -67,9 +68,14 @@ let lines: string[];
 let checked: ModelSettings[];
 let modelProblem: string | undefined;
 
-async function start(environment: EnvironmentSettings = {}, adminToken?: string) {
+async function start(
+  environment: EnvironmentSettings = {},
+  adminToken?: string,
+  encryption?: Encryption,
+) {
   return createServer({
     store,
+    encryption,
     config: { environment, clientPolicy: DEFAULT_CLIENT_POLICY, adminToken },
     version: '0.0.0-test',
     createPlacer: () => placer,
@@ -374,6 +380,43 @@ describe('administration', { timeout: 30_000 }, () => {
     });
     expect(await refused.text()).toContain('does not know that model');
     expect((await store.getSettings()).model).toBe('gpt-5.4');
+  });
+
+  it('offers the encryption key until a copy is saved, and only to administrators', async () => {
+    const key = Buffer.alloc(32, 9).toString('base64');
+    const server = await start({}, undefined, { source: 'file', path: '/data/atrium.key', key });
+    const admin = new Browser(server);
+    await admin.post('/setup', setupForm(await codeOf(server)));
+
+    const before = await (await admin.get('/admin')).text();
+    expect(before).toContain('Save a copy of the encryption key');
+    expect(before).toContain('<code>/data/atrium.key</code>');
+    expect(before).toContain('Nobody has downloaded a copy yet');
+    expect(before).not.toContain(key);
+
+    const download = await admin.submit('/admin', '/admin/key');
+    expect(download.status).toBe(200);
+    expect(download.headers.get('content-disposition')).toBe(
+      'attachment; filename="smith-family.key"',
+    );
+    expect(download.headers.get('cache-control')).toContain('no-store');
+    expect(await download.text()).toBe(`${key}\n`);
+
+    const after = await (await admin.get('/admin')).text();
+    expect(after).not.toContain('Save a copy of the encryption key');
+    expect(after).toContain('A copy was last downloaded on');
+
+    const { path } = await invite(admin, { name: 'Mom', handle: '' });
+    const mom = new Browser(server);
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    const refused = await mom.post('/admin/key', {});
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).not.toContain(key);
+  });
+
+  it('shows no key section for a database kept only in memory', async () => {
+    const { admin } = await setUp();
+    expect(await (await admin.get('/admin')).text()).not.toContain('Encryption key');
   });
 
   it('lets an administrator use their own key on the admin API', async () => {

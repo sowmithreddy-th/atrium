@@ -14,15 +14,32 @@ start, and says which setting is wrong, if one is invalid.
 
 ## Server
 
-| Variable             | Default     | Meaning                                                               |
-| -------------------- | ----------- | --------------------------------------------------------------------- |
-| `ATRIUM_SERVER_NAME` |             | The host name in member addresses, such as `family.example`           |
-| `ATRIUM_PUBLIC_URL`  |             | The HTTPS address members use; turns on sign-in for hosted assistants |
-| `ATRIUM_ADMIN_TOKEN` |             | At least 32 characters; lets scripts use the admin API                |
-| `ATRIUM_DATABASE`    | `atrium.db` | Path of the SQLite file (`/data/atrium.db` in the container)          |
-| `ATRIUM_HOST`        | `127.0.0.1` | Address to listen on (`0.0.0.0` in the container)                     |
-| `ATRIUM_PORT`        | `8080`      | Port to listen on                                                     |
-| `ATRIUM_HOST_PORT`   | `8080`      | With Docker Compose, the port on your computer that reaches Atrium    |
+| Variable                | Default                          | Meaning                                                                                    |
+| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------------ |
+| `ATRIUM_SERVER_NAME`    |                                  | The host name in member addresses, such as `family.example`                                |
+| `ATRIUM_PUBLIC_URL`     |                                  | The HTTPS address members use; turns on sign-in for hosted assistants                      |
+| `ATRIUM_ADMIN_TOKEN`    |                                  | At least 32 characters; lets scripts use the admin API                                     |
+| `ATRIUM_DATABASE`       | `atrium.db`                      | Path of the SQLite file (`/data/atrium.db` in the container)                               |
+| `ATRIUM_KEY_FILE`       | `atrium.key` beside the database | Where the key that locks the database is kept; made on the first start                     |
+| `ATRIUM_ENCRYPTION_KEY` |                                  | The key itself, 32 bytes as base64 (`openssl rand -base64 32`); used instead of a key file |
+| `ATRIUM_HOST`           | `127.0.0.1`                      | Address to listen on (`0.0.0.0` in the container)                                          |
+| `ATRIUM_PORT`           | `8080`                           | Port to listen on                                                                          |
+| `ATRIUM_HOST_PORT`      | `8080`                           | With Docker Compose, the port on your computer that reaches Atrium                         |
+
+### The encryption key
+
+Every memory, the reasons beside it, and every saved setting (the model's API key among them) are
+locked in the database with AES-256-GCM. A copy of the file, or of a backup, shows only scrambled
+text without the key. On its first start Atrium makes the key and writes it to `ATRIUM_KEY_FILE`,
+readable only by the server's own user; a database from an older version is locked the first time
+it starts, and the readable copies are wiped from the file.
+
+Atrium refuses to start if a locked database's key is missing or wrong, and never makes a new key
+for it. Keep a copy of the key somewhere other than the server: the administration page has a
+button to download it. If the key is lost, the memories cannot be opened again.
+
+The key protects copies of the file. It does not protect against someone who controls the running
+server, because the server holds the key so it can sort and answer while nobody is there.
 
 ## Filter model
 
