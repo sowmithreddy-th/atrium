@@ -203,7 +203,7 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ steps.check.outputs.version }}
           annotations: |
-            org.opencontainers.image.description=Shared memory for AI agents, with a private side.
+            org.opencontainers.image.description=Lets people's AI assistants ask about each other and hear only what each person chose to share.
 
       # CI tests the amd64 image on every change; the arm64 one is built and started here, under
       # emulation, before anything is pushed.

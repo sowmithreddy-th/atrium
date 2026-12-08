@@ -97,7 +97,7 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 .shot { overflow: hidden; height: 400px; }
 .shot img { width: 100%; display: block; }
 .end { height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; box-sizing: border-box; margin: -28px -36px; height: ${STAGE.height}px; }
-.end h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.025em; margin: 18px 0 14px; }
+.end h1 { white-space: nowrap; font-size: 38px; line-height: 1.1; letter-spacing: -.025em; margin: 18px 0 14px; }
 .end p { font-size: 19px; color: ${t.muted}; margin: 0 0 22px; max-width: 520px; }
 .end code { font: 600 17px Inter, sans-serif; color: ${t.accent}; }
 .end .art { width: 250px; height: 250px; }
@@ -191,7 +191,7 @@ function seeing(theme, shot) {
 function ending(theme) {
   return page(
     theme,
-    `<div class="end"><div><div class="brand" style="font-size:22px">${logo(30)}<span>Atrium</span></div><h1>Shared memory for AI agents,<br>with a private side</h1><p>Open source and self-hosted. Works with the assistant you already use.</p><code>github.com/sowmithreddy-th/atrium</code></div><div class="art">${hero}</div></div>`,
+    `<div class="end"><div><div class="brand" style="font-size:22px">${logo(30)}<span>Atrium</span></div><h1>Your AI knows you.<br>Atrium lets it know your people.</h1><p>Open source and self-hosted. Works with the assistant you already use.</p><code>github.com/sowmithreddy-th/atrium</code></div><div class="art">${hero}</div></div>`,
   );
 }
 

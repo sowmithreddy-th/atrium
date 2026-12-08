@@ -1,12 +1,14 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
-  <img alt="Atrium: shared memory for AI agents, with a private side." src="docs/images/banner-light.png" width="100%">
+  <img alt="Atrium: your AI knows you, Atrium lets it know your people." src="docs/images/banner-light.png" width="100%">
 </picture>
 
 # Atrium
 
-**Shared memory for AI agents, with a private side.**
-Every fact is sorted as it's learned, so people's AIs can ask about each other and hear only what's shared.
+**Your AI knows you. Atrium lets it know your people.**
+Family and friends connect the assistants they already use, like ChatGPT and Claude. Each fact is sorted
+as it's saved: tastes and plans are shared with the people they approve, health and money stay private,
+and passwords are never kept.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
@@ -23,9 +25,9 @@ Every fact is sorted as it's learned, so people's AIs can ask about each other a
 
 ## Why Atrium
 
-AI assistants now remember a great deal about the people who use them. That memory is useful to the
-people around them too — a family choosing a gift, a team deciding who knows what — but sharing it is
-all or nothing today. If another person's assistant could read your memory, it would read everything:
+Your assistant knows you, but not the people you plan for, so it cannot pick Mom's gift or a weekend
+the whole family will enjoy. Their own assistants know them. Sharing that memory would fix it, but
+today it is all or nothing: if another person's assistant could read your memory, it would read everything:
 your plans and tastes, and also your health, your money and your job search.
 
 Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
@@ -43,6 +45,19 @@ and when the filter is unsure, it chooses the more private placement.
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
   <img alt="Mom's Atrium page: her numbers at the top, then her memories, with the walks and the books shared and the knee surgery kept private because it is about health." src="docs/images/member-page-light.png" width="640">
 </picture>
+
+## How it is different
+
+- **Memory for one assistant** (Mem0, Zep, Letta) helps an app remember its own user. Atrium sits
+  between people: each person's own assistant saves to it, and the assistants of people they approved
+  ask it.
+- **An AI version of yourself** (Second Me) is built to act and speak as you. Atrium speaks for
+  nobody: it hands over only what a person chose to share, and that person can see every read.
+- **Sharing by hand**, in a note or a group chat, means deciding fact by fact what others may know.
+  Atrium sorts each fact as it is saved, and when it is unsure, it keeps the fact private.
+
+The same works for a small team ("has anyone here moved a database to Postgres?"), but families and
+friends are where it started.
 
 ## How it works
 

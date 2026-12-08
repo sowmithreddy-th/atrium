@@ -16,7 +16,7 @@ export default defineConfig({
     starlight({
       title: 'Atrium',
       description:
-        'Shared memory for AI agents, with a private side. Every fact is sorted as it is learned, so people’s AIs can ask about each other and hear only what is shared.',
+        'Your AI knows you. Atrium lets it know your people. Family and friends connect the assistants they already use; each fact is sorted as it is saved, so only what a person chose to share is ever read.',
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repository }],

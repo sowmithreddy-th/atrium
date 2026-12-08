@@ -14,7 +14,7 @@ RUN pnpm install --frozen-lockfile \
 
 FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 LABEL org.opencontainers.image.title="Atrium" \
-      org.opencontainers.image.description="Shared memory for AI agents, with a private side." \
+      org.opencontainers.image.description="Lets people's AI assistants ask about each other and hear only what each person chose to share." \
       org.opencontainers.image.source="https://github.com/sowmithreddy-th/atrium" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV NODE_ENV=production \

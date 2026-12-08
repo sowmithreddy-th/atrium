@@ -1,7 +1,7 @@
 {
   "name": "atrium-monorepo",
   "private": true,
-  "description": "Shared memory for AI agents, with a private side.",
+  "description": "Lets people's AI assistants ask about each other and hear only what each person chose to share.",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

@@ -34,9 +34,9 @@ export function bannerHtml(theme) {
 @font-face { font-family: Inter; src: url("${inter}") format("woff2"); font-weight: 100 900; }
 html, body { margin: 0; width: ${BANNER.width}px; height: ${BANNER.height}px; overflow: hidden; }
 body { background: ${t.ground}; color: ${t.ink}; font-family: Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: space-between; padding: 0 80px; box-sizing: border-box; }
-.text { max-width: 760px; }
+.text { max-width: 860px; }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 30px; }
-h1 { margin: 0 0 18px; font-size: 52px; line-height: 1.08; font-weight: 750; letter-spacing: -.025em; }
+h1 { margin: 0 0 18px; font-size: 46px; line-height: 1.08; font-weight: 750; letter-spacing: -.025em; }
 p { margin: 0 0 26px; font-size: 21px; line-height: 1.45; color: ${t.muted}; max-width: 640px; }
 .tags { display: flex; gap: 10px; flex-wrap: wrap; }
 .tags span { font-size: 15px; font-weight: 600; color: ${t.accent}; border: 1.5px solid ${t.line}; border-radius: 999px; padding: 6px 14px; }
@@ -45,7 +45,7 @@ p { margin: 0 0 26px; font-size: 21px; line-height: 1.45; color: ${t.muted}; max
 </style></head><body>
 <div class="text">
   <div class="brand">${logo('#C4553A')}<span>Atrium</span></div>
-  <h1>Shared memory for AI agents,<br>with a private side</h1>
+  <h1>Your AI knows you.<br>Atrium lets it know your people.</h1>
   <p>Your assistant can ask about the people you know, and hears only what they chose to share.</p>
   <div class="tags"><span>Open source</span><span>Self-hosted</span><span>Works with ChatGPT, Claude, Gemini and Cursor</span></div>
 </div>

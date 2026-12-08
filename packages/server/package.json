@@ -2,7 +2,7 @@
   "name": "@atrium-ai/server",
   "version": "0.0.0",
   "private": true,
-  "description": "The Atrium server: an HTTP API for shared memory with a private side.",
+  "description": "The Atrium server: lets people's AI assistants ask about each other, hearing only what each person shared.",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
