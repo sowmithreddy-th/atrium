@@ -24,12 +24,22 @@ is sorted as it is saved, so health, money and passwords never reach anyone else
 > **Status:** early development. The design is settled and the packages below are being built in the open.
 > Nothing is ready for production use yet.
 
-## Why Atrium
+## Our vision
 
-Your assistant knows you, but most of what you do involves other people: a trip the whole family has
-to enjoy, a dinner where everyone can eat, a Saturday with a friend, a visit from a parent. Their own assistants know all of that. Sharing that memory would let yours draw on it,
-but today it is all or nothing: if another person's assistant could read your memory, it would read everything:
-your plans and tastes, and also your health, your money and your job search.
+Every AI assistant is being built to know one person. But people don't live alone: most of what
+matters — a weekend away, a dinner, a hard choice, a gift — involves the people around you. Today
+each person's AI keeps them in a sealed room, and the only way to open it is to open everything:
+their tastes and plans, but also their health, their money and their worries.
+
+**We believe the people in your life should be able to lend your AI what they know about themselves,
+on their terms.** Only what they choose to share, read only by people they approve, with the private
+parts never leaving. Not a copy of anyone, and never an AI speaking for them: just the people you
+love, a little closer in every answer.
+
+Atrium is an open, self-hosted start that any assistant can join through an open standard. If you
+want AI that brings people together without exposing them, build it with us.
+
+## Memory with two sides
 
 Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
 
