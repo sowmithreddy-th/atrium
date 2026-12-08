@@ -62,6 +62,12 @@ sequenceDiagram
   ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
 - **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure.
 
+## Stay up to date
+
+If Atrium is useful to you, **star it** — it helps other people find it. To hear about each new
+version, choose **Watch → Custom → Releases** at the top of this page, and GitHub will tell you when
+one is published.
+
 ## Run it
 
 ```sh
