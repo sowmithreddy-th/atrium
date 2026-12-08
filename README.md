@@ -7,8 +7,8 @@
 
 **Your AI knows you. Atrium lets it know your people.**
 Connect the assistants your family and friends already use, like ChatGPT and Claude. Your AI can then
-draw on what each of them chose to share (what they like, what they avoid, what they are
-planning) to plan with them, decide together, and get things right for each of them. Each fact
+draw on what each of them chose to share (what they like, what they avoid, how they make
+choices) to plan with them, decide together, and get things right for each of them. Each fact
 is sorted as it is saved, so health, money and passwords never reach anyone else.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
@@ -51,8 +51,9 @@ and when the filter is unsure, it chooses the more private placement.
 
 - **Plan together.** "Plan a weekend away the whole family will enjoy." It plans around everyone's
   tastes and limits.
-- **Decide together.** "Where should the five of us eat on Friday?" Somewhere everyone can eat and will
-  like, with the reason for it.
+- **Think it through the way they would.** "I'm choosing between a bigger flat and one closer to work.
+  What would Dad weigh?" Dad shared that he always trades space for time, so it says he would probably
+  pick the closer one, and tells you that is why.
 - **Cook for everyone.** "Everyone's coming for Sunday lunch. What should I make?" A menu that suits
   each person at the table.
 - **Find what you share.** "Find something Priya and I would both enjoy this Saturday." Something you
@@ -61,6 +62,12 @@ and when the filter is unsure, it chooses the more private placement.
   what he can do.
 - **Get the small things right.** "What should I get Mom for her birthday?" From what she actually
   likes, with the reason for each idea.
+
+How someone decides is the part that helps most, so each person can answer ten short questions about
+it: a recent choice and what tipped it, what wins when two things they care about pull apart, a rule
+of thumb they go by. Atrium keeps the reason with each answer. When your assistant uses one, it says
+which part the person shared and which part is its guess from it, and it never guesses their money
+choices, their feelings or what is happening in their life; for those, it suggests asking them.
 
 In every case your assistant reads only what each person chose to share, and only if they approved
 you. Atrium does not speak for anyone: your assistant uses what they shared, and they can see every
