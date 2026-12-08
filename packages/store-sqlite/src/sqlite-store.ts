@@ -73,6 +73,19 @@ export class SqliteStore implements AtriumStore {
     this.#db.prepare('UPDATE members SET admin = ? WHERE id = ?').run(admin ? 1 : 0, id);
   }
 
+  async hideGuide(id: PersonId, at: Date) {
+    this.#db
+      .prepare('UPDATE members SET guide_hidden_at = coalesce(guide_hidden_at, ?) WHERE id = ?')
+      .run(at.getTime(), id);
+  }
+
+  async guideHidden(id: PersonId) {
+    const row = this.#db.prepare('SELECT guide_hidden_at FROM members WHERE id = ?').get(id) as
+      | { guide_hidden_at: number | null }
+      | undefined;
+    return row?.guide_hidden_at != null;
+  }
+
   async removeMember(id: PersonId) {
     // Every table that names a member cascades from it, except other people's audit entries,
     // which keep the record of what this member read.

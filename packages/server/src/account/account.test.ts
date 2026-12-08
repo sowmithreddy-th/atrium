@@ -205,6 +205,69 @@ describe('the page', () => {
     expect(await response.text()).not.toContain('<script');
   });
 
+  it('walks a new member through getting started, and lets them hide it', async () => {
+    const mom = await signedIn('mom');
+    const fresh = await mom.page();
+    expect(fresh).toContain('<h2 id="start">Get started</h2>');
+    // Signing in with a key counts as having connected one.
+    expect(fresh).toContain('1 of 3 done');
+    expect(fresh).toContain('href="#add">Add facts</a>');
+    expect(fresh).not.toContain('Invite your people');
+
+    await mom.submit('/account/memories', { statements: 'Loves gardening' });
+    expect(await mom.page()).toContain('2 of 3 done');
+
+    const hidden = await mom.submit('/account/guide/hide');
+    expect(hidden.headers.get('location')).toBe('/account?done=guide-hidden#start');
+    const after = await (await mom.get('/account?done=guide-hidden')).text();
+    expect(after).not.toContain('Get started');
+    expect(after).toContain('The getting-started steps are hidden.');
+  });
+
+  it('asks an administrator to invite people first', async () => {
+    await atrium.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
+    const boss = new Browser();
+    await boss.post('/account/sign-in', {
+      key: await atrium.issueToken('boss@home.example' as never),
+    });
+    const page = await boss.page();
+    expect(page).toContain('Invite your people');
+    expect(page).toContain('1 of 4 done');
+    await addMember('mom');
+    expect(await boss.page()).toContain('2 of 4 done');
+  });
+
+  it('sums up the page at the top and links to each part', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/memories', {
+      statements: 'Loves gardening\nSees a doctor about her health',
+    });
+    await signedIn('ravi').then((ravi) =>
+      ravi.submit('/account/people/request', { person: 'mom' }),
+    );
+    const page = await mom.page();
+    expect(page).toMatch(
+      /class="tile-value">2<\/span><span class="tile-label">Memories<\/span><span class="tile-detail">1 shared · 1 private/,
+    );
+    expect(page).toMatch(
+      /class="tile alert-tile" href="#people"><span class="tile-value">1<\/span><span class="tile-label">Person asking/,
+    );
+    for (const id of [
+      'add',
+      'decide',
+      'memories',
+      'people',
+      'reads',
+      'assistants',
+      'password',
+      'blocked',
+    ]) {
+      expect(page).toContain(`href="#${id}"`);
+      expect(page).toContain(`id="${id}"`);
+    }
+    expect(page).toContain('<div class="brand">');
+  });
+
   it('adds memories and says how each was placed', async () => {
     const browser = await signedIn('mom');
 

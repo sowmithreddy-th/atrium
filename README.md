@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+  <img alt="Atrium: shared memory for AI agents, with a private side." src="docs/images/banner-light.png" width="100%">
+</picture>
+
 # Atrium
 
 **Shared memory for AI agents, with a private side.**
@@ -7,9 +12,11 @@ Every fact is sorted as it's learned, so people's AIs can ask about each other a
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
-  <img alt="A member's Atrium page: two facts shared, one kept private because it is about health, and a bank PIN that was never stored." src="docs/images/member-page-light.png" width="640">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
+  <img alt="A family weekend in 30 seconds. Mom, Dad and Priya tell their own assistants about themselves, and Atrium shares the walks, the hiking and the vegetarian diet but keeps Mom's knee surgery and Priya's money worries private and never keeps Mom's bank PIN. Ravi asks his assistant to plan a weekend away; it reads only the shared facts and plans around them. Mom's page then shows exactly what Ravi's assistant read." src="docs/images/demo-light.gif" width="720">
 </picture>
+
+<sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
 
 > **Status:** early development. The design is settled and the packages below are being built in the open.
 > Nothing is ready for production use yet.
@@ -31,6 +38,11 @@ Atrium gives memory two sides, the way a Roman house had an atrium for guests an
 
 Each fact is placed automatically when it is learned. Nobody has to sort hundreds of memories by hand,
 and when the filter is unsure, it chooses the more private placement.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
+  <img alt="Mom's Atrium page: her numbers at the top, then her memories, with the walks and the books shared and the knee surgery kept private because it is about health." src="docs/images/member-page-light.png" width="640">
+</picture>
 
 ## How it works
 
@@ -55,7 +67,7 @@ sequenceDiagram
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/assistants-saw-dark.png">
-    <img alt="Mom's page: Ravi's assistant saw two of her shared facts and Priya's saw one; neither saw her private memory." src="docs/images/assistants-saw-light.png" width="560">
+    <img alt="Mom's page: which of her shared facts Ravi's assistant read, and that her private ones were never among them." src="docs/images/assistants-saw-light.png" width="560">
   </picture>
 
 - **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as

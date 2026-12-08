@@ -43,7 +43,15 @@ async function readerNames(
 }
 
 /** Where each kind of action returns to on the page. */
-type Section = 'add' | 'decide' | 'memories' | 'people' | 'assistants' | 'password' | 'blocked';
+type Section =
+  | 'start'
+  | 'add'
+  | 'decide'
+  | 'memories'
+  | 'people'
+  | 'assistants'
+  | 'password'
+  | 'blocked';
 
 /**
  * The members' web page at `/account`. Members sign in with their username and password, or with
@@ -99,15 +107,18 @@ export function createAccountRoutes(options: {
   app.get('/', signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, reads, keys, hasPassword] = await Promise.all([
-      atrium.listMemories(member.id),
-      atrium.accessOverview(member.id),
-      atrium.listBlocks(member.id),
-      atrium.connections.list(member.id),
-      atrium.auditLog(member.id, { limit: 20 }),
-      atrium.countKeys(member.id),
-      atrium.accounts.hasPassword(member.id),
-    ]);
+    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, members] =
+      await Promise.all([
+        atrium.listMemories(member.id),
+        atrium.accessOverview(member.id),
+        atrium.listBlocks(member.id),
+        atrium.connections.list(member.id),
+        atrium.auditLog(member.id, { limit: 20 }),
+        atrium.countKeys(member.id),
+        atrium.accounts.hasPassword(member.id),
+        atrium.guideHidden(member.id),
+        member.admin ? atrium.listMembers().then((all) => all.length) : undefined,
+      ]);
     const names = await readerNames(atrium, reads);
     return page(
       c,
@@ -123,6 +134,8 @@ export function createAccountRoutes(options: {
         publicUrl,
         keys,
         hasPassword,
+        guideHidden,
+        ...(members === undefined ? {} : { members }),
         ...readStatus(c.req.query()),
       }),
     );
@@ -144,6 +157,15 @@ export function createAccountRoutes(options: {
         return back(c, `error=${problemFor(error)}`, section);
       }
     };
+
+  app.post(
+    '/guide/hide',
+    signedIn,
+    act('start', async (c) => {
+      await atrium.hideGuide(c.var.member.id);
+      return 'done=guide-hidden';
+    }),
+  );
 
   app.post('/sign-out', signedIn, async (c) => {
     const form = await formFields(c);

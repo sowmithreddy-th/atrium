@@ -14,8 +14,8 @@ export function escapeHtml(value: string): string {
 
 /** Colours, type and controls shared by every page the server draws. */
 const BASE_STYLE = `
-  :root { color-scheme: light dark; --ink: #1d1d1f; --muted: #5f6368; --line: #d9d9de; --panel: #ffffff; --ground: #f5f5f7; --accent: #1f5f8b; --danger: #b3261e; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #f2f2f4; --muted: #a1a1a8; --line: #3a3a3f; --panel: #1c1c1f; --ground: #111113; --accent: #8cc4ea; --danger: #f2b8b5; } }
+  :root { color-scheme: light dark; --ink: #1d1d1f; --muted: #5f6368; --line: #d9d9de; --panel: #ffffff; --ground: #f5f5f7; --accent: #b24a2f; --danger: #b3261e; --logo: #c4553a; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f2f2f4; --muted: #a1a1a8; --line: #3a3a3f; --panel: #1c1c1f; --ground: #111113; --accent: #e0785a; --danger: #f2b8b5; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; padding: 24px; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   h1 { font-size: 20px; line-height: 1.3; margin: 0 0 12px; }
@@ -31,9 +31,16 @@ const BASE_STYLE = `
   button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   button.danger { color: var(--danger); }
+  .brand { display: flex; align-items: center; gap: 8px; max-width: 760px; margin: 0 auto 16px; font-weight: 700; font-size: 15px; letter-spacing: .01em; }
+  .brand svg { width: 22px; height: 22px; color: var(--logo); flex-shrink: 0; }
+  .brand:has(+ .narrow) { max-width: 480px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (prefers-reduced-motion: no-preference) { button { transition: opacity .15s; } button:hover { opacity: .85; } }
 `;
+
+/** The mark from the website and the social image, drawn in the page so no image is loaded. */
+const LOGO =
+  '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="27" height="27" rx="5" stroke="currentColor" stroke-width="3"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="currentColor"/><path d="M2.5 16H11M21 16h8.5M16 2.5V11M16 21v8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 export interface Page {
   readonly html: string;
@@ -62,6 +69,7 @@ export function renderPage(input: {
 <style nonce="${nonce}">${BASE_STYLE}${input.style}</style>
 </head>
 <body>
+<div class="brand">${LOGO}<span>Atrium</span></div>
 ${input.body}
 </body>
 </html>`;

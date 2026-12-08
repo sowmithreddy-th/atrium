@@ -118,4 +118,7 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE memories ADD COLUMN saved_via TEXT CHECK (saved_via IN ('page', 'api', 'assistant'));
   ALTER TABLE memories ADD COLUMN saved_by TEXT;
   `,
+  `
+  ALTER TABLE members ADD COLUMN guide_hidden_at INTEGER;
+  `,
 ];

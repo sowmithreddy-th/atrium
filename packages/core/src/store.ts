@@ -26,6 +26,10 @@ export interface AtriumStore {
   getMember(id: PersonId): Promise<Member | undefined>;
   listMembers(): Promise<Member[]>;
   setAdmin(id: PersonId, admin: boolean): Promise<void>;
+  /** Records that a member hid the getting-started steps on their page. */
+  hideGuide(id: PersonId, at: Date): Promise<void>;
+  /** Whether a member hid the getting-started steps on their page. */
+  guideHidden(id: PersonId): Promise<boolean>;
   /**
    * Deletes a member and everything that is theirs: memories, keys, approvals both ways, blocks,
    * connections, sessions, sign-in links and their audit log. Returns false if there was none.

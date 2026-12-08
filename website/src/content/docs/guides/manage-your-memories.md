@@ -11,6 +11,13 @@ a new link.
 
 ## What you can do there
 
+The top of the page sums things up: how many memories you have and how many are shared, who can
+read you (or who is asking, when someone is), your connected assistants, and how often people's
+assistants looked you up. Each number links to its part of the page, and a row of links below them
+jumps to the rest. A new member also sees **Get started**, three steps (four for the administrator,
+who starts by inviting people) that tick themselves off as they are done. **Hide these steps**
+removes them for good.
+
 - **Add memories**: write facts about yourself, one per line. The page tells you how many were shared,
   kept private and refused.
 - **Answer How you decide**: ten questions about how you choose, such as the best kind of gift for

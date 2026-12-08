@@ -1,0 +1,182 @@
+import type { Access, AuditEntry, Connection, Memory } from '@atrium-ai/core';
+import { action } from '../web/ui.js';
+
+/**
+ * The top of the member's page: the getting-started steps while they matter, a row of numbers
+ * that say where things stand, and links to each part of the page. Plain links and forms, so the
+ * page still runs no scripts.
+ */
+
+export interface OverviewInput {
+  readonly form: string;
+  readonly memories: readonly Memory[];
+  readonly access: {
+    readonly viewers: readonly Access[];
+    readonly requests: readonly Access[];
+    readonly reading: readonly Access[];
+    readonly pending: readonly Access[];
+  };
+  readonly connections: readonly Connection[];
+  readonly keys: number;
+  readonly reads: readonly AuditEntry[];
+  /** For an administrator: how many people the server has, counting them. */
+  readonly members?: number | undefined;
+  readonly guideHidden: boolean;
+}
+
+interface Step {
+  readonly done: boolean;
+  readonly title: string;
+  readonly detail: string;
+  readonly href: string;
+  readonly cta: string;
+}
+
+function steps(input: OverviewInput): Step[] {
+  const { access } = input;
+  const invite: Step[] =
+    input.members === undefined
+      ? []
+      : [
+          {
+            done: input.members > 1,
+            title: 'Invite your people',
+            detail: 'Add someone on the administration page and send them their link.',
+            href: '/admin#invite',
+            cta: 'Invite someone',
+          },
+        ];
+  return [
+    ...invite,
+    {
+      done: input.memories.length > 0,
+      title: 'Add a few facts about yourself',
+      detail: 'Tastes, plans, how you choose. Atrium decides which are safe to share.',
+      href: '#add',
+      cta: 'Add facts',
+    },
+    {
+      done: input.connections.length > 0 || input.keys > 0,
+      title: 'Connect your assistant',
+      detail: 'ChatGPT, Claude, Gemini, Cursor and others save to Atrium as you talk.',
+      href: '#assistants',
+      cta: 'Choose your assistant',
+    },
+    {
+      done:
+        access.viewers.length +
+          access.reading.length +
+          access.pending.length +
+          access.requests.length >
+        0,
+      title: 'Connect with someone',
+      detail: 'Ask to read what someone shares, or approve someone who asked you.',
+      href: '#people',
+      cta: 'Go to People',
+    },
+  ];
+}
+
+function guide(input: OverviewInput): string {
+  if (input.guideHidden) {
+    return '';
+  }
+  const list = steps(input);
+  const done = list.filter((step) => step.done).length;
+  if (done === list.length) {
+    return '';
+  }
+  const items = list
+    .map(
+      (step, index) =>
+        `<li class="${step.done ? 'done' : ''}"><span class="step-mark" aria-hidden="true">${step.done ? '✓' : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? 'Done.' : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : `<a class="step-go" href="${step.href}">${step.cta}</a>`}</li>`,
+    )
+    .join('');
+  return `<section class="guide" aria-labelledby="start">
+  <div class="guide-head"><h2 id="start">Get started</h2><span class="meta">${done} of ${list.length} done</span></div>
+  <ol class="guide-steps">${items}</ol>
+  <div class="guide-hide">${action(input.form, '/account/guide/hide', 'Hide these steps')}</div>
+</section>`;
+}
+
+function tile(href: string, value: string, label: string, detail: string, alert = false): string {
+  return `<a class="tile${alert ? ' alert-tile' : ''}" href="${href}"><span class="tile-value">${value}</span><span class="tile-label">${label}</span><span class="tile-detail">${detail}</span></a>`;
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function tiles(input: OverviewInput): string {
+  const shared = input.memories.filter((memory) => memory.placement === 'shared').length;
+  const kept = input.memories.length - shared;
+  const asking = input.access.requests.length;
+  const readers = input.access.viewers.length;
+  const assistants = input.connections.length;
+  const readsCount = input.reads.length;
+  return `<div class="tiles">
+  ${tile('#memories', String(input.memories.length), input.memories.length === 1 ? 'Memory' : 'Memories', `${shared} shared · ${kept} private`)}
+  ${
+    asking > 0
+      ? tile(
+          '#people',
+          String(asking),
+          asking === 1 ? 'Person asking' : 'People asking',
+          'to read what you share',
+          true,
+        )
+      : tile(
+          '#people',
+          String(readers),
+          readers === 1 ? 'Reader' : 'Readers',
+          'can read what you share',
+        )
+  }
+  ${tile('#assistants', String(assistants), assistants === 1 ? 'Assistant' : 'Assistants', assistants > 0 ? 'connected by signing in' : input.keys > 0 ? count(input.keys, 'access key made', 'access keys made') : 'none connected yet')}
+  ${tile('#reads', String(readsCount), readsCount === 1 ? 'Look-up' : 'Look-ups', 'by people’s assistants, lately')}
+</div>`;
+}
+
+const SECTIONS: readonly (readonly [string, string])[] = [
+  ['add', 'Add'],
+  ['decide', 'How you decide'],
+  ['memories', 'Memories'],
+  ['people', 'People'],
+  ['reads', 'What assistants saw'],
+  ['assistants', 'Assistants'],
+  ['password', 'Password'],
+  ['blocked', 'Blocked'],
+];
+
+export function overview(input: OverviewInput): string {
+  return `${guide(input)}
+${tiles(input)}
+<nav class="jump" aria-label="Parts of this page">${SECTIONS.map(([id, label]) => `<a href="#${id}">${label}</a>`).join('')}</nav>`;
+}
+
+export const OVERVIEW_STYLE = `
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .guide { border-color: var(--accent); }
+  .guide-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .guide-head .meta { display: inline; }
+  ol.guide-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+  ol.guide-steps li { display: flex; align-items: center; gap: 12px; }
+  .step-mark { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); }
+  li.done .step-mark { background: var(--accent); color: var(--panel); }
+  li.done .step-text strong { color: var(--muted); font-weight: 600; }
+  .step-text { flex: 1; min-width: 0; }
+  .step-go { flex-shrink: 0; font-weight: 600; font-size: 14px; text-decoration: none; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; }
+  .guide-hide { margin-top: 12px; }
+  .guide-hide button { padding: 0; border: 0; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: underline; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .tile { display: grid; align-content: start; gap: 2px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
+  .tile:hover { border-color: var(--accent); }
+  .tile-value { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .tile-label { font-weight: 600; font-size: 14px; }
+  .tile-detail { font-size: 13px; color: var(--muted); }
+  .alert-tile { border-color: var(--accent); }
+  .alert-tile .tile-value { color: var(--accent); }
+  nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
+  nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
+  nav.jump a:hover { color: var(--ink); background: var(--panel); }
+  @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go { margin-left: 40px; } }
+`;

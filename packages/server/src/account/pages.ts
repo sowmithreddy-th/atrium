@@ -11,6 +11,7 @@ import {
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, banner, confirmed, date, day, formError, formToken, STYLE } from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
+import { OVERVIEW_STYLE, overview } from './overview.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { READS_STYLE, readsSection } from './reads.js';
 import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
@@ -18,6 +19,7 @@ import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
   welcome: 'Welcome to Atrium. Add a few facts about yourself to begin.',
+  'guide-hidden': 'The getting-started steps are hidden.',
   'memory-shared': 'Shared. People you approved can now read it.',
   'memory-private': 'Made private. Only you can see it now.',
   'memory-deleted': 'Deleted for good.',
@@ -242,6 +244,10 @@ export function accountPage(input: {
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
+  /** Whether the member hid the getting-started steps. */
+  guideHidden?: boolean;
+  /** For an administrator: how many people the server has. */
+  members?: number;
   /** For tests; the "last 14 days" end here. */
   now?: Date;
   notice?: Notice;
@@ -322,7 +328,7 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
-    style: STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE,
+    style: STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <header>
@@ -330,6 +336,7 @@ export function accountPage(input: {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${statusBanner(input)}
+${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, reads: input.reads, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
   <p>Write facts about yourself, one per line. Atrium decides which are safe to share and keeps the rest private.</p>

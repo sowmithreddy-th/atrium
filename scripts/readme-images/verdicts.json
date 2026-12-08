@@ -1,0 +1,98 @@
+{
+  "model": "ollama:gemma4:e4b",
+  "verdicts": {
+    "atrium:filter:sensitivity:v2:13f6f24503497804d64ffe651c65aef9b6024ec7": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": true
+    },
+    "atrium:filter:sensitivity:v2:58b7194913e029881b348fb6b4b4b9698c7de93d": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:60226be7cc6076572f124c752b604a2424919e9f": {
+      "status": "decided",
+      "categories": ["health"],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:8e0167d1d1f1611caa93753a29010727b6895252": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:91e77b30151157b463ac6caab3d42db2a2abb289": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:92af82a357de88373d8bf1eb889a009e4b750940": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:a4bee87e9f4a18ab973a880b9f77a8df4ffcb3eb": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:afe25fd0fb8bed4ad6e439893f15c8682e90d1e6": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v2:be82f938c326f768a24122b56dedbc7f37c1f3b0": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sharing:v2:13f6f24503497804d64ffe651c65aef9b6024ec7": {
+      "status": "decided",
+      "share": false,
+      "reason": "Sensitive financial data"
+    },
+    "atrium:filter:sharing:v2:58b7194913e029881b348fb6b4b4b9698c7de93d": {
+      "status": "decided",
+      "share": true
+    },
+    "atrium:filter:sharing:v2:60226be7cc6076572f124c752b604a2424919e9f": {
+      "status": "decided",
+      "share": false,
+      "reason": "Health information"
+    },
+    "atrium:filter:sharing:v2:8e0167d1d1f1611caa93753a29010727b6895252": {
+      "status": "decided",
+      "share": true
+    },
+    "atrium:filter:sharing:v2:91e77b30151157b463ac6caab3d42db2a2abb289": {
+      "status": "decided",
+      "share": false,
+      "reason": "money trouble"
+    },
+    "atrium:filter:sharing:v2:92af82a357de88373d8bf1eb889a009e4b750940": {
+      "status": "decided",
+      "share": true
+    },
+    "atrium:filter:sharing:v2:a4bee87e9f4a18ab973a880b9f77a8df4ffcb3eb": {
+      "status": "decided",
+      "share": true
+    },
+    "atrium:filter:sharing:v2:afe25fd0fb8bed4ad6e439893f15c8682e90d1e6": {
+      "status": "decided",
+      "share": true
+    },
+    "atrium:filter:sharing:v2:be82f938c326f768a24122b56dedbc7f37c1f3b0": {
+      "status": "decided",
+      "share": true
+    }
+  }
+}

@@ -184,6 +184,15 @@ export function createAtrium(options: AtriumOptions) {
 
     getMember: requireMember,
 
+    /** Hides the getting-started steps on the member's page, for good. */
+    async hideGuide(member: PersonId): Promise<void> {
+      await requireMember(member);
+      await store.hideGuide(member, now());
+    },
+
+    /** Whether the member hid the getting-started steps on their page. */
+    guideHidden: (member: PersonId): Promise<boolean> => store.guideHidden(member),
+
     /** Turns a username, or a full address, into a member id on this server. */
     personId: toPersonId,
 

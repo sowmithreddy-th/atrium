@@ -24,7 +24,8 @@
     "changeset": "changeset",
     "benchmark": "pnpm --filter @atrium-ai/benchmark-placement start",
     "benchmark:leak": "pnpm --filter @atrium-ai/benchmark-leak start",
-    "docs:dev": "pnpm --filter @atrium-ai/website dev"
+    "docs:dev": "pnpm --filter @atrium-ai/website dev",
+    "readme-images": "node scripts/readme-images/build.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

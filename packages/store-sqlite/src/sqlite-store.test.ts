@@ -109,6 +109,15 @@ describe('SqliteStore', () => {
     await expect(atrium.authenticateKey(plain)).resolves.toEqual({ member: MOM, label: undefined });
   });
 
+  it('remembers that a member hid the getting-started steps', async () => {
+    const { atrium } = await withFamily();
+    await expect(atrium.guideHidden(MOM)).resolves.toBe(false);
+    await atrium.hideGuide(MOM);
+    await atrium.hideGuide(MOM);
+    await expect(atrium.guideHidden(MOM)).resolves.toBe(true);
+    await expect(atrium.guideHidden(RAVI)).resolves.toBe(false);
+  });
+
   it('blocks atomically: access both ways is removed with the block', async () => {
     const { store, atrium } = await withFamily();
     await atrium.approve(MOM, 'ravi');
