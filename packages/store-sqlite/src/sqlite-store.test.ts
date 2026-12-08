@@ -83,6 +83,32 @@ describe('SqliteStore', () => {
     await expect(store.listMemories(MOM, { placement: 'shared' })).resolves.toHaveLength(1);
   });
 
+  it('keeps where each memory was saved from, and what each key was made for', async () => {
+    const { store, atrium } = await withFamily();
+    await atrium.remember(MOM, ['Old fact']);
+    await atrium.remember(MOM, ['From the page'], { kind: 'page' });
+    await atrium.remember(MOM, ['From a script'], { kind: 'api' });
+    await atrium.remember(MOM, ['From Cursor'], { kind: 'assistant', name: 'Cursor' });
+
+    const byText = Object.fromEntries(
+      (await store.listMemories(MOM)).map((memory) => [memory.text, memory.savedVia]),
+    );
+
+    expect(byText).toEqual({
+      'Old fact': undefined,
+      'From the page': { kind: 'page' },
+      'From a script': { kind: 'api' },
+      'From Cursor': { kind: 'assistant', name: 'Cursor' },
+    });
+    const labelled = await atrium.issueToken(MOM, { label: 'Claude Code' });
+    const plain = await atrium.issueToken(MOM);
+    await expect(atrium.authenticateKey(labelled)).resolves.toEqual({
+      member: MOM,
+      label: 'Claude Code',
+    });
+    await expect(atrium.authenticateKey(plain)).resolves.toEqual({ member: MOM, label: undefined });
+  });
+
   it('blocks atomically: access both ways is removed with the block', async () => {
     const { store, atrium } = await withFamily();
     await atrium.approve(MOM, 'ravi');
@@ -261,6 +287,34 @@ describe('connected assistants', () => {
     });
 
     await expect(store.getClient(client.id)).resolves.toEqual(client);
+  });
+
+  it('reads memories and keys made before sources were recorded', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    folders.push(folder);
+    const path = join(folder, 'atrium.db');
+    const db = new Database(path);
+    const before = MIGRATIONS.length - 1;
+    for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
+    db.prepare(
+      "INSERT INTO members (id, display_name, created_at) VALUES ('mom@home.example', 'Mom', 1)",
+    ).run();
+    db.prepare(
+      "INSERT INTO memories (id, owner, text, placement, placed_by, reasons, created_at, updated_at) VALUES ('m1', 'mom@home.example', 'Loves jazz', 'shared', 'filter', '[]', 1, 1)",
+    ).run();
+    db.prepare(
+      "INSERT INTO tokens (hash, member, created_at) VALUES ('h', 'mom@home.example', 1)",
+    ).run();
+    db.pragma(`user_version = ${before}`);
+    db.close();
+
+    const store = SqliteStore.open(path);
+    open.push(store);
+
+    const [memory] = await store.listMemories(MOM);
+    expect(memory?.text).toBe('Loves jazz');
+    expect(memory?.savedVia).toBeUndefined();
+    await expect(store.findToken('h')).resolves.toEqual({ member: MOM, label: undefined });
   });
 
   it('upgrades a database made by the first schema', async () => {

@@ -14,6 +14,8 @@ export const memoryView = (memory: Memory) => ({
   placement: memory.placement,
   placedBy: memory.placedBy,
   reasons: memory.reasons,
+  /** Shown only to the owner; a reader never learns which program saved a memory. */
+  savedVia: memory.savedVia ?? null,
   createdAt: memory.createdAt.toISOString(),
   updatedAt: memory.updatedAt.toISOString(),
 });

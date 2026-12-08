@@ -113,4 +113,9 @@ export const MIGRATIONS: readonly string[] = [
     value TEXT NOT NULL
   ) STRICT;
   `,
+  `
+  ALTER TABLE tokens ADD COLUMN label TEXT;
+  ALTER TABLE memories ADD COLUMN saved_via TEXT CHECK (saved_via IN ('page', 'api', 'assistant'));
+  ALTER TABLE memories ADD COLUMN saved_by TEXT;
+  `,
 ];

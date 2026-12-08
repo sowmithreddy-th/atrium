@@ -13,6 +13,7 @@ import { action, banner, confirmed, date, day, formError, formToken, STYLE } fro
 import { assistantsSection, KEY_STYLE } from './assistants.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { READS_STYLE, readsSection } from './reads.js';
+import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
@@ -87,11 +88,12 @@ function memoryList(form: string, memories: readonly Memory[], placement: 'share
         : action(form, `${base}/placement`, 'Share', { fields: { placement: 'shared' } });
     const why =
       placement === 'private' ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : '';
+    const via = savedViaText(memory.savedVia);
     const answer = splitAnswer(memory.text);
     const text = answer
       ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>`
       : escapeHtml(memory.text);
-    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${move}${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
+    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span></span><span class="row-actions">${move}${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
   });
   return `<ul class="items">${items.join('')}</ul>`;
 }
@@ -240,6 +242,8 @@ export function accountPage(input: {
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
+  /** For tests; the "last 14 days" end here. */
+  now?: Date;
   notice?: Notice;
   problem?: Problem;
   saved?: SaveSummary;
@@ -318,7 +322,7 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
-    style: STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE,
+    style: STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <header>
@@ -364,7 +368,7 @@ ${questionsSection(form, input.memories)}
   <h2 id="reads">What people’s assistants saw</h2>
   ${reads}
 </section>
-${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin })}
+${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
   ${password}

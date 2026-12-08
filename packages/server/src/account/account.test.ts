@@ -440,6 +440,45 @@ describe('the page', () => {
     expect(unknown).not.toContain('<script>');
   });
 
+  it('shows what each assistant saved, and where every memory came from', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/keys', { tool: 'cursor' });
+    const quiet = await mom.page();
+    expect(quiet).toContain('What your assistants saved');
+    expect(quiet).toContain('Nothing in the last 14 days.');
+
+    const MOM = 'mom@home.example' as never;
+    await atrium.remember(MOM, ['Loves jazz', 'Plays chess'], {
+      kind: 'assistant',
+      name: 'Cursor',
+    });
+    await atrium.remember(MOM, ['Grows tomatoes'], { kind: 'assistant', name: 'Claude' });
+    await mom.submit('/account/memories', { statements: 'Walks every morning' });
+    const busy = await mom.page();
+    expect(busy).toContain('3 memories in the last 14 days that you still keep.');
+    expect(busy).toMatch(/Cursor<span class="meta">2 memories, the last on/);
+    expect(busy).toMatch(/Claude<span class="meta">1 memory, the last on/);
+    expect(busy).toMatch(/Loves jazz.*UTC<\/time> by Cursor/s);
+    expect(busy).toMatch(/Walks every morning.*UTC<\/time> on this page/s);
+    expect(busy.match(/class="bar /g)).toHaveLength(14);
+  });
+
+  it('offers the standing instructions in every assistant’s steps', async () => {
+    app = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example.com' });
+    const mom = new Browser(app, 'https://atrium.example.com');
+    await mom.post('/account/sign-in', { key: await addMember('mom') });
+    const page = await mom.page();
+    for (const id of ['chatgpt', 'claude', 'gemini', 'perplexity']) {
+      expect(page).toContain(`id="standing-${id}"`);
+    }
+    const claudeCode = await (await mom.submit('/account/keys', { tool: 'claude-code' })).text();
+    expect(claudeCode).toContain('~/.claude/CLAUDE.md');
+    for (const id of ['claude-code', 'cursor', 'vscode', 'other']) {
+      expect(claudeCode).toContain(`id="standing-${id}"`);
+    }
+    expect(claudeCode).toContain('save_memories');
+  });
+
   it('shows only its own fixed messages, whatever the address says', async () => {
     const browser = await signedIn('mom');
 

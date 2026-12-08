@@ -27,6 +27,7 @@ export type {
   Memory,
   PlacedBy,
   RegisteredClient,
+  SavedVia,
   SignInLink,
   StoredPlacement,
   WebSession,

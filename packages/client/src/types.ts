@@ -22,9 +22,17 @@ export interface Memory {
   /** Who decided the placement: the filter, or the member by changing it. */
   readonly placedBy: 'filter' | 'owner';
   readonly reasons: readonly PlacementReason[];
+  /** Where it was saved from; `null` for memories saved before this was recorded. */
+  readonly savedVia: SavedVia | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
+
+/** The member's own page, a program using the HTTP API, or a named AI assistant. */
+export type SavedVia =
+  | { readonly kind: 'page' }
+  | { readonly kind: 'api' }
+  | { readonly kind: 'assistant'; readonly name: string };
 
 /** The result for one saved statement. */
 export type SaveResult =

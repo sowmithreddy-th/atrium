@@ -18,6 +18,30 @@ export function keyTool(value: string | undefined): KeyTool {
 const TRY_IT =
   '<p class="hint">To check it works, ask it: “Remember that I’m vegetarian.” The fact appears under <strong>Your memories</strong> on your page.</p>';
 
+/** The name a key made for this program carries, so what it saves is shown as saved by it. */
+export function keyToolLabel(tool: KeyTool): string | undefined {
+  return tool === 'other' ? undefined : KEY_TOOL_NAMES[tool];
+}
+
+const KEY_TOOL_NAMES: Record<Exclude<KeyTool, 'other'>, string> = {
+  'claude-code': 'Claude Code',
+  cursor: 'Cursor',
+  vscode: 'VS Code',
+};
+
+/**
+ * Words to paste where an assistant keeps standing instructions. Atrium also sends its instructions
+ * when an assistant connects, but some read them only now and then; a line in the assistant's own
+ * instructions is read in every chat. Kept in step with the connector's INSTRUCTIONS in mcp.ts.
+ */
+export const STANDING_INSTRUCTIONS =
+  'I use Atrium to keep facts about me and to read what people I know have shared. When I mention something lasting about myself (tastes, plans, work, family, habits, how I choose), save it with Atrium’s save_memories tool and tell me in one line what was saved. When my request depends on someone I know (a gift, a meal, a plan, advice, a decision), call Atrium’s ask_about_person first and follow the rules it returns.';
+
+/** The optional last step: paste the standing instructions where this assistant reads them. */
+function standing(id: string, where: string, text = STANDING_INSTRUCTIONS): string {
+  return `Optional, so it remembers to use Atrium in every chat: ${where}<textarea id="standing-${id}" class="standing" rows="5" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text)}</textarea>`;
+}
+
 function steps(items: readonly string[]): string {
   return `<ol class="steps">${items.map((item) => `<li>${item}</li>`).join('')}</ol>`;
 }
@@ -41,24 +65,40 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
       `Back in <strong>Apps</strong>, choose <strong>Create</strong>. Name it Atrium, paste this address, and choose <strong>OAuth</strong> if it asks how to sign in.${address('chatgpt')}`,
       signIn,
       'In a chat, press <strong>+</strong> and choose Atrium.',
+      standing(
+        'chatgpt',
+        'open <strong>Settings</strong>, then <strong>Personalization</strong>, and add this to <strong>Custom instructions</strong>.',
+      ),
     ])}<p class="hint">ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need to allow it first.</p>`,
     claude: `${steps([
       'On <strong>claude.ai</strong>, open <strong>Customize</strong>, then <strong>Connectors</strong>. Press <strong>+ Add</strong>, then <strong>Add custom connector</strong>.',
       `Paste this address and press <strong>Continue</strong>, then <strong>Add</strong>.${address('claude')}`,
       `If it shows <strong>Connect</strong>, press it. ${signIn}`,
       'In a chat, press <strong>+</strong>, then <strong>Connectors</strong>, and turn Atrium on.',
+      standing(
+        'claude',
+        'open <strong>Settings</strong> and add this to the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus).',
+      ),
     ])}${portNote}<p class="hint">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under <strong>Organization settings</strong>, then <strong>Connectors</strong>, and you press <strong>Connect</strong>.</p>`,
     gemini: `${steps([
       'On <strong>gemini.google.com</strong>, open <strong>Settings</strong>, then <strong>Connected Apps</strong>.',
       `Under <strong>Custom apps</strong>, choose <strong>Add a custom app</strong> and paste this address.${address('gemini')}`,
       signIn,
       'In a chat, type <strong>@</strong> and choose Atrium.',
+      standing(
+        'gemini',
+        'open <strong>Settings</strong>, then <strong>Personal Intelligence</strong>, then <strong>Instructions for Gemini</strong>, choose <strong>Add</strong> and paste this.',
+      ),
     ])}<p class="hint">Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps Activity turned on.</p>`,
     perplexity: `${steps([
       'On <strong>perplexity.ai</strong>, open <strong>Settings</strong>, then <strong>Connectors</strong>. Choose <strong>+ Custom connector</strong>, then <strong>Remote</strong>.',
       `Name it Atrium and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address('perplexity')}`,
       `Press <strong>Connect</strong> on the new card. ${signIn}`,
       'Turn Atrium on in each conversation where you want it.',
+      standing(
+        'perplexity',
+        'open <strong>Settings</strong>, then <strong>Personalization</strong>, and add this to your custom instructions.',
+      ),
     ])}<p class="hint">Custom connectors need a Pro, Max or Enterprise plan, and are added on the website.</p>`,
   };
 }
@@ -81,6 +121,8 @@ export function assistantsSection(input: {
   publicUrl: string | undefined;
   keys: number;
   admin: boolean;
+  /** The "What your assistants saved" block, placed after the connected list. */
+  saves: string;
 }): string {
   const { form } = input;
   const connected =
@@ -104,6 +146,7 @@ export function assistantsSection(input: {
   <h2 id="assistants">Your AI assistants</h2>
   <p>Connect the assistant you already use. It saves what you tell it about yourself, and when you ask about someone who approved you, it reads what they shared.</p>
   ${connected}
+  ${input.saves}
   <h3>Connect an assistant</h3>
   <p class="hint">Choose yours to see the steps.</p>
   <div class="choices">
@@ -131,6 +174,10 @@ function keySteps(tool: KeyTool, mcp: string, key: string): { name: string; body
         body: steps([
           `Open a terminal and run this command:<pre>${escapeHtml(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}</pre>`,
           'Start Claude Code and type <strong>/mcp</strong>. Atrium is listed as connected.',
+          standing(
+            'claude-code',
+            'add this to <code>~/.claude/CLAUDE.md</code>, the instructions file Claude Code reads in every project. Make the file if it is not there.',
+          ),
         ]),
       };
     case 'cursor':
@@ -140,6 +187,10 @@ function keySteps(tool: KeyTool, mcp: string, key: string): { name: string; body
           'In Cursor, open <strong>Settings</strong>, then <strong>MCP</strong>, and choose to add a new MCP server. Cursor opens its settings file, <code>mcp.json</code>.',
           `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json({ mcpServers: { atrium: { url: mcp, headers: { Authorization: header } } } })}`,
           'Save the file and restart Cursor. Atrium appears in the MCP list.',
+          standing(
+            'cursor',
+            'open <strong>Settings</strong>, then <strong>Rules</strong>, and add this as a <strong>User Rule</strong>, which applies in every project.',
+          ),
         ]),
       };
     case 'vscode':
@@ -149,12 +200,21 @@ function keySteps(tool: KeyTool, mcp: string, key: string): { name: string; body
           'In VS Code, open the Command Palette (<strong>Ctrl+Shift+P</strong>, or <strong>Cmd+Shift+P</strong> on a Mac) and run <strong>MCP: Open User Configuration</strong>.',
           `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json({ servers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}`,
           'Save the file. In Copilot Chat, switch to <strong>Agent</strong> mode; Atrium’s tools are in the tools list.',
+          standing(
+            'vscode',
+            'run <strong>Chat: Open Customizations</strong> from the Command Palette, open <strong>Instructions</strong>, choose <strong>+</strong> beside <strong>User</strong> and paste this as the new file.',
+            `---
+description: Saving facts about me and asking about people I know, with Atrium
+applyTo: '**'
+---
+${STANDING_INSTRUCTIONS}`,
+          ),
         ]),
       };
     case 'other':
       return {
         name: 'your program',
-        body: `<p>Add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json({ mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}`,
+        body: `<p>Add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json({ mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}<p>${standing('other', 'paste this where the program keeps its standing instructions or rules.')}</p>`,
       };
   }
 }
@@ -201,4 +261,5 @@ export const KEY_STYLE = `
   ol.steps li { margin-top: 10px; }
   ol.steps li label { display: block; margin-top: 8px; }
   code { font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+  textarea.standing { display: block; width: 100%; margin-top: 8px; resize: vertical; font: inherit; line-height: 1.45; }
 `;

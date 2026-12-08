@@ -60,6 +60,28 @@ export function createConnections(deps: {
 
   const later = (ms: number) => new Date(now().getTime() + ms);
 
+  async function identify(token: string, resource: string): Promise<Connection | undefined> {
+    if (!token.startsWith(ACCESS_PREFIX)) {
+      return undefined;
+    }
+    const credential = await store.findCredential(hash(token), 'access');
+    if (
+      !credential?.connection ||
+      credential.expiresAt <= now() ||
+      credential.data.resource !== resource
+    ) {
+      return undefined;
+    }
+    const connection = await store.getConnection(credential.connection);
+    if (!connection) {
+      return undefined;
+    }
+    if (now().getTime() - connection.lastUsedAt.getTime() > TOUCH_INTERVAL) {
+      await store.touchConnection(connection.id, now());
+    }
+    return connection;
+  }
+
   async function issueTokens(connection: string, resource: string): Promise<TokenSet> {
     const accessToken = ACCESS_PREFIX + secret();
     const refreshToken = REFRESH_PREFIX + secret();
@@ -250,26 +272,11 @@ export function createConnections(deps: {
 
     /** The member an access token acts for, if it is valid for this resource. */
     async authenticate(token: string, resource: string): Promise<PersonId | undefined> {
-      if (!token.startsWith(ACCESS_PREFIX)) {
-        return undefined;
-      }
-      const credential = await store.findCredential(hash(token), 'access');
-      if (
-        !credential?.connection ||
-        credential.expiresAt <= now() ||
-        credential.data.resource !== resource
-      ) {
-        return undefined;
-      }
-      const connection = await store.getConnection(credential.connection);
-      if (!connection) {
-        return undefined;
-      }
-      if (now().getTime() - connection.lastUsedAt.getTime() > TOUCH_INTERVAL) {
-        await store.touchConnection(connection.id, now());
-      }
-      return connection.member;
+      return (await identify(token, resource))?.member;
     },
+
+    /** The connection an access token belongs to, if it is valid for this resource. */
+    identify,
 
     /** Revokes the connection an access or refresh token belongs to (RFC 7009). */
     async revoke(token: string, clientId?: string): Promise<void> {

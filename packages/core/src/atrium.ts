@@ -3,7 +3,7 @@ import type { Placement, PlacementReason } from '@atrium-ai/filter';
 import { createAccounts } from './accounts.js';
 import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
-import type { Access, Block, Member, Memory, StoredPlacement } from './model.js';
+import type { Access, Block, Member, Memory, SavedVia, StoredPlacement } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
 import { ANSWER_LENGTH, answerText, decisionQuestion, splitAnswer } from './questions.js';
 import { rankByQuestion } from './rank.js';
@@ -46,6 +46,7 @@ export const LIMITS = {
   statementLength: 1_000,
   answerSize: 25,
   auditPage: 100,
+  labelLength: 60,
 } as const;
 
 const TOKEN_PREFIX = 'atr_';
@@ -76,7 +77,11 @@ export function createAtrium(options: AtriumOptions) {
   }
 
   /** Places checked statements about the actor. Nothing is kept here; the caller stores them. */
-  async function place(actor: PersonId, texts: readonly string[]): Promise<RememberResult[]> {
+  async function place(
+    actor: PersonId,
+    texts: readonly string[],
+    savedVia: SavedVia | undefined,
+  ): Promise<RememberResult[]> {
     const decisions = await placer.placeMany(texts);
     const at = now();
     return texts.map((text, index) => {
@@ -93,6 +98,7 @@ export function createAtrium(options: AtriumOptions) {
           placement: decision.placement,
           placedBy: 'filter',
           reasons: decision.reasons,
+          ...(savedVia ? { savedVia } : {}),
           createdAt: at,
           updatedAt: at,
         },
@@ -112,11 +118,17 @@ export function createAtrium(options: AtriumOptions) {
     return id;
   }
 
-  async function authenticate(token: string): Promise<PersonId | undefined> {
+  async function authenticateKey(
+    token: string,
+  ): Promise<{ member: PersonId; label?: string | undefined } | undefined> {
     if (!token.startsWith(TOKEN_PREFIX)) {
       return undefined;
     }
-    return store.findTokenMember(hashToken(token));
+    return store.findToken(hashToken(token));
+  }
+
+  async function authenticate(token: string): Promise<PersonId | undefined> {
+    return (await authenticateKey(token))?.member;
   }
 
   function toPersonId(input: string): PersonId {
@@ -197,13 +209,30 @@ export function createAtrium(options: AtriumOptions) {
       await store.removeMember(member);
     },
 
-    /** Creates a new access token for a member. The token is returned once and stored hashed. */
-    async issueToken(member: PersonId): Promise<string> {
+    /**
+     * Creates a new access token for a member. The token is returned once and stored hashed.
+     * `label` names the program it is for, such as "Claude Code", so what that program saves
+     * can be shown as saved by it.
+     */
+    async issueToken(
+      member: PersonId,
+      options: { label?: string | undefined } = {},
+    ): Promise<string> {
       await requireMember(member);
+      const label = options.label?.trim() || undefined;
+      if (label && label.length > LIMITS.labelLength) {
+        throw new AtriumError(
+          'invalid',
+          `A key's label is at most ${LIMITS.labelLength} characters.`,
+        );
+      }
       const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
-      await store.addToken({ hash: hashToken(token), member, createdAt: now() });
+      await store.addToken({ hash: hashToken(token), member, createdAt: now(), label });
       return token;
     },
+
+    /** The member an access token belongs to, and the label of the program it was made for. */
+    authenticateKey,
 
     /**
      * Signs a member out everywhere: deletes their access tokens, disconnects their assistants and
@@ -243,9 +272,13 @@ export function createAtrium(options: AtriumOptions) {
 
     /**
      * Places and keeps statements about the actor. A statement placed `never_store` is refused
-     * and not kept.
+     * and not kept. `savedVia` records where they came from, for the member's own view.
      */
-    async remember(actor: PersonId, statements: readonly string[]): Promise<RememberResult[]> {
+    async remember(
+      actor: PersonId,
+      statements: readonly string[],
+      savedVia?: SavedVia,
+    ): Promise<RememberResult[]> {
       await requireMember(actor);
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
         throw new AtriumError(
@@ -261,7 +294,7 @@ export function createAtrium(options: AtriumOptions) {
         );
       }
 
-      const results = await place(actor, texts);
+      const results = await place(actor, texts, savedVia);
       await store.addMemories(
         results.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
       );
@@ -300,7 +333,7 @@ export function createAtrium(options: AtriumOptions) {
       const earlier = (await store.listMemories(actor)).filter(
         (memory) => splitAnswer(memory.text)?.question.id === question.id,
       );
-      const [result] = await place(actor, [text]);
+      const [result] = await place(actor, [text], { kind: 'page' });
       if (!result || result.status === 'refused') {
         return result ?? { status: 'refused', reasons: [] };
       }

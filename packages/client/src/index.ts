@@ -12,6 +12,7 @@ export type {
   PersonId,
   Placement,
   PlacementReason,
+  SavedVia,
   SaveResult,
   SharedMemory,
 } from './types.js';

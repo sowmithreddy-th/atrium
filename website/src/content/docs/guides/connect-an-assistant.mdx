@@ -138,11 +138,35 @@ Save the file, and in Copilot Chat switch to **Agent** mode.
 </TabItem>
 </Tabs>
 
+## Help it remember to use Atrium
+
+Atrium tells your assistant how to use it each time it connects, but some assistants only look at
+that now and then. A few lines in the assistant's own standing instructions are read in every chat.
+This step is optional; the steps on your Atrium page end with it, ready to copy:
+
+> I use Atrium to keep facts about me and to read what people I know have shared. When I mention
+> something lasting about myself (tastes, plans, work, family, habits, how I choose), save it with
+> Atrium's save_memories tool and tell me in one line what was saved. When my request depends on
+> someone I know (a gift, a meal, a plan, advice, a decision), call Atrium's ask_about_person first
+> and follow the rules it returns.
+
+| Assistant   | Where to paste it                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| ChatGPT     | **Settings**, then **Personalization**, then **Custom instructions**                                              |
+| Claude      | **Settings**, the instructions Claude follows in every chat (**Instructions for Claude**, or personal preferences) |
+| Gemini      | **Settings**, then **Personal Intelligence**, then **Instructions for Gemini**, then **Add**                      |
+| Perplexity  | **Settings**, then **Personalization**, custom instructions                                                       |
+| Claude Code | The file `~/.claude/CLAUDE.md`, which it reads in every project                                                   |
+| Cursor      | **Settings**, then **Rules**, as a **User Rule**                                                                  |
+| VS Code     | **Chat: Open Customizations**, then **Instructions**, then **+** beside **User**                                  |
+
 ## Check it works
 
-Ask your assistant: *"Remember that I'm vegetarian."* The fact appears under **Your memories** on
-your Atrium page. Hosted assistants also appear under **Your AI assistants**, with when they were last
-used. If something does not work, see [troubleshooting](../troubleshooting/#assistants).
+Ask your assistant: *"Remember that I'm vegetarian."* It should answer with one line saying what it
+saved, and the fact appears under **Your memories** on your Atrium page, marked with the assistant
+that saved it. Under **Your AI assistants**, **What your assistants saved** shows how many memories
+each assistant saved in the last 14 days, so a connection that has gone quiet is easy to spot.
+Hosted assistants are also listed with when they were last used. If something does not work, see [troubleshooting](../troubleshooting/#assistants).
 
 These menus belong to each company and change from time to time. If a step no longer matches,
 [tell us](https://github.com/sowmithreddy-th/atrium/issues/new/choose).

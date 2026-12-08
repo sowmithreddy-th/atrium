@@ -284,6 +284,9 @@ describe('tokens', () => {
       }),
     );
     expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    await client.callTool({ name: 'save_memories', arguments: { statements: ['Loves jazz'] } });
+    const [saved] = await store.listMemories('mom@home.example' as never);
+    expect(saved?.savedVia).toEqual({ kind: 'assistant', name: 'Claude' });
 
     const api = await app.request('/v1/me', {
       headers: { authorization: `Bearer ${tokens.access_token}` },

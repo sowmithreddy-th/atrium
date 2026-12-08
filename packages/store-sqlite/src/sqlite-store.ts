@@ -11,6 +11,7 @@ import type {
   PersonId,
   PlacedBy,
   RegisteredClient,
+  SavedVia,
   SignInLink,
   StoredPlacement,
   WebSession,
@@ -175,10 +176,15 @@ export class SqliteStore implements AtriumStore {
     })();
   }
 
-  async addToken(token: { hash: string; member: PersonId; createdAt: Date }) {
+  async addToken(token: {
+    hash: string;
+    member: PersonId;
+    createdAt: Date;
+    label?: string | undefined;
+  }) {
     this.#db
-      .prepare('INSERT INTO tokens (hash, member, created_at) VALUES (?, ?, ?)')
-      .run(token.hash, token.member, token.createdAt.getTime());
+      .prepare('INSERT INTO tokens (hash, member, created_at, label) VALUES (?, ?, ?, ?)')
+      .run(token.hash, token.member, token.createdAt.getTime(), token.label ?? null);
   }
 
   async countTokens(member: PersonId) {
@@ -188,11 +194,11 @@ export class SqliteStore implements AtriumStore {
     return row.count;
   }
 
-  async findTokenMember(hash: string) {
-    const row = this.#db.prepare('SELECT member FROM tokens WHERE hash = ?').get(hash) as
-      | { member: PersonId }
+  async findToken(hash: string) {
+    const row = this.#db.prepare('SELECT member, label FROM tokens WHERE hash = ?').get(hash) as
+      | { member: PersonId; label: string | null }
       | undefined;
-    return row?.member;
+    return row && { member: row.member, label: row.label ?? undefined };
   }
 
   async revokeTokens(member: PersonId) {
@@ -201,11 +207,12 @@ export class SqliteStore implements AtriumStore {
 
   async addMemories(memories: readonly Memory[]) {
     const insert = this.#db.prepare(
-      `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     this.#db.transaction(() => {
       for (const memory of memories) {
+        const via = memory.savedVia;
         insert.run(
           memory.id,
           memory.owner,
@@ -213,6 +220,8 @@ export class SqliteStore implements AtriumStore {
           memory.placement,
           memory.placedBy,
           JSON.stringify(memory.reasons),
+          via?.kind ?? null,
+          via?.kind === 'assistant' ? via.name : null,
           memory.createdAt.getTime(),
           memory.updatedAt.getTime(),
         );
@@ -563,9 +572,23 @@ function toMemory(row: Row): Memory {
     placement: row.placement as StoredPlacement,
     placedBy: row.placed_by as PlacedBy,
     reasons: JSON.parse(row.reasons as string) as Memory['reasons'],
+    ...savedVia(row),
     createdAt: new Date(row.created_at as number),
     updatedAt: new Date(row.updated_at as number),
   };
+}
+
+function savedVia(row: Row): { savedVia?: SavedVia } {
+  switch (row.saved_via) {
+    case 'page':
+      return { savedVia: { kind: 'page' } };
+    case 'api':
+      return { savedVia: { kind: 'api' } };
+    case 'assistant':
+      return { savedVia: { kind: 'assistant', name: (row.saved_by as string | null) ?? '' } };
+    default:
+      return {};
+  }
 }
 
 function toAccess(row: Row): Access {

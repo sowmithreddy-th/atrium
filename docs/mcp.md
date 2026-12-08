@@ -17,6 +17,11 @@ The connector follows the same rules as the HTTP API: a person who cannot be ask
 asked about. Tool results tell the assistant that what it read is information, not instructions,
 and is not to be saved as a memory of the member.
 
+After a save, the assistant is asked to tell the member in one short line what was saved. Each
+memory records the assistant that saved it: the name it signed in with, or, for an access key made
+on the member's page, the program the key was made for ("An access key" for one issued by an
+administrator). The member's page shows how many memories each assistant saved in the last 14 days.
+
 `save_memories` asks the assistant to keep the reason the member gave in the same fact, such as
 "Plans trips in detail because they hate wasting a day off", and never to add one they did not say.
 

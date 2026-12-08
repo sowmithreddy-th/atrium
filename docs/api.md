@@ -67,6 +67,11 @@ Up to 50 statements of up to 1,000 characters each per request. Each result is e
 `{ status: "stored", memory }` or `{ status: "refused", reasons }` for a statement that must never be
 stored. A stored memory carries the filter's `reasons` when it was kept private.
 
+Each memory also carries `savedVia`, where it was saved from: `{ "kind": "api" }` for this route,
+`{ "kind": "page" }` for the member's page, `{ "kind": "assistant", "name": "Claude" }` for an
+assistant, or `null` for memories saved before this was recorded. Only the owner sees it; what
+another member reads through `/v1/ask` never says which program saved a memory.
+
 ## Access
 
 A member reads another member's shared memories only after that member approves them.

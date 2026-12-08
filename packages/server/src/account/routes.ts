@@ -10,7 +10,7 @@ import {
   type WebEnv,
   type WebSessions,
 } from '../web/session.js';
-import { keyPage, keyTool } from './assistants.js';
+import { keyPage, keyTool, keyToolLabel } from './assistants.js';
 import {
   accountPage,
   joinPage,
@@ -166,7 +166,7 @@ export function createAccountRoutes(options: {
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
         throw new AtriumError('invalid', 'Write 1 to 50 facts, one per line.');
       }
-      const results = await atrium.remember(c.var.member.id, statements);
+      const results = await atrium.remember(c.var.member.id, statements, { kind: 'page' });
       const count = (test: (result: (typeof results)[number]) => boolean) =>
         results.filter(test).length;
       const shared = count((r) => r.status === 'stored' && r.memory.placement === 'shared');
@@ -212,6 +212,7 @@ export function createAccountRoutes(options: {
             text: memory.text,
             placement: memory.placement,
             placedBy: memory.placedBy,
+            savedVia: memory.savedVia ?? null,
             savedAt: memory.createdAt.toISOString(),
           })),
         },
@@ -312,8 +313,9 @@ export function createAccountRoutes(options: {
     if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
       return back(c, 'error=expired', 'assistants');
     }
-    const key = await atrium.issueToken(c.var.member.id);
-    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl), tool: keyTool(form.tool) }));
+    const tool = keyTool(form.tool);
+    const key = await atrium.issueToken(c.var.member.id, { label: keyToolLabel(tool) });
+    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl), tool }));
   });
 
   app.post(

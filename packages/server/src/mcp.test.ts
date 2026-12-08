@@ -23,10 +23,11 @@ const placer: Placer = {
 
 let store: SqliteStore;
 let app: ReturnType<typeof createApp>;
+let atrium: ReturnType<typeof createAtrium>;
 
 beforeEach(() => {
   store = SqliteStore.open(':memory:');
-  const atrium = createAtrium({ store, placer, serverName: 'home.example' });
+  atrium = createAtrium({ store, placer, serverName: 'home.example' });
   app = createApp({ atrium, adminToken: ADMIN, version: '1.2.3' });
 });
 
@@ -109,6 +110,37 @@ describe('MCP connector', () => {
     });
     const listed = await call(client, 'list_my_memories', { placement: 'private' });
     expect(listed.data).toMatchObject({ memories: [{ text: 'Has a secret plan' }] });
+  });
+
+  it('records which program saved each memory', async () => {
+    const plainKey = await member('mom');
+    const MOM = 'mom@home.example' as never;
+    const claudeCode = await atrium.issueToken(MOM, { label: 'Claude Code' });
+
+    await call(await connect(claudeCode), 'save_memories', { statements: ['Loves jazz'] });
+    await call(await connect(plainKey), 'save_memories', { statements: ['Plays chess'] });
+    await app.request('/v1/memories', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${plainKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ statements: ['Grows tomatoes'] }),
+    });
+
+    const byText = Object.fromEntries(
+      (await store.listMemories(MOM)).map((memory) => [memory.text, memory.savedVia]),
+    );
+    expect(byText).toEqual({
+      'Loves jazz': { kind: 'assistant', name: 'Claude Code' },
+      'Plays chess': { kind: 'assistant', name: 'An access key' },
+      'Grows tomatoes': { kind: 'api' },
+    });
+  });
+
+  it('asks the assistant to confirm each save in one line', async () => {
+    const client = await connect(await member('mom'));
+    const { tools } = await client.listTools();
+    const save = tools.find((tool) => tool.name === 'save_memories');
+    expect(save?.description).toContain('tell the user in one short line what was saved');
+    expect(client.getInstructions()).toContain('tell the user in one short line what was saved');
   });
 
   it('asks about an approved person and returns only what they shared', async () => {

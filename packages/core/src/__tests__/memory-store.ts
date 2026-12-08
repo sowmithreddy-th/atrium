@@ -18,6 +18,7 @@ import type { AtriumStore } from '../store.js';
 export class InMemoryStore implements AtriumStore {
   readonly members = new Map<PersonId, Member>();
   readonly tokens = new Map<string, PersonId>();
+  readonly tokenLabels = new Map<string, string>();
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
@@ -112,11 +113,13 @@ export class InMemoryStore implements AtriumStore {
     }
   }
 
-  async addToken(token: { hash: string; member: PersonId }) {
+  async addToken(token: { hash: string; member: PersonId; label?: string | undefined }) {
     this.tokens.set(token.hash, token.member);
+    if (token.label) this.tokenLabels.set(token.hash, token.label);
   }
-  async findTokenMember(hash: string) {
-    return this.tokens.get(hash);
+  async findToken(hash: string) {
+    const member = this.tokens.get(hash);
+    return member && { member, label: this.tokenLabels.get(hash) };
   }
   async countTokens(member: PersonId) {
     return [...this.tokens.values()].filter((owner) => owner === member).length;

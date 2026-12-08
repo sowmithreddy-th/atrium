@@ -17,7 +17,11 @@ a new link.
   you or what is worth paying more for. When someone asks their assistant how you would choose, your
   own answer beats a guess. Each answer is placed shared or private like any memory, and a new answer
   replaces the old one.
-- **See every memory** with its placement and, for a private one, the reason in plain words.
+- **See every memory** with its placement, where it was saved from (this page, the API, or the
+  assistant that saved it) and, for a private one, the reason in plain words.
+- **See what your assistants saved**: how many memories each assistant saved in each of the last 14
+  days. An assistant saves only when it judges a fact worth keeping, so this is how you tell a quiet
+  assistant from a broken connection.
 - **Download your memories** as a file, with where each one is placed.
 - **Move a memory** between shared and private. Your choice is final: the filter will not change it.
 - **Delete a memory.** It is gone for good.

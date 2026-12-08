@@ -55,8 +55,14 @@ export interface AtriumStore {
   /** Saves settings; a `null` value deletes that setting. */
   putSettings(values: Readonly<Record<string, string | null>>): Promise<void>;
 
-  addToken(token: { hash: string; member: PersonId; createdAt: Date }): Promise<void>;
-  findTokenMember(hash: string): Promise<PersonId | undefined>;
+  /** `label` names the program the key was made for, such as "Claude Code". */
+  addToken(token: {
+    hash: string;
+    member: PersonId;
+    createdAt: Date;
+    label?: string | undefined;
+  }): Promise<void>;
+  findToken(hash: string): Promise<{ member: PersonId; label?: string | undefined } | undefined>;
   /** How many access keys a member has. */
   countTokens(member: PersonId): Promise<number>;
   /** Deletes every token of a member. Returns how many were deleted. */

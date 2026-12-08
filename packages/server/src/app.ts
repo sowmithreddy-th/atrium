@@ -66,7 +66,10 @@ export const DEFAULT_CLIENT_POLICY: ClientPolicy = {
   redirectDomains: parseNamedHosts(DEFAULT_REDIRECT_DOMAINS),
 };
 
-type Env = { Variables: { member: PersonId } };
+type Env = { Variables: { member: PersonId; caller: string } };
+
+/** How a save through an access key made without a program's name is shown. */
+const UNLABELLED_KEY = 'An access key';
 
 const placementSchema = z.enum(['shared', 'private']);
 
@@ -184,12 +187,12 @@ export function createApp(options: AppOptions) {
   const authenticate = (allowAssistants: boolean) =>
     createMiddleware<Env>(async (c, next) => {
       const token = bearer(c);
-      const member =
-        token &&
-        ((await atrium.authenticate(token)) ??
-          (allowAssistants && publicUrl
-            ? await atrium.connections.authenticate(token, resourceUrl(publicUrl))
-            : undefined));
+      const key = token ? await atrium.authenticateKey(token) : undefined;
+      const connection =
+        token && !key && allowAssistants && publicUrl
+          ? await atrium.connections.identify(token, resourceUrl(publicUrl))
+          : undefined;
+      const member = key?.member ?? connection?.member;
       if (!member) {
         c.header(
           'WWW-Authenticate',
@@ -200,6 +203,9 @@ export function createApp(options: AppOptions) {
         return problem(c, 'unauthorized', 'The access token is missing or not valid.');
       }
       c.set('member', member);
+      // Who is calling, as the member's page names them: the assistant that signed in, or the
+      // program the key was made for.
+      c.set('caller', connection?.clientName ?? key?.label ?? UNLABELLED_KEY);
       await next();
     });
   const memberAuth = authenticate(false);
@@ -214,7 +220,7 @@ export function createApp(options: AppOptions) {
     }),
   );
   app.all('/mcp', authenticate(true), (c) =>
-    handleMcpRequest(c.req.raw, atrium, c.var.member, version),
+    handleMcpRequest(c.req.raw, atrium, { member: c.var.member, assistant: c.var.caller }, version),
   );
 
   const v1 = new Hono<Env>();
@@ -224,7 +230,7 @@ export function createApp(options: AppOptions) {
 
   v1.post('/memories', async (c) => {
     const { statements } = parse(schemas.remember, await jsonBody(c));
-    const results = await atrium.remember(c.var.member, statements);
+    const results = await atrium.remember(c.var.member, statements, { kind: 'api' });
     return c.json({
       results: results.map((result) =>
         result.status === 'stored'

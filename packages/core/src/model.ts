@@ -37,6 +37,15 @@ export type StoredPlacement = Exclude<Placement, 'never_store'>;
 /** Who decided a memory's placement: the filter, or the person by changing it. */
 export type PlacedBy = 'filter' | 'owner';
 
+/**
+ * Where a memory was saved from: the member's own page, a program using the HTTP API, or an AI
+ * assistant, named by the connection it signed in with or the program its access key was made for.
+ */
+export type SavedVia =
+  | { readonly kind: 'page' }
+  | { readonly kind: 'api' }
+  | { readonly kind: 'assistant'; readonly name: string };
+
 /** One fact about a person, kept on their behalf. */
 export interface Memory {
   readonly id: string;
@@ -46,6 +55,8 @@ export interface Memory {
   readonly placedBy: PlacedBy;
   /** Why the filter did not share it. Empty when shared, or when the owner chose. */
   readonly reasons: readonly PlacementReason[];
+  /** Absent for memories saved before this was recorded. */
+  readonly savedVia?: SavedVia | undefined;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
