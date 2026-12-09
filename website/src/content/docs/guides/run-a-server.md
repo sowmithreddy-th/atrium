@@ -59,7 +59,8 @@ page then asks only for what the file leaves out, and the pages cannot change wh
 
 The button puts Atrium on your own Cloudflare account, on its free plan. You need a free
 [Cloudflare](https://dash.cloudflare.com/sign-up) account and a free [GitHub](https://github.com/signup)
-account: Cloudflare copies Atrium into a repository of yours and deploys it from there.
+account: Cloudflare copies Atrium into a repository of yours and deploys it from there. Neither
+asks for a payment card.
 
 1. Press the button and sign in to Cloudflare. Connect GitHub when it asks.
 2. Keep the suggested names, or change them. In **ATRIUM_SETUP_CODE**, make up a code of at least
