@@ -68,6 +68,7 @@ const schema = z.object({
     error:
       'must be an https origin with no path, such as https://atrium.example (http is allowed only for localhost)',
   }),
+  ATRIUM_UPDATE_CHECK: optional(z.enum(['on', 'off'], { error: 'must be "on" or "off"' })),
   ATRIUM_OAUTH_CLIENT_HOSTS: namedHosts(DEFAULT_CLIENT_HOSTS),
   ATRIUM_OAUTH_REDIRECT_DOMAINS: namedHosts(DEFAULT_REDIRECT_DOMAINS),
   ANTHROPIC_API_KEY: optional(z.string()),
@@ -138,6 +139,11 @@ export interface Config {
    * everything still undecided is kept private. A local model on a processor needs minutes.
    */
   readonly modelTimeoutMs: number;
+  /**
+   * Whether the daily check for a newer version may run. Off only when `ATRIUM_UPDATE_CHECK=off`;
+   * otherwise the administration page turns it on or off.
+   */
+  readonly updateCheck: boolean;
   /** Settings fixed by the environment. Whatever is missing is asked for by the setup page. */
   readonly environment: EnvironmentSettings;
 }
@@ -180,6 +186,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: values.ATRIUM_HOST,
     port: values.ATRIUM_PORT,
     modelTimeoutMs: values.ATRIUM_MODEL_TIMEOUT * 1_000,
+    updateCheck: values.ATRIUM_UPDATE_CHECK !== 'off',
     ...(values.ATRIUM_HOST_PORT ? { browserPort: values.ATRIUM_HOST_PORT } : {}),
     ...(values.ATRIUM_ADMIN_TOKEN ? { adminToken: values.ATRIUM_ADMIN_TOKEN } : {}),
     clientPolicy: {

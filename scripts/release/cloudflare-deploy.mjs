@@ -96,7 +96,7 @@ write(
         bindings: {
           ATRIUM_SETUP_CODE: {
             description:
-              'Make up a setup code of at least 12 characters, such as blue-river-lamp-42, and write it down. After deploying, you type it on your Atrium\'s setup page to show you are the one who deployed it.',
+              "Make up a setup code of at least 12 characters, such as blue-river-lamp-42, and write it down. After deploying, you type it on your Atrium's setup page to show you are the one who deployed it.",
           },
           KEYS: { description: 'Keeps the key that locks your memories, apart from them.' },
         },
@@ -199,6 +199,11 @@ Cloudflare then deploys it by itself. To update now, open **Actions** in this re
 Everything lives in your Cloudflare account, in this Worker's Durable Object, which Cloudflare
 stores durably. Each person can download everything Atrium keeps about them from their own page,
 as a file in the open \`atrium-memories\` format, and take it to another app.
+
+Once a day, on a day it is used, your Atrium downloads one small public file from GitHub to see
+whether a newer version is out. It sends nothing about anyone; GitHub's count of those downloads is
+how the people who make Atrium know how many Atriums are in use. Turn it off under **Server** on the
+administration page.
 
 ## The free plan
 

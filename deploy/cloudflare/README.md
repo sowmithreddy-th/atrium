@@ -37,6 +37,11 @@ Everything lives in your Cloudflare account, in this Worker's Durable Object, wh
 stores durably. Each person can download everything Atrium keeps about them from their own page,
 as a file in the open `atrium-memories` format, and take it to another app.
 
+Once a day, on a day it is used, your Atrium downloads one small public file from GitHub to see
+whether a newer version is out. It sends nothing about anyone; GitHub's count of those downloads is
+how the people who make Atrium know how many Atriums are in use. Turn it off under **Server** on the
+administration page.
+
 ## The free plan
 
 Atrium is built to fit Cloudflare's free plan: a family uses a tiny part of its daily allowance.

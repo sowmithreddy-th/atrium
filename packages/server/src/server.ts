@@ -21,6 +21,7 @@ import {
   saveSettings,
 } from './settings.js';
 import { createSetupRoutes, newSetupCode } from './setup/routes.js';
+import { createUpdateCheck, type UpdateCheck } from './updates.js';
 import { createWebSessions } from './web/session.js';
 
 /** When an administrator last downloaded the encryption key. */
@@ -44,6 +45,13 @@ export interface ServerOptions {
    * Without it, a new code is made at each start and printed to the log.
    */
   readonly setupCode?: string | undefined;
+  /**
+   * The daily check for a newer version (see updates.ts). Left out, as in tests, nothing is checked.
+   * `allowed` is false when `ATRIUM_UPDATE_CHECK=off`.
+   */
+  readonly updates?: { readonly allowed: boolean; readonly url?: string } | undefined;
+  /** Keeps work going after a response is sent: `waitUntil` on Cloudflare. */
+  readonly background?: ((work: Promise<void>) => void) | undefined;
 }
 
 /**
@@ -59,6 +67,16 @@ export async function createServer(options: ServerOptions) {
   let settings: ServerSettings = await readSettings(store, config.environment);
   const savedAt = (await store.getSettings())[KEY_SAVED];
   let keySavedAt = savedAt ? new Date(savedAt) : undefined;
+  const updates: UpdateCheck | undefined = options.updates
+    ? await createUpdateCheck({
+        store,
+        version: options.version,
+        allowed: options.updates.allowed,
+        fetch: options.fetch,
+        ...(options.updates.url ? { url: options.updates.url } : {}),
+      })
+    : undefined;
+  const background = options.background ?? ((work: Promise<void>) => void work);
   let atrium: Atrium | undefined;
   let app: ReturnType<typeof createApp> | undefined;
 
@@ -101,6 +119,10 @@ export async function createServer(options: ServerOptions) {
       settings = { ...settings, model };
       placer = options.createPlacer(model);
       return undefined;
+    },
+    updates: () => updates?.status(),
+    async turnUpdates(on) {
+      return updates ? updates.turn(on) : 'This server does not check for new versions.';
     },
     async changePublicUrl(url) {
       if (settings.fixed.publicUrl) {
@@ -195,6 +217,16 @@ export async function createServer(options: ServerOptions) {
 
   const server = new Hono();
   server.get('/healthz', (c) => c.json({ status: 'ok' }));
+  // After /healthz, so a container's health check does not count as the server being used.
+  server.use('*', async (_c, next) => {
+    if (app && updates) {
+      const work = updates.due();
+      if (work) {
+        background(work);
+      }
+    }
+    await next();
+  });
   server.route('/setup', setup);
   server.all('*', (c) => {
     if (app) {

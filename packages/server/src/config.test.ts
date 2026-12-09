@@ -19,6 +19,7 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       port: 8080,
       modelTimeoutMs: 60_000,
+      updateCheck: true,
       clientPolicy: DEFAULT_CLIENT_POLICY,
       environment: {},
     });
@@ -33,6 +34,7 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       port: 8080,
       modelTimeoutMs: 60_000,
+      updateCheck: true,
       clientPolicy: DEFAULT_CLIENT_POLICY,
       environment: {
         serverName: 'family.example',

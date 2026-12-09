@@ -46,6 +46,7 @@ async function main() {
     version: VERSION,
     createPlacer: (model) => createPlacer(model, config.modelTimeoutMs),
     checkModel: (model) => checkModel(model, { timeoutMs: config.modelTimeoutMs }),
+    updates: { allowed: config.updateCheck },
   });
 
   const server = serve(

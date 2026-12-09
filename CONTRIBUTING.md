@@ -77,7 +77,9 @@ These are not up for debate in individual pull requests:
    wins.
 2. **Nothing leaves without permission.** A person's facts reach another person only through an approval
    that person gave, and every such read is recorded.
-3. **No telemetry.** Atrium never contacts a server its operator did not configure.
+3. **No telemetry.** Atrium never sends anything about anyone. Its one request of its own is the
+   daily check for a new version (`packages/server/src/updates.ts`): a plain download of a public
+   file, which the administrator can turn off. Add no other.
 4. **Synthetic data only.** Tests, examples and benchmarks never contain real personal data.
 
 ## Licensing of contributions

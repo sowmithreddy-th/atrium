@@ -3,7 +3,7 @@
 // Needs the GitHub CLI and GH_TOKEN; used by .github/workflows/release.yml.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,13 +29,27 @@ function changes(dir, version) {
 const version = (dir) => JSON.parse(read(`${dir}/package.json`)).version;
 const pythonVersion = read('python/pyproject.toml').match(/^version = "([^"]+)"/m)[1];
 
+const serverTag = `@atrium-ai/server@${version('packages/server')}`;
+
+// What each Atrium's daily check downloads (packages/server/src/updates.ts): the newest version and
+// its release page. GitHub counts its downloads, which is how many Atriums are in use each day.
+mkdirSync(path.join(root, 'dist'), { recursive: true });
+writeFileSync(
+  path.join(root, 'dist/latest.json'),
+  `${JSON.stringify({
+    version: version('packages/server'),
+    url: `https://github.com/${repository}/releases/tag/${encodeURIComponent(serverTag)}`,
+  })}\n`,
+);
+
 const releases = [
   {
-    tag: `@atrium-ai/server@${version('packages/server')}`,
+    tag: serverTag,
     latest: true,
     // Attached so the newest of each is always at .../releases/latest/download/<name>: compose.yaml
-    // for Docker, and the Cloudflare version that its copies' weekly update downloads.
-    assets: ['compose.yaml', 'dist/atrium-cloudflare.zip'],
+    // for Docker, the Cloudflare version that its copies' weekly update downloads, and latest.json
+    // for every Atrium's daily check.
+    assets: ['compose.yaml', 'dist/atrium-cloudflare.zip', 'dist/latest.json'],
     notes: [
       changes('packages/server', version('packages/server')),
       '### Update',

@@ -120,6 +120,8 @@ export function createApp(options: AppOptions) {
     changePublicUrl: async () => 'This server’s settings cannot be changed here.',
     encryption: () => undefined,
     downloadKey: async () => undefined,
+    updates: () => undefined,
+    turnUpdates: async () => 'This server does not check for new versions.',
   };
   const app = new Hono<Env>();
 

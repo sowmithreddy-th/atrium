@@ -24,7 +24,9 @@ Run `build`, `test` and `lint` before finishing any change.
 - **Fail closed.** Where fact placement or a permission check is uncertain, errors or times out, return
   the more private outcome (`stricterPlacement`). Never default to `shared`.
 - **Permissions are tested both ways.** Every rule needs a test for the allowed case and the refused case.
-- **No telemetry or outbound calls** except to model providers and endpoints the operator configured.
+- **No telemetry or outbound calls** except to model providers and endpoints the operator configured,
+  and the daily check for a new version in `updates.ts`, which sends nothing and can be turned off.
+  Add no other.
 - **No real personal data** in tests, fixtures, examples or benchmarks. Use invented people.
 - **Package boundaries.** `filter` and `client` depend on nothing in Atrium at run time, and `client` runs
   anywhere `fetch` does, so it must not use Node.js APIs. The Python client (`python/`) mirrors `client`

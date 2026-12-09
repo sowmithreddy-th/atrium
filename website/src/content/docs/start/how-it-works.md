@@ -86,4 +86,5 @@ your log through the API, the web page or your assistant.
 
 Atrium is a single process with a single SQLite file, distributed as a container. The only data that
 leaves your server is the statements members save, sent to the model provider you configured so the
-filter can place them. Use a local model and nothing leaves at all. There is no telemetry.
+filter can place them. Use a local model and none leaves at all. The server's one request of its own
+is a daily check for a newer version, which sends nothing about anyone and can be turned off.

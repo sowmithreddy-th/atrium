@@ -1,0 +1,55 @@
+name: Usage
+
+# Once a day, adds a row to usage.csv on the `usage` branch: how many Atriums were used (from the
+# downloads of each release's latest.json, see packages/server/src/updates.ts), and the public counts
+# GitHub shows. GitHub keeps only running totals, so this branch is the history. Its README explains
+# each column. Nothing in it identifies anyone.
+
+on:
+  schedule:
+    - cron: "17 23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: usage
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: Record today's counts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Add today's row
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          target="$RUNNER_TEMP/usage"
+          if git ls-remote --exit-code --heads "$remote" usage > /dev/null; then
+            git clone --quiet --branch usage --single-branch "$remote" "$target"
+          else
+            git init --quiet "$target"
+            git -C "$target" checkout --quiet --orphan usage
+            git -C "$target" remote add origin "$remote"
+          fi
+          node scripts/usage/record.mjs "$target"
+          cd "$target"
+          git add usage.csv README.md
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "Usage on $(date -u +%F)"
+          git push --quiet origin usage

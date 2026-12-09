@@ -221,5 +221,11 @@ On a hosting service, redeploy the service from its dashboard.
 ## What leaves your server
 
 Only the statements members save, sent to the model provider you chose so the filter can place them,
-and one tiny check whenever the model is changed. Nothing else, and there is no telemetry. With a
-local model, nothing leaves at all.
+and one tiny check whenever the model is changed. With a local model, no words leave at all.
+
+Once a day, on a day it is used, Atrium also downloads one small public file from GitHub to see
+whether a newer version is out, and the administration page says so. It sends nothing about anyone:
+no names, no memories, no numbers. GitHub, like any website, sees the internet address the request
+comes from, and counts how often the file is downloaded; that count is how the people who make
+Atrium know how many Atriums are in use. Turn it off under **Server** on the administration page, or
+with `ATRIUM_UPDATE_CHECK=off`.

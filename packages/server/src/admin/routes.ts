@@ -3,6 +3,7 @@ import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ModelSettings, ServerSettings } from '../settings.js';
 import { readModelForm } from '../settings.js';
+import type { UpdateStatus } from '../updates.js';
 import {
   formFields,
   noStore,
@@ -32,6 +33,10 @@ export interface ServerControl {
   downloadKey(): Promise<string | undefined>;
   /** Checks that the model answers, then saves it and uses it. Returns a problem, if any. */
   changeModel(model: ModelSettings): Promise<string | undefined>;
+  /** The daily check for a newer version, or undefined when this server has none. */
+  updates(): UpdateStatus | undefined;
+  /** Turns the daily check on or off. Returns a problem, if any. */
+  turnUpdates(on: boolean): Promise<string | undefined>;
   /** Saves the public address, or removes it with undefined. Returns a problem, if any. */
   changePublicUrl(url: string | undefined): Promise<string | undefined>;
 }
@@ -76,6 +81,7 @@ export function createAdminRoutes(options: {
         accounts: await atrium.listAccounts(),
         settings: control.settings(),
         encryption: control.encryption(),
+        updates: control.updates(),
         origin: origin(c),
         ...status,
       }),
@@ -224,6 +230,18 @@ export function createAdminRoutes(options: {
         return render(c, { message: problem }, 400);
       }
       return value ? 'done=address-saved' : 'done=address-removed';
+    }),
+  );
+
+  app.post(
+    '/settings/updates',
+    act('server', async (c, form) => {
+      const on = form.on === 'true';
+      const problem = await control.turnUpdates(on);
+      if (problem) {
+        return render(c, { message: problem }, 400);
+      }
+      return on ? 'done=updates-on' : 'done=updates-off';
     }),
   );
 

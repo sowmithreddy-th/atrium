@@ -17,8 +17,9 @@ This page says, in plain words, what happens to what you tell Atrium. The
   decline, and you can block anyone at any time.
 - **It never tells someone why they were refused.** Not approved, blocked or no such person all get
   the same answer, so blocking someone is invisible to them.
-- **It never sends anything home.** There is no telemetry, no analytics and no account with us.
-  Atrium is a program you run, not a service we host.
+- **It never sends anything about you home.** No names, no memories, no usage data, and no account
+  with us. Atrium is a program you run, not a service we host. Its one request of its own is the
+  daily check for a new version, described below, and you can turn it off.
 
 ## What you can always do
 
@@ -35,6 +36,13 @@ Your facts are stored in one database file on the server your group runs. Two th
   model on your own computer, such as Ollama, and nothing leaves at all.
 - **Shared facts go to the assistants of people you approved**, when they ask. What their assistant
   does with them afterwards is up to them, as with anything you tell a friend.
+
+Once a day, on a day it is used, Atrium also downloads one small public file from GitHub to see
+whether a newer version is out, and the administration page says so. It sends nothing about anyone:
+no names, no memories, no numbers. GitHub, like any website, sees the internet address the request
+comes from, and counts how often the file is downloaded; that count is how the people who make
+Atrium know how many Atriums are in use. Turn it off under **Server** on the administration page, or
+with `ATRIUM_UPDATE_CHECK=off`.
 
 ## Who you are trusting
 

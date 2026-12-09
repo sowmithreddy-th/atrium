@@ -1,6 +1,7 @@
 import type { Member, MemberAccount } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings, type ServerSettings } from '../settings.js';
+import type { UpdateStatus } from '../updates.js';
 import { action, banner, confirmed, copyBox, day, formToken, STYLE } from '../web/ui.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown. */
@@ -14,6 +15,8 @@ export const NOTICES = {
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
   'model-saved': 'Saved. New facts are sorted with this model from now on.',
   'no-key': 'This server keeps its database only in memory, so there is no key to save.',
+  'updates-on': 'Done. Atrium checks once a day for a new version.',
+  'updates-off': 'Done. Atrium no longer checks for new versions.',
 } as const;
 
 export type Notice = keyof typeof NOTICES;
@@ -172,7 +175,54 @@ export function modelFields(input: {
   </div>`;
 }
 
-function serverSection(form: string, settings: ServerSettings, origin: string): string {
+/** How this server gets a new version: Cloudflare copies update themselves; Docker is pulled. */
+function howToUpdate(cloudflare: boolean): string {
+  return cloudflare
+    ? 'Your copy on GitHub brings it in within a week, and Cloudflare deploys it. To update now, open <strong>Actions</strong> in that repository, choose <strong>Update Atrium</strong> and press <strong>Run workflow</strong>.'
+    : 'In the folder with your <code>compose.yaml</code>, run <code>docker compose pull</code> and then <code>docker compose up --detach</code>.';
+}
+
+/** A line at the top of the page while a newer version is out. */
+function newerNotice(updates: UpdateStatus | undefined): string {
+  if (!updates?.newer) {
+    return '';
+  }
+  return `<p class="notice">Atrium ${escapeHtml(updates.newer.version)} is out. <a href="#updates">How to update</a></p>`;
+}
+
+function updatesSection(
+  form: string,
+  updates: UpdateStatus | undefined,
+  cloudflare: boolean,
+): string {
+  if (!updates) {
+    return '';
+  }
+  const what =
+    'Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else.';
+  const newer = updates.newer
+    ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>`
+    : '';
+  const control = updates.fixed
+    ? '<p>Off. Set by <code>ATRIUM_UPDATE_CHECK</code> in the server’s environment; change it there.</p>'
+    : `<form method="post" action="/admin/settings/updates" class="stack">
+    ${formToken(form)}
+    <input type="hidden" name="on" value="${updates.on ? 'false' : 'true'}">
+    <p>${updates.on ? 'On.' : 'Off. You will not hear about new versions here.'} <button type="submit">${updates.on ? 'Turn off' : 'Turn on'}</button></p>
+  </form>`;
+  return `<h3 id="updates">New versions</h3>
+  ${newer}
+  <p class="hint">${what}</p>
+  ${control}`;
+}
+
+function serverSection(
+  form: string,
+  settings: ServerSettings,
+  origin: string,
+  updates: UpdateStatus | undefined,
+  cloudflare: boolean,
+): string {
   const address = settings.fixed.publicUrl
     ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
     : `<form method="post" action="/admin/settings/address" class="stack">
@@ -206,6 +256,7 @@ function serverSection(form: string, settings: ServerSettings, origin: string): 
   <h3>The model that sorts facts</h3>
   ${model}
   ${modelForm}
+  ${updatesSection(form, updates, cloudflare)}
 </section>`;
 }
 
@@ -215,6 +266,7 @@ export function adminPage(input: {
   accounts: readonly MemberAccount[];
   settings: ServerSettings;
   encryption?: KeyStatus | undefined;
+  updates?: UpdateStatus | undefined;
   origin: string;
   notice?: Notice;
   problem?: Problem;
@@ -239,6 +291,7 @@ export function adminPage(input: {
 </header>
 ${banner(message)}
 ${keyReminder(input.encryption)}
+${newerNotice(input.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
   <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
@@ -264,7 +317,7 @@ ${keyReminder(input.encryption)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one.</p>
   ${peopleList(form, input.me, input.accounts)}
 </section>
-${serverSection(form, settings, input.origin)}
+${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare')}
 ${keySection(form, input.encryption)}
 </main>`,
   });

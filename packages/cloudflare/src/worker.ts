@@ -41,7 +41,7 @@ export class AtriumServer extends DurableObject<Env> {
   #announced = false;
 
   override async fetch(request: Request): Promise<Response> {
-    this.#server ??= start(this.ctx.storage, this.env);
+    this.#server ??= start(this.ctx, this.env);
     let server: Server;
     try {
       server = await this.#server;
@@ -63,9 +63,9 @@ export class AtriumServer extends DurableObject<Env> {
   }
 }
 
-async function start(storage: DurableObjectStorage, env: Env): Promise<Server> {
+async function start(ctx: DurableObjectState, env: Env): Promise<Server> {
   const config = loadConfig(settingsFrom(env));
-  const { store, encryption } = await openStore(storage, env.KEYS);
+  const { store, encryption } = await openStore(ctx.storage, env.KEYS);
   const chosen = env.ATRIUM_SETUP_CODE?.trim();
   if (chosen && chosen.length < SHORTEST_SETUP_CODE) {
     console.log(
@@ -80,6 +80,9 @@ async function start(storage: DurableObjectStorage, env: Env): Promise<Server> {
     createPlacer: (model) => createPlacer(model, config.modelTimeoutMs),
     checkModel: (model) => checkModel(model, { timeoutMs: config.modelTimeoutMs }),
     setupCode: chosen && chosen.length >= SHORTEST_SETUP_CODE ? chosen : undefined,
+    updates: { allowed: config.updateCheck },
+    // The day's check for a newer version finishes after the response is sent.
+    background: (work) => ctx.waitUntil(work),
   });
 }
 

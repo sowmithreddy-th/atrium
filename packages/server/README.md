@@ -112,8 +112,10 @@ changes. Five wrong passwords pause signing in for that username.
 ## What the server sends elsewhere
 
 Only the statements members save, to the model provider you chose, so the filter can place them,
-and one tiny request to check a model when it is set. Nothing else leaves the server, and there is
-no telemetry.
+and one tiny request to check a model when it is set. Once a day, on a day it is used, the server
+also downloads a small public file from GitHub to see whether a newer version is out. It sends
+nothing about anyone; GitHub's count of those downloads is how many Atriums are in use. Turn it off
+on the administration page or with `ATRIUM_UPDATE_CHECK=off`.
 
 ## License
 
