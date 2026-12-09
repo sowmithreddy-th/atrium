@@ -1,4 +1,5 @@
 import { type ScryptOptions, scrypt, timingSafeEqual } from 'node:crypto';
+import { AtriumError } from './errors.js';
 
 /**
  * Passwords. The slow, guess-resistant step is PBKDF2-SHA256 with 600,000 rounds, the count OWASP
@@ -76,14 +77,30 @@ export async function derivePasswordKey(password: string, member: string): Promi
 
 /**
  * A password key for `member` from what a form sent: a key made for that member, or a password,
- * which is derived here. Undefined for a key made for someone else.
+ * which is derived here. Undefined for a key made for someone else, and for nothing at all (a page's
+ * script sends an empty field as it is).
+ *
+ * Some servers cannot derive one: Cloudflare Workers refuse PBKDF2 above 100,000 rounds. There a
+ * password the page did not prepare (its script did not run) is `forbidden` with a sentence that
+ * says why, never a server error.
  */
 export async function passwordKeyFor(input: string, member: string): Promise<string | undefined> {
   if (isPasswordKey(input)) {
     return passwordKeyMember(input) === member ? input : undefined;
   }
-  return derivePasswordKey(input, member);
+  if (!input) {
+    return undefined;
+  }
+  try {
+    return await derivePasswordKey(input, member);
+  } catch {
+    throw new AtriumError('forbidden', PASSWORD_NEEDS_PAGE);
+  }
 }
+
+/** Why a password could not be checked where only the page's script can prepare it. */
+export const PASSWORD_NEEDS_PAGE =
+  'This browser did not prepare your password. Turn on JavaScript, or use an up-to-date browser, and try again.';
 
 async function sha256(salt: Uint8Array, key: string): Promise<Uint8Array> {
   const keyBytes = text.encode(key);

@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { Page } from '../html.js';
+import { readForm } from '../problems.js';
 
 /** What the signed-in pages know about the request. */
 /** `key` is the member's own key, when this browser holds a copy (see core's `vault.ts`). */
@@ -132,7 +133,7 @@ export function page(c: Context, content: Page, status: 200 | 400 | 401 | 403 | 
 
 /** A form's text fields; files and repeated names are ignored. */
 export async function formFields(c: Context): Promise<Record<string, string>> {
-  const raw = await c.req.parseBody();
+  const raw = await readForm(c);
   const fields: Record<string, string> = {};
   for (const [name, value] of Object.entries(raw)) {
     if (typeof value === 'string') {

@@ -22,6 +22,19 @@ const STATUS: Record<ProblemCode, ContentfulStatusCode> = {
   not_set_up: 503,
 };
 
+/**
+ * A request's form, or `invalid` when its body is not one: a form whose upload broke off, or a
+ * body that says it is a form and is not. Reading it directly threw an error the server answered
+ * as its own failure (500).
+ */
+export async function readForm(c: Context): Promise<Record<string, string | File>> {
+  try {
+    return await c.req.parseBody();
+  } catch {
+    throw new AtriumError('invalid', 'That form could not be read. Please try again.');
+  }
+}
+
 /** An error response in the RFC 9457 problem details format. */
 export function problem(c: Context, code: ProblemCode, detail: string) {
   const status = STATUS[code];

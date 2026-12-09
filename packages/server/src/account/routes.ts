@@ -10,6 +10,7 @@ import {
   type OpenKey,
 } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
+import { readForm } from '../problems.js';
 import {
   formFields,
   noStore,
@@ -278,7 +279,7 @@ export function createAccountRoutes(options: {
 
   // A memories file, from this server or another, added to the member's own memories.
   app.post('/import', signedIn, async (c) => {
-    const raw = await c.req.parseBody();
+    const raw = await readForm(c);
     if (!sessions.checkFormToken(c.var.session, typeof raw.form === 'string' ? raw.form : '')) {
       return back(c, 'error=expired', 'memories');
     }

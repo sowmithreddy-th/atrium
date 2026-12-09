@@ -142,13 +142,9 @@ export function createAccounts(deps: {
     checkLock(username);
     const stored = id && (await store.getPasswordHash(id));
     decoy ??= hashPasswordKey(secret());
-    // A password sent as typed (a browser without Web Crypto) needs the slow step here, which a
-    // server that refuses it cannot run: that is a failed sign-in, never a server error.
-    const matches = await verifyPassword(
-      proof.password,
-      id ?? username,
-      stored || (await decoy),
-    ).catch(() => false);
+    // A password sent as typed, where the server cannot run the slow step, is refused with a
+    // sentence that says why (see passwordKeyFor), whoever the username names.
+    const matches = await verifyPassword(proof.password, id ?? username, stored || (await decoy));
     if (!id || !stored || !matches) {
       recordFailure(username);
       // A page's script sent a key, which an older hash cannot check.

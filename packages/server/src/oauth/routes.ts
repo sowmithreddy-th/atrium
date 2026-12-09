@@ -2,6 +2,7 @@ import { type Atrium, AtriumError } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
+import { readForm } from '../problems.js';
 import type { ClientResolver } from './clients.js';
 import { consentPage, errorPage } from './page.js';
 import { assistantForRedirect, type ClientPolicy, isLoopback } from './policy.js';
@@ -118,7 +119,7 @@ export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthO
   });
 
   app.post('/oauth/authorize', async (c) => {
-    const form = await c.req.parseBody();
+    const form = await readForm(c);
     const requestId = typeof form.request === 'string' ? form.request : '';
     const pending = await atrium.connections.pending(requestId);
     if (!pending) {
@@ -294,9 +295,14 @@ function redirect(c: Context, to: string, params: Record<string, string | undefi
 /** The token and revocation endpoints take form bodies (RFC 6749); JSON is accepted too. */
 async function formBody(c: Context): Promise<Record<string, string | undefined>> {
   const type = c.req.header('content-type') ?? '';
-  const raw: Record<string, unknown> = type.includes('application/json')
-    ? ((await c.req.json().catch(() => ({}))) as Record<string, unknown>)
-    : await c.req.parseBody();
+  const parsed: unknown = type.includes('application/json')
+    ? await c.req.json().catch(() => ({}))
+    : await readForm(c);
+  // A JSON body may be anything at all: only an object has fields.
+  const raw =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   return Object.fromEntries(
     Object.entries(raw).map(([name, value]) => [
       name,

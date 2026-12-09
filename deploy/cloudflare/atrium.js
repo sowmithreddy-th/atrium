@@ -9347,9 +9347,17 @@ async function passwordKeyFor(input2, member) {
   if (isPasswordKey(input2)) {
     return passwordKeyMember(input2) === member ? input2 : void 0;
   }
-  return derivePasswordKey(input2, member);
+  if (!input2) {
+    return void 0;
+  }
+  try {
+    return await derivePasswordKey(input2, member);
+  } catch {
+    throw new AtriumError("forbidden", PASSWORD_NEEDS_PAGE);
+  }
 }
 __name(passwordKeyFor, "passwordKeyFor");
+var PASSWORD_NEEDS_PAGE = "This browser did not prepare your password. Turn on JavaScript, or use an up-to-date browser, and try again.";
 async function sha256(salt, key) {
   const keyBytes = text.encode(key);
   const joined = new Uint8Array(salt.length + keyBytes.length);
@@ -9522,7 +9530,7 @@ function createAccounts(deps) {
     checkLock(username);
     const stored = id && await store.getPasswordHash(id);
     decoy ??= hashPasswordKey(secret());
-    const matches = await verifyPassword(proof.password, id ?? username, stored || await decoy).catch(() => false);
+    const matches = await verifyPassword(proof.password, id ?? username, stored || await decoy);
     if (!id || !stored || !matches) {
       recordFailure(username);
       throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password) ? older() : wrong();
@@ -34179,6 +34187,40 @@ function date4(params) {
 }
 __name(date4, "date");
 
+// ../server/dist/problems.js
+var STATUS = {
+  invalid: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  not_available: 404,
+  too_large: 413,
+  rate_limited: 429,
+  internal: 500,
+  not_set_up: 503
+};
+async function readForm(c) {
+  try {
+    return await c.req.parseBody();
+  } catch {
+    throw new AtriumError("invalid", "That form could not be read. Please try again.");
+  }
+}
+__name(readForm, "readForm");
+function problem(c, code, detail) {
+  const status = STATUS[code];
+  return c.json({ type: `urn:atrium:error:${code}`, title: code.replaceAll("_", " "), status, code, detail }, status, { "content-type": "application/problem+json" });
+}
+__name(problem, "problem");
+function problemFromError(c, error62) {
+  if (error62 instanceof AtriumError) {
+    return problem(c, error62.code, error62.message);
+  }
+  console.error(error62);
+  return problem(c, "internal", "Something went wrong on the server.");
+}
+__name(problemFromError, "problemFromError");
+
 // ../../node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/cookie.js
 var validCookieNameRegEx = /^[\w!#$%&'*.^`|~+-]+$/;
 var relaxedCookieNameRegEx = /^[!#-:<>-[\]-~]+$/;
@@ -34393,7 +34435,7 @@ function page(c, content, status = 200) {
 }
 __name(page, "page");
 async function formFields(c) {
-  const raw2 = await c.req.parseBody();
+  const raw2 = await readForm(c);
   const fields = {};
   for (const [name, value] of Object.entries(raw2)) {
     if (typeof value === "string") {
@@ -35793,7 +35835,7 @@ function createAccountRoutes(options) {
     return c.body(JSON.stringify(memoriesFile(member, memories, at), null, 2));
   });
   app.post("/import", signedIn, async (c) => {
-    const raw2 = await c.req.parseBody();
+    const raw2 = await readForm(c);
     if (!sessions.checkFormToken(c.var.session, typeof raw2.form === "string" ? raw2.form : "")) {
       return back(c, "error=expired", "memories");
     }
@@ -47703,7 +47745,7 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl }) {
     return page2(c, consentFor(requestId, resolved.client.name, redirectUri));
   });
   app.post("/oauth/authorize", async (c) => {
-    const form = await c.req.parseBody();
+    const form = await readForm(c);
     const requestId = typeof form.request === "string" ? form.request : "";
     const pending = await atrium.connections.pending(requestId);
     if (!pending) {
@@ -47837,7 +47879,8 @@ function redirect(c, to, params) {
 __name(redirect, "redirect");
 async function formBody(c) {
   const type = c.req.header("content-type") ?? "";
-  const raw2 = type.includes("application/json") ? await c.req.json().catch(() => ({})) : await c.req.parseBody();
+  const parsed = type.includes("application/json") ? await c.req.json().catch(() => ({})) : await readForm(c);
+  const raw2 = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   return Object.fromEntries(Object.entries(raw2).map(([name, value]) => [
     name,
     typeof value === "string" ? value : void 0
@@ -47859,32 +47902,6 @@ function tokenError(c, error62, description) {
   return c.json({ error: error62, error_description: description }, 400);
 }
 __name(tokenError, "tokenError");
-
-// ../server/dist/problems.js
-var STATUS = {
-  invalid: 400,
-  unauthorized: 401,
-  forbidden: 403,
-  not_found: 404,
-  not_available: 404,
-  too_large: 413,
-  rate_limited: 429,
-  internal: 500,
-  not_set_up: 503
-};
-function problem(c, code, detail) {
-  const status = STATUS[code];
-  return c.json({ type: `urn:atrium:error:${code}`, title: code.replaceAll("_", " "), status, code, detail }, status, { "content-type": "application/problem+json" });
-}
-__name(problem, "problem");
-function problemFromError(c, error62) {
-  if (error62 instanceof AtriumError) {
-    return problem(c, error62.code, error62.message);
-  }
-  console.error(error62);
-  return problem(c, "internal", "Something went wrong on the server.");
-}
-__name(problemFromError, "problemFromError");
 
 // ../server/dist/views.js
 var memberView = /* @__PURE__ */ __name((member) => ({
