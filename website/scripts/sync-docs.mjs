@@ -157,6 +157,15 @@ function convert(source) {
   return `${front.join('\n')}${out.join('\n').trimEnd()}\n`;
 }
 
+// A copy must never be committed: it would go stale, and lint would check generated text.
+const ignored = readFileSync(path.join(root, 'website/.gitignore'), 'utf8').split(/\r?\n/);
+const unlisted = SOURCES.map((source) => `src/content/docs/${source.to}.md`).filter(
+  (copy) => !ignored.includes(copy),
+);
+if (unlisted.length > 0) {
+  throw new Error(`Add the copies to website/.gitignore: ${unlisted.join(', ')}`);
+}
+
 for (const source of SOURCES) {
   const file = path.join(content, `${source.to}.md`);
   mkdirSync(path.dirname(file), { recursive: true });
