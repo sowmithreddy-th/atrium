@@ -34163,6 +34163,7 @@ var STYLE = `
   ul.items li:first-child { border-top: 0; }
   .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .meta { display: block; font-size: 13px; color: var(--muted); }
+  label .meta { display: inline; margin-left: 6px; font-weight: 400; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 2px; }
   .row-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
   .row-actions button, .inline button { padding: 6px 12px; font-size: 14px; }
