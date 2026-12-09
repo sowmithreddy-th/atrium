@@ -9,6 +9,9 @@
  * - Messages: after an action the server sends the page back to the section it came from
  *   (`#people`), with its message at the top of the page, out of sight. The message is moved into
  *   that section, so it is read where the person acted.
+ * - Import: a form with `data-import-parts="<n>"` sends a long memories file n memories at a time,
+ *   one request each, saying how far it got; each request stays within what one may do on
+ *   Cloudflare's free plan. A short file, or one the server must judge whole, is sent as it is.
  * Buttons it works are `hidden` in the page, so nothing is offered that would not work without it.
  */
 export const PAGE_SCRIPT = `(() => {
@@ -61,5 +64,56 @@ export const PAGE_SCRIPT = `(() => {
     const heading = home.querySelector('h2');
     (heading || home.firstChild).after(notice);
     notice.classList.add('in-section');
+  }
+  for (const form of document.querySelectorAll('form[data-import-parts]')) {
+    if (!window.fetch || !window.FormData || !window.Blob) continue;
+    const size = Number(form.dataset.importParts) || 50;
+    const limit = Number(form.dataset.importLimit) || Infinity;
+    const progress = form.querySelector('[data-import-progress]');
+    const say = (text) => { if (progress) { progress.hidden = false; progress.textContent = text; } };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const chosen = form.elements.namedItem('file');
+      const upload = chosen && chosen.files && chosen.files[0];
+      let file;
+      try { file = JSON.parse(await upload.text()); } catch { file = undefined; }
+      // Anything the server should judge whole (not a memories file, too many, few enough) is sent as it is.
+      if (!file || typeof file !== 'object' || !Array.isArray(file.memories) ||
+          file.memories.length <= size || file.memories.length > limit) {
+        form.submit();
+        return;
+      }
+      const button = form.querySelector('button[type="submit"]');
+      if (button) button.disabled = true;
+      const token = form.elements.namedItem('form').value;
+      const total = file.memories.length;
+      const sum = { shared: 0, private: 0, refused: 0, alreadyThere: 0 };
+      for (let start = 0; start < total; start += size) {
+        say('Importing… ' + start.toLocaleString() + ' of ' + total.toLocaleString() + ' checked.');
+        const part = Object.assign({}, file, { memories: file.memories.slice(start, start + size) });
+        const body = new FormData();
+        body.append('form', token);
+        body.append('file', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'part.json');
+        let answer;
+        try {
+          const response = await fetch(form.action, {
+            method: 'POST', body, credentials: 'same-origin', headers: { accept: 'application/json' },
+          });
+          answer = await response.json();
+        } catch {
+          answer = { message: 'The connection broke off.' };
+        }
+        if (answer.message || typeof answer.shared !== 'number') {
+          say((answer.message || 'Something went wrong on the server.') + ' ' +
+            start.toLocaleString() + ' of ' + total.toLocaleString() +
+            ' were imported first. Import the file again to add the rest: memories you already have are not added twice.');
+          if (button) button.disabled = false;
+          return;
+        }
+        for (const name of Object.keys(sum)) sum[name] += answer[name] || 0;
+      }
+      say('Imported. ' + total.toLocaleString() + ' of ' + total.toLocaleString() + ' checked.');
+      location.assign('/account?imported=' + [sum.shared, sum.private, sum.refused, sum.alreadyThere].join('.') + '#memories');
+    });
   }
 })();`;

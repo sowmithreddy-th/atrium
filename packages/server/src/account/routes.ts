@@ -278,38 +278,49 @@ export function createAccountRoutes(options: {
   });
 
   // A memories file, from this server or another, added to the member's own memories.
+  // The page's script sends a long file in parts (see IMPORT_PART) and asks for each answer as
+  // JSON; a browser without it sends the whole file and is shown the page.
   app.post('/import', signedIn, async (c) => {
+    const inParts = (c.req.header('accept') ?? '').includes('application/json');
+    const fail = (problem: Problem) =>
+      inParts
+        ? c.json({ problem, message: PROBLEMS[problem] }, problem === 'internal' ? 500 : 400)
+        : back(c, `error=${problem}`, 'memories');
     const raw = await readForm(c);
     if (!sessions.checkFormToken(c.var.session, typeof raw.form === 'string' ? raw.form : '')) {
-      return back(c, 'error=expired', 'memories');
+      return fail('expired');
     }
     const upload = raw.file;
     if (!(upload instanceof File) || upload.size === 0) {
-      return back(c, 'error=import-unreadable', 'memories');
+      return fail('import-unreadable');
     }
     let file: unknown;
     try {
       file = JSON.parse(await upload.text());
     } catch {
-      return back(c, 'error=import-unreadable', 'memories');
+      return fail('import-unreadable');
     }
     const problem = importProblem(file);
     if (problem) {
-      return back(c, `error=${problem}`, 'memories');
+      return fail(problem);
     }
     try {
       const result = await atrium.importMemories(c.var.member.id, file, c.var.key);
-      return back(
-        c,
-        `imported=${result.shared}.${result.private}.${result.refused}.${result.alreadyThere}`,
-        'memories',
-      );
+      const counts = {
+        shared: result.shared,
+        private: result.private,
+        refused: result.refused,
+        alreadyThere: result.alreadyThere,
+      };
+      return inParts
+        ? c.json(counts)
+        : back(
+            c,
+            `imported=${counts.shared}.${counts.private}.${counts.refused}.${counts.alreadyThere}`,
+            'memories',
+          );
     } catch (error) {
-      return back(
-        c,
-        `error=${error instanceof AtriumError ? 'import-unreadable' : problemFor(error)}`,
-        'memories',
-      );
+      return fail(error instanceof AtriumError ? 'import-unreadable' : problemFor(error));
     }
   });
 

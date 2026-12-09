@@ -70,12 +70,16 @@ class Browser {
   }
 
   /** Sends a file from the import form, with the page's form token, as a browser does. */
-  async upload(path: string, file: string, name = 'memories.json') {
+  async upload(path: string, file: string, name = 'memories.json', accept?: string) {
     const page = await (await this.get('/account')).text();
     const body = new FormData();
     body.set('form', /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '');
     body.set('file', new File([file], name, { type: 'application/json' }));
-    return this.send(path, { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body });
+    const headers: Record<string, string> = { 'sec-fetch-site': 'same-origin' };
+    if (accept) {
+      headers.accept = accept;
+    }
+    return this.send(path, { method: 'POST', headers, body });
   }
 
   private async send(path: string, init: RequestInit) {
@@ -434,6 +438,46 @@ describe('the page', () => {
       ['Plays chess', 'shared'],
       ['Sees a doctor about her health', 'private'],
     ]);
+  });
+
+  it('takes a long file in parts from the page’s script, each answered as data', async () => {
+    const mom = await signedIn('mom');
+    const page = await mom.get('/account');
+    // The page may send requests back to this server, and the form says how many memories a part holds.
+    expect(page.headers.get('content-security-policy')).toContain("connect-src 'self'");
+    const html = await page.text();
+    expect(html).toContain('data-import-parts="50"');
+    expect(html).toContain('data-import-progress');
+
+    const part = (texts: string[]) =>
+      JSON.stringify({
+        format: 'atrium-memories',
+        version: 2,
+        memories: texts.map((text) => ({ text, placement: 'shared', placedBy: 'filter' })),
+      });
+    const first = await mom.upload(
+      '/account/import',
+      part(['Plays chess', 'Likes quiet mornings']),
+      'part.json',
+      'application/json',
+    );
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ shared: 2, private: 0, refused: 0, alreadyThere: 0 });
+    // A later part sees what earlier ones added.
+    const second = await mom.upload(
+      '/account/import',
+      part(['Plays chess', 'Grows tomatoes']),
+      'part.json',
+      'application/json',
+    );
+    expect(await second.json()).toEqual({ shared: 1, private: 0, refused: 0, alreadyThere: 1 });
+    // A part that cannot be read says why, in the page's own words.
+    const broken = await mom.upload('/account/import', 'not json', 'part.json', 'application/json');
+    expect(broken.status).toBe(400);
+    expect(await broken.json()).toMatchObject({
+      problem: 'import-unreadable',
+      message: expect.stringContaining('not a memories file'),
+    });
   });
 
   it('moves memories between two servers through the page', async () => {

@@ -34505,6 +34505,57 @@ var PAGE_SCRIPT = `(() => {
     (heading || home.firstChild).after(notice);
     notice.classList.add('in-section');
   }
+  for (const form of document.querySelectorAll('form[data-import-parts]')) {
+    if (!window.fetch || !window.FormData || !window.Blob) continue;
+    const size = Number(form.dataset.importParts) || 50;
+    const limit = Number(form.dataset.importLimit) || Infinity;
+    const progress = form.querySelector('[data-import-progress]');
+    const say = (text) => { if (progress) { progress.hidden = false; progress.textContent = text; } };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const chosen = form.elements.namedItem('file');
+      const upload = chosen && chosen.files && chosen.files[0];
+      let file;
+      try { file = JSON.parse(await upload.text()); } catch { file = undefined; }
+      // Anything the server should judge whole (not a memories file, too many, few enough) is sent as it is.
+      if (!file || typeof file !== 'object' || !Array.isArray(file.memories) ||
+          file.memories.length <= size || file.memories.length > limit) {
+        form.submit();
+        return;
+      }
+      const button = form.querySelector('button[type="submit"]');
+      if (button) button.disabled = true;
+      const token = form.elements.namedItem('form').value;
+      const total = file.memories.length;
+      const sum = { shared: 0, private: 0, refused: 0, alreadyThere: 0 };
+      for (let start = 0; start < total; start += size) {
+        say('Importing\u2026 ' + start.toLocaleString() + ' of ' + total.toLocaleString() + ' checked.');
+        const part = Object.assign({}, file, { memories: file.memories.slice(start, start + size) });
+        const body = new FormData();
+        body.append('form', token);
+        body.append('file', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'part.json');
+        let answer;
+        try {
+          const response = await fetch(form.action, {
+            method: 'POST', body, credentials: 'same-origin', headers: { accept: 'application/json' },
+          });
+          answer = await response.json();
+        } catch {
+          answer = { message: 'The connection broke off.' };
+        }
+        if (answer.message || typeof answer.shared !== 'number') {
+          say((answer.message || 'Something went wrong on the server.') + ' ' +
+            start.toLocaleString() + ' of ' + total.toLocaleString() +
+            ' were imported first. Import the file again to add the rest: memories you already have are not added twice.');
+          if (button) button.disabled = false;
+          return;
+        }
+        for (const name of Object.keys(sum)) sum[name] += answer[name] || 0;
+      }
+      say('Imported. ' + total.toLocaleString() + ' of ' + total.toLocaleString() + ' checked.');
+      location.assign('/account?imported=' + [sum.shared, sum.private, sum.refused, sum.alreadyThere].join('.') + '#memories');
+    });
+  }
 })();`;
 
 // ../server/dist/password-script.js
@@ -34686,6 +34737,7 @@ ${input2.body}
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...input2.formsStayHere ? ["form-action 'self'"] : [],
+    ...input2.sendsRequests ? ["connect-src 'self'"] : [],
     "frame-ancestors 'none'",
     "base-uri 'none'"
   ].join("; ");
@@ -35373,6 +35425,7 @@ var NOTICES = {
   unlocked: "Your private memories are open.",
   "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again."
 };
+var IMPORT_PART = LIMITS.statementsPerCall;
 var PROBLEMS = {
   invalid: "That did not work: check what you typed and try again.",
   not_found: "That is no longer there. It may have been changed already.",
@@ -35606,6 +35659,7 @@ function accountPage(input2) {
   </form>`;
   return renderPage({
     title: "Your Atrium",
+    sendsRequests: true,
     style: STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
     formsStayHere: true,
     passwordForms: true,
@@ -35640,7 +35694,7 @@ ${questionsSection(form, input2.memories)}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> \xB7 <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
-  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack">
+  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
     ${formToken(form)}
     <div>
       <label for="memories-file">Import a memories file</label>
@@ -35648,6 +35702,7 @@ ${questionsSection(form, input2.memories)}
     </div>
     <p class="hint">Each memory is checked again, as if you typed it. Private ones stay private, and ones you already have are not added twice. A long file can take a minute.</p>
     <div><button type="submit">Import</button></div>
+    <p class="hint" data-import-progress aria-live="polite" hidden></p>
   </form>
 </section>
 <section aria-labelledby="people">
@@ -35835,29 +35890,37 @@ function createAccountRoutes(options) {
     return c.body(JSON.stringify(memoriesFile(member, memories, at), null, 2));
   });
   app.post("/import", signedIn, async (c) => {
+    const inParts = (c.req.header("accept") ?? "").includes("application/json");
+    const fail = /* @__PURE__ */ __name((problem3) => inParts ? c.json({ problem: problem3, message: PROBLEMS[problem3] }, problem3 === "internal" ? 500 : 400) : back(c, `error=${problem3}`, "memories"), "fail");
     const raw2 = await readForm(c);
     if (!sessions.checkFormToken(c.var.session, typeof raw2.form === "string" ? raw2.form : "")) {
-      return back(c, "error=expired", "memories");
+      return fail("expired");
     }
     const upload = raw2.file;
     if (!(upload instanceof File) || upload.size === 0) {
-      return back(c, "error=import-unreadable", "memories");
+      return fail("import-unreadable");
     }
     let file2;
     try {
       file2 = JSON.parse(await upload.text());
     } catch {
-      return back(c, "error=import-unreadable", "memories");
+      return fail("import-unreadable");
     }
     const problem2 = importProblem(file2);
     if (problem2) {
-      return back(c, `error=${problem2}`, "memories");
+      return fail(problem2);
     }
     try {
       const result2 = await atrium.importMemories(c.var.member.id, file2, c.var.key);
-      return back(c, `imported=${result2.shared}.${result2.private}.${result2.refused}.${result2.alreadyThere}`, "memories");
+      const counts = {
+        shared: result2.shared,
+        private: result2.private,
+        refused: result2.refused,
+        alreadyThere: result2.alreadyThere
+      };
+      return inParts ? c.json(counts) : back(c, `imported=${counts.shared}.${counts.private}.${counts.refused}.${counts.alreadyThere}`, "memories");
     } catch (error62) {
-      return back(c, `error=${error62 instanceof AtriumError ? "import-unreadable" : problemFor(error62)}`, "memories");
+      return fail(error62 instanceof AtriumError ? "import-unreadable" : problemFor(error62));
     }
   });
   app.post("/memories/:id/placement", signedIn, act("memories", async (c, form) => {

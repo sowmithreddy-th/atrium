@@ -62,6 +62,8 @@ export function renderPage(input: {
   style: string;
   formsStayHere?: boolean;
   passwordForms?: boolean;
+  /** The page's script sends requests back to this server (an import in parts). */
+  sendsRequests?: boolean;
 }): Page {
   const nonce = randomBytes(16).toString('base64');
   const html = `<!doctype html>
@@ -84,6 +86,7 @@ ${input.body}
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...(input.formsStayHere ? ["form-action 'self'"] : []),
+    ...(input.sendsRequests ? ["connect-src 'self'"] : []),
     "frame-ancestors 'none'",
     "base-uri 'none'",
   ].join('; ');

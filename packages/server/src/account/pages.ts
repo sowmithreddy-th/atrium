@@ -4,6 +4,7 @@ import {
   type AuditEntry,
   type Block,
   type Connection,
+  LIMITS,
   MEMORIES_FILE_LIMIT,
   type Member,
   type Memory,
@@ -42,6 +43,14 @@ export const NOTICES = {
 } as const;
 
 export type Notice = keyof typeof NOTICES;
+
+/**
+ * How many memories the page sends in one request when it imports a file in parts. Each request is
+ * one batch of placements (`LIMITS.statementsPerCall`): about 14 calls to the model, well inside the
+ * 50 a request may make on Cloudflare's free plan, which a whole file of hundreds ran out of, leaving
+ * the rest private and unchecked.
+ */
+export const IMPORT_PART = LIMITS.statementsPerCall;
 
 export const PROBLEMS = {
   invalid: 'That did not work: check what you typed and try again.',
@@ -406,6 +415,7 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
+    sendsRequests: true,
     style:
       STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
     formsStayHere: true,
@@ -441,7 +451,7 @@ ${questionsSection(form, input.memories)}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> · <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
-  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack">
+  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
     ${formToken(form)}
     <div>
       <label for="memories-file">Import a memories file</label>
@@ -449,6 +459,7 @@ ${questionsSection(form, input.memories)}
     </div>
     <p class="hint">Each memory is checked again, as if you typed it. Private ones stay private, and ones you already have are not added twice. A long file can take a minute.</p>
     <div><button type="submit">Import</button></div>
+    <p class="hint" data-import-progress aria-live="polite" hidden></p>
   </form>
 </section>
 <section aria-labelledby="people">
