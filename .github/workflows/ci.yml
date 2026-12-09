@@ -37,6 +37,9 @@ jobs:
       - name: The npm packages are complete and their types resolve
         run: pnpm check:packages
 
+      - name: The Cloudflare version bundles, and fits the free plan
+        run: node scripts/release/cloudflare-deploy.mjs
+
   workflows:
     name: Workflows
     runs-on: ubuntu-latest

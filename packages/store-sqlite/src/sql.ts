@@ -4,4 +4,4 @@
  */
 export { newKey } from './cipher.js';
 export type { SqlDatabase, SqlStatement, SqlValue } from './sql-database.js';
-export { SqlStore } from './sql-store.js';
+export { isLockedDatabase, SqlStore } from './sql-store.js';

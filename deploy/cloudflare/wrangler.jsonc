@@ -1,0 +1,20 @@
+{
+  // Atrium 0.0.0, built from sowmithreddy-th/atrium.
+  // Atrium on Cloudflare Workers. Every request goes to one Durable Object that runs the whole
+  // server, with the family's memories in its own SQLite database.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "atrium",
+  "main": "atrium.js",
+  // Already bundled: uploaded as it is, and alone, without the tools installed beside it.
+  "no_bundle": true,
+  "find_additional_modules": false,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "ATRIUM", "class_name": "AtriumServer" }]
+  },
+  // The key that locks the memories, kept apart from the database.
+  "kv_namespaces": [{ "binding": "KEYS" }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AtriumServer"] }]
+}

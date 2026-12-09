@@ -39,6 +39,11 @@ export interface ServerOptions {
   readonly fetch?: typeof fetch | undefined;
   /** Where the setup code and other notices go. */
   readonly log?: (line: string) => void;
+  /**
+   * The setup code, when the person chose it themselves (Cloudflare asks for one at deploy time).
+   * Without it, a new code is made at each start and printed to the log.
+   */
+  readonly setupCode?: string | undefined;
 }
 
 /**
@@ -49,7 +54,7 @@ export interface ServerOptions {
 export async function createServer(options: ServerOptions) {
   const { store, config } = options;
   const log = options.log ?? console.log;
-  const code = newSetupCode((size) => randomBytes(size));
+  const code = options.setupCode ?? newSetupCode((size) => randomBytes(size));
 
   let settings: ServerSettings = await readSettings(store, config.environment);
   const savedAt = (await store.getSettings())[KEY_SAVED];

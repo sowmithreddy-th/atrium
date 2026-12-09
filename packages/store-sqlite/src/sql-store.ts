@@ -664,6 +664,20 @@ async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): 
   return memories.length > 0 || settings.length > 0;
 }
 
+/**
+ * True when the database was locked with an encryption key, so it must never be given a new one.
+ * Reads only; a database with no tables yet is not locked.
+ */
+export function isLockedDatabase(db: SqlDatabase): boolean {
+  const table = db
+    .prepare("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'settings'")
+    .get();
+  return (
+    table !== undefined &&
+    db.prepare('SELECT 1 AS found FROM settings WHERE name = ?').get(KEY_CHECK) !== undefined
+  );
+}
+
 /** Migrates the database and checks the key; wipes the old readable copies if it locked any. */
 export async function prepareDatabase(db: SqlDatabase, key: string | undefined): Promise<Locker> {
   migrate(db);

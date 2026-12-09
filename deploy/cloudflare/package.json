@@ -1,0 +1,32 @@
+{
+  "name": "atrium",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Atrium: shared memory for families and friends, on your own Cloudflare account.",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  },
+  "cloudflare": {
+    "label": "Atrium",
+    "products": [
+      "Workers",
+      "Durable Objects",
+      "KV"
+    ],
+    "categories": [
+      "storage"
+    ],
+    "bindings": {
+      "ATRIUM_SETUP_CODE": {
+        "description": "Make up a setup code of at least 12 characters, such as three words. You type it once, on the setup page, to show you are the one who deployed this Atrium."
+      },
+      "KEYS": {
+        "description": "Keeps the key that locks your memories, apart from them."
+      }
+    }
+  }
+}

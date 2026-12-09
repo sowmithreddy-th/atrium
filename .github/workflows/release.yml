@@ -255,6 +255,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: The Cloudflare version, for its copies' weekly update
+        run: pnpm install --frozen-lockfile && pnpm build && node scripts/release/cloudflare-deploy.mjs --zip
+
       - run: node scripts/release/github-releases.mjs
         env:
           GH_TOKEN: ${{ github.token }}

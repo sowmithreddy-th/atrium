@@ -6,7 +6,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/coverage", "!python", "!.changeset/*.md"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/coverage",
+      "!python",
+      "!.changeset/*.md",
+      "!deploy/cloudflare/atrium.js"
+    ]
   },
   "formatter": {
     "enabled": true,

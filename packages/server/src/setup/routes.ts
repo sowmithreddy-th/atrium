@@ -54,12 +54,13 @@ export function createSetupRoutes(host: SetupHost) {
   app.get('/', async (c) => {
     const code = c.req.query('code');
     const values = code ? { code } : undefined;
-    return page(c, setupPage({ ...(await host.view()), ...(values ? { values } : {}) }));
+    const view = { ...(await host.view()), suggestedPublicUrl: suggestedAddress(c.req.url) };
+    return page(c, setupPage({ ...view, ...(values ? { values } : {}) }));
   });
 
   app.post('/', async (c) => {
     const form = await formFields(c);
-    const view = await host.view();
+    const view = { ...(await host.view()), suggestedPublicUrl: suggestedAddress(c.req.url) };
     const again = (error: string) => {
       const { password: _p, confirm: _c, apiKey: _k, ...kept } = form;
       return page(c, setupPage({ ...view, values: kept, error }), 400);
@@ -171,4 +172,13 @@ function sameCode(given: string, expected: string): boolean {
   const a = Buffer.from(clean(given));
   const b = Buffer.from(clean(expected));
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * The address the setup page was opened at, when it is a public https one: on a host that gives
+ * Atrium its own address, such as Cloudflare's workers.dev, it is the right answer already. Behind
+ * a proxy that does not pass the address on, the page sees http and suggests nothing.
+ */
+function suggestedAddress(url: string): string | undefined {
+  return url.startsWith('https://') ? publicOrigin(new URL(url).origin) : undefined;
 }

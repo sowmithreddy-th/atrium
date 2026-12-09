@@ -30,7 +30,7 @@ export type Problem = keyof typeof PROBLEMS;
 
 /** How the database is locked, as this page shows it. */
 export interface KeyStatus {
-  readonly source: 'environment' | 'file';
+  readonly source: 'environment' | 'file' | 'cloudflare';
   readonly path?: string | undefined;
   /** When an administrator last downloaded a copy. */
   readonly savedAt?: Date | undefined;
@@ -48,6 +48,16 @@ function keySection(form: string, key: KeyStatus | undefined): string {
   if (!key) {
     return '';
   }
+  const download = `${action(form, '/admin/key', 'Download the key')}
+  <p class="hint">${key.savedAt ? `A copy was last downloaded on ${day(key.savedAt)}.` : 'Nobody has downloaded a copy yet.'}</p>`;
+  if (key.source === 'cloudflare') {
+    return `<section aria-labelledby="key">
+  <h2 id="key">Encryption key</h2>
+  <p>Every memory, and the model’s API key, is locked in the database with a key Cloudflare keeps for you in a separate store (Workers KV), apart from the database. Cloudflare keeps both, and the database’s own backups, in your Cloudflare account.</p>
+  <p>To move your family’s memories elsewhere, use each person’s download on their own page; you do not need the key for that.</p>
+  ${download}
+</section>`;
+  }
   const where =
     key.source === 'environment'
       ? 'the key in <code>ATRIUM_ENCRYPTION_KEY</code>, in the server’s environment'
@@ -55,8 +65,7 @@ function keySection(form: string, key: KeyStatus | undefined): string {
   const copy =
     key.source === 'environment'
       ? '<p>You set that value yourself, so keep your copy of it safe.</p>'
-      : `${action(form, '/admin/key', 'Download the key')}
-  <p class="hint">${key.savedAt ? `A copy was last downloaded on ${day(key.savedAt)}.` : 'Nobody has downloaded a copy yet.'}</p>`;
+      : download;
   return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
   <p>Every memory, and the model’s API key, is locked in the database with ${where}. A copy of the database without the key shows only scrambled text.</p>

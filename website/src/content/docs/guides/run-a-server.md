@@ -16,7 +16,8 @@ Claude Code, Cursor and VS Code run on your own computer and can reach it anywhe
 
 | Where                                                       | Assistants that can connect     | Best for                      | What to know                                                                  |
 | ----------------------------------------------------------- | ------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| [A hosting service](#on-a-hosting-service)                  | All of them                     | Most families and friends     | Always on, with HTTPS included. Costs a few dollars a month.                  |
+| [Cloudflare, free](#on-cloudflare-free)                     | All of them                     | Most families and friends     | Free, always on, HTTPS included, nothing to install. Updates itself.          |
+| [A hosting service](#on-a-hosting-service)                  | All of them                     | Running the Docker image      | Always on, with HTTPS included. Costs a few dollars a month.                  |
 | [A computer at home, with a tunnel](#on-a-computer-at-home) | All of them                     | Keeping the data in your home | Free. The computer must stay on and awake, or assistants cannot reach Atrium. |
 | [Your own computer only](#start-it)                         | Claude Code, Cursor and VS Code | Trying it out                 | Nothing outside the computer can reach it.                                    |
 
@@ -51,6 +52,34 @@ you put a proxy in front of it.
 To set the server up from files instead, as a script or a deployment tool would, put the settings in
 a `.env` file beside `compose.yaml`; see [configuration](../../reference/configuration/). The setup
 page then asks only for what the file leaves out, and the pages cannot change what it sets.
+
+### On Cloudflare, free
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium/tree/main/deploy/cloudflare)
+
+The button puts Atrium on your own Cloudflare account, on its free plan. You need a free
+[Cloudflare](https://dash.cloudflare.com/sign-up) account and a free [GitHub](https://github.com/signup)
+account: Cloudflare copies Atrium into a repository of yours and deploys it from there.
+
+1. Press the button and sign in to Cloudflare. Connect GitHub when it asks.
+2. Keep the suggested names, or change them. In **ATRIUM_SETUP_CODE**, make up a code of at least
+   12 characters, such as three words. Press **Deploy**. It takes a minute or two.
+3. Open the address Cloudflare shows, such as `https://atrium.your-name.workers.dev`. It opens the
+   setup page: type your setup code and answer the rest. The web address is filled in for you.
+
+The whole server runs in one [Durable Object](https://developers.cloudflare.com/durable-objects/),
+with the memories in its own SQLite database, locked with a key Cloudflare keeps for you apart from
+them in Workers KV. A family uses a small part of the free plan: each request takes a few
+milliseconds of processor time, and passwords are turned into keys in each person's browser, so
+signing in costs the server almost nothing.
+
+The repository Cloudflare made for you checks once a week for a newer Atrium and copies it in;
+Cloudflare then deploys it. To update at once, open **Actions** in that repository, choose **Update
+Atrium** and press **Run workflow**. Each person can download everything kept about them from their
+own page, in the open `atrium-memories` format.
+
+To deploy from a checkout instead: `cd packages/cloudflare`, then `pnpm exec wrangler deploy`, and
+set the setup code with `pnpm exec wrangler secret put ATRIUM_SETUP_CODE`.
 
 ### On a hosting service
 

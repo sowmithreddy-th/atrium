@@ -19,3 +19,7 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+
+# Cloudflare: local secrets and local state
+.dev.vars
+.wrangler/

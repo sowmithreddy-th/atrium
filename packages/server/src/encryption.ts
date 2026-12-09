@@ -4,7 +4,8 @@ import type { Config } from './config.js';
 
 /** Where the key that locks the database came from, as the administration page shows it. */
 export interface Encryption {
-  readonly source: 'environment' | 'file';
+  /** `cloudflare`: kept in a Workers KV namespace of the person's own, apart from the database. */
+  readonly source: 'environment' | 'file' | 'cloudflare';
   /** The key file, when the key is kept in one. */
   readonly path?: string | undefined;
   readonly key: string;

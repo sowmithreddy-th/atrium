@@ -33,8 +33,9 @@ const releases = [
   {
     tag: `@atrium-ai/server@${version('packages/server')}`,
     latest: true,
-    // Attached so the newest one is always at .../releases/latest/download/compose.yaml.
-    assets: ['compose.yaml'],
+    // Attached so the newest of each is always at .../releases/latest/download/<name>: compose.yaml
+    // for Docker, and the Cloudflare version that its copies' weekly update downloads.
+    assets: ['compose.yaml', 'dist/atrium-cloudflare.zip'],
     notes: [
       changes('packages/server', version('packages/server')),
       '### Update',
