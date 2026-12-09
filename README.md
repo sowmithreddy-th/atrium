@@ -133,8 +133,25 @@ Free, on your own Cloudflare account, with nothing to install:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium-cloudflare)
 
-You need free Cloudflare and GitHub accounts, and no payment card; [run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#on-cloudflare-free)
-explains each step. Or run it with Docker, on any computer:
+You need free [Cloudflare](https://dash.cloudflare.com/sign-up) and
+[GitHub](https://github.com/signup) accounts. Neither asks for a payment card.
+
+1. **Press the button** and sign in to Cloudflare. When it asks, connect GitHub: Cloudflare keeps
+   your copy of Atrium there.
+2. **Fill in the form.** Keep the names it suggests; if your GitHub already has a repository called
+   `atrium`, change the project name, for example to `atrium-family`. In **ATRIUM_SETUP_CODE**, make
+   up a code of at least 12 characters, such as `blue-river-lamp-42`, and write it down. Leave
+   **Preview builds** and **Cloudflare Access** off.
+3. **Press Deploy** and wait a minute or two, until it says **Success**.
+4. **Open your Atrium.** Its address ends in `.workers.dev`, such as
+   `https://atrium.your-name.workers.dev`. It is in the last lines on the screen, and always in the
+   [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**, then your project.
+5. **Set it up.** Type your setup code, give your Atrium a name, choose the model that sorts facts
+   and paste its key, and create your own account. Then invite your family from the administration
+   page.
+
+[Run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#on-cloudflare-free) has
+more detail. Or run it with Docker, on any computer:
 
 ```sh
 mkdir atrium

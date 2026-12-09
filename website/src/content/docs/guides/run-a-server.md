@@ -62,15 +62,20 @@ The button puts Atrium on your own Cloudflare account, on its free plan. You nee
 account: Cloudflare copies Atrium into a repository of yours and deploys it from there. Neither
 asks for a payment card.
 
-1. Press the button and sign in to Cloudflare. Connect GitHub when it asks.
-2. Keep the suggested names, or change them. The project name becomes the name of the repository
-   Cloudflare makes in your GitHub, so if you already have a repository called `atrium`, choose
+1. **Press the button** and sign in to Cloudflare. When it asks, connect GitHub: Cloudflare keeps
+   your copy of Atrium there.
+2. **Fill in the form.** Keep the names it suggests. The project name becomes the name of the
+   repository Cloudflare makes in your GitHub, so if you already have one called `atrium`, choose
    another, such as `atrium-family`. In **ATRIUM_SETUP_CODE**, make up a code of at least 12
-   characters, such as three words, and keep it. Leave **Preview builds** and **Cloudflare Access**
-   off: Access would stop ChatGPT and Claude from reaching your Atrium. Press **Deploy**. It takes a
-   minute or two.
-3. Open the address Cloudflare shows, such as `https://atrium.your-name.workers.dev`. It opens the
-   setup page: type your setup code and answer the rest. The web address is filled in for you.
+   characters, such as `blue-river-lamp-42`, and write it down. Leave **Preview builds** and
+   **Cloudflare Access** off: Access would stop ChatGPT and Claude from reaching your Atrium.
+3. **Press Deploy** and wait a minute or two, until it says **Success**.
+4. **Open your Atrium.** Its address ends in `.workers.dev`, such as
+   `https://atrium.your-name.workers.dev`. It is in the last lines on the screen, and always in the
+   [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**, then your project.
+5. **Set it up.** Type your setup code, give your Atrium a name, choose the model that sorts facts
+   and paste its key, and create your own account. The web address is filled in for you. Then
+   invite your family from the administration page.
 
 The whole server runs in one [Durable Object](https://developers.cloudflare.com/durable-objects/),
 with the memories in its own SQLite database, locked with a key Cloudflare keeps for you apart from

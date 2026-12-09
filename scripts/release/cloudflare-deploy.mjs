@@ -96,7 +96,7 @@ write(
         bindings: {
           ATRIUM_SETUP_CODE: {
             description:
-              'Make up a setup code of at least 12 characters, such as three words. You type it once, on the setup page, to show you are the one who deployed this Atrium.',
+              'Make up a setup code of at least 12 characters, such as blue-river-lamp-42, and write it down. After deploying, you type it on your Atrium\'s setup page to show you are the one who deployed it.',
           },
           KEYS: { description: 'Keeps the key that locks your memories, apart from them.' },
         },
