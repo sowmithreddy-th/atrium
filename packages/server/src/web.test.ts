@@ -118,6 +118,24 @@ beforeEach(async () => {
 afterEach(() => store.close());
 
 describe('first-run setup', { timeout: 30_000 }, () => {
+  it('states a known https address, and asks for one only on this computer', async () => {
+    const server = await start();
+    const code = await codeOf(server);
+    const page = async (url: string) =>
+      (await server.fetch(new Request(`${url}/setup?code=${code}`))).text();
+
+    const hosted = await page('https://atrium.family.workers.dev');
+    expect(hosted).toContain(
+      'People and their assistants reach this Atrium at <strong>https://atrium.family.workers.dev</strong>',
+    );
+    expect(hosted).toContain('value="https://atrium.family.workers.dev"');
+    expect(hosted).not.toContain('Optional</span></label>\n    <input id="publicUrl"');
+
+    const local = await page(BASE);
+    expect(local).toContain('Web address <span class="meta">Optional</span>');
+    expect(local).not.toContain('People and their assistants reach this Atrium');
+  });
+
   it('shows only the setup page until it is set up', async () => {
     const server = await start();
     const browser = new Browser(server);

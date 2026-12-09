@@ -34,7 +34,18 @@ export function setupPage(
   </div>`;
   const address = input.fixedPublicUrl
     ? `<p>People reach it at <strong>${escapeHtml(input.fixedPublicUrl)}</strong>.</p>`
-    : `<div>
+    : input.suggestedPublicUrl
+      ? // Opened over https, so the address is known: say it, rather than ask for it.
+        `<div>
+    <p><strong>Web address</strong></p>
+    <p>People and their assistants reach this Atrium at <strong>${escapeHtml(input.suggestedPublicUrl)}</strong>.</p>
+    <details class="more"><summary>Use a different address</summary>
+      <label for="publicUrl" class="visually-hidden">Web address</label>
+      <input id="publicUrl" name="publicUrl" value="${value('publicUrl', input.suggestedPublicUrl)}" autocapitalize="none" spellcheck="false" autocomplete="off">
+      <p class="hint">Only if people will use another address for it, such as your own domain. You can change it later on the administration page.</p>
+    </details>
+  </div>`
+      : `<div>
     <label for="publicUrl">Web address <span class="meta">Optional</span></label>
     <input id="publicUrl" name="publicUrl" value="${value('publicUrl', input.suggestedPublicUrl)}" placeholder="https://atrium.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>

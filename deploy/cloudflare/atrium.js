@@ -103137,7 +103137,18 @@ function setupPage(input2) {
     <input id="serverName" name="serverName" required maxlength="253" value="${value("serverName")}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off">
     <p class="hint">A short name for your group, such as your family name. It becomes part of everyone\u2019s address, like mom@smith-family, and cannot change later.</p>
   </div>`;
-  const address = input2.fixedPublicUrl ? `<p>People reach it at <strong>${escapeHtml(input2.fixedPublicUrl)}</strong>.</p>` : `<div>
+  const address = input2.fixedPublicUrl ? `<p>People reach it at <strong>${escapeHtml(input2.fixedPublicUrl)}</strong>.</p>` : input2.suggestedPublicUrl ? (
+    // Opened over https, so the address is known: say it, rather than ask for it.
+    `<div>
+    <p><strong>Web address</strong></p>
+    <p>People and their assistants reach this Atrium at <strong>${escapeHtml(input2.suggestedPublicUrl)}</strong>.</p>
+    <details class="more"><summary>Use a different address</summary>
+      <label for="publicUrl" class="visually-hidden">Web address</label>
+      <input id="publicUrl" name="publicUrl" value="${value("publicUrl", input2.suggestedPublicUrl)}" autocapitalize="none" spellcheck="false" autocomplete="off">
+      <p class="hint">Only if people will use another address for it, such as your own domain. You can change it later on the administration page.</p>
+    </details>
+  </div>`
+  ) : `<div>
     <label for="publicUrl">Web address <span class="meta">Optional</span></label>
     <input id="publicUrl" name="publicUrl" value="${value("publicUrl", input2.suggestedPublicUrl)}" placeholder="https://atrium.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
