@@ -259,6 +259,12 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(page).toContain('Send this link to Mom');
     expect(page).toContain('Their username is <strong>mom</strong>');
     expect(path).toMatch(/^\/join\/atl_/);
+    // One press copies the link, and on a phone one more sends it in any app.
+    expect(page).toContain('data-copy="link"');
+    expect(page).toContain('data-share="link"');
+    // This test server has no web address: the link opens only here, and the page says so.
+    expect(page).toContain('This link opens only on this computer');
+    expect(await (await admin.get('/admin')).text()).toContain('Atrium has no web address yet');
 
     const mom = new Browser(server);
     // Opening the link, as a chat app's preview does, uses nothing up.

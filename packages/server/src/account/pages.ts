@@ -19,7 +19,7 @@ import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
-  welcome: 'Welcome to Atrium. Add a few facts about yourself to begin.',
+  welcome: 'Welcome to Atrium. Start by connecting the assistant you already use.',
   'guide-hidden': 'The getting-started steps are hidden.',
   'memory-shared': 'Shared. People you approved can now read it.',
   'memory-private': 'Made private. Only you can see it now.',
@@ -108,16 +108,25 @@ function memoryList(form: string, memories: readonly Memory[], placement: 'share
   return `<ul class="items">${items.join('')}</ul>`;
 }
 
+/** A person as people know them: their name, with their address under it. */
+function personName(id: string, names: Readonly<Record<string, string>>): string {
+  const name = names[id];
+  return name
+    ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>`
+    : escapeHtml(id);
+}
+
 function personList(
-  people: readonly { id: string; at: Date; actions: string }[],
+  people: readonly { id: string; at?: Date; actions: string }[],
   empty: string,
+  names: Readonly<Record<string, string>>,
 ): string {
   if (people.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
   const items = people.map(
     (person) =>
-      `<li><span class="item-text">${escapeHtml(person.id)}<span class="meta">Since ${date(person.at)}</span></span><span class="row-actions">${person.actions}</span></li>`,
+      `<li><span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date(person.at)}</span>` : ''}</span><span class="row-actions">${person.actions}</span></li>`,
   );
   return `<ul class="items">${items.join('')}</ul>`;
 }
@@ -254,8 +263,10 @@ export function accountPage(input: {
   blocks: readonly Block[];
   connections: readonly Connection[];
   reads: readonly AuditEntry[];
-  /** Display names of the people in `reads`, by address. */
+  /** Display names of the people on this page, by address. */
   names?: Readonly<Record<string, string>>;
+  /** The other members of this Atrium, by address, offered to ask without typing a username. */
+  others?: readonly string[];
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
@@ -270,8 +281,21 @@ export function accountPage(input: {
   saved?: SaveSummary;
 }): Page {
   const { form, member, access } = input;
+  const names = input.names ?? {};
   const person = (id: string) => encodeURIComponent(id);
   const shared = input.memories.filter((memory) => memory.placement === 'shared').length;
+  const askTo = (id: string, label: string) =>
+    action(form, '/account/people/request', label, { fields: { person: id } });
+  /** People this member already reads, or asked to. */
+  const asked = new Set<string>([...access.reading, ...access.pending].map((item) => item.owner));
+  const blocked = new Set<string>(input.blocks.map((item) => item.blocked));
+  /** Shown once: someone who reads you, or asks to, already has a row with their own buttons. */
+  const listed = new Set<string>(
+    [...access.viewers, ...access.requests].map((item) => item.viewer),
+  );
+  const others = (input.others ?? []).filter(
+    (id) => !asked.has(id) && !blocked.has(id) && !listed.has(id),
+  );
 
   const requests = personList(
     access.requests.map((item) => ({
@@ -282,19 +306,25 @@ export function accountPage(input: {
         action(form, `/account/people/${person(item.viewer)}/remove`, 'Decline'),
     })),
     'No one is asking.',
+    names,
   );
   const viewers = personList(
     access.viewers.map((item) => ({
       id: item.viewer,
       at: item.updatedAt,
-      actions: confirmed(
-        form,
-        `/account/people/${person(item.viewer)}/remove`,
-        'Remove',
-        'Stop them reading',
-      ),
+      actions:
+        (asked.has(item.viewer) || blocked.has(item.viewer)
+          ? ''
+          : askTo(item.viewer, 'Ask to read theirs too')) +
+        confirmed(
+          form,
+          `/account/people/${person(item.viewer)}/remove`,
+          'Remove',
+          'Stop them reading',
+        ),
     })),
     'No one yet. People you approve appear here.',
+    names,
   );
   const reading = personList(
     [...access.reading, ...access.pending].map((item) => ({
@@ -306,7 +336,13 @@ export function accountPage(input: {
         item.state === 'approved' ? 'Stop reading' : 'Withdraw request',
       ),
     })),
-    'No one yet. Ask someone below.',
+    others.length > 0 ? 'No one yet. Ask someone below.' : 'No one yet.',
+    names,
+  );
+  const ask = personList(
+    others.map((id) => ({ id, actions: askTo(id, 'Ask to read') })),
+    '',
+    names,
   );
   const blocks = personList(
     input.blocks.map((item) => ({
@@ -315,6 +351,7 @@ export function accountPage(input: {
       actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, 'Unblock'),
     })),
     'You have not blocked anyone.',
+    names,
   );
   const reads = readsSection({
     reads: input.reads,
@@ -353,6 +390,7 @@ export function accountPage(input: {
 </header>
 ${statusBanner(input)}
 ${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, reads: input.reads, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
+${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
   <p>Write facts about yourself, one per line. Atrium decides which are safe to share and keeps the rest private.</p>
@@ -392,17 +430,19 @@ ${questionsSection(form, input.memories)}
   ${viewers}
   <h3>You read, or asked to read</h3>
   ${reading}
+  ${others.length > 0 ? `<h3>Others on this Atrium</h3><p class="hint">Ask to read what they share. They see your request and choose.</p>${ask}` : ''}
+  <details class="more"><summary>Ask someone by username</summary>
   <form method="post" action="/account/people/request" class="inline">
     ${formToken(form)}
-    <input name="person" aria-label="Username or address" placeholder="Their username, such as mom" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
+    <input name="person" aria-label="Username or address" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
     <button type="submit">Ask to read</button>
   </form>
+  </details>
 </section>
 <section aria-labelledby="reads">
   <h2 id="reads">What people’s assistants saw</h2>
   ${reads}
 </section>
-${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
   ${password}

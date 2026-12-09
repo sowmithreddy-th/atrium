@@ -1,6 +1,6 @@
 import type { Connection } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
-import { action, confirmed, copyBox, date, STYLE } from '../web/ui.js';
+import { action, confirmed, copyBox, copyButton, date, STYLE } from '../web/ui.js';
 
 /**
  * How to connect each assistant, written as the exact clicks its own help pages give (checked
@@ -55,8 +55,17 @@ export const STANDING_INSTRUCTIONS =
  * The last step: paste the standing instructions where this assistant reads them. `why` says what
  * goes wrong without it, where that was seen live; a reason people act on, not a nicety.
  */
-function standing(id: string, where: string, text = STANDING_INSTRUCTIONS, why = ''): string {
-  return `<strong>Last step, so it uses Atrium in every chat:</strong> ${where}${why ? ` ${why}` : ''}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text)}</textarea>`;
+function standing(
+  id: string,
+  where: string,
+  text = STANDING_INSTRUCTIONS,
+  why = '',
+  open?: { url: string; label: string },
+): string {
+  const link = open
+    ? `<a class="open-link" href="${open.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(open.label)}</a>`
+    : '';
+  return `<strong>Last step, so it uses Atrium in every chat:</strong> copy these words, then ${where}${why ? ` ${why}` : ''}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text)}</textarea><div class="standing-actions">${copyButton(`standing-${id}`, 'Copy these words')}${link}</div>`;
 }
 
 function steps(items: readonly string[]): string {
@@ -84,9 +93,13 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
       'In a chat, press <strong>+</strong> and choose Atrium.',
       standing(
         'chatgpt',
-        'open <strong>Settings</strong>, then <strong>Personalization</strong>, and add this to <strong>Custom instructions</strong>.',
+        'open <strong>Settings</strong>, then <strong>Personalization</strong>, paste them into <strong>Custom instructions</strong> and save.',
         CHATGPT_INSTRUCTIONS,
         'Without it, ChatGPT uses Atrium only when you pick it, and a plain “remember that…” stays in ChatGPT’s own memory instead of Atrium. If ChatGPT asks before it saves to Atrium, choose <strong>Always allow</strong>.',
+        {
+          url: 'https://chatgpt.com/settings/personalization?instructions=chatgpt',
+          label: 'Open ChatGPT’s Custom instructions',
+        },
       ),
     ])}<p class="hint">ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need to allow it first.</p>`,
     claude: `${steps([
@@ -96,9 +109,10 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
       'In a chat, press <strong>+</strong>, then <strong>Connectors</strong>, and turn Atrium on.',
       standing(
         'claude',
-        'open <strong>Settings</strong> and add this to the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus).',
+        'open <strong>Settings</strong>, paste them into the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus) and save.',
         CLAUDE_INSTRUCTIONS,
         'Without it, Claude opens Atrium only when a message seems to need it, and a plain “remember that…” stays in Claude’s own memory instead of Atrium. When Claude asks to use Atrium, choose <strong>Always allow</strong>.',
+        { url: 'https://claude.ai/new#settings/personalization', label: 'Open Claude’s settings' },
       ),
     ])}${portNote}<p class="hint">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under <strong>Organization settings</strong>, then <strong>Connectors</strong>, and you press <strong>Connect</strong>.</p>`,
     gemini: `${steps([
@@ -187,13 +201,19 @@ export function assistantsSection(input: {
 
 function keySteps(tool: KeyTool, mcp: string, key: string): { name: string; body: string } {
   const header = `Bearer ${key}`;
-  const json = (value: unknown) => `<pre>${escapeHtml(JSON.stringify(value, null, 2))}</pre>`;
+  let blocks = 0;
+  /** Text to paste as it is, with its own Copy button. */
+  const code = (text: string) => {
+    blocks += 1;
+    return `<pre id="paste-${blocks}">${escapeHtml(text)}</pre>${copyButton(`paste-${blocks}`)}`;
+  };
+  const json = (value: unknown) => code(JSON.stringify(value, null, 2));
   switch (tool) {
     case 'claude-code':
       return {
         name: 'Claude Code',
         body: steps([
-          `Open a terminal and run this command:<pre>${escapeHtml(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}</pre>`,
+          `Open a terminal and run this command:${code(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}`,
           'Start Claude Code and type <strong>/mcp</strong>. Atrium is listed as connected.',
           standing(
             'claude-code',
@@ -235,7 +255,7 @@ ${STANDING_INSTRUCTIONS}`,
     case 'other':
       return {
         name: 'your program',
-        body: `<p>Add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json({ mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}<p>${standing('other', 'paste this where the program keeps its standing instructions or rules.')}</p>`,
+        body: `<p>Add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json({ mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}${standing('other', 'paste this where the program keeps its standing instructions or rules.')}`,
       };
   }
 }
@@ -271,6 +291,9 @@ ${TRY_IT}
 /** The choices and numbered steps, shared by the member page and the key page. */
 export const KEY_STYLE = `
   .choices { display: grid; gap: 8px; margin-top: 8px; }
+  .standing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+  .standing-actions .copy-under { margin-top: 0; }
+  .open-link { font-weight: 600; font-size: 14px; }
   details.choice { border: 1px solid var(--line); border-radius: 10px; }
   details.choice summary { border: 0; padding: 12px 14px; font-size: 15px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   details.choice summary::after { content: '+'; color: var(--muted); font-weight: 400; }

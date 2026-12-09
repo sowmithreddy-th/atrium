@@ -2,6 +2,7 @@ import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-ai/
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { PAGE_SCRIPT } from '../page-script.js';
 import { PASSWORD_SCRIPT } from '../password-script.js';
 
 const ADMIN = 'a'.repeat(40);
@@ -201,7 +202,44 @@ describe('signing in', () => {
 });
 
 describe('the page', () => {
-  it('runs only its password script, keeps forms on this server and is never cached', async () => {
+  it('offers the others on this Atrium by name, and asking back after approving', async () => {
+    const mom = await signedIn('mom');
+    const ravi = await signedIn('ravi');
+
+    const people = (page: string) =>
+      page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
+    const before = people(await mom.page());
+    expect(before).toContain('Others on this Atrium');
+    expect(before).toContain('<strong>ravi</strong>');
+    expect(before).toContain('name="person" value="ravi@home.example"');
+
+    // One press asks; ravi then sees Mom by name, and once approved, can ask back.
+    await mom.submit('/account/people/request', { person: 'ravi@home.example' });
+    const asked = people(await ravi.page());
+    expect(asked).toContain('<strong>Mom</strong>');
+    expect(asked).not.toContain('Others on this Atrium');
+    await ravi.submit('/account/people/mom%40home.example/approve');
+    const approved = people(await ravi.page());
+    expect(approved).toContain('Ask to read theirs too');
+    await ravi.submit('/account/people/request', { person: 'mom@home.example' });
+    expect(people(await ravi.page())).not.toContain('Ask to read theirs too');
+  });
+
+  it('puts a copy button beside every address and set of words to paste', async () => {
+    app = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example.com' });
+    const mom = new Browser(app, 'https://atrium.example.com');
+    await mom.post('/account/sign-in', { key: await addMember('mom') });
+    const page = await mom.page();
+
+    for (const id of ['chatgpt', 'claude', 'gemini', 'perplexity']) {
+      expect(page).toContain(`data-copy="connector-${id}"`);
+      expect(page).toContain(`data-copy="standing-${id}"`);
+    }
+    // Connecting comes first: it is how facts reach Atrium.
+    expect(page.indexOf('id="assistants"')).toBeLessThan(page.indexOf('id="add"'));
+  });
+
+  it('runs only its own script, keeps forms on this server and is never cached', async () => {
     const browser = await signedIn('mom');
 
     const response = await browser.get('/account');
@@ -214,7 +252,7 @@ describe('the page', () => {
     const nonce = /script-src 'nonce-([^']+)'/.exec(csp)?.[1];
     expect(nonce).toBeDefined();
     expect(html.match(/<script/g)).toHaveLength(1);
-    expect(html).toContain(`<script nonce="${nonce}">${PASSWORD_SCRIPT}</script>`);
+    expect(html).toContain(`<script nonce="${nonce}">${PAGE_SCRIPT}${PASSWORD_SCRIPT}</script>`);
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
@@ -538,7 +576,7 @@ describe('the page', () => {
     await atrium.forget('mom@home.example', novels?.id ?? '');
 
     const page = await mom.page();
-    const reads = page.slice(page.indexOf('id="reads"'), page.indexOf('id="assistants"'));
+    const reads = page.slice(page.indexOf('id="reads"'), page.indexOf('id="password"'));
     expect(reads).toContain('<strong>ravi</strong>’s assistant asked about you');
     expect(reads).toContain('<li>Loves gardening</li>');
     expect(reads).toContain('1 memory you have since deleted');

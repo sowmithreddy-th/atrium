@@ -31,6 +31,21 @@ export const STYLE = `
   .inline input { flex: 1; }
   .notice { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--panel); border-radius: 8px; color: var(--ink); }
   .alert { border-left-color: var(--danger); }
+  .notice.in-section { margin: 8px 0 12px; border: 1px solid var(--accent); border-left-width: 3px; }
+  .notice.alert.in-section { border-color: var(--danger); }
+  .copy-row { display: flex; gap: 8px; }
+  .copy-row input { flex: 1; min-width: 0; }
+  .copy-row button { flex-shrink: 0; }
+  .narrow .copy-row button.primary { width: auto; margin-top: 0; }
+  .copy-under { margin-top: 8px; }
+  @supports selector(:has(a)) {
+    .model-fields .for-anthropic, .model-fields .for-own, .model-fields .only-own { display: none; }
+    .model-fields:has(option[value="anthropic"]:checked) .for-anthropic,
+    .model-fields:has(option[value="own"]:checked) .for-own,
+    .model-fields:has(option[value="own"]:checked) .only-own { display: block; }
+    .model-fields:has(option[value="anthropic"]:checked) .for-openai,
+    .model-fields:has(option[value="own"]:checked) .for-openai { display: none; }
+  }
   .stack { display: grid; gap: 12px; margin-top: 12px; }
   .stack .hint { margin: 0; }
   .grid-2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
@@ -46,14 +61,25 @@ export function formToken(token: string): string {
   return `<input type="hidden" name="form" value="${escapeHtml(token)}">`;
 }
 
-export function date(value: Date): string {
-  const iso = value.toISOString();
-  return `<time datetime="${iso}">${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC</time>`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Dec 16, 2026": the month named, so it reads the same in every country. */
+function dayText(value: Date): string {
+  return `${MONTHS[value.getUTCMonth()]} ${value.getUTCDate()}, ${value.getUTCFullYear()}`;
 }
 
-export function day(value: Date): string {
+/**
+ * A moment, written in UTC; the page script rewrites it in the reader's own time zone and language
+ * (`page-script.ts`).
+ */
+export function date(value: Date): string {
   const iso = value.toISOString();
-  return `<time datetime="${iso}">${iso.slice(0, 10)}</time>`;
+  return `<time datetime="${iso}" data-local>${dayText(value)}, ${iso.slice(11, 16)} UTC</time>`;
+}
+
+/** A day, such as when a link stops working. */
+export function day(value: Date): string {
+  return `<time datetime="${value.toISOString()}" data-local="day">${dayText(value)}</time>`;
 }
 
 /** A button that sends one form to this server. */
@@ -90,7 +116,24 @@ export function formError(message: string | undefined): string {
   return message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : '';
 }
 
-/** A read-only text box holding something to copy, such as a link or a key. */
-export function copyBox(id: string, label: string, value: string): string {
-  return `<label for="${id}">${escapeHtml(label)}</label><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off">`;
+/**
+ * A read-only text box holding something to copy, such as a link or a key, with a Copy button
+ * and, given `share`, a Share button that opens the phone's share sheet with that message first.
+ */
+export function copyBox(
+  id: string,
+  label: string,
+  value: string,
+  options: { share?: string } = {},
+): string {
+  const share =
+    options.share === undefined
+      ? ''
+      : `<button type="button" data-share="${id}" data-share-text="${escapeHtml(options.share)}" hidden>Share</button>`;
+  return `<label for="${id}">${escapeHtml(label)}</label><div class="copy-row"><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off"><button type="button" class="primary" data-copy="${id}" hidden>Copy</button>${share}</div>`;
+}
+
+/** A Copy button under a longer read-only text, such as words to paste into an assistant. */
+export function copyButton(id: string, label = 'Copy'): string {
+  return `<div class="copy-under"><button type="button" class="primary" data-copy="${id}" hidden>${escapeHtml(label)}</button></div>`;
 }

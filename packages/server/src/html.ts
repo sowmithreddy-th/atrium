@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { PAGE_SCRIPT } from './page-script.js';
 import { PASSWORD_SCRIPT } from './password-script.js';
 
 const escapes: Record<string, string> = {
@@ -49,8 +50,9 @@ export interface Page {
 }
 
 /**
- * A page with no outside resources; a fresh nonce admits its one style block and, on a page with a
- * password form, the one script that works it (see `password-script.ts`).
+ * A page with no outside resources; a fresh nonce admits its one style block and its one script:
+ * the copy, share and local-time helpers every page has (`page-script.ts`), and on a page with a
+ * password form, the part that works it (`password-script.ts`).
  * `formsStayHere` limits forms to this server; leave it off where a form's answer is a redirect to
  * another site, as the assistant sign-in's is.
  */
@@ -74,13 +76,13 @@ export function renderPage(input: {
 <body>
 <div class="brand">${LOGO}<span>Atrium</span></div>
 ${input.body}
-${input.passwordForms ? `<script nonce="${nonce}">${PASSWORD_SCRIPT}</script>` : ''}
+<script nonce="${nonce}">${PAGE_SCRIPT}${input.passwordForms ? PASSWORD_SCRIPT : ''}</script>
 </body>
 </html>`;
   const csp = [
     "default-src 'none'",
     `style-src 'nonce-${nonce}'`,
-    ...(input.passwordForms ? [`script-src 'nonce-${nonce}'`] : []),
+    `script-src 'nonce-${nonce}'`,
     ...(input.formsStayHere ? ["form-action 'self'"] : []),
     "frame-ancestors 'none'",
     "base-uri 'none'",

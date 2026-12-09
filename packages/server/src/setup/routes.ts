@@ -67,11 +67,19 @@ export function createSetupRoutes(host: SetupHost) {
     };
 
     if (wrongCodes >= MAX_WRONG_CODES) {
-      return again('Too many wrong codes. Restart Atrium and use the new code it prints.');
+      return again(
+        view.codeChosen
+          ? 'Too many wrong codes. Wait a few minutes, then try again.'
+          : 'Too many wrong codes. Restart Atrium and use the new code it prints.',
+      );
     }
     if (!sameCode(form.code ?? '', host.code)) {
       wrongCodes += 1;
-      return again('That setup code is not right. Copy it from the server’s log.');
+      return again(
+        view.codeChosen
+          ? 'That setup code is not right. Use the one you made up when you deployed Atrium.'
+          : 'That setup code is not right. Copy it from the server’s log.',
+      );
     }
 
     let serverName = view.fixedServerName;

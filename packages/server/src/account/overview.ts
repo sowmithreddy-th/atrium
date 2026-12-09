@@ -49,18 +49,18 @@ function steps(input: OverviewInput): Step[] {
   return [
     ...invite,
     {
-      done: input.memories.length > 0,
-      title: 'Add a few facts about yourself',
-      detail: 'Tastes, plans, how you choose. Atrium decides which are safe to share.',
-      href: '#add',
-      cta: 'Add facts',
-    },
-    {
       done: input.connections.length > 0 || input.keys > 0,
       title: 'Connect your assistant',
-      detail: 'ChatGPT, Claude, Gemini, Cursor and others save to Atrium as you talk.',
+      detail: 'ChatGPT, Claude, Gemini and others then save to Atrium as you talk.',
       href: '#assistants',
       cta: 'Choose your assistant',
+    },
+    {
+      done: input.memories.length > 0,
+      title: 'Add a few facts about yourself',
+      detail: 'Tell your assistant, or type them here. Atrium decides which are safe to share.',
+      href: '#add',
+      cta: 'Add facts',
     },
     {
       done:
@@ -136,12 +136,12 @@ function tiles(input: OverviewInput): string {
 }
 
 const SECTIONS: readonly (readonly [string, string])[] = [
+  ['assistants', 'Assistants'],
   ['add', 'Add'],
   ['decide', 'How you decide'],
   ['memories', 'Memories'],
   ['people', 'People'],
   ['reads', 'What assistants saw'],
-  ['assistants', 'Assistants'],
   ['password', 'Password'],
   ['blocked', 'Blocked'],
 ];

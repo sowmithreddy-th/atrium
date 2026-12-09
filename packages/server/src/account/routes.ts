@@ -116,7 +116,7 @@ export function createAccountRoutes(options: {
   app.get('/', signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, members] =
+    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, everyone] =
       await Promise.all([
         atrium.listMemories(member.id),
         atrium.accessOverview(member.id),
@@ -126,9 +126,15 @@ export function createAccountRoutes(options: {
         atrium.countKeys(member.id),
         atrium.accounts.hasPassword(member.id),
         atrium.guideHidden(member.id),
-        member.admin ? atrium.listMembers().then((all) => all.length) : undefined,
+        atrium.listMembers(),
       ]);
-    const names = await readerNames(atrium, reads);
+    // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
+    const names = {
+      ...(await readerNames(atrium, reads)),
+      ...Object.fromEntries(everyone.map((other) => [other.id, other.displayName])),
+    };
+    const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
+    const members = member.admin ? everyone.length : undefined;
     return page(
       c,
       accountPage({
@@ -140,6 +146,7 @@ export function createAccountRoutes(options: {
         connections,
         reads,
         names,
+        others,
         publicUrl,
         keys,
         hasPassword,

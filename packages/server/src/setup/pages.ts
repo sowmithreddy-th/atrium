@@ -15,6 +15,8 @@ export interface SetupView {
   readonly savedModel?: ModelSettings | undefined;
   /** The address this page was opened at, offered as the public address when it is https. */
   readonly suggestedPublicUrl?: string | undefined;
+  /** True when the person chose the setup code when deploying (Cloudflare), not read from a log. */
+  readonly codeChosen?: boolean | undefined;
 }
 
 export function setupPage(
@@ -28,7 +30,7 @@ export function setupPage(
     : `<div>
     <label for="serverName">Name of this Atrium</label>
     <input id="serverName" name="serverName" required maxlength="253" value="${value('serverName')}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off">
-    <p class="hint">It becomes part of everyone’s address, like mom@smith-family, and cannot change later. If people will reach Atrium on the internet, its domain is a good choice, such as family.example.com.</p>
+    <p class="hint">A short name for your group, such as your family name. It becomes part of everyone’s address, like mom@smith-family, and cannot change later.</p>
   </div>`;
   const address = input.fixedPublicUrl
     ? `<p>People reach it at <strong>${escapeHtml(input.fixedPublicUrl)}</strong>.</p>`
@@ -53,9 +55,9 @@ ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}
 <form method="post" action="/setup" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
 <section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>.</p>
+  <p>${input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>.'}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
-  <input id="setupCode" name="code" required value="${value('code')}" placeholder="ABCD-EFGH-JKLM" autocapitalize="characters" spellcheck="false" autocomplete="off">
+  <input id="setupCode" name="code" required value="${value('code')}" placeholder="${input.codeChosen ? '' : 'ABCD-EFGH-JKLM'}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>
 <section aria-labelledby="server">
   <h2 id="server">This Atrium</h2>

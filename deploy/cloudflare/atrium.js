@@ -33902,6 +33902,60 @@ __name(siteOrigin, "siteOrigin");
 // ../server/dist/html.js
 import { randomBytes as randomBytes3 } from "node:crypto";
 
+// ../server/dist/page-script.js
+var PAGE_SCRIPT = `(() => {
+  const field = (id) => document.getElementById(id);
+  for (const button of document.querySelectorAll('button[data-copy]')) {
+    button.hidden = false;
+    const label = button.textContent;
+    button.addEventListener('click', async () => {
+      const target = field(button.dataset.copy);
+      if (!target) return;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(target.value ?? target.textContent);
+        copied = true;
+      } catch {
+        if (target.select) {
+          target.focus();
+          target.select();
+        } else {
+          getSelection().selectAllChildren(target);
+        }
+        try { copied = document.execCommand('copy'); } catch {}
+      }
+      button.textContent = copied ? 'Copied' : 'Select and copy';
+      setTimeout(() => { button.textContent = label; }, 2000);
+    });
+  }
+  if (navigator.share) {
+    for (const button of document.querySelectorAll('button[data-share]')) {
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        const target = field(button.dataset.share);
+        if (!target) return;
+        const text = button.dataset.shareText;
+        navigator.share(text ? { text: text + ' ' + target.value } : { url: target.value }).catch(() => {});
+      });
+    }
+  }
+  for (const time of document.querySelectorAll('time[data-local]')) {
+    const at = new Date(time.getAttribute('datetime'));
+    if (Number.isNaN(at.getTime())) continue;
+    time.textContent = time.dataset.local === 'day'
+      ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
+      : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+  const notice = document.querySelector('main > .notice');
+  const section = location.hash && document.getElementById(location.hash.slice(1));
+  const home = section && section.closest('section');
+  if (notice && home) {
+    const heading = home.querySelector('h2');
+    (heading || home.firstChild).after(notice);
+    notice.classList.add('in-section');
+  }
+})();`;
+
 // ../server/dist/password-script.js
 var PAGE_CONFIG = {
   rounds: PASSWORD_KEY_ROUNDS,
@@ -34073,13 +34127,13 @@ function renderPage(input2) {
 <body>
 <div class="brand">${LOGO}<span>Atrium</span></div>
 ${input2.body}
-${input2.passwordForms ? `<script nonce="${nonce}">${PASSWORD_SCRIPT}<\/script>` : ""}
+<script nonce="${nonce}">${PAGE_SCRIPT}${input2.passwordForms ? PASSWORD_SCRIPT : ""}<\/script>
 </body>
 </html>`;
   const csp = [
     "default-src 'none'",
     `style-src 'nonce-${nonce}'`,
-    ...input2.passwordForms ? [`script-src 'nonce-${nonce}'`] : [],
+    `script-src 'nonce-${nonce}'`,
     ...input2.formsStayHere ? ["form-action 'self'"] : [],
     "frame-ancestors 'none'",
     "base-uri 'none'"
@@ -34119,6 +34173,21 @@ var STYLE = `
   .inline input { flex: 1; }
   .notice { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--panel); border-radius: 8px; color: var(--ink); }
   .alert { border-left-color: var(--danger); }
+  .notice.in-section { margin: 8px 0 12px; border: 1px solid var(--accent); border-left-width: 3px; }
+  .notice.alert.in-section { border-color: var(--danger); }
+  .copy-row { display: flex; gap: 8px; }
+  .copy-row input { flex: 1; min-width: 0; }
+  .copy-row button { flex-shrink: 0; }
+  .narrow .copy-row button.primary { width: auto; margin-top: 0; }
+  .copy-under { margin-top: 8px; }
+  @supports selector(:has(a)) {
+    .model-fields .for-anthropic, .model-fields .for-own, .model-fields .only-own { display: none; }
+    .model-fields:has(option[value="anthropic"]:checked) .for-anthropic,
+    .model-fields:has(option[value="own"]:checked) .for-own,
+    .model-fields:has(option[value="own"]:checked) .only-own { display: block; }
+    .model-fields:has(option[value="anthropic"]:checked) .for-openai,
+    .model-fields:has(option[value="own"]:checked) .for-openai { display: none; }
+  }
   .stack { display: grid; gap: 12px; margin-top: 12px; }
   .stack .hint { margin: 0; }
   .grid-2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
@@ -34133,14 +34202,18 @@ function formToken(token) {
   return `<input type="hidden" name="form" value="${escapeHtml(token)}">`;
 }
 __name(formToken, "formToken");
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function dayText(value) {
+  return `${MONTHS[value.getUTCMonth()]} ${value.getUTCDate()}, ${value.getUTCFullYear()}`;
+}
+__name(dayText, "dayText");
 function date5(value) {
   const iso = value.toISOString();
-  return `<time datetime="${iso}">${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC</time>`;
+  return `<time datetime="${iso}" data-local>${dayText(value)}, ${iso.slice(11, 16)} UTC</time>`;
 }
 __name(date5, "date");
 function day(value) {
-  const iso = value.toISOString();
-  return `<time datetime="${iso}">${iso.slice(0, 10)}</time>`;
+  return `<time datetime="${value.toISOString()}" data-local="day">${dayText(value)}</time>`;
 }
 __name(day, "day");
 function action(form, path4, label, options = {}) {
@@ -34164,10 +34237,15 @@ function formError(message) {
   return message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : "";
 }
 __name(formError, "formError");
-function copyBox(id, label, value) {
-  return `<label for="${id}">${escapeHtml(label)}</label><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off">`;
+function copyBox(id, label, value, options = {}) {
+  const share = options.share === void 0 ? "" : `<button type="button" data-share="${id}" data-share-text="${escapeHtml(options.share)}" hidden>Share</button>`;
+  return `<label for="${id}">${escapeHtml(label)}</label><div class="copy-row"><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off"><button type="button" class="primary" data-copy="${id}" hidden>Copy</button>${share}</div>`;
 }
 __name(copyBox, "copyBox");
+function copyButton(id, label = "Copy") {
+  return `<div class="copy-under"><button type="button" class="primary" data-copy="${id}" hidden>${escapeHtml(label)}</button></div>`;
+}
+__name(copyButton, "copyButton");
 
 // ../server/dist/account/assistants.js
 var KEY_TOOLS = ["claude-code", "cursor", "vscode", "other"];
@@ -34188,8 +34266,9 @@ var KEY_TOOL_NAMES = {
 var CHATGPT_INSTRUCTIONS = "Atrium is my memory, connected in ChatGPT as the Atrium app. Use it in every chat without being asked. 1) Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (my work, home, a move or a new city, partner, family and friends, pets, tastes in food, music, films or clothes, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know is like, such as a gift, a meal, a visit or a trip with them, call ask_about_person. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var CLAUDE_INSTRUCTIONS = "When I ask you to remember or save something about me, or share something lasting about myself, also save it to Atrium with the Atrium connector, as well as your own memory. Before answering anything that would be better if you knew me, check Atrium first: for example my tastes in food, music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans. When the answer depends on what someone I know is like, such as a gift, a meal or a trip for them, ask Atrium about them. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var STANDING_INSTRUCTIONS = "Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium\u2019s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium\u2019s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium\u2019s ask_about_person. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
-function standing(id, where, text4 = STANDING_INSTRUCTIONS, why = "") {
-  return `<strong>Last step, so it uses Atrium in every chat:</strong> ${where}${why ? ` ${why}` : ""}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text4)}</textarea>`;
+function standing(id, where, text4 = STANDING_INSTRUCTIONS, why = "", open2) {
+  const link = open2 ? `<a class="open-link" href="${open2.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(open2.label)}</a>` : "";
+  return `<strong>Last step, so it uses Atrium in every chat:</strong> copy these words, then ${where}${why ? ` ${why}` : ""}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text4)}</textarea><div class="standing-actions">${copyButton(`standing-${id}`, "Copy these words")}${link}</div>`;
 }
 __name(standing, "standing");
 function steps(items) {
@@ -34210,14 +34289,17 @@ function hostedSteps(connector, publicUrl) {
       `Back in <strong>Apps</strong>, choose <strong>Create</strong>. Name it Atrium, paste this address, and choose <strong>OAuth</strong> if it asks how to sign in.${address("chatgpt")}`,
       signIn,
       "In a chat, press <strong>+</strong> and choose Atrium.",
-      standing("chatgpt", "open <strong>Settings</strong>, then <strong>Personalization</strong>, and add this to <strong>Custom instructions</strong>.", CHATGPT_INSTRUCTIONS, "Without it, ChatGPT uses Atrium only when you pick it, and a plain \u201Cremember that\u2026\u201D stays in ChatGPT\u2019s own memory instead of Atrium. If ChatGPT asks before it saves to Atrium, choose <strong>Always allow</strong>.")
+      standing("chatgpt", "open <strong>Settings</strong>, then <strong>Personalization</strong>, paste them into <strong>Custom instructions</strong> and save.", CHATGPT_INSTRUCTIONS, "Without it, ChatGPT uses Atrium only when you pick it, and a plain \u201Cremember that\u2026\u201D stays in ChatGPT\u2019s own memory instead of Atrium. If ChatGPT asks before it saves to Atrium, choose <strong>Always allow</strong>.", {
+        url: "https://chatgpt.com/settings/personalization?instructions=chatgpt",
+        label: "Open ChatGPT\u2019s Custom instructions"
+      })
     ])}<p class="hint">ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need to allow it first.</p>`,
     claude: `${steps([
       "On <strong>claude.ai</strong>, open <strong>Customize</strong>, then <strong>Connectors</strong>. Press <strong>+ Add</strong>, then <strong>Add custom connector</strong>.",
       `Paste this address and press <strong>Continue</strong>, then <strong>Add</strong>.${address("claude")}`,
       `If it shows <strong>Connect</strong>, press it. ${signIn}`,
       "In a chat, press <strong>+</strong>, then <strong>Connectors</strong>, and turn Atrium on.",
-      standing("claude", "open <strong>Settings</strong> and add this to the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus).", CLAUDE_INSTRUCTIONS, "Without it, Claude opens Atrium only when a message seems to need it, and a plain \u201Cremember that\u2026\u201D stays in Claude\u2019s own memory instead of Atrium. When Claude asks to use Atrium, choose <strong>Always allow</strong>.")
+      standing("claude", "open <strong>Settings</strong>, paste them into the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus) and save.", CLAUDE_INSTRUCTIONS, "Without it, Claude opens Atrium only when a message seems to need it, and a plain \u201Cremember that\u2026\u201D stays in Claude\u2019s own memory instead of Atrium. When Claude asks to use Atrium, choose <strong>Always allow</strong>.", { url: "https://claude.ai/new#settings/personalization", label: "Open Claude\u2019s settings" })
     ])}${portNote}<p class="hint">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under <strong>Organization settings</strong>, then <strong>Connectors</strong>, and you press <strong>Connect</strong>.</p>`,
     gemini: `${steps([
       "On <strong>gemini.google.com</strong>, open <strong>Settings</strong>, then <strong>Connected Apps</strong>.",
@@ -34274,13 +34356,18 @@ function assistantsSection(input2) {
 __name(assistantsSection, "assistantsSection");
 function keySteps(tool, mcp, key) {
   const header = `Bearer ${key}`;
-  const json2 = /* @__PURE__ */ __name((value) => `<pre>${escapeHtml(JSON.stringify(value, null, 2))}</pre>`, "json");
+  let blocks = 0;
+  const code = /* @__PURE__ */ __name((text4) => {
+    blocks += 1;
+    return `<pre id="paste-${blocks}">${escapeHtml(text4)}</pre>${copyButton(`paste-${blocks}`)}`;
+  }, "code");
+  const json2 = /* @__PURE__ */ __name((value) => code(JSON.stringify(value, null, 2)), "json");
   switch (tool) {
     case "claude-code":
       return {
         name: "Claude Code",
         body: steps([
-          `Open a terminal and run this command:<pre>${escapeHtml(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}</pre>`,
+          `Open a terminal and run this command:${code(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}`,
           "Start Claude Code and type <strong>/mcp</strong>. Atrium is listed as connected.",
           standing("claude-code", "add this to <code>~/.claude/CLAUDE.md</code>, the instructions file Claude Code reads in every project. Make the file if it is not there.")
         ])
@@ -34312,7 +34399,7 @@ ${STANDING_INSTRUCTIONS}`)
     case "other":
       return {
         name: "your program",
-        body: `<p>Add a remote MCP server (it may be called \u201CStreamable HTTP\u201D) with this address, and send this header with every request.</p>${copyBox("mcp-address", "Address", mcp)}${copyBox("mcp-header", "Authorization header", header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json2({ mcpServers: { atrium: { type: "http", url: mcp, headers: { Authorization: header } } } })}<p>${standing("other", "paste this where the program keeps its standing instructions or rules.")}</p>`
+        body: `<p>Add a remote MCP server (it may be called \u201CStreamable HTTP\u201D) with this address, and send this header with every request.</p>${copyBox("mcp-address", "Address", mcp)}${copyBox("mcp-header", "Authorization header", header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json2({ mcpServers: { atrium: { type: "http", url: mcp, headers: { Authorization: header } } } })}${standing("other", "paste this where the program keeps its standing instructions or rules.")}`
       };
   }
 }
@@ -34345,6 +34432,9 @@ ${TRY_IT}
 __name(keyPage, "keyPage");
 var KEY_STYLE = `
   .choices { display: grid; gap: 8px; margin-top: 8px; }
+  .standing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+  .standing-actions .copy-under { margin-top: 0; }
+  .open-link { font-weight: 600; font-size: 14px; }
   details.choice { border: 1px solid var(--line); border-radius: 10px; }
   details.choice summary { border: 0; padding: 12px 14px; font-size: 15px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   details.choice summary::after { content: '+'; color: var(--muted); font-weight: 400; }
@@ -34374,18 +34464,18 @@ function steps2(input2) {
   return [
     ...invite,
     {
-      done: input2.memories.length > 0,
-      title: "Add a few facts about yourself",
-      detail: "Tastes, plans, how you choose. Atrium decides which are safe to share.",
-      href: "#add",
-      cta: "Add facts"
-    },
-    {
       done: input2.connections.length > 0 || input2.keys > 0,
       title: "Connect your assistant",
-      detail: "ChatGPT, Claude, Gemini, Cursor and others save to Atrium as you talk.",
+      detail: "ChatGPT, Claude, Gemini and others then save to Atrium as you talk.",
       href: "#assistants",
       cta: "Choose your assistant"
+    },
+    {
+      done: input2.memories.length > 0,
+      title: "Add a few facts about yourself",
+      detail: "Tell your assistant, or type them here. Atrium decides which are safe to share.",
+      href: "#add",
+      cta: "Add facts"
     },
     {
       done: access.viewers.length + access.reading.length + access.pending.length + access.requests.length > 0,
@@ -34435,12 +34525,12 @@ function tiles(input2) {
 }
 __name(tiles, "tiles");
 var SECTIONS = [
+  ["assistants", "Assistants"],
   ["add", "Add"],
   ["decide", "How you decide"],
   ["memories", "Memories"],
   ["people", "People"],
   ["reads", "What assistants saw"],
-  ["assistants", "Assistants"],
   ["password", "Password"],
   ["blocked", "Blocked"]
 ];
@@ -34657,7 +34747,7 @@ var SAVES_STYLE = `
 
 // ../server/dist/account/pages.js
 var NOTICES = {
-  welcome: "Welcome to Atrium. Add a few facts about yourself to begin.",
+  welcome: "Welcome to Atrium. Start by connecting the assistant you already use.",
   "guide-hidden": "The getting-started steps are hidden.",
   "memory-shared": "Shared. People you approved can now read it.",
   "memory-private": "Made private. Only you can see it now.",
@@ -34724,11 +34814,16 @@ function memoryList(form, memories, placement) {
   return `<ul class="items">${items.join("")}</ul>`;
 }
 __name(memoryList, "memoryList");
-function personList(people, empty) {
+function personName(id, names) {
+  const name = names[id];
+  return name ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id);
+}
+__name(personName, "personName");
+function personList(people, empty, names) {
   if (people.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
-  const items = people.map((person) => `<li><span class="item-text">${escapeHtml(person.id)}<span class="meta">Since ${date5(person.at)}</span></span><span class="row-actions">${person.actions}</span></li>`);
+  const items = people.map((person) => `<li><span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span><span class="row-actions">${person.actions}</span></li>`);
   return `<ul class="items">${items.join("")}</ul>`;
 }
 __name(personList, "personList");
@@ -34837,28 +34932,35 @@ function linkGonePage() {
 __name(linkGonePage, "linkGonePage");
 function accountPage(input2) {
   const { form, member, access } = input2;
+  const names = input2.names ?? {};
   const person = /* @__PURE__ */ __name((id) => encodeURIComponent(id), "person");
   const shared = input2.memories.filter((memory) => memory.placement === "shared").length;
+  const askTo = /* @__PURE__ */ __name((id, label) => action(form, "/account/people/request", label, { fields: { person: id } }), "askTo");
+  const asked = new Set([...access.reading, ...access.pending].map((item) => item.owner));
+  const blocked = new Set(input2.blocks.map((item) => item.blocked));
+  const listed = new Set([...access.viewers, ...access.requests].map((item) => item.viewer));
+  const others = (input2.others ?? []).filter((id) => !asked.has(id) && !blocked.has(id) && !listed.has(id));
   const requests = personList(access.requests.map((item) => ({
     id: item.viewer,
     at: item.createdAt,
     actions: action(form, `/account/people/${person(item.viewer)}/approve`, "Approve") + action(form, `/account/people/${person(item.viewer)}/remove`, "Decline")
-  })), "No one is asking.");
+  })), "No one is asking.", names);
   const viewers = personList(access.viewers.map((item) => ({
     id: item.viewer,
     at: item.updatedAt,
-    actions: confirmed(form, `/account/people/${person(item.viewer)}/remove`, "Remove", "Stop them reading")
-  })), "No one yet. People you approve appear here.");
+    actions: (asked.has(item.viewer) || blocked.has(item.viewer) ? "" : askTo(item.viewer, "Ask to read theirs too")) + confirmed(form, `/account/people/${person(item.viewer)}/remove`, "Remove", "Stop them reading")
+  })), "No one yet. People you approve appear here.", names);
   const reading = personList([...access.reading, ...access.pending].map((item) => ({
     id: item.owner,
     at: item.updatedAt,
     actions: action(form, `/account/people/${person(item.owner)}/leave`, item.state === "approved" ? "Stop reading" : "Withdraw request")
-  })), "No one yet. Ask someone below.");
+  })), others.length > 0 ? "No one yet. Ask someone below." : "No one yet.", names);
+  const ask2 = personList(others.map((id) => ({ id, actions: askTo(id, "Ask to read") })), "", names);
   const blocks = personList(input2.blocks.map((item) => ({
     id: item.blocked,
     at: item.createdAt,
     actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, "Unblock")
-  })), "You have not blocked anyone.");
+  })), "You have not blocked anyone.", names);
   const reads = readsSection({
     reads: input2.reads,
     memories: input2.memories,
@@ -34893,6 +34995,7 @@ function accountPage(input2) {
 </header>
 ${statusBanner(input2)}
 ${overview({ form, memories: input2.memories, access, connections: input2.connections, keys: input2.keys, reads: input2.reads, members: member.admin ? input2.members : void 0, guideHidden: input2.guideHidden ?? false })}
+${assistantsSection({ form, connections: input2.connections, publicUrl: input2.publicUrl, keys: input2.keys, admin: member.admin, saves: savesSection(summarizeSaves(input2.memories, input2.now ?? /* @__PURE__ */ new Date()), input2.connections.length > 0 || input2.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
   <p>Write facts about yourself, one per line. Atrium decides which are safe to share and keeps the rest private.</p>
@@ -34932,17 +35035,19 @@ ${questionsSection(form, input2.memories)}
   ${viewers}
   <h3>You read, or asked to read</h3>
   ${reading}
+  ${others.length > 0 ? `<h3>Others on this Atrium</h3><p class="hint">Ask to read what they share. They see your request and choose.</p>${ask2}` : ""}
+  <details class="more"><summary>Ask someone by username</summary>
   <form method="post" action="/account/people/request" class="inline">
     ${formToken(form)}
-    <input name="person" aria-label="Username or address" placeholder="Their username, such as mom" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
+    <input name="person" aria-label="Username or address" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
     <button type="submit">Ask to read</button>
   </form>
+  </details>
 </section>
 <section aria-labelledby="reads">
   <h2 id="reads">What people\u2019s assistants saw</h2>
   ${reads}
 </section>
-${assistantsSection({ form, connections: input2.connections, publicUrl: input2.publicUrl, keys: input2.keys, admin: member.admin, saves: savesSection(summarizeSaves(input2.memories, input2.now ?? /* @__PURE__ */ new Date()), input2.connections.length > 0 || input2.keys > 0) })}
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
   ${password}
@@ -35007,7 +35112,7 @@ function createAccountRoutes(options) {
   app.get("/", signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, members2] = await Promise.all([
+    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, everyone] = await Promise.all([
       atrium.listMemories(member.id),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -35016,9 +35121,14 @@ function createAccountRoutes(options) {
       atrium.countKeys(member.id),
       atrium.accounts.hasPassword(member.id),
       atrium.guideHidden(member.id),
-      member.admin ? atrium.listMembers().then((all) => all.length) : void 0
+      atrium.listMembers()
     ]);
-    const names = await readerNames(atrium, reads);
+    const names = {
+      ...await readerNames(atrium, reads),
+      ...Object.fromEntries(everyone.map((other) => [other.id, other.displayName]))
+    };
+    const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
+    const members2 = member.admin ? everyone.length : void 0;
     return page(c, accountPage({
       form: sessions.formToken(c.var.session),
       member,
@@ -35028,6 +35138,7 @@ function createAccountRoutes(options) {
       connections,
       reads,
       names,
+      others,
       publicUrl,
       keys,
       hasPassword,
@@ -35384,7 +35495,9 @@ function readModelForm(form, previous) {
     id = RECOMMENDED_MODEL.id;
   }
   if (!id || id.length > 200) {
-    return { problem: "Give the name of the model, such as llama3.1." };
+    return {
+      problem: choice2 === "anthropic" ? "Give the name of the Anthropic model, such as claude-haiku-5-5." : "Give the name of the model, such as llama3.1."
+    };
   }
   let apiKey = (form.apiKey ?? "").trim() || void 0;
   const sameProvider = previous !== void 0 && previous.provider === provider && (previous.baseURL ?? "") === baseURL;
@@ -35459,6 +35572,11 @@ function keySection(form, key) {
 </section>`;
 }
 __name(keySection, "keySection");
+function onlyThisComputer(url2) {
+  const host = new URL(url2).hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
+}
+__name(onlyThisComputer, "onlyThisComputer");
 function handleOf(member) {
   return member.id.slice(0, member.id.lastIndexOf("@"));
 }
@@ -35503,7 +35621,8 @@ function modelFields(input2) {
   const option = /* @__PURE__ */ __name((value, label) => `<option value="${value}"${chosen === value ? " selected" : ""}>${label}</option>`, "option");
   const model = values.model ?? input2.model?.id ?? "";
   const baseUrl = values.baseUrl ?? input2.model?.baseURL ?? "";
-  return `<div>
+  return `<div class="model-fields stack">
+  <div>
     <label for="provider">Who provides the model</label>
     <select id="provider" name="provider">
       ${option("openai", "OpenAI")}
@@ -35514,18 +35633,23 @@ function modelFields(input2) {
   <div class="grid-2">
     <div>
       <label for="model">Model</label>
-      <input id="model" name="model" value="${escapeHtml(model)}" placeholder="gpt-5.4-mini" spellcheck="false" autocomplete="off" maxlength="200">
-      <p class="hint">Left empty with OpenAI, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+      <input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" maxlength="200">
+      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+      <p class="hint for-anthropic">The name of an Anthropic model, such as claude-haiku-5-5.</p>
+      <p class="hint for-own">The name your server gives the model, such as llama3.1.</p>
     </div>
     <div>
       <label for="apiKey">API key</label>
       <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${input2.keyOptional ? "Leave empty to keep the saved key" : "sk-\u2026"}">
-      <p class="hint">Stored in Atrium\u2019s database and used only to sort facts. Not needed for a server of your own.</p>
+      <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Atrium\u2019s database and used only to sort facts.</p>
+      <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Atrium\u2019s database and used only to sort facts.</p>
+      <p class="hint for-own">Only if your server asks for one.</p>
     </div>
   </div>
-  <div>
-    <label for="baseUrl">Your server\u2019s address <span class="meta">Only for a server of your own</span></label>
+  <div class="only-own">
+    <label for="baseUrl">Your model server\u2019s address</label>
     <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off">
+  </div>
   </div>`;
 }
 __name(modelFields, "modelFields");
@@ -35533,7 +35657,7 @@ function serverSection(form, settings, origin) {
   const address = settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address" class="stack">
     ${formToken(form)}
     <div>
-      <label for="publicUrl">Web address</label>
+      <label for="publicUrl" class="visually-hidden">Web address</label>
       <input id="publicUrl" name="publicUrl" value="${escapeHtml(settings.publicUrl ?? "")}" placeholder="${escapeHtml(origin.startsWith("https:") ? origin : "https://atrium.example.com")}" spellcheck="false" autocomplete="off">
       <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Atrium is used only on this computer or network.</p>
     </div>
@@ -35577,6 +35701,7 @@ ${keyReminder(input2.encryption)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
   <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
+  ${settings.publicUrl ? "" : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite" class="stack">
     ${formToken(form)}
     <div class="grid-2">
@@ -35613,7 +35738,10 @@ function linkPage(input2) {
     body: `<main class="page narrow"><section>
 <h1>Send this link to ${name}</h1>
 <p>${input2.invitation ? `${name} opens it, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
-${copyBox("link", "Link", input2.url)}
+${copyBox("link", "Link", input2.url, {
+      share: input2.invitation ? "Here is your link to join our Atrium. Open it to choose your password:" : "Here is your link to choose a new Atrium password:"
+    })}
+${onlyThisComputer(input2.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium\u2019s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ""}
 <p class="hint">It works once, until ${day(input2.expiresAt)}. Whoever opens it can set ${name}\u2019s password, so send it only to them, in a private message.</p>
 <p>Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.</p>
 <p><a href="/admin#people">Back to administration</a></p>
@@ -102962,7 +103090,7 @@ function setupPage(input2) {
   const name = input2.fixedServerName ? `<p>The server is called <strong>${escapeHtml(input2.fixedServerName)}</strong>.</p>` : `<div>
     <label for="serverName">Name of this Atrium</label>
     <input id="serverName" name="serverName" required maxlength="253" value="${value("serverName")}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off">
-    <p class="hint">It becomes part of everyone\u2019s address, like mom@smith-family, and cannot change later. If people will reach Atrium on the internet, its domain is a good choice, such as family.example.com.</p>
+    <p class="hint">A short name for your group, such as your family name. It becomes part of everyone\u2019s address, like mom@smith-family, and cannot change later.</p>
   </div>`;
   const address = input2.fixedPublicUrl ? `<p>People reach it at <strong>${escapeHtml(input2.fixedPublicUrl)}</strong>.</p>` : `<div>
     <label for="publicUrl">Web address <span class="meta">Optional</span></label>
@@ -102982,9 +103110,9 @@ ${input2.error ? `<p class="notice alert" role="alert">${escapeHtml(input2.error
 <form method="post" action="/setup" data-password data-username="handle" ${input2.fixedServerName ? `data-server="${escapeHtml(input2.fixedServerName)}"` : 'data-server-field="serverName"'}>
 <section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>.</p>
+  <p>${input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>."}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
-  <input id="setupCode" name="code" required value="${value("code")}" placeholder="ABCD-EFGH-JKLM" autocapitalize="characters" spellcheck="false" autocomplete="off">
+  <input id="setupCode" name="code" required value="${value("code")}" placeholder="${input2.codeChosen ? "" : "ABCD-EFGH-JKLM"}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>
 <section aria-labelledby="server">
   <h2 id="server">This Atrium</h2>
@@ -103058,11 +103186,11 @@ function createSetupRoutes(host) {
       return page(c, setupPage({ ...view, values: kept, error: error62 }), 400);
     }, "again");
     if (wrongCodes >= MAX_WRONG_CODES) {
-      return again("Too many wrong codes. Restart Atrium and use the new code it prints.");
+      return again(view.codeChosen ? "Too many wrong codes. Wait a few minutes, then try again." : "Too many wrong codes. Restart Atrium and use the new code it prints.");
     }
     if (!sameCode(form.code ?? "", host.code)) {
       wrongCodes += 1;
-      return again("That setup code is not right. Copy it from the server\u2019s log.");
+      return again(view.codeChosen ? "That setup code is not right. Use the one you made up when you deployed Atrium." : "That setup code is not right. Copy it from the server\u2019s log.");
     }
     let serverName = view.fixedServerName;
     if (!serverName) {
@@ -103249,7 +103377,8 @@ async function createServer(options) {
         fixedServerName: atrium?.serverName ?? (members2 > 0 ? settings.serverName : void 0),
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : void 0,
         fixedModel: settings.fixed.model ? settings.model : void 0,
-        savedModel: settings.fixed.model ? void 0 : settings.model
+        savedModel: settings.fixed.model ? void 0 : settings.model,
+        codeChosen: options.setupCode !== void 0
       };
     },
     done: hasAdmin,

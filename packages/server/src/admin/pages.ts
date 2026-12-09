@@ -74,6 +74,14 @@ function keySection(form: string, key: KeyStatus | undefined): string {
 </section>`;
 }
 
+/** True for a link that opens only on the computer Atrium runs on. */
+export function onlyThisComputer(url: string): boolean {
+  const host = new URL(url).hostname;
+  return (
+    host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')
+  );
+}
+
 function handleOf(member: Member): string {
   return member.id.slice(0, member.id.lastIndexOf('@'));
 }
@@ -132,7 +140,8 @@ export function modelFields(input: {
     `<option value="${value}"${chosen === value ? ' selected' : ''}>${label}</option>`;
   const model = values.model ?? input.model?.id ?? '';
   const baseUrl = values.baseUrl ?? input.model?.baseURL ?? '';
-  return `<div>
+  return `<div class="model-fields stack">
+  <div>
     <label for="provider">Who provides the model</label>
     <select id="provider" name="provider">
       ${option('openai', 'OpenAI')}
@@ -143,18 +152,23 @@ export function modelFields(input: {
   <div class="grid-2">
     <div>
       <label for="model">Model</label>
-      <input id="model" name="model" value="${escapeHtml(model)}" placeholder="gpt-5.4-mini" spellcheck="false" autocomplete="off" maxlength="200">
-      <p class="hint">Left empty with OpenAI, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+      <input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" maxlength="200">
+      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+      <p class="hint for-anthropic">The name of an Anthropic model, such as claude-haiku-5-5.</p>
+      <p class="hint for-own">The name your server gives the model, such as llama3.1.</p>
     </div>
     <div>
       <label for="apiKey">API key</label>
       <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${input.keyOptional ? 'Leave empty to keep the saved key' : 'sk-…'}">
-      <p class="hint">Stored in Atrium’s database and used only to sort facts. Not needed for a server of your own.</p>
+      <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Atrium’s database and used only to sort facts.</p>
+      <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Atrium’s database and used only to sort facts.</p>
+      <p class="hint for-own">Only if your server asks for one.</p>
     </div>
   </div>
-  <div>
-    <label for="baseUrl">Your server’s address <span class="meta">Only for a server of your own</span></label>
+  <div class="only-own">
+    <label for="baseUrl">Your model server’s address</label>
     <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off">
+  </div>
   </div>`;
 }
 
@@ -164,7 +178,7 @@ function serverSection(form: string, settings: ServerSettings, origin: string): 
     : `<form method="post" action="/admin/settings/address" class="stack">
     ${formToken(form)}
     <div>
-      <label for="publicUrl">Web address</label>
+      <label for="publicUrl" class="visually-hidden">Web address</label>
       <input id="publicUrl" name="publicUrl" value="${escapeHtml(settings.publicUrl ?? '')}" placeholder="${escapeHtml(origin.startsWith('https:') ? origin : 'https://atrium.example.com')}" spellcheck="false" autocomplete="off">
       <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Atrium is used only on this computer or network.</p>
     </div>
@@ -228,6 +242,7 @@ ${keyReminder(input.encryption)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
   <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
+  ${settings.publicUrl ? '' : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite" class="stack">
     ${formToken(form)}
     <div class="grid-2">
@@ -273,7 +288,12 @@ export function linkPage(input: {
         ? `${name} opens it, chooses a password, and lands on their own page.`
         : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`
     }</p>
-${copyBox('link', 'Link', input.url)}
+${copyBox('link', 'Link', input.url, {
+  share: input.invitation
+    ? 'Here is your link to join our Atrium. Open it to choose your password:'
+    : 'Here is your link to choose a new Atrium password:',
+})}
+${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
 <p class="hint">It works once, until ${day(input.expiresAt)}. Whoever opens it can set ${name}’s password, so send it only to them, in a private message.</p>
 <p>Their username is <strong>${escapeHtml(handleOf(input.member))}</strong>.</p>
 <p><a href="/admin#people">Back to administration</a></p>

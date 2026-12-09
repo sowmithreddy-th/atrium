@@ -158,7 +158,12 @@ export function readModelForm(
     id = RECOMMENDED_MODEL.id;
   }
   if (!id || id.length > 200) {
-    return { problem: 'Give the name of the model, such as llama3.1.' };
+    return {
+      problem:
+        choice === 'anthropic'
+          ? 'Give the name of the Anthropic model, such as claude-haiku-5-5.'
+          : 'Give the name of the model, such as llama3.1.',
+    };
   }
   let apiKey = (form.apiKey ?? '').trim() || undefined;
   const sameProvider =

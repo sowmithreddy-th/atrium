@@ -149,6 +149,7 @@ export async function createServer(options: ServerOptions) {
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : undefined,
         fixedModel: settings.fixed.model ? settings.model : undefined,
         savedModel: settings.fixed.model ? undefined : settings.model,
+        codeChosen: options.setupCode !== undefined,
       };
     },
     done: hasAdmin,
