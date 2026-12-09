@@ -218,7 +218,7 @@ describe('member routes', () => {
     }));
     const file = {
       ...(exported.body as object),
-      memories: [...(exported.body?.memories as []), ...memories],
+      memories: [...((exported.body?.memories as []) ?? []), ...memories],
     };
     expect(JSON.stringify(file).length).toBeGreaterThan(256 * 1024);
 

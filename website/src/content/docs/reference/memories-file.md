@@ -1,5 +1,4 @@
 ---
-
 title: "Memories file"
 description: "The open format a person downloads their memories in, and imports them from, to move between servers or apps."
 editUrl: "https://github.com/sowmithreddy-th/atrium/edit/main/docs/memories-format.md"
