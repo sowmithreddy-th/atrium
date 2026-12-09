@@ -23,9 +23,9 @@ import type { SqlDatabase } from './sql-database.js';
 type Row = Record<string, unknown>;
 
 /** Locks values on the way into the file and opens them on the way out. */
-interface Locker {
-  lock(value: string, place: string): string;
-  open(value: string, place: string): string;
+export interface Locker {
+  lock(value: string, place: string): Promise<string>;
+  open(value: string, place: string): Promise<string>;
 }
 
 /** The setting that proves a key is the one the database was locked with. */
@@ -33,8 +33,8 @@ const KEY_CHECK = 'encryption_check';
 
 /** Without a key, values are written as they are, and a locked one cannot be read. */
 const NO_KEY: Locker = {
-  lock: (value) => value,
-  open(value) {
+  lock: async (value) => value,
+  async open(value) {
     if (isLocked(value)) {
       throw new Error('This database is locked with an encryption key, and none was given.');
     }
@@ -43,11 +43,11 @@ const NO_KEY: Locker = {
 };
 
 /** With a key, every value is locked; a value from before the key was set is read as it is. */
-function keyLocker(key: string): Locker {
-  const cipher = new FieldCipher(key);
+async function keyLocker(key: string): Promise<Locker> {
+  const cipher = await FieldCipher.create(key);
   return {
     lock: (value, place) => cipher.lock(value, place),
-    open: (value, place) => (isLocked(value) ? cipher.open(value, place) : value),
+    open: async (value, place) => (isLocked(value) ? cipher.open(value, place) : value),
   };
 }
 
@@ -69,17 +69,20 @@ export class SqlStore implements AtriumStore {
   readonly #db: SqlDatabase;
   readonly #locker: Locker;
 
-  protected constructor(db: SqlDatabase, options: { key?: string | undefined }) {
+  protected constructor(db: SqlDatabase, locker: Locker) {
     this.#db = db;
-    this.#locker = prepareDatabase(db, options.key);
+    this.#locker = locker;
   }
 
   /** Brings the database's tables up to date and checks the key, then returns the store. */
-  static fromDatabase(db: SqlDatabase, options: { key?: string | undefined } = {}): SqlStore {
-    return new SqlStore(db, options);
+  static async fromDatabase(
+    db: SqlDatabase,
+    options: { key?: string | undefined } = {},
+  ): Promise<SqlStore> {
+    return new SqlStore(db, await prepareDatabase(db, options.key));
   }
 
-  #toMemory(row: Row): Memory {
+  #toMemory(row: Row): Promise<Memory> {
     return toMemory(row, this.#locker);
   }
 
@@ -202,9 +205,11 @@ export class SqlStore implements AtriumStore {
       value: string;
     }[];
     return Object.fromEntries(
-      rows
-        .filter((row) => row.name !== KEY_CHECK)
-        .map((row) => [row.name, this.#locker.open(row.value, setting(row.name))]),
+      await Promise.all(
+        rows
+          .filter((row) => row.name !== KEY_CHECK)
+          .map(async (row) => [row.name, await this.#locker.open(row.value, setting(row.name))]),
+      ),
     );
   }
 
@@ -213,12 +218,19 @@ export class SqlStore implements AtriumStore {
       'INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value',
     );
     const remove = this.#db.prepare('DELETE FROM settings WHERE name = ?');
+    // Locked first: a transaction cannot wait.
+    const locked = await Promise.all(
+      Object.entries(values).map(async ([name, value]) => [
+        name,
+        value === null ? null : await this.#locker.lock(value, setting(name)),
+      ]),
+    );
     this.#db.transaction(() => {
-      for (const [name, value] of Object.entries(values)) {
+      for (const [name, value] of locked) {
         if (value === null) {
-          remove.run(name);
+          remove.run(name as string);
         } else {
-          put.run(name, this.#locker.lock(value, setting(name)));
+          put.run(name as string, value as string);
         }
       }
     });
@@ -258,16 +270,24 @@ export class SqlStore implements AtriumStore {
       `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+    // Locked first: a transaction cannot wait.
+    const locked = await Promise.all(
+      memories.map(async (memory) => ({
+        memory,
+        text: await this.#locker.lock(memory.text, memoryText(memory.id)),
+        reasons: await this.#locker.lock(JSON.stringify(memory.reasons), memoryReasons(memory.id)),
+      })),
+    );
     this.#db.transaction(() => {
-      for (const memory of memories) {
+      for (const { memory, text, reasons } of locked) {
         const via = memory.savedVia;
         insert.run(
           memory.id,
           memory.owner,
-          this.#locker.lock(memory.text, memoryText(memory.id)),
+          text,
           memory.placement,
           memory.placedBy,
-          this.#locker.lock(JSON.stringify(memory.reasons), memoryReasons(memory.id)),
+          reasons,
           via?.kind ?? null,
           via?.kind === 'assistant' ? via.name : null,
           memory.createdAt.getTime(),
@@ -279,7 +299,7 @@ export class SqlStore implements AtriumStore {
 
   async getMemory(id: string) {
     const row = this.#db.prepare('SELECT * FROM memories WHERE id = ?').get(id) as Row | undefined;
-    return row && this.#toMemory(row);
+    return row && (await this.#toMemory(row));
   }
 
   async listMemories(owner: PersonId, filter: { placement?: StoredPlacement | undefined } = {}) {
@@ -294,7 +314,7 @@ export class SqlStore implements AtriumStore {
             .prepare('SELECT * FROM memories WHERE owner = ? ORDER BY created_at DESC, rowid DESC')
             .all(owner)
     ) as Row[];
-    return rows.map((row) => this.#toMemory(row));
+    return Promise.all(rows.map((row) => this.#toMemory(row)));
   }
 
   async setPlacement(
@@ -582,7 +602,7 @@ export class SqlStore implements AtriumStore {
  * Checks the key against the database and locks anything still readable. Returns true when it
  * locked something, so the caller can wipe the old copies from the file.
  */
-function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): boolean {
+async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): Promise<boolean> {
   const check = db.prepare('SELECT value FROM settings WHERE name = ?').get(KEY_CHECK) as
     | { value: string }
     | undefined;
@@ -594,7 +614,7 @@ function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): boolea
   }
   if (check) {
     try {
-      locker.open(check.value, setting(KEY_CHECK));
+      await locker.open(check.value, setting(KEY_CHECK));
     } catch {
       throw new Error('This encryption key does not open this database.');
     }
@@ -608,38 +628,47 @@ function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): boolea
   if (check && memories.length === 0 && settings.length === 0) {
     return false;
   }
-  const lock = (value: string, place: string) =>
+  const lock = async (value: string, place: string) =>
     isLocked(value) ? value : locker.lock(value, place);
+  // Everything is locked first, then written in one transaction, which cannot wait.
+  const lockedMemories = await Promise.all(
+    memories.map(async (row) => {
+      const id = row.id as string;
+      return {
+        id,
+        text: await lock(row.text as string, memoryText(id)),
+        reasons: await lock(row.reasons as string, memoryReasons(id)),
+      };
+    }),
+  );
+  const lockedSettings = await Promise.all(
+    settings.map(async (row) => {
+      const name = row.name as string;
+      return { name, value: await locker.lock(row.value as string, setting(name)) };
+    }),
+  );
+  const keyCheck = check ? undefined : await locker.lock('atrium', setting(KEY_CHECK));
   db.transaction(() => {
     const updateMemory = db.prepare('UPDATE memories SET text = ?, reasons = ? WHERE id = ?');
-    for (const row of memories) {
-      const id = row.id as string;
-      updateMemory.run(
-        lock(row.text as string, memoryText(id)),
-        lock(row.reasons as string, memoryReasons(id)),
-        id,
-      );
+    for (const memory of lockedMemories) {
+      updateMemory.run(memory.text, memory.reasons, memory.id);
     }
     const updateSetting = db.prepare('UPDATE settings SET value = ? WHERE name = ?');
-    for (const row of settings) {
-      const name = row.name as string;
-      updateSetting.run(locker.lock(row.value as string, setting(name)), name);
+    for (const { name, value } of lockedSettings) {
+      updateSetting.run(value, name);
     }
-    if (!check) {
-      db.prepare('INSERT INTO settings (name, value) VALUES (?, ?)').run(
-        KEY_CHECK,
-        locker.lock('atrium', setting(KEY_CHECK)),
-      );
+    if (keyCheck !== undefined) {
+      db.prepare('INSERT INTO settings (name, value) VALUES (?, ?)').run(KEY_CHECK, keyCheck);
     }
   });
   return memories.length > 0 || settings.length > 0;
 }
 
 /** Migrates the database and checks the key; wipes the old readable copies if it locked any. */
-function prepareDatabase(db: SqlDatabase, key: string | undefined): Locker {
+export async function prepareDatabase(db: SqlDatabase, key: string | undefined): Promise<Locker> {
   migrate(db);
-  const locker = key === undefined ? NO_KEY : keyLocker(key);
-  if (lockEverything(db, locker, key !== undefined)) {
+  const locker = key === undefined ? NO_KEY : await keyLocker(key);
+  if (await lockEverything(db, locker, key !== undefined)) {
     db.compact?.();
   }
   return locker;
@@ -682,15 +711,17 @@ function toSignInLink(row: Row): SignInLink {
   };
 }
 
-function toMemory(row: Row, locker: Locker): Memory {
+async function toMemory(row: Row, locker: Locker): Promise<Memory> {
   const id = row.id as string;
   return {
     id,
     owner: row.owner as PersonId,
-    text: locker.open(row.text as string, memoryText(id)),
+    text: await locker.open(row.text as string, memoryText(id)),
     placement: row.placement as StoredPlacement,
     placedBy: row.placed_by as PlacedBy,
-    reasons: JSON.parse(locker.open(row.reasons as string, memoryReasons(id))) as Memory['reasons'],
+    reasons: JSON.parse(
+      await locker.open(row.reasons as string, memoryReasons(id)),
+    ) as Memory['reasons'],
     ...savedVia(row),
     createdAt: new Date(row.created_at as number),
     updatedAt: new Date(row.updated_at as number),

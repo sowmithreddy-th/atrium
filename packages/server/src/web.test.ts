@@ -108,8 +108,8 @@ const setupForm = (code: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-beforeEach(() => {
-  store = SqliteStore.open(':memory:');
+beforeEach(async () => {
+  store = await SqliteStore.open(':memory:');
   lines = [];
   checked = [];
   modelProblem = undefined;

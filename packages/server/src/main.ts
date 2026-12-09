@@ -25,7 +25,7 @@ async function main() {
   }
 
   const config = loadConfig();
-  const { store, encryption, created } = openDatabase(config);
+  const { store, encryption, created } = await openDatabase(config);
   if (created && encryption?.path) {
     console.log(
       `Made an encryption key in ${encryption.path}. Every memory is locked with it. Keep a copy somewhere other than this server: without it, the database and its backups cannot be opened.`,

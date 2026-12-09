@@ -15,14 +15,16 @@ export interface Encryption {
  * key file. With neither, it makes a key and writes the key file, only once the database has
  * opened with it, so a locked database whose key went missing is never given a new one.
  */
-export function openDatabase(config: Pick<Config, 'database' | 'encryptionKey' | 'keyFile'>): {
+export async function openDatabase(
+  config: Pick<Config, 'database' | 'encryptionKey' | 'keyFile'>,
+): Promise<{
   store: SqliteStore;
   encryption?: Encryption;
   /** True when this start made the key file. */
   created: boolean;
-} {
+}> {
   if (config.encryptionKey) {
-    const store = SqliteStore.open(config.database, { key: config.encryptionKey });
+    const store = await SqliteStore.open(config.database, { key: config.encryptionKey });
     return {
       store,
       encryption: { source: 'environment', key: config.encryptionKey },
@@ -31,17 +33,17 @@ export function openDatabase(config: Pick<Config, 'database' | 'encryptionKey' |
   }
   const path = config.keyFile;
   if (!path) {
-    return { store: SqliteStore.open(config.database), created: false };
+    return { store: await SqliteStore.open(config.database), created: false };
   }
   if (existsSync(path)) {
     const key = readFileSync(path, 'utf8').trim();
-    const store = SqliteStore.open(config.database, { key });
+    const store = await SqliteStore.open(config.database, { key });
     return { store, encryption: { source: 'file', path, key }, created: false };
   }
   const key = newKey();
   let store: SqliteStore;
   try {
-    store = SqliteStore.open(config.database, { key });
+    store = await SqliteStore.open(config.database, { key });
   } catch (error) {
     if (error instanceof Error && /does not open/.test(error.message)) {
       throw new Error(

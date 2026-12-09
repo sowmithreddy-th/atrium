@@ -25,8 +25,8 @@ let store: SqliteStore;
 let app: ReturnType<typeof createApp>;
 let atrium: ReturnType<typeof createAtrium>;
 
-beforeEach(() => {
-  store = SqliteStore.open(':memory:');
+beforeEach(async () => {
+  store = await SqliteStore.open(':memory:');
   atrium = createAtrium({ store, placer, serverName: 'home.example' });
   app = createApp({ atrium, adminToken: ADMIN, version: '1.2.3' });
 });

@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import type { SqlDatabase, SqlValue } from './sql-database.js';
-import { SqlStore } from './sql-store.js';
+import { type Locker, prepareDatabase, SqlStore } from './sql-store.js';
 
 /** A SQLite file opened with better-sqlite3, as the store needs it. */
 function fileDatabase(db: Database.Database, inMemory: boolean): SqlDatabase {
@@ -42,12 +42,15 @@ function fileDatabase(db: Database.Database, inMemory: boolean): SqlDatabase {
 export class SqliteStore extends SqlStore {
   readonly #file: Database.Database;
 
-  private constructor(file: Database.Database, path: string, key: string | undefined) {
-    super(fileDatabase(file, path === ':memory:'), { key });
+  private constructor(file: Database.Database, db: SqlDatabase, locker: Locker) {
+    super(db, locker);
     this.#file = file;
   }
 
-  static open(path: string, options: { key?: string | undefined } = {}): SqliteStore {
+  static async open(
+    path: string,
+    options: { key?: string | undefined } = {},
+  ): Promise<SqliteStore> {
     const file = new Database(path);
     try {
       file.pragma('journal_mode = WAL');
@@ -55,7 +58,8 @@ export class SqliteStore extends SqlStore {
       file.pragma('busy_timeout = 5000');
       // A deleted memory is overwritten in the file, not only unlinked.
       file.pragma('secure_delete = ON');
-      return new SqliteStore(file, path, options.key);
+      const db = fileDatabase(file, path === ':memory:');
+      return new SqliteStore(file, db, await prepareDatabase(db, options.key));
     } catch (error) {
       file.close();
       throw error;

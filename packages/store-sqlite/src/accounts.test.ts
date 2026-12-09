@@ -16,8 +16,8 @@ const placer = {
 
 let store: SqliteStore;
 
-beforeEach(() => {
-  store = SqliteStore.open(':memory:');
+beforeEach(async () => {
+  store = await SqliteStore.open(':memory:');
 });
 
 afterEach(() => store.close());
@@ -132,7 +132,7 @@ describe('upgrading a database', () => {
       .run(MOM, 'Mom', 0);
     old.close();
 
-    const upgraded = SqliteStore.open(file);
+    const upgraded = await SqliteStore.open(file);
     try {
       expect(await upgraded.getMember(MOM)).toEqual({
         id: MOM,

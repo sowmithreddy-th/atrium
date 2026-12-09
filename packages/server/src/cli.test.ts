@@ -9,8 +9,8 @@ const config = { environment: {}, port: 8080 };
 
 let store: SqliteStore;
 
-beforeEach(() => {
-  store = SqliteStore.open(':memory:');
+beforeEach(async () => {
+  store = await SqliteStore.open(':memory:');
 });
 
 afterEach(() => store.close());

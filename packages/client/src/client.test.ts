@@ -26,8 +26,8 @@ let store: SqliteStore;
 let serverFetch: typeof fetch;
 let admin: AtriumAdmin;
 
-beforeEach(() => {
-  store = SqliteStore.open(':memory:');
+beforeEach(async () => {
+  store = await SqliteStore.open(':memory:');
   const app = createApp({
     atrium: createAtrium({ store, placer, serverName: 'home.example' }),
     adminToken: ADMIN,

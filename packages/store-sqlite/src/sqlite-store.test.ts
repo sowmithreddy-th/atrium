@@ -30,8 +30,8 @@ const shareAll: Placer = {
 const open: SqliteStore[] = [];
 const folders: string[] = [];
 
-function memoryStore() {
-  const store = SqliteStore.open(':memory:');
+async function memoryStore() {
+  const store = await SqliteStore.open(':memory:');
   open.push(store);
   return store;
 }
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 async function withFamily() {
-  const store = memoryStore();
+  const store = await memoryStore();
   const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
   await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
   await atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
@@ -166,19 +166,19 @@ describe('SqliteStore', () => {
     folders.push(folder);
     const path = join(folder, 'atrium.db');
 
-    const first = SqliteStore.open(path);
+    const first = await SqliteStore.open(path);
     await createAtrium({ store: first, placer: shareAll, serverName: 'home.example' }).addMember({
       handle: 'mom',
       displayName: 'Mom',
     });
     first.close();
 
-    const second = SqliteStore.open(path);
+    const second = await SqliteStore.open(path);
     open.push(second);
     await expect(second.listMembers()).resolves.toHaveLength(1);
   });
 
-  it('refuses a database from a newer version', () => {
+  it('refuses a database from a newer version', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
     folders.push(folder);
     const path = join(folder, 'atrium.db');
@@ -186,7 +186,7 @@ describe('SqliteStore', () => {
     db.pragma('user_version = 999');
     db.close();
 
-    expect(() => SqliteStore.open(path)).toThrow(/newer version/);
+    await expect(SqliteStore.open(path)).rejects.toThrow(/newer version/);
   });
 });
 
@@ -212,7 +212,7 @@ describe('connected assistants', () => {
   }
 
   it('signs an assistant in, rotates its tokens and detects a replayed refresh token', async () => {
-    const store = memoryStore();
+    const store = await memoryStore();
     const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
     await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
     const first = await connect(atrium, await atrium.issueToken(MOM));
@@ -238,7 +238,7 @@ describe('connected assistants', () => {
   });
 
   it('deletes connections and their tokens with the member sign-out', async () => {
-    const store = memoryStore();
+    const store = await memoryStore();
     const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
     await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
     const issued = await connect(atrium, await atrium.issueToken(MOM));
@@ -251,7 +251,7 @@ describe('connected assistants', () => {
   });
 
   it('keeps web sessions and ends them with the member sign-out', async () => {
-    const store = memoryStore();
+    const store = await memoryStore();
     const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
     await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
     const key = await atrium.issueToken(MOM);
@@ -263,7 +263,7 @@ describe('connected assistants', () => {
   });
 
   it('touches, deletes and expires web sessions', async () => {
-    const store = memoryStore();
+    const store = await memoryStore();
     await store.addMember({ id: MOM, displayName: 'Mom', createdAt: new Date(0) });
     const session = {
       hash: 'h',
@@ -288,7 +288,7 @@ describe('connected assistants', () => {
   });
 
   it('keeps registered clients', async () => {
-    const store = memoryStore();
+    const store = await memoryStore();
     const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
 
     const client = await atrium.connections.registerClient({
@@ -318,7 +318,7 @@ describe('connected assistants', () => {
     db.pragma(`user_version = ${before}`);
     db.close();
 
-    const store = SqliteStore.open(path);
+    const store = await SqliteStore.open(path);
     open.push(store);
 
     const [memory] = await store.listMemories(MOM);
@@ -337,7 +337,7 @@ describe('connected assistants', () => {
     db.pragma('user_version = 1');
     db.close();
 
-    const store = SqliteStore.open(path);
+    const store = await SqliteStore.open(path);
     open.push(store);
 
     await expect(store.listMembers()).resolves.toHaveLength(1);
@@ -370,7 +370,7 @@ describe('encryption key', () => {
   it('locks memories, reasons and settings in the file, and reads them back with the key', async () => {
     const { folder, path } = folderPath();
     const key = newKey();
-    const store = SqliteStore.open(path, { key });
+    const store = await SqliteStore.open(path, { key });
     await fill(store);
     store.close();
 
@@ -379,7 +379,7 @@ describe('encryption key', () => {
       expect(text).not.toContain(word);
     }
 
-    const again = SqliteStore.open(path, { key });
+    const again = await SqliteStore.open(path, { key });
     open.push(again);
     const memories = await again.listMemories(MOM);
     expect(memories.map((memory) => memory.text).sort()).toEqual([
@@ -394,19 +394,19 @@ describe('encryption key', () => {
 
   it('locks a file written before there was a key, and wipes the readable copies', async () => {
     const { folder, path } = folderPath();
-    const plain = SqliteStore.open(path);
+    const plain = await SqliteStore.open(path);
     await fill(plain);
     plain.close();
     expect(onDisk(folder)).toContain('Zarthwick');
 
     const key = newKey();
-    const locked = SqliteStore.open(path, { key });
+    const locked = await SqliteStore.open(path, { key });
     locked.close();
 
     const text = onDisk(folder);
     expect(text).not.toContain('Zarthwick');
     expect(text).not.toContain('Plumbrook');
-    const again = SqliteStore.open(path, { key });
+    const again = await SqliteStore.open(path, { key });
     open.push(again);
     expect((await again.listMemories(MOM)).map((memory) => memory.text).sort()).toEqual([
       'Has a secret Zarthwick loan',
@@ -416,19 +416,19 @@ describe('encryption key', () => {
 
   it('refuses to open a locked file without its key, or with another key', async () => {
     const { path } = folderPath();
-    const store = SqliteStore.open(path, { key: newKey() });
+    const store = await SqliteStore.open(path, { key: newKey() });
     await fill(store);
     store.close();
 
-    expect(() => SqliteStore.open(path)).toThrow(/locked with an encryption key/);
-    expect(() => SqliteStore.open(path, { key: newKey() })).toThrow(/does not open/);
-    expect(() => SqliteStore.open(path, { key: 'too short' })).toThrow(/32 bytes/);
+    await expect(SqliteStore.open(path)).rejects.toThrow(/locked with an encryption key/);
+    await expect(SqliteStore.open(path, { key: newKey() })).rejects.toThrow(/does not open/);
+    await expect(SqliteStore.open(path, { key: 'too short' })).rejects.toThrow(/32 bytes/);
   });
 
   it('does not open a locked value moved to another memory', async () => {
     const { path } = folderPath();
     const key = newKey();
-    const store = SqliteStore.open(path, { key });
+    const store = await SqliteStore.open(path, { key });
     await fill(store);
     store.close();
 
@@ -440,7 +440,7 @@ describe('encryption key', () => {
     db.prepare('UPDATE memories SET text = ? WHERE id = ?').run(rows[0]?.text, rows[1]?.id);
     db.close();
 
-    const again = SqliteStore.open(path, { key });
+    const again = await SqliteStore.open(path, { key });
     open.push(again);
     await expect(again.listMemories(MOM)).rejects.toThrow();
   });

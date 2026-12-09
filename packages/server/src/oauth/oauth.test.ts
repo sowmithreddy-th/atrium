@@ -42,7 +42,7 @@ beforeEach(async () => {
     },
   };
   fetched = [];
-  store = SqliteStore.open(':memory:');
+  store = await SqliteStore.open(':memory:');
   const atrium = createAtrium({ store, placer, serverName: 'home.example' });
   app = createApp({ atrium, adminToken: ADMIN, publicUrl: BASE, fetch: fakeFetch });
   await atrium.addMember({ handle: 'mom', displayName: 'Mom' });

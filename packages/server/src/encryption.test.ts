@@ -22,7 +22,7 @@ describe('openDatabase', () => {
   it('makes a key file on the first start and uses it after', async () => {
     const config = paths();
 
-    const first = openDatabase(config);
+    const first = await openDatabase(config);
     await first.store.putSettings({ server_name: 'family.example' });
     first.store.close();
     expect(first.created).toBe(true);
@@ -33,25 +33,25 @@ describe('openDatabase', () => {
       expect(statSync(config.keyFile).mode & 0o777).toBe(0o600);
     }
 
-    const second = openDatabase(config);
+    const second = await openDatabase(config);
     expect(second.created).toBe(false);
     await expect(second.store.getSettings()).resolves.toEqual({ server_name: 'family.example' });
     second.store.close();
   });
 
-  it('never makes a new key for a locked database whose key file went missing', () => {
+  it('never makes a new key for a locked database whose key file went missing', async () => {
     const config = paths();
-    openDatabase(config).store.close();
+    (await openDatabase(config)).store.close();
     rmSync(config.keyFile);
 
-    expect(() => openDatabase(config)).toThrow(/key file .* is missing/);
+    await expect(openDatabase(config)).rejects.toThrow(/key file .* is missing/);
     expect(existsSync(config.keyFile)).toBe(false);
   });
 
-  it('takes the key from the environment, and writes no file', () => {
+  it('takes the key from the environment, and writes no file', async () => {
     const config = { ...paths(), encryptionKey: Buffer.alloc(32, 3).toString('base64') };
 
-    const { store, encryption, created } = openDatabase(config);
+    const { store, encryption, created } = await openDatabase(config);
     store.close();
 
     expect(encryption).toEqual({ source: 'environment', key: config.encryptionKey });
@@ -59,8 +59,8 @@ describe('openDatabase', () => {
     expect(existsSync(config.keyFile)).toBe(false);
   });
 
-  it('locks nothing for a database kept only in memory', () => {
-    const { store, encryption } = openDatabase({ database: ':memory:' });
+  it('locks nothing for a database kept only in memory', async () => {
+    const { store, encryption } = await openDatabase({ database: ':memory:' });
     store.close();
     expect(encryption).toBeUndefined();
   });

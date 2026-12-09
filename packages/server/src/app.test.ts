@@ -25,8 +25,8 @@ const placer: Placer = {
 let store: SqliteStore;
 let app: ReturnType<typeof createApp>;
 
-beforeEach(() => {
-  store = SqliteStore.open(':memory:');
+beforeEach(async () => {
+  store = await SqliteStore.open(':memory:');
   const atrium = createAtrium({ store, placer, serverName: 'home.example' });
   app = createApp({ atrium, adminToken: ADMIN });
 });

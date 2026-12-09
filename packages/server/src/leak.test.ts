@@ -49,7 +49,7 @@ let privateIds: string[];
 
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), 'atrium-leak-'));
-  store = SqliteStore.open(join(folder, 'atrium.db'));
+  store = await SqliteStore.open(join(folder, 'atrium.db'));
   atrium = createAtrium({ store, placer, serverName: 'home.example' });
   app = createApp({ atrium, adminToken: ADMIN });
   seen = [];
@@ -310,6 +310,6 @@ describe('the leak sweep', () => {
     expect(files().join('')).toContain(PRIVATE_CANARY);
     store.close();
     expect(files().join('')).not.toContain(NEVER_CANARY);
-    store = SqliteStore.open(join(folder, 'atrium.db'));
+    store = await SqliteStore.open(join(folder, 'atrium.db'));
   });
 });
