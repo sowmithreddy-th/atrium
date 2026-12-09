@@ -7,6 +7,7 @@ import {
   MEMORIES_FORMAT_VERSION,
   memoriesFile,
   memoriesText,
+  type OpenKey,
 } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import {
@@ -20,6 +21,7 @@ import {
   type WebSessions,
 } from '../web/session.js';
 import { keyPage } from './assistants.js';
+import { recoveryKeyPage } from './lock.js';
 import {
   accountPage,
   joinPage,
@@ -91,10 +93,10 @@ export function createAccountRoutes(options: {
     const next = returnPath(form.next);
     const username = (form.username ?? '').trim();
     try {
-      const member = await atrium.accounts.signIn(
+      const { member, key } = await atrium.accounts.unlock(
         form.key !== undefined ? { key: form.key } : { username, password: form.password ?? '' },
       );
-      await sessions.start(c, member);
+      await sessions.start(c, member, key);
       return c.redirect(next, 303);
     } catch (error) {
       if (
@@ -127,8 +129,10 @@ export function createAccountRoutes(options: {
       guideHidden,
       everyone,
       signIns,
+      lockStatus,
+      hasRecoveryKey,
     ] = await Promise.all([
-      atrium.listMemories(member.id),
+      atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
       atrium.connections.list(member.id),
@@ -138,6 +142,8 @@ export function createAccountRoutes(options: {
       atrium.guideHidden(member.id),
       atrium.listMembers(),
       atrium.accounts.events(member.id),
+      atrium.vaults.status(member.id),
+      atrium.vaults.hasRecoveryKey(member.id),
     ]);
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
     const names = {
@@ -162,6 +168,7 @@ export function createAccountRoutes(options: {
         keys,
         hasPassword,
         signIns,
+        lock: { status: lockStatus, opened: c.var.key !== undefined, hasRecoveryKey },
         guideHidden,
         ...(members === undefined ? {} : { members }),
         ...readStatus(c.req.query()),
@@ -216,7 +223,12 @@ export function createAccountRoutes(options: {
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
         throw new AtriumError('invalid', 'Write 1 to 50 facts, one per line.');
       }
-      const results = await atrium.remember(c.var.member.id, statements, { kind: 'page' });
+      const results = await atrium.remember(
+        c.var.member.id,
+        statements,
+        { kind: 'page' },
+        c.var.key,
+      );
       const count = (test: (result: (typeof results)[number]) => boolean) =>
         results.filter(test).length;
       const shared = count((r) => r.status === 'stored' && r.memory.placement === 'shared');
@@ -229,10 +241,12 @@ export function createAccountRoutes(options: {
     '/questions/:id',
     signedIn,
     act('decide', async (c, form) => {
-      const result = await atrium.answerQuestion(c.var.member.id, c.req.param('id') ?? '', {
-        answer: form.answer,
-        reason: form.reason,
-      });
+      const result = await atrium.answerQuestion(
+        c.var.member.id,
+        c.req.param('id') ?? '',
+        { answer: form.answer, reason: form.reason },
+        c.var.key,
+      );
       if (result.status === 'refused') {
         return 'saved=0.0.1';
       }
@@ -245,7 +259,10 @@ export function createAccountRoutes(options: {
   // same as plain text for pasting into another assistant.
   app.get('/export', signedIn, async (c) => {
     const member = c.var.member;
-    const memories = await atrium.listMemories(member.id);
+    // A private memory this browser cannot open is left out; it stays kept here.
+    const memories = (await atrium.listMemories(member.id, {}, c.var.key)).filter(
+      (memory) => !memory.locked,
+    );
     const at = new Date();
     const handle = member.id.slice(0, member.id.lastIndexOf('@')).replace(/[^a-z0-9._-]/gi, '-');
     const name = `atrium-${handle}-${at.toISOString().slice(0, 10)}`;
@@ -280,7 +297,7 @@ export function createAccountRoutes(options: {
       return back(c, `error=${problem}`, 'memories');
     }
     try {
-      const result = await atrium.importMemories(c.var.member.id, file);
+      const result = await atrium.importMemories(c.var.member.id, file, c.var.key);
       return back(
         c,
         `imported=${result.shared}.${result.private}.${result.refused}.${result.alreadyThere}`,
@@ -303,7 +320,7 @@ export function createAccountRoutes(options: {
       if (placement !== 'shared' && placement !== 'private') {
         throw new AtriumError('invalid', 'Choose shared or private.');
       }
-      await atrium.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement);
+      await atrium.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement, c.var.key);
       return `done=memory-${placement}`;
     }),
   );
@@ -386,7 +403,7 @@ export function createAccountRoutes(options: {
     if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
       return back(c, 'error=expired', 'assistants');
     }
-    const key = await atrium.issueToken(c.var.member.id);
+    const key = await atrium.issueToken(c.var.member.id, { key: c.var.key });
     return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl) }));
   });
 
@@ -399,6 +416,59 @@ export function createAccountRoutes(options: {
     }),
   );
 
+  // The recovery key is shown on the page that answers the form, once.
+  app.post('/recovery-key', signedIn, async (c) => {
+    const form = await formFields(c);
+    if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
+      return back(c, 'error=expired', 'password');
+    }
+    if (!c.var.key) {
+      return back(c, 'error=not-open', 'password');
+    }
+    return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key)));
+  });
+
+  app.post(
+    '/unlock',
+    signedIn,
+    act('password', async (c, form) => {
+      try {
+        const key = await atrium.accounts.openWith(
+          c.var.member.id,
+          form.password ?? '',
+          form.recovery,
+        );
+        await atrium.vaults.giveSession(c.var.session, key);
+        return 'done=unlocked';
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'forbidden') {
+          return 'error=wrong-password';
+        }
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return 'error=recovery-wrong';
+        }
+        throw error;
+      }
+    }),
+  );
+
+  app.post(
+    '/start-again',
+    signedIn,
+    act('password', async (c, form) => {
+      try {
+        const key = await atrium.accounts.startAgain(c.var.member.id, form.password ?? '');
+        await atrium.vaults.giveSession(c.var.session, key);
+        return 'done=started-again';
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'forbidden') {
+          return 'error=wrong-password';
+        }
+        throw error;
+      }
+    }),
+  );
+
   app.post(
     '/password',
     signedIn,
@@ -407,8 +477,14 @@ export function createAccountRoutes(options: {
       if (next !== (form.confirm ?? '')) {
         return 'error=password-mismatch';
       }
+      let opened: OpenKey | undefined;
       try {
-        await atrium.accounts.changePassword(c.var.member.id, form.current, next);
+        ({ key: opened } = await atrium.accounts.changePassword(
+          c.var.member.id,
+          form.current,
+          next,
+          c.var.key,
+        ));
       } catch (error) {
         if (error instanceof AtriumError && error.code === 'forbidden') {
           return 'error=wrong-password';
@@ -420,7 +496,7 @@ export function createAccountRoutes(options: {
       }
       // Every other browser is signed out; this one stays signed in with a new session.
       await atrium.revokeWebSessions(c.var.member.id);
-      await sessions.start(c, c.var.member.id);
+      await sessions.start(c, c.var.member.id, opened);
       return 'done=password-changed';
     }),
   );
@@ -444,7 +520,8 @@ export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSession
     if (!member) {
       return page(c, linkGonePage(), 404);
     }
-    return page(c, joinPage({ member, serverName: atrium.serverName, token }));
+    const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
+    return page(c, joinPage({ member, serverName: atrium.serverName, token, hasLock }));
   });
 
   app.post('/:token', async (c) => {
@@ -454,13 +531,15 @@ export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSession
       return page(c, linkGonePage(), 404);
     }
     const form = await formFields(c);
+    const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
     const again = (error: string) =>
-      page(c, joinPage({ member, serverName: atrium.serverName, token, error }), 400);
+      page(c, joinPage({ member, serverName: atrium.serverName, token, error, hasLock }), 400);
     if ((form.password ?? '') !== (form.confirm ?? '')) {
       return again(PROBLEMS['password-mismatch']);
     }
+    let key: OpenKey | undefined;
     try {
-      await atrium.accounts.useLink(token, form.password ?? '');
+      ({ key } = await atrium.accounts.useLink(token, form.password ?? '', form.recovery));
     } catch (error) {
       if (error instanceof AtriumError && error.code === 'invalid') {
         return again(error.message);
@@ -470,7 +549,7 @@ export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSession
       }
       throw error;
     }
-    await sessions.start(c, member.id);
+    await sessions.start(c, member.id, key);
     return c.redirect(`/account?done=welcome`, 303);
   });
 

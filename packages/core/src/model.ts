@@ -57,6 +57,11 @@ export interface Memory {
   readonly reasons: readonly PlacementReason[];
   /** Absent for memories saved before this was recorded. */
   readonly savedVia?: SavedVia | undefined;
+  /**
+   * A private memory locked with its owner's own key, which this request does not hold: its text
+   * and reasons are empty. See `vault.ts`.
+   */
+  readonly locked?: boolean | undefined;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -127,6 +132,8 @@ export interface WebSession {
   readonly createdAt: Date;
   readonly lastUsedAt: Date;
   readonly expiresAt: Date;
+  /** A copy of the member's own key, locked by the session token (see `vault.ts`). */
+  readonly vault?: string | undefined;
 }
 
 /**

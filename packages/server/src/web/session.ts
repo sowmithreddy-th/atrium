@@ -1,11 +1,12 @@
-import { type Atrium, type Member, SESSION_TTL } from '@atrium-ai/core';
+import { type Atrium, type Member, type OpenKey, SESSION_TTL } from '@atrium-ai/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { Page } from '../html.js';
 
 /** What the signed-in pages know about the request. */
-export type WebEnv = { Variables: { member: Member; session: string } };
+/** `key` is the member's own key, when this browser holds a copy (see core's `vault.ts`). */
+export type WebEnv = { Variables: { member: Member; session: string; key: OpenKey | undefined } };
 
 /** Pages a sign-in may return to. Anything else returns to the member's own page. */
 const RETURN_PATHS = new Set(['/account', '/admin']);
@@ -69,8 +70,8 @@ export function createWebSessions(options: { atrium: Atrium; publicUrl?: string 
   }
 
   /** Signs a member in on this browser, ending nothing else. */
-  async function start(c: Context, member: Member['id']) {
-    const session = await atrium.sessions.startFor(member);
+  async function start(c: Context, member: Member['id'], key?: OpenKey) {
+    const session = await atrium.sessions.startFor(member, key);
     keep(c, session.token);
   }
 
@@ -87,6 +88,7 @@ export function createWebSessions(options: { atrium: Atrium; publicUrl?: string 
       }
       c.set('member', session.member);
       c.set('session', session.token);
+      c.set('key', await atrium.vaults.withToken(session.token));
       await next();
     });
 

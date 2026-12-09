@@ -10,6 +10,8 @@ import { ANSWER_LENGTH, answerText, decisionQuestion, splitAnswer } from './ques
 import { rankByQuestion } from './rank.js';
 import { createSessions } from './sessions.js';
 import type { AtriumStore } from './store.js';
+import type { OpenKey } from './vault.js';
+import { createVaults } from './vaults.js';
 
 /** Anything that places statements, such as a filter from `@atrium-ai/filter`. */
 export interface Placer {
@@ -157,12 +159,24 @@ export function createAtrium(options: AtriumOptions) {
     }
   }
 
+  const vaults = createVaults({ store, now });
+
   const accounts = createAccounts({
     store,
     now,
     authenticateMember: authenticate,
     toPersonId,
+    vaults,
   });
+
+  /** A memory of the actor's that their key opens; a locked one cannot be changed. */
+  async function openMemory(actor: PersonId, id: string, key?: OpenKey): Promise<Memory> {
+    const [memory] = await vaults.reveal([await ownMemory(actor, id)], key);
+    if (!memory) {
+      throw new AtriumError('not_found', 'No such memory.');
+    }
+    return memory;
+  }
 
   return {
     serverName,
@@ -236,7 +250,7 @@ export function createAtrium(options: AtriumOptions) {
      */
     async issueToken(
       member: PersonId,
-      options: { label?: string | undefined } = {},
+      options: { label?: string | undefined; key?: OpenKey | undefined } = {},
     ): Promise<string> {
       await requireMember(member);
       const label = options.label?.trim() || undefined;
@@ -247,7 +261,11 @@ export function createAtrium(options: AtriumOptions) {
         );
       }
       const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
-      await store.addToken({ hash: hashToken(token), member, createdAt: now(), label });
+      // Made by the member with their key open, the key keeps a copy: their private memories open
+      // for it. One an administrator makes for them has none.
+      const vault =
+        options.key?.member === member ? await options.key.copyFor('access-key', token) : undefined;
+      await store.addToken({ hash: hashToken(token), member, createdAt: now(), label, vault });
       return token;
     },
 
@@ -284,8 +302,11 @@ export function createAtrium(options: AtriumOptions) {
     /** Passwords and sign-in links; see `accounts.ts`. */
     accounts,
 
+    /** Each member's own lock on their private memories; see `vaults.ts`. */
+    vaults,
+
     /** AI assistants connected through OAuth; see `connections.ts`. */
-    connections: createConnections({ store, now, signIn: accounts.signIn }),
+    connections: createConnections({ store, now, unlock: accounts.unlock, vaults }),
 
     /** Members signed in to the web page; see `sessions.ts`. */
     sessions: createSessions({ store, now, authenticateMember: authenticate }),
@@ -298,6 +319,7 @@ export function createAtrium(options: AtriumOptions) {
       actor: PersonId,
       statements: readonly string[],
       savedVia?: SavedVia,
+      key?: OpenKey,
     ): Promise<RememberResult[]> {
       await requireMember(actor);
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
@@ -316,7 +338,10 @@ export function createAtrium(options: AtriumOptions) {
 
       const results = await place(actor, texts, savedVia);
       await store.addMemories(
-        results.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
+        await vaults.protect(
+          results.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
+          key,
+        ),
       );
       return results;
     },
@@ -330,6 +355,7 @@ export function createAtrium(options: AtriumOptions) {
       actor: PersonId,
       questionId: string,
       input: { answer?: string | undefined; reason?: string | undefined },
+      key?: OpenKey,
     ): Promise<RememberResult> {
       await requireMember(actor);
       const question = decisionQuestion(questionId);
@@ -350,7 +376,7 @@ export function createAtrium(options: AtriumOptions) {
         throw new AtriumError('invalid', 'Write an answer first.');
       }
 
-      const earlier = (await store.listMemories(actor)).filter(
+      const earlier = (await vaults.reveal(await store.listMemories(actor), key)).filter(
         (memory) => splitAnswer(memory.text)?.question.id === question.id,
       );
       const [result] = await place(actor, [text], { kind: 'page' });
@@ -363,7 +389,7 @@ export function createAtrium(options: AtriumOptions) {
       const memory: Memory = keptPrivate
         ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
         : result.memory;
-      await store.addMemories([memory]);
+      await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
       }
@@ -377,10 +403,12 @@ export function createAtrium(options: AtriumOptions) {
      * the filter shared is placed as the filter decides now. Memories already kept word for word are
      * skipped, so importing the same file twice adds nothing.
      */
-    async importMemories(actor: PersonId, file: unknown): Promise<ImportSummary> {
+    async importMemories(actor: PersonId, file: unknown, key?: OpenKey): Promise<ImportSummary> {
       await requireMember(actor);
       const incoming = readMemoriesFile(file);
-      const kept = new Set((await store.listMemories(actor)).map((memory) => memory.text));
+      const kept = new Set(
+        (await vaults.reveal(await store.listMemories(actor), key)).map((memory) => memory.text),
+      );
       let alreadyThere = 0;
       let refused = 0;
       const fresh: ImportedMemory[] = [];
@@ -420,13 +448,21 @@ export function createAtrium(options: AtriumOptions) {
           counts[memory.placement] += 1;
           memories.push(memory);
         });
-        await store.addMemories(memories);
+        await store.addMemories(await vaults.protect(memories, key));
       }
       return { ...counts, refused, alreadyThere };
     },
 
-    listMemories(actor: PersonId, filter: { placement?: StoredPlacement | undefined } = {}) {
-      return store.listMemories(actor, filter);
+    /**
+     * The actor's memories. Private ones open with their key; without it they come back marked
+     * `locked`, with no text.
+     */
+    async listMemories(
+      actor: PersonId,
+      filter: { placement?: StoredPlacement | undefined } = {},
+      key?: OpenKey,
+    ) {
+      return vaults.reveal(await store.listMemories(actor, filter), key);
     },
 
     /**
@@ -436,23 +472,52 @@ export function createAtrium(options: AtriumOptions) {
     async recall(
       actor: PersonId,
       input: { question: string; limit?: number | undefined },
+      key?: OpenKey,
     ): Promise<Memory[]> {
       const limit = input.limit ?? 10;
       if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.answerSize) {
         throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
       }
-      return rankByQuestion(await store.listMemories(actor), input.question).slice(0, limit);
+      const open = (await vaults.reveal(await store.listMemories(actor), key)).filter(
+        (memory) => !memory.locked,
+      );
+      return rankByQuestion(open, input.question).slice(0, limit);
     },
 
     /** The owner moves one of their memories between shared and private. */
-    async setPlacement(actor: PersonId, id: string, placement: StoredPlacement): Promise<Memory> {
+    async setPlacement(
+      actor: PersonId,
+      id: string,
+      placement: StoredPlacement,
+      key?: OpenKey,
+    ): Promise<Memory> {
       if (placement !== 'shared' && placement !== 'private') {
         throw new AtriumError('invalid', 'A memory can be moved to shared or private.');
       }
-      const memory = await ownMemory(actor, id);
-      const updatedAt = now();
-      await store.setPlacement(id, { placement, placedBy: 'owner', updatedAt });
-      return { ...memory, placement, placedBy: 'owner', updatedAt };
+      const memory = await openMemory(actor, id, key);
+      if (memory.locked) {
+        throw new AtriumError(
+          'forbidden',
+          'This private memory is locked. Sign in with your password to move it.',
+        );
+      }
+      const moved: Memory = {
+        ...memory,
+        placement,
+        placedBy: 'owner',
+        reasons: [],
+        updatedAt: now(),
+      };
+      // Sharing takes it out of the member's own lock; making it private puts it in.
+      const [stored] = await vaults.protect([moved], key);
+      await store.setPlacement(id, {
+        placement,
+        placedBy: 'owner',
+        updatedAt: moved.updatedAt,
+        text: stored?.text ?? moved.text,
+        reasons: [],
+      });
+      return moved;
     },
 
     /** Deletes one of the actor's memories for good. */

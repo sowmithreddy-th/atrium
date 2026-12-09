@@ -15,6 +15,7 @@ import type {
   WebSession,
 } from './model.js';
 import type { PersonId } from './person-id.js';
+import type { VaultRecord } from './vault.js';
 
 /**
  * Where Atrium keeps its data. `@atrium-ai/store-sqlite` implements it; any other database can.
@@ -66,8 +67,14 @@ export interface AtriumStore {
     member: PersonId;
     createdAt: Date;
     label?: string | undefined;
+    /** A copy of the member's own key, locked by the token. */
+    vault?: string | undefined;
   }): Promise<void>;
-  findToken(hash: string): Promise<{ member: PersonId; label?: string | undefined } | undefined>;
+  findToken(
+    hash: string,
+  ): Promise<
+    { member: PersonId; label?: string | undefined; vault?: string | undefined } | undefined
+  >;
   /** How many access keys a member has. */
   countTokens(member: PersonId): Promise<number>;
   /** Deletes every token of a member. Returns how many were deleted. */
@@ -80,9 +87,16 @@ export interface AtriumStore {
     owner: PersonId,
     filter?: { placement?: StoredPlacement | undefined },
   ): Promise<Memory[]>;
+  /** Changes where a memory lives; `text` and `reasons` replace the stored ones when given. */
   setPlacement(
     id: string,
-    change: { placement: StoredPlacement; placedBy: PlacedBy; updatedAt: Date },
+    change: {
+      placement: StoredPlacement;
+      placedBy: PlacedBy;
+      updatedAt: Date;
+      text?: string | undefined;
+      reasons?: Memory['reasons'] | undefined;
+    },
   ): Promise<void>;
   deleteMemory(id: string): Promise<boolean>;
 
@@ -97,6 +111,13 @@ export interface AtriumStore {
   /** True if either person has blocked the other. */
   isBlockedEitherWay(a: PersonId, b: PersonId): Promise<boolean>;
   listBlocks(blocker: PersonId): Promise<Block[]>;
+
+  /** A member's own lock on their private memories; see `vault.ts`. */
+  getVault(member: PersonId): Promise<VaultRecord | undefined>;
+  /** Saves a member's lock, replacing any earlier one. */
+  putVault(record: VaultRecord): Promise<void>;
+  /** Removes every copy of the member's key held by their sessions and access keys. */
+  forgetVaultCopies(member: PersonId): Promise<void>;
 
   addAccountEvent(event: AccountEvent): Promise<void>;
   /** A member's account events, newest first. */
@@ -137,6 +158,8 @@ export interface AtriumStore {
   deleteExpiredCredentials(before: Date): Promise<void>;
 
   addWebSession(session: WebSession): Promise<void>;
+  /** Gives a session a copy of its member's key, or takes it away. */
+  setWebSessionVault(hash: string, vault: string | undefined): Promise<void>;
   findWebSession(hash: string): Promise<WebSession | undefined>;
   touchWebSession(hash: string, lastUsedAt: Date, expiresAt: Date): Promise<void>;
   deleteWebSession(hash: string): Promise<boolean>;

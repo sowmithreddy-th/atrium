@@ -130,4 +130,16 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
   CREATE INDEX account_events_by_member ON account_events (member, at);
   `,
+  `
+  CREATE TABLE vaults (
+    member TEXT PRIMARY KEY REFERENCES members (id) ON DELETE CASCADE,
+    key_id TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    password_copy TEXT,
+    recovery_copy TEXT,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  ALTER TABLE tokens ADD COLUMN vault TEXT;
+  ALTER TABLE web_sessions ADD COLUMN vault TEXT;
+  `,
 ];

@@ -40,8 +40,10 @@ Atrium refuses to start if a locked database's key is missing or wrong, and neve
 for it. Keep a copy of the key somewhere other than the server: the administration page has a
 button to download it. If the key is lost, the memories cannot be opened again.
 
-The key protects copies of the file. It does not protect against someone who controls the running
-server, because the server holds the key so it can sort and answer while nobody is there.
+The key protects copies of the file. On its own it does not protect against someone who controls the
+running server, because the server holds it so it can answer while nobody is there. Private facts
+have a second lock, each member's own, which this key does not open; see
+[your privacy](../../start/privacy/).
 
 ## Filter model
 

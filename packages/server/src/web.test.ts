@@ -377,6 +377,70 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(page).toContain('Nobody, not even an administrator, can remove these lines.');
   });
 
+  it('locks private memories with the person’s own key, which a reset link cannot open', async () => {
+    const { server, admin } = await setUp();
+    // The administrator's own page, right after setup: their lock is open, and asks for a recovery key.
+    expect(await (await admin.get('/account')).text()).toContain('make your recovery key');
+
+    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const mom = new Browser(server);
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    let page = await (await mom.get('/account')).text();
+    expect(page).toContain('One more step: make your recovery key');
+
+    const shown = await (await mom.submit('/account', '/account/recovery-key')).text();
+    const recoveryKey = /<p id="recovery-key" class="recovery">([^<]+)</.exec(shown)?.[1] ?? '';
+    expect(recoveryKey).toMatch(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/);
+    expect(await (await mom.get('/account')).text()).not.toContain('make your recovery key');
+
+    await mom.submit('/account', '/account/memories', { statements: 'Sees a heart specialist' });
+    const momId = (await store.listMembers()).find((member) => member.displayName === 'Mom')?.id;
+    if (!momId) throw new Error('no Mom');
+    const [saved] = await store.listMemories(momId);
+    await mom.submit('/account', `/account/memories/${saved?.id}/placement`, {
+      placement: 'private',
+    });
+    // As stored: unreadable without Mom's key.
+    const [raw] = await store.listMemories(momId);
+    expect(raw?.placement).toBe('private');
+    expect(raw?.text).not.toContain('heart');
+    expect(await (await mom.get('/account')).text()).toContain('Sees a heart specialist');
+
+    // Priya makes a reset link and uses it herself: she gets in, but not to the private memory.
+    const reset = await (await admin.submit('/admin', '/admin/members/mom/link')).text();
+    const link = /value="http:\/\/localhost(\/join\/[^"]+)"/.exec(reset)?.[1] ?? '';
+    expect(await (await new Browser(server).get(link)).text()).toContain('Recovery key');
+    const priya = new Browser(server);
+    const next = 'priya chose this one';
+    await priya.post(link, { password: next, confirm: next });
+    page = await (await priya.get('/account')).text();
+    expect(page).not.toContain('heart');
+    expect(page).toContain('Your private memories are locked');
+    expect(page).toContain('A private memory, locked with your own key');
+    const guess = await priya.submit('/account', '/account/unlock', {
+      password: next,
+      recovery: '0000-0000-0000-0000-0000-0000-0000-0000',
+    });
+    expect(guess.headers.get('location')).toContain('error=recovery-wrong');
+    expect(await (await priya.get('/account')).text()).not.toContain('heart');
+
+    // Mom, with her recovery key, opens it again.
+    const back = new Browser(server);
+    await back.post('/account/sign-in', { username: 'mom', password: next, next: '/account' });
+    const opened = await back.submit('/account', '/account/unlock', {
+      password: next,
+      recovery: recoveryKey,
+    });
+    expect(opened.headers.get('location')).toContain('done=unlocked');
+    page = await (await back.get('/account')).text();
+    expect(page).toContain('Sees a heart specialist');
+    expect(page).not.toContain('Your private memories are locked');
+    // From now on her password opens it at every sign-in.
+    const later = new Browser(server);
+    await later.post('/account/sign-in', { username: 'mom', password: next, next: '/account' });
+    expect(await (await later.get('/account')).text()).toContain('Sees a heart specialist');
+  });
+
   it('makes and removes administrators, but never the last one', async () => {
     const { admin } = await setUp();
     await invite(admin, { name: 'Mom', handle: 'mom' });

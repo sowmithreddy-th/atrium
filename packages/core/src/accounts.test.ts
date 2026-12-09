@@ -211,7 +211,7 @@ describe('sign-in links', { timeout: 30_000 }, () => {
     expect([...store.links.keys()]).not.toContain(token);
 
     expect((await atrium.accounts.peekLink(token))?.id).toBe(RAVI);
-    expect(await atrium.accounts.useLink(token, PASSWORD)).toBe(RAVI);
+    expect((await atrium.accounts.useLink(token, PASSWORD)).member).toBe(RAVI);
     expect(await atrium.accounts.signIn({ username: 'ravi', password: PASSWORD })).toBe(RAVI);
 
     expect(await atrium.accounts.peekLink(token)).toBeUndefined();
@@ -223,7 +223,7 @@ describe('sign-in links', { timeout: 30_000 }, () => {
   it('stay unused when the password is refused, so the member can try again', async () => {
     const { token } = await atrium.accounts.createLink(RAVI);
     expect((await failure(atrium.accounts.useLink(token, 'short'))).code).toBe('invalid');
-    expect(await atrium.accounts.useLink(token, PASSWORD)).toBe(RAVI);
+    expect((await atrium.accounts.useLink(token, PASSWORD)).member).toBe(RAVI);
   });
 
   it('expire after seven days', async () => {

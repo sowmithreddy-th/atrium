@@ -149,7 +149,9 @@ see it.
 
 When someone forgets their password, choose **Password reset link** beside their name and send them
 that. Their old password stops working once they choose a new one, and they are signed out of other
-browsers.
+browsers. The link does not open their private facts: those are locked with their own key, and the
+page the link opens asks for their **recovery key**. Without it their private facts stay locked, and
+nobody can open them, you included. See [your privacy](../../start/privacy/).
 
 If the only administrator forgets their password, make a reset link on the server itself:
 

@@ -1,4 +1,11 @@
-import { type Atrium, AtriumError, answeringRules, LIMITS, type PersonId } from '@atrium-ai/core';
+import {
+  type Atrium,
+  AtriumError,
+  answeringRules,
+  LIMITS,
+  type OpenKey,
+  type PersonId,
+} from '@atrium-ai/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -67,6 +74,8 @@ async function guarded(run: () => Promise<CallToolResult>): Promise<CallToolResu
 export interface McpCaller {
   readonly member: PersonId;
   readonly assistant: string;
+  /** The member's own key, when the assistant's token holds a copy. */
+  readonly key?: OpenKey | undefined;
 }
 
 /** The MCP tools for one authenticated member. */
@@ -90,10 +99,12 @@ export function createMcpServer(atrium: Atrium, caller: McpCaller, version: stri
     },
     ({ statements }) =>
       guarded(async () => {
-        const results = await atrium.remember(member, statements, {
-          kind: 'assistant',
-          name: caller.assistant,
-        });
+        const results = await atrium.remember(
+          member,
+          statements,
+          { kind: 'assistant', name: caller.assistant },
+          caller.key,
+        );
         return result({
           results: results.map((saved, index) =>
             saved.status === 'stored'
@@ -159,7 +170,7 @@ export function createMcpServer(atrium: Atrium, caller: McpCaller, version: stri
     },
     ({ question }) =>
       guarded(async () => {
-        const memories = await atrium.recall(member, { question });
+        const memories = await atrium.recall(member, { question }, caller.key);
         return result({
           memories: memories.map((memory) => ({
             text: memory.text,
@@ -182,7 +193,9 @@ export function createMcpServer(atrium: Atrium, caller: McpCaller, version: stri
     },
     ({ placement }) =>
       guarded(async () => {
-        const memories = await atrium.listMemories(member, { placement });
+        const memories = (await atrium.listMemories(member, { placement }, caller.key)).filter(
+          (memory) => !memory.locked,
+        );
         return result({
           memories: memories.map((memory) => ({
             text: memory.text,

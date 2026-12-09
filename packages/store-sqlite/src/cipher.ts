@@ -5,7 +5,9 @@
  * not open.
  *
  * It protects the file, not the running server: the server holds the key so it can sort facts and
- * answer while nobody is there, as every hosted service that holds your key does.
+ * answer while nobody is there, as every hosted service that holds your key does. Private memories
+ * have a second lock inside this one, each member's own (core's `vault.ts`), which this key does not
+ * open.
  *
  * It uses the Web Crypto API, which Node.js and Cloudflare Workers both provide: on Workers it
  * opens 500 values in about 5 ms of processor time, where node:crypto took 33 ms.

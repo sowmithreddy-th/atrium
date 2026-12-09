@@ -44,15 +44,35 @@ comes from, and counts how often the file is downloaded; that count is how the p
 Atrium know how many Atriums are in use. Turn it off under **Server** on the administration page, or
 with `ATRIUM_UPDATE_CHECK=off`.
 
+## Your private facts have their own lock
+
+Your private facts are locked with a key of your own, which only your password or your **recovery
+key** opens. The server keeps that key only locked: by your password, by your recovery key, and by
+each browser you are signed in on and each assistant you connected, which hold their own copies. So:
+
+- **The administrator cannot read them**, from the pages, from the database, or with a copy of it.
+- **A password reset link does not open them.** Someone who resets your password and signs in as you
+  sees your shared facts but only "locked" in place of each private one. Your page also lists every
+  link made for you, by whom, and when it was used, under **Sign-in history**, with a warning at the
+  top. Nobody can remove those lines.
+- **Your own assistants keep working.** Each one you connected holds its own copy, so it reads your
+  private facts to help you, as before.
+
+When you choose your first password, your page asks you to make your recovery key. Write it down or
+keep it in a password manager. If you forget your password, ask for a new sign-in link and type your
+recovery key on the page it opens. **If you lose both your password and your recovery key, nobody can
+open your private facts, not even whoever runs Atrium.** You can then start again from your page,
+which deletes them; your shared facts stay. This is how 1Password, Apple's Advanced Data Protection
+and WhatsApp's encrypted backups work too.
+
 ## Who you are trusting
 
-- **Whoever runs the server.** The pages and the API give an administrator no way to read memories.
-  An administrator could make a password reset link and use it to sign in as you, but you would see
-  it: your password stops working, and your page lists every link made for you, by whom, and when it
-  was used, under **Sign-in history**, with a warning at the top. Nobody can remove those lines.
-  The database file is locked with an encryption key, so a copy of the file or a backup shows only
-  scrambled text. But the server keeps the key beside it to do its work, so anyone who controls the
-  machine itself can read everything. Run Atrium yourself, or let someone you trust run it.
+- **Whoever runs the server, a little.** Your shared facts are under the server's own key, which it
+  keeps beside it so it can answer people you approved while you are away: anyone who controls the
+  machine itself can read those. Your private facts are not readable that way. What the lock cannot
+  stop is someone who changes Atrium's code on purpose, or points it at a model they made to record
+  what it is sent, and then waits for you to save something or sign in: a server you do not control
+  can always do that, as with any website. Run Atrium yourself, or let someone you trust run it.
 - **The filter.** A model decides each placement, so it can be wrong. When it is unsure, it keeps the
   fact private, and you can move any fact yourself. On our [benchmarks](../../research/leak-benchmark/)
   it shared none of the private statements written to slip past it.

@@ -314,7 +314,7 @@ ${newerNotice(input.updates)}
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People (${input.accounts.length})</h2>
-  <p>Someone who forgot their password gets a reset link here. A new link replaces the old one.</p>
+  <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input.me, input.accounts)}
 </section>
 ${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare')}

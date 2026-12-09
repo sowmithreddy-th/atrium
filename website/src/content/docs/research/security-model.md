@@ -15,19 +15,24 @@ whom, what it does not cover, and how each claim is checked.
 
 ## Against whom
 
-| Party                  | What they can do                                    | What protects you                                                         |
-| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| Another member         | Send any request, with any address or memory id     | Approvals and placements enforced in code; uniform refusals               |
-| Someone you blocked    | The same                                            | A block removes all access both ways; refusals do not reveal it           |
-| The administrator      | Add members, issue and revoke keys                  | No route from the admin token to any memory                               |
-| A hosted assistant     | Act for a member who signed in                      | Tokens scoped to the connector; PKCE; only the server's listed assistants |
-| Text an attacker wrote | Reach the filter inside or beside a saved statement | Statements are data; text addressed to the filter keeps a fact private    |
-| Someone holding a key  | Act as that member                                  | Keys stored as hashes; revoking one ends every session and connection     |
+| Party                  | What they can do                                    | What protects you                                                            |
+| ---------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Another member         | Send any request, with any address or memory id     | Approvals and placements enforced in code; uniform refusals                  |
+| Someone you blocked    | The same                                            | A block removes all access both ways; refusals do not reveal it              |
+| The administrator      | Add members, issue and revoke keys, reset passwords | No route from the admin token to any memory; private facts locked per member |
+| A hosted assistant     | Act for a member who signed in                      | Tokens scoped to the connector; PKCE; only the server's listed assistants    |
+| Text an attacker wrote | Reach the filter inside or beside a saved statement | Statements are data; text addressed to the filter keeps a fact private       |
+| Someone holding a key  | Act as that member                                  | Keys stored as hashes; revoking one ends every session and connection        |
 
 ## Not covered
 
-- Someone with access to the server's machine or its database file. Atrium is self-hosted, and its
-  operator is trusted with the data, as with any self-hosted service. Encrypt backups.
+- Shared facts, against someone with access to the server's machine: the server holds their key so
+  it can answer approved people while the owner is away. Private facts are locked with each member's
+  own key, opened only by their password, their recovery key, or a copy held by their own signed-in
+  browser or assistant (each locked by that token, which the server keeps only as a hash). A reset
+  link gives a new password that opens none of them.
+- An operator who changes the server's code, or the model it calls, on purpose to record what members
+  send it next. A server you do not control can always do that.
 - The model provider you configure, which sees each statement the filter judges. Use a local model
   to avoid this.
 - What an approved person's assistant does with shared facts after reading them.

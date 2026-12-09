@@ -5,6 +5,7 @@ import {
   answeringRules,
   LIMITS,
   memoriesFile,
+  type OpenKey,
   type PersonId,
   parsePersonId,
 } from '@atrium-ai/core';
@@ -71,7 +72,7 @@ export const DEFAULT_CLIENT_POLICY: ClientPolicy = {
   redirectDomains: parseNamedHosts(DEFAULT_REDIRECT_DOMAINS),
 };
 
-type Env = { Variables: { member: PersonId; caller: string } };
+type Env = { Variables: { member: PersonId; caller: string; key: OpenKey | undefined } };
 
 /** How a save through an access key made without a program's name is shown. */
 const UNLABELLED_KEY = 'An access key';
@@ -213,6 +214,8 @@ export function createApp(options: AppOptions) {
         return problem(c, 'unauthorized', 'The access token is missing or not valid.');
       }
       c.set('member', member);
+      // The member's own key, if this token holds a copy: their private memories open for it.
+      c.set('key', token ? await atrium.vaults.withToken(token) : undefined);
       // Who is calling, as the member's page names them: the assistant that signed in, or the
       // program the key was made for.
       c.set('caller', connection?.clientName ?? key?.label ?? UNLABELLED_KEY);
@@ -230,7 +233,12 @@ export function createApp(options: AppOptions) {
     }),
   );
   app.all('/mcp', authenticate(true), (c) =>
-    handleMcpRequest(c.req.raw, atrium, { member: c.var.member, assistant: c.var.caller }, version),
+    handleMcpRequest(
+      c.req.raw,
+      atrium,
+      { member: c.var.member, assistant: c.var.caller, key: c.var.key },
+      version,
+    ),
   );
 
   const v1 = new Hono<Env>();
@@ -240,7 +248,7 @@ export function createApp(options: AppOptions) {
 
   v1.post('/memories', async (c) => {
     const { statements } = parse(schemas.remember, await jsonBody(c));
-    const results = await atrium.remember(c.var.member, statements, { kind: 'api' });
+    const results = await atrium.remember(c.var.member, statements, { kind: 'api' }, c.var.key);
     return c.json({
       results: results.map((result) =>
         result.status === 'stored'
@@ -251,20 +259,23 @@ export function createApp(options: AppOptions) {
   });
   v1.get('/memories/export', async (c) => {
     const member = await atrium.getMember(c.var.member);
-    return c.json(memoriesFile(member, await atrium.listMemories(c.var.member), new Date()));
+    const memories = (await atrium.listMemories(c.var.member, {}, c.var.key)).filter(
+      (memory) => !memory.locked,
+    );
+    return c.json(memoriesFile(member, memories, new Date()));
   });
   v1.post('/memories/import', async (c) => {
-    return c.json(await atrium.importMemories(c.var.member, await jsonBody(c)));
+    return c.json(await atrium.importMemories(c.var.member, await jsonBody(c), c.var.key));
   });
   v1.get('/memories', async (c) => {
     const query = parse(schemas.memoryQuery, c.req.query());
-    const memories = await atrium.listMemories(c.var.member, query);
+    const memories = await atrium.listMemories(c.var.member, query, c.var.key);
     return c.json({ memories: memories.map(memoryView) });
   });
   v1.patch('/memories/:id', async (c) => {
     const { placement } = parse(schemas.setPlacement, await jsonBody(c));
     return c.json(
-      memoryView(await atrium.setPlacement(c.var.member, c.req.param('id'), placement)),
+      memoryView(await atrium.setPlacement(c.var.member, c.req.param('id'), placement, c.var.key)),
     );
   });
   v1.delete('/memories/:id', async (c) => {

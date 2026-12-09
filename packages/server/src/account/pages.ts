@@ -13,6 +13,7 @@ import {
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, banner, confirmed, date, day, formError, formToken, STYLE } from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
+import { LOCK_STYLE, LOCKED_TEXT, type LockState, lockNotice, recoverySection } from './lock.js';
 import { OVERVIEW_STYLE, overview } from './overview.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { READS_STYLE, readsSection } from './reads.js';
@@ -35,6 +36,9 @@ export const NOTICES = {
   disconnected: 'Disconnected. That assistant can no longer act for you.',
   'keys-revoked': 'Your keys no longer work. Programs that used them are disconnected.',
   'password-changed': 'Password saved. You were signed out everywhere else.',
+  unlocked: 'Your private memories are open.',
+  'started-again':
+    'Done. You have a new lock. Make your recovery key below, then connect your assistants again.',
 } as const;
 
 export type Notice = keyof typeof NOTICES;
@@ -49,6 +53,8 @@ export const PROBLEMS = {
   'wrong-password': 'Your current password is not right.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
+  'recovery-wrong': 'That recovery key does not match. Check it and try again.',
+  'not-open': 'Open your private memories first, with your password.',
   'import-unreadable':
     'That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.',
   'import-newer':
@@ -101,6 +107,9 @@ function memoryList(form: string, memories: readonly Memory[], placement: 'share
     const why =
       placement === 'private' ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : '';
     const via = savedViaText(memory.savedVia);
+    if (memory.locked) {
+      return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
+    }
     const answer = splitAnswer(memory.text);
     const text = answer
       ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>`
@@ -216,6 +225,8 @@ export function joinPage(input: {
   serverName: string;
   error?: string;
   token: string;
+  /** They already have a lock: this is a reset, and their recovery key opens it. */
+  hasLock?: boolean;
 }): Page {
   const handle = input.member.id.slice(0, input.member.id.lastIndexOf('@'));
   return renderPage({
@@ -233,6 +244,15 @@ export function joinPage(input: {
     <p class="hint">You sign in with this. Your address, which others use to find you, is ${escapeHtml(input.member.id)}.</p>
   </div>
   ${newPasswordFields(true)}
+  ${
+    input.hasLock
+      ? `<div>
+    <label for="recovery">Recovery key <span class="meta">If you have it</span></label>
+    <input id="recovery" name="recovery" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
+    <p class="hint">Your private memories are locked with your own key, which a new password cannot open. Your recovery key opens them with it. Without it they stay locked, and you can enter it later from your page. Your shared memories are not affected.</p>
+  </div>`
+      : ''
+  }
   ${formError(input.error)}
   <button type="submit" class="primary">Save and continue</button>
 </form>
@@ -272,6 +292,8 @@ export function accountPage(input: {
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
+  /** Their own lock on their private memories. */
+  lock?: LockState;
   /** Links made for them and used, newest first. */
   signIns?: readonly AccountEvent[];
   /** Whether the member hid the getting-started steps. */
@@ -384,7 +406,8 @@ export function accountPage(input: {
 
   return renderPage({
     title: 'Your Atrium',
-    style: STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE,
+    style:
+      STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -394,6 +417,7 @@ export function accountPage(input: {
 </header>
 ${statusBanner(input)}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
+${input.lock ? lockNotice(form, member.id, input.lock, input.memories) : ''}
 ${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, reads: input.reads, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
@@ -451,6 +475,7 @@ ${questionsSection(form, input.memories)}
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
   ${password}
+  ${input.lock ? recoverySection(form, input.lock) : ''}
   ${signInHistory(member, input.signIns ?? [], input.names ?? {})}
 </section>
 <section aria-labelledby="blocked">

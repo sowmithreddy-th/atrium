@@ -14,12 +14,15 @@ import type {
 } from '../model.js';
 import type { PersonId } from '../person-id.js';
 import type { AtriumStore } from '../store.js';
+import type { VaultRecord } from '../vault.js';
 
 /** An `AtriumStore` held in memory, for tests of the service rules. */
 export class InMemoryStore implements AtriumStore {
   readonly members = new Map<PersonId, Member>();
   readonly tokens = new Map<string, PersonId>();
   readonly tokenLabels = new Map<string, string>();
+  readonly tokenVaults = new Map<string, string>();
+  readonly vaults = new Map<PersonId, VaultRecord>();
   readonly guidesHidden = new Set<PersonId>();
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
@@ -66,6 +69,7 @@ export class InMemoryStore implements AtriumStore {
     this.guidesHidden.delete(id);
     const mine = (owner: PersonId) => owner === id;
     for (const [key, owner] of this.tokens) if (mine(owner)) this.tokens.delete(key);
+    this.vaults.delete(id);
     for (const [key, memory] of this.memories) if (mine(memory.owner)) this.memories.delete(key);
     for (const [key, access] of this.access) {
       if (mine(access.owner) || mine(access.viewer)) this.access.delete(key);
@@ -128,13 +132,33 @@ export class InMemoryStore implements AtriumStore {
     }
   }
 
-  async addToken(token: { hash: string; member: PersonId; label?: string | undefined }) {
+  async addToken(token: {
+    hash: string;
+    member: PersonId;
+    label?: string | undefined;
+    vault?: string | undefined;
+  }) {
     this.tokens.set(token.hash, token.member);
     if (token.label) this.tokenLabels.set(token.hash, token.label);
+    if (token.vault) this.tokenVaults.set(token.hash, token.vault);
   }
   async findToken(hash: string) {
     const member = this.tokens.get(hash);
-    return member && { member, label: this.tokenLabels.get(hash) };
+    return (
+      member && { member, label: this.tokenLabels.get(hash), vault: this.tokenVaults.get(hash) }
+    );
+  }
+  async getVault(member: PersonId) {
+    return this.vaults.get(member);
+  }
+  async putVault(record: VaultRecord) {
+    this.vaults.set(record.member, record);
+  }
+  async forgetVaultCopies(member: PersonId) {
+    for (const [hash, owner] of this.tokens) if (owner === member) this.tokenVaults.delete(hash);
+    for (const [hash, session] of this.webSessions) {
+      if (session.member === member) this.webSessions.set(hash, { ...session, vault: undefined });
+    }
   }
   async countTokens(member: PersonId) {
     return [...this.tokens.values()].filter((owner) => owner === member).length;
@@ -164,10 +188,23 @@ export class InMemoryStore implements AtriumStore {
       .filter((memory) => !filter.placement || memory.placement === filter.placement)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
-  async setPlacement(id: string, change: Pick<Memory, 'placement' | 'placedBy' | 'updatedAt'>) {
+  async setPlacement(
+    id: string,
+    change: Pick<Memory, 'placement' | 'placedBy' | 'updatedAt'> & {
+      text?: string | undefined;
+      reasons?: Memory['reasons'] | undefined;
+    },
+  ) {
     const memory = this.memories.get(id);
     if (memory) {
-      this.memories.set(id, { ...memory, ...change });
+      this.memories.set(id, {
+        ...memory,
+        placement: change.placement,
+        placedBy: change.placedBy,
+        updatedAt: change.updatedAt,
+        ...(change.text === undefined ? {} : { text: change.text }),
+        ...(change.reasons === undefined ? {} : { reasons: change.reasons }),
+      });
     }
   }
   async deleteMemory(id: string) {
@@ -300,6 +337,12 @@ export class InMemoryStore implements AtriumStore {
   }
   async findWebSession(hash: string) {
     return this.webSessions.get(hash);
+  }
+  async setWebSessionVault(hash: string, vault: string | undefined) {
+    const session = this.webSessions.get(hash);
+    if (session) {
+      this.webSessions.set(hash, { ...session, vault });
+    }
   }
   async touchWebSession(hash: string, lastUsedAt: Date, expiresAt: Date) {
     const session = this.webSessions.get(hash);

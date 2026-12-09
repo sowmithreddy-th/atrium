@@ -15,6 +15,7 @@ import type {
   SavedVia,
   SignInLink,
   StoredPlacement,
+  VaultRecord,
   WebSession,
 } from '@atrium-ai/core';
 import { FieldCipher, isLocked } from './cipher.js';
@@ -242,10 +243,17 @@ export class SqlStore implements AtriumStore {
     member: PersonId;
     createdAt: Date;
     label?: string | undefined;
+    vault?: string | undefined;
   }) {
     this.#db
-      .prepare('INSERT INTO tokens (hash, member, created_at, label) VALUES (?, ?, ?, ?)')
-      .run(token.hash, token.member, token.createdAt.getTime(), token.label ?? null);
+      .prepare('INSERT INTO tokens (hash, member, created_at, label, vault) VALUES (?, ?, ?, ?, ?)')
+      .run(
+        token.hash,
+        token.member,
+        token.createdAt.getTime(),
+        token.label ?? null,
+        token.vault ?? null,
+      );
   }
 
   async countTokens(member: PersonId) {
@@ -256,10 +264,51 @@ export class SqlStore implements AtriumStore {
   }
 
   async findToken(hash: string) {
-    const row = this.#db.prepare('SELECT member, label FROM tokens WHERE hash = ?').get(hash) as
-      | { member: PersonId; label: string | null }
+    const row = this.#db
+      .prepare('SELECT member, label, vault FROM tokens WHERE hash = ?')
+      .get(hash) as { member: PersonId; label: string | null; vault: string | null } | undefined;
+    return (
+      row && { member: row.member, label: row.label ?? undefined, vault: row.vault ?? undefined }
+    );
+  }
+
+  async getVault(member: PersonId) {
+    const row = this.#db.prepare('SELECT * FROM vaults WHERE member = ?').get(member) as
+      | Row
       | undefined;
-    return row && { member: row.member, label: row.label ?? undefined };
+    return (
+      row && {
+        member: row.member as PersonId,
+        keyId: row.key_id as string,
+        publicKey: row.public_key as string,
+        passwordCopy: (row.password_copy as string | null) ?? undefined,
+        recoveryCopy: (row.recovery_copy as string | null) ?? undefined,
+        createdAt: new Date(row.created_at as number),
+      }
+    );
+  }
+
+  async putVault(record: VaultRecord) {
+    this.#db
+      .prepare(
+        `INSERT OR REPLACE INTO vaults (member, key_id, public_key, password_copy, recovery_copy, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        record.member,
+        record.keyId,
+        record.publicKey,
+        record.passwordCopy ?? null,
+        record.recoveryCopy ?? null,
+        record.createdAt.getTime(),
+      );
+  }
+
+  async forgetVaultCopies(member: PersonId) {
+    this.#db.transaction(() => {
+      this.#db.prepare('UPDATE tokens SET vault = NULL WHERE member = ?').run(member);
+      this.#db.prepare('UPDATE web_sessions SET vault = NULL WHERE member = ?').run(member);
+    });
   }
 
   async revokeTokens(member: PersonId) {
@@ -320,11 +369,33 @@ export class SqlStore implements AtriumStore {
 
   async setPlacement(
     id: string,
-    change: { placement: StoredPlacement; placedBy: PlacedBy; updatedAt: Date },
+    change: {
+      placement: StoredPlacement;
+      placedBy: PlacedBy;
+      updatedAt: Date;
+      text?: string | undefined;
+      reasons?: Memory['reasons'] | undefined;
+    },
   ) {
+    const text =
+      change.text === undefined ? undefined : await this.#locker.lock(change.text, memoryText(id));
+    const reasons =
+      change.reasons === undefined
+        ? undefined
+        : await this.#locker.lock(JSON.stringify(change.reasons), memoryReasons(id));
     this.#db
-      .prepare('UPDATE memories SET placement = ?, placed_by = ?, updated_at = ? WHERE id = ?')
-      .run(change.placement, change.placedBy, change.updatedAt.getTime(), id);
+      .prepare(
+        `UPDATE memories SET placement = ?, placed_by = ?, updated_at = ?,
+           text = COALESCE(?, text), reasons = COALESCE(?, reasons) WHERE id = ?`,
+      )
+      .run(
+        change.placement,
+        change.placedBy,
+        change.updatedAt.getTime(),
+        text ?? null,
+        reasons ?? null,
+        id,
+      );
   }
 
   async deleteMemory(id: string) {
@@ -581,8 +652,8 @@ export class SqlStore implements AtriumStore {
   async addWebSession(session: WebSession) {
     this.#db
       .prepare(
-        `INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(
         session.hash,
@@ -590,7 +661,12 @@ export class SqlStore implements AtriumStore {
         session.createdAt.getTime(),
         session.lastUsedAt.getTime(),
         session.expiresAt.getTime(),
+        session.vault ?? null,
       );
+  }
+
+  async setWebSessionVault(hash: string, vault: string | undefined) {
+    this.#db.prepare('UPDATE web_sessions SET vault = ? WHERE hash = ?').run(vault ?? null, hash);
   }
 
   async findWebSession(hash: string) {
@@ -815,5 +891,6 @@ function toWebSession(row: Row): WebSession {
     createdAt: new Date(row.created_at as number),
     lastUsedAt: new Date(row.last_used_at as number),
     expiresAt: new Date(row.expires_at as number),
+    vault: (row.vault as string | null) ?? undefined,
   };
 }

@@ -3,6 +3,7 @@ import type { WebSession } from './model.js';
 import type { PersonId } from './person-id.js';
 import { hash, sameText, secret } from './secrets.js';
 import type { AtriumStore } from './store.js';
+import type { OpenKey } from './vault.js';
 
 /**
  * Members signed in to the web page. A member signs in with their access key once; the browser then
@@ -54,9 +55,10 @@ export function createSessions(deps: {
 
     /**
      * Starts a session for a member whose identity the caller has already checked, for example
-     * with their password.
+     * with their password. Given their opened key, the session keeps a copy of it, locked by the
+     * session's token, so their private memories open on their page.
      */
-    async startFor(member: PersonId): Promise<StartedSession> {
+    async startFor(member: PersonId, key?: OpenKey): Promise<StartedSession> {
       const at = now();
       await store.deleteExpiredWebSessions(at);
       const token = SESSION_PREFIX + secret();
@@ -66,6 +68,7 @@ export function createSessions(deps: {
         createdAt: at,
         lastUsedAt: at,
         expiresAt: expiry({ createdAt: at }, at),
+        vault: key && key.member === member ? await key.copyFor('session', token) : undefined,
       };
       await store.addWebSession(session);
       return { token, member, expiresAt: session.expiresAt };

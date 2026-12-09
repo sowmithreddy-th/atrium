@@ -5,6 +5,8 @@ import type { Connection, Credential, RegisteredClient } from './model.js';
 import type { PersonId } from './person-id.js';
 import { hash, sameText, secret } from './secrets.js';
 import type { AtriumStore } from './store.js';
+import type { OpenKey } from './vault.js';
+import type { Vaults } from './vaults.js';
 
 /**
  * Connected assistants: OAuth 2.1 authorization for the MCP connector (authorization code with
@@ -53,10 +55,15 @@ const TOUCH_INTERVAL = 5 * 60_000;
 export function createConnections(deps: {
   store: AtriumStore;
   now: () => Date;
-  /** Checks a sign-in, as `Atrium.accounts.signIn` does. */
-  signIn: (proof: SignInProof) => Promise<PersonId>;
+  /** Checks a sign-in and opens the member's key, as `Atrium.accounts.unlock` does. */
+  unlock: (proof: SignInProof) => Promise<{ member: PersonId; key?: OpenKey | undefined }>;
+  vaults: Vaults;
 }) {
-  const { store, now, signIn } = deps;
+  const { store, now, unlock, vaults } = deps;
+
+  /** A copy of the member's key for a credential, locked by its token; none without a key. */
+  const copyFor = async (key: OpenKey | undefined, token: string) =>
+    key ? { vault: await key.copyFor('assistant', token) } : {};
 
   const later = (ms: number) => new Date(now().getTime() + ms);
 
@@ -82,7 +89,12 @@ export function createConnections(deps: {
     return connection;
   }
 
-  async function issueTokens(connection: string, resource: string): Promise<TokenSet> {
+  /** New tokens; each holds its own copy of the member's key when the caller opened it. */
+  async function issueTokens(
+    connection: string,
+    resource: string,
+    key: OpenKey | undefined,
+  ): Promise<TokenSet> {
     const accessToken = ACCESS_PREFIX + secret();
     const refreshToken = REFRESH_PREFIX + secret();
     await store.addCredentials([
@@ -90,14 +102,14 @@ export function createConnections(deps: {
         hash: hash(accessToken),
         kind: 'access',
         connection,
-        data: { resource },
+        data: { resource, ...(await copyFor(key, accessToken)) },
         expiresAt: later(CONNECTION_TTL.access),
       },
       {
         hash: hash(refreshToken),
         kind: 'refresh',
         connection,
-        data: { resource },
+        data: { resource, ...(await copyFor(key, refreshToken)) },
         expiresAt: later(CONNECTION_TTL.refresh),
       },
     ]);
@@ -191,14 +203,19 @@ export function createConnections(deps: {
           'This sign-in has expired. Start again from the assistant.',
         );
       }
-      const member = await signIn(proof);
+      const { member, key } = await unlock(proof);
       const credential = await take(id, 'request');
       const code = secret();
       await store.addCredentials([
         {
           hash: hash(code),
           kind: 'code',
-          data: { ...credential.data, member, connection: randomUUID() },
+          data: {
+            ...credential.data,
+            member,
+            connection: randomUUID(),
+            ...(await copyFor(key, code)),
+          },
           expiresAt: later(CONNECTION_TTL.code),
         },
       ]);
@@ -245,7 +262,8 @@ export function createConnections(deps: {
         lastUsedAt: now(),
       };
       await store.addConnection(connection);
-      return issueTokens(connection.id, data.resource ?? '');
+      const key = await vaults.withCopy(member, 'assistant', data.vault, input.code);
+      return issueTokens(connection.id, data.resource ?? '', key);
     },
 
     /** Swaps a refresh token for new tokens. A refresh token used twice ends the connection. */
@@ -267,7 +285,13 @@ export function createConnections(deps: {
       ) {
         throw new AtriumError('invalid', 'The grant is not valid.');
       }
-      return issueTokens(connection.id, credential.data.resource ?? '');
+      const key = await vaults.withCopy(
+        connection.member,
+        'assistant',
+        credential.data.vault,
+        input.refreshToken,
+      );
+      return issueTokens(connection.id, credential.data.resource ?? '', key);
     },
 
     /** The member an access token acts for, if it is valid for this resource. */

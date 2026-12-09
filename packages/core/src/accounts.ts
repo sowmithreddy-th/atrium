@@ -11,6 +11,8 @@ import {
 import type { PersonId } from './person-id.js';
 import { hash, secret } from './secrets.js';
 import type { AtriumStore } from './store.js';
+import type { OpenKey } from './vault.js';
+import type { Vaults } from './vaults.js';
 
 /**
  * How people sign in: a username and a password they chose, set through a single-use link the
@@ -41,8 +43,9 @@ export function createAccounts(deps: {
   authenticateMember: (token: string) => Promise<PersonId | undefined>;
   /** Turns a username, or a full address, into this server's member id; throws if malformed. */
   toPersonId: (input: string) => PersonId;
+  vaults: Vaults;
 }) {
-  const { store, now, authenticateMember, toPersonId } = deps;
+  const { store, now, authenticateMember, toPersonId, vaults } = deps;
   const failures = new Map<string, { count: number; lockedUntil: number }>();
   // Compared against when there is no password to check, so a wrong username takes as long as a
   // wrong password and does not reveal who is a member.
@@ -82,13 +85,15 @@ export function createAccounts(deps: {
     }
   }
 
-  async function setPassword(member: Member, password: string): Promise<void> {
+  /** Sets the password and returns its key, which opens the member's own lock. */
+  async function setPassword(member: Member, password: string): Promise<string> {
     const problem = passwordProblem(password, member.id);
     const key = problem ? undefined : await passwordKeyFor(password, member.id);
     if (problem || key === undefined) {
       throw new AtriumError('invalid', problem ?? 'That password could not be used.');
     }
     await store.setPasswordHash(member.id, await hashPasswordKey(key));
+    return key;
   }
 
   async function requireMember(id: PersonId): Promise<Member> {
@@ -111,65 +116,146 @@ export function createAccounts(deps: {
     return store.getMember(link.member);
   }
 
+  /**
+   * Checks a username and password, or an access key, and returns the member. A wrong answer is
+   * `forbidden`; after five wrong passwords in a row a username is locked, from 30 seconds
+   * doubling to 15 minutes, and further tries are `rate_limited`.
+   */
+  async function signIn(proof: SignInProof): Promise<PersonId> {
+    if ('key' in proof) {
+      const member = await authenticateMember(proof.key.trim());
+      if (!member) {
+        throw new AtriumError('forbidden', 'That access key is not valid.');
+      }
+      return member;
+    }
+    let id: PersonId | undefined;
+    try {
+      id = toPersonId(proof.username.trim());
+    } catch {
+      id = undefined;
+    }
+    const username = id ?? proof.username.trim().toLowerCase();
+    checkLock(username);
+    const stored = id && (await store.getPasswordHash(id));
+    decoy ??= passwordKeyFor(secret(), 'nobody@atrium').then((key) => hashPasswordKey(key ?? ''));
+    const matches = await verifyPassword(proof.password, id ?? username, stored || (await decoy));
+    if (!id || !stored || !matches) {
+      recordFailure(username);
+      // A page's script sent a key, which an older hash cannot check.
+      throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password)
+        ? older()
+        : wrong();
+    }
+    failures.delete(username);
+    if (isOlderPasswordHash(stored)) {
+      // Saved before password keys; the password was sent, so it is stored the new way now.
+      const key = await passwordKeyFor(proof.password, id);
+      if (key !== undefined) {
+        await store.setPasswordHash(id, await hashPasswordKey(key));
+      }
+    }
+    return id;
+  }
+
+  /** The key of the member's password, once it is checked; `forbidden` if it is wrong. */
+  async function checkedPasswordKey(member: PersonId, password: string): Promise<string> {
+    const stored = await store.getPasswordHash(member);
+    const passwordKey = await passwordKeyFor(password, member);
+    if (!stored || !passwordKey || !(await verifyPassword(password, member, stored))) {
+      throw new AtriumError('forbidden', 'Your password is not right.');
+    }
+    return passwordKey;
+  }
+
   return {
+    signIn,
+
     /**
-     * Checks a username and password, or an access key, and returns the member. A wrong answer is
-     * `forbidden`; after five wrong passwords in a row a username is locked, from 30 seconds
-     * doubling to 15 minutes, and further tries are `rate_limited`.
+     * Signs in as `signIn` does, and opens the member's own key with what they proved: their
+     * password (making the key on the first one) or an access key that holds a copy. No key while
+     * their lock is locked, or for an access key made without one.
      */
-    async signIn(proof: SignInProof): Promise<PersonId> {
+    async unlock(proof: SignInProof): Promise<{ member: PersonId; key?: OpenKey | undefined }> {
+      const member = await signIn(proof);
       if ('key' in proof) {
-        const member = await authenticateMember(proof.key.trim());
-        if (!member) {
-          throw new AtriumError('forbidden', 'That access key is not valid.');
-        }
-        return member;
+        return { member, key: await vaults.withToken(proof.key.trim()) };
       }
-      let id: PersonId | undefined;
-      try {
-        id = toPersonId(proof.username.trim());
-      } catch {
-        id = undefined;
-      }
-      const username = id ?? proof.username.trim().toLowerCase();
-      checkLock(username);
-      const stored = id && (await store.getPasswordHash(id));
-      decoy ??= passwordKeyFor(secret(), 'nobody@atrium').then((key) => hashPasswordKey(key ?? ''));
-      const matches = await verifyPassword(proof.password, id ?? username, stored || (await decoy));
-      if (!id || !stored || !matches) {
-        recordFailure(username);
-        // A page's script sent a key, which an older hash cannot check.
-        throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password)
-          ? older()
-          : wrong();
-      }
-      failures.delete(username);
-      if (isOlderPasswordHash(stored)) {
-        // Saved before password keys; the password was sent, so it is stored the new way now.
-        const key = await passwordKeyFor(proof.password, id);
-        if (key !== undefined) {
-          await store.setPasswordHash(id, await hashPasswordKey(key));
-        }
-      }
-      return id;
+      const passwordKey = await passwordKeyFor(proof.password, member);
+      return {
+        member,
+        key: passwordKey ? await vaults.withPassword(member, passwordKey) : undefined,
+      };
     },
 
-    /** Sets a member's password, replacing any earlier one. */
-    async setPassword(member: PersonId, password: string): Promise<void> {
-      await setPassword(await requireMember(member), password);
+    /**
+     * Sets a member's password, replacing any earlier one: for the server's first administrator.
+     * Their lock is made with it, or, if they had one, locked as after a reset.
+     */
+    async setPassword(member: PersonId, password: string): Promise<{ key?: OpenKey | undefined }> {
+      const hadLock = (await vaults.status(member)) !== 'none';
+      const passwordKey = await setPassword(await requireMember(member), password);
+      if (hadLock) {
+        await vaults.lockAfterReset(member);
+        return {};
+      }
+      return { key: await vaults.withPassword(member, passwordKey) };
     },
 
-    /** A member changes their own password. `current` is required if they already have one. */
+    /**
+     * A member changes their own password. `current` is required if they already have one. The new
+     * password opens their lock as the old one did; `key` is the one the caller already holds,
+     * which keeps it open when the old password no longer did. Returns the opened key.
+     */
     async changePassword(
       member: PersonId,
       current: string | undefined,
       next: string,
-    ): Promise<void> {
+      key?: OpenKey,
+    ): Promise<{ key?: OpenKey | undefined }> {
       const stored = await store.getPasswordHash(member);
       if (stored && !(current && (await verifyPassword(current, member, stored)))) {
         throw new AtriumError('forbidden', 'Your current password is not right.');
       }
-      await setPassword(await requireMember(member), next);
+      const currentKey = current ? await passwordKeyFor(current, member) : undefined;
+      const opened =
+        key ?? (currentKey ? await vaults.withPasswordIfMade(member, currentKey) : undefined);
+      const passwordKey = await setPassword(await requireMember(member), next);
+      if (opened) {
+        await vaults.setPassword(opened, passwordKey);
+        return { key: opened };
+      }
+      return (await vaults.status(member)) === 'none'
+        ? { key: await vaults.withPassword(member, passwordKey) }
+        : {};
+    },
+
+    /**
+     * Opens the member's key on their page: with their password, or, while it is locked after a
+     * reset, with their recovery key and their password, which opens it from then on.
+     */
+    async openWith(member: PersonId, password: string, recoveryKey?: string): Promise<OpenKey> {
+      const passwordKey = await checkedPasswordKey(member, password);
+      const key = recoveryKey?.trim()
+        ? await vaults.recover(member, recoveryKey, passwordKey)
+        : await vaults.withPasswordIfMade(member, passwordKey);
+      if (!key) {
+        throw new AtriumError(
+          'invalid',
+          recoveryKey?.trim()
+            ? 'That recovery key does not match.'
+            : 'Your password does not open your private memories yet. Use your recovery key.',
+        );
+      }
+      return key;
+    },
+
+    /**
+     * Gives up a lock nobody can open: deletes the private memories it locked and makes a new lock
+     * for this password. Their assistants must connect again.
+     */
+    async startAgain(member: PersonId, password: string): Promise<OpenKey> {
+      return vaults.startAgain(member, await checkedPasswordKey(member, password));
     },
 
     hasPassword: async (member: PersonId) => (await store.getPasswordHash(member)) !== undefined,
@@ -196,10 +282,18 @@ export function createAccounts(deps: {
     peekLink: linkMember,
 
     /**
-     * Uses a link: sets the member's password and ends their web sessions elsewhere. Returns the
-     * member. A link works once; a bad password leaves it unused, so they can try again.
+     * Uses a link: sets the member's password and ends their web sessions elsewhere. A link works
+     * once; a bad password or recovery key leaves it unused, so they can try again.
+     *
+     * Their lock: made with this password when they join; when they already had one, the recovery
+     * key opens it for the new password, and without it the new password does not open it, so
+     * whoever used the link cannot read their private memories. Returns the member and their key.
      */
-    async useLink(token: string, password: string): Promise<PersonId> {
+    async useLink(
+      token: string,
+      password: string,
+      recoveryKey?: string,
+    ): Promise<{ member: PersonId; key?: OpenKey | undefined }> {
       const member = await linkMember(token);
       if (!member) {
         throw new AtriumError('not_found', 'This link has expired or was already used.');
@@ -208,14 +302,30 @@ export function createAccounts(deps: {
       if (problem) {
         throw new AtriumError('invalid', problem);
       }
+      const recovering = recoveryKey?.trim() ? recoveryKey.trim() : undefined;
+      if (recovering && !(await vaults.recoveryFits(member.id, recovering))) {
+        throw new AtriumError(
+          'invalid',
+          'That recovery key does not match. Check it and try again.',
+        );
+      }
       const taken = await store.takeSignInLink(hash(token), now());
       if (!taken || taken.alreadyUsed || taken.link.expiresAt <= now()) {
         throw new AtriumError('not_found', 'This link has expired or was already used.');
       }
-      await setPassword(member, password);
+      const hadLock = (await vaults.status(member.id)) !== 'none';
+      const passwordKey = await setPassword(member, password);
       await store.addAccountEvent({ member: member.id, kind: 'password-set-with-link', at: now() });
       await store.deleteWebSessionsOf(member.id);
-      return member.id;
+      let key: OpenKey | undefined;
+      if (!hadLock) {
+        key = await vaults.withPassword(member.id, passwordKey);
+      } else if (recovering) {
+        key = await vaults.recover(member.id, recovering, passwordKey);
+      } else {
+        await vaults.lockAfterReset(member.id);
+      }
+      return { member: member.id, key };
     },
   };
 }

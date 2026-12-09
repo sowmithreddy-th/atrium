@@ -55,7 +55,16 @@ administration page, then share the facts you want shared from your page.
 ## Signing in
 
 **Someone forgot their password.** An administrator opens the administration page and chooses
-**Password reset link** beside their name, then sends them the link.
+**Password reset link** beside their name, then sends them the link. On the page it opens they
+choose a new password and type their **recovery key**, which opens their private facts again.
+
+**Someone lost their recovery key too.** Then nobody can open their private facts. After the reset
+their page says they are locked; **Lost your recovery key?** there deletes them and starts a new lock.
+Their shared facts stay, and they connect their assistants again.
+
+**"Your private memories are locked."** The password was reset without the recovery key. Type the
+recovery key and the password on that page. If you did not reset your password, someone else did:
+check **Sign-in history** under Password.
 
 **The only administrator forgot their password.** On the machine that runs Atrium, make a reset link
 from the command line:

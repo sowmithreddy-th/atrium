@@ -4,6 +4,7 @@ import {
   AtriumError,
   type AtriumStore,
   createAtrium,
+  type OpenKey,
   type Placer,
   parsePersonId,
 } from '@atrium-ai/core';
@@ -78,6 +79,8 @@ export async function createServer(options: ServerOptions) {
     : undefined;
   const background = options.background ?? ((work: Promise<void>) => void work);
   let atrium: Atrium | undefined;
+  /** The first administrator's key, from making their password until their session takes it. */
+  const madeKeys = new Map<string, OpenKey>();
   let app: ReturnType<typeof createApp> | undefined;
 
   /** The placer the service holds; its model can be replaced while the server runs. */
@@ -196,7 +199,10 @@ export async function createServer(options: ServerOptions) {
           displayName: input.displayName,
           admin: true,
         });
-        await atrium.accounts.setPassword(member.id, input.password);
+        const { key } = await atrium.accounts.setPassword(member.id, input.password);
+        if (key) {
+          madeKeys.set(member.id, key);
+        }
         return { member: member.id };
       } catch (error) {
         if (error instanceof AtriumError && error.code === 'invalid') {
@@ -208,7 +214,12 @@ export async function createServer(options: ServerOptions) {
     async signIn(c, member) {
       if (atrium) {
         const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
-        await sessions.start(c, parsePersonId(member).id);
+        const id = parsePersonId(member).id;
+        // The first administrator's key, made with their password a moment ago, goes to their
+        // browser's session and is then forgotten here.
+        const key = madeKeys.get(id);
+        madeKeys.delete(id);
+        await sessions.start(c, id, key);
       }
     },
   });

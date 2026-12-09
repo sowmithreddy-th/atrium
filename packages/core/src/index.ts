@@ -68,3 +68,10 @@ export {
 export { rankByQuestion } from './rank.js';
 export { SESSION_TTL, type StartedSession } from './sessions.js';
 export type { AtriumStore } from './store.js';
+export {
+  type CopyHolder,
+  isMembersOwn,
+  normalizeRecoveryKey,
+  OpenKey,
+  type VaultRecord,
+} from './vault.js';
