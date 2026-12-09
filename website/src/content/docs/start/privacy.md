@@ -48,9 +48,16 @@ Your facts are stored in one database file on the server your group runs. Two th
 
 ## Signing in
 
-Passwords are stored only as scrypt hashes. Keys, sign-in links and sessions are stored as hashes
-too, so a copy of the database does not let anyone sign in. The pages run no scripts, and the only
-cookie is the one that keeps you signed in.
+Your browser turns your password into a key before sending it, so the server never sees the password,
+and it keeps only a hash of that key. Keys, sign-in links and sessions are stored as hashes too, so a
+copy of the database does not let anyone sign in. The pages' only script is the one that makes that
+key, and the only cookie is the one that keeps you signed in.
+
+## Taking your memories with you
+
+You can download everything you keep from your own page at any time, as a
+[memories file](../../reference/memories-file/) in an open format, or as plain text. Another Atrium
+imports the file, and any app can read it.
 
 Found a problem? Report it privately through the
 [security policy](https://github.com/sowmithreddy-th/atrium/security/policy).

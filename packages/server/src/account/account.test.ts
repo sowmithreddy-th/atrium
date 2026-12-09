@@ -68,6 +68,15 @@ class Browser {
     return (await this.get('/account')).text();
   }
 
+  /** Sends a file from the import form, with the page's form token, as a browser does. */
+  async upload(path: string, file: string, name = 'memories.json') {
+    const page = await (await this.get('/account')).text();
+    const body = new FormData();
+    body.set('form', /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '');
+    body.set('file', new File([file], name, { type: 'application/json' }));
+    return this.send(path, { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' }, body });
+  }
+
   private async send(path: string, init: RequestInit) {
     const headers = new Headers(init.headers);
     if (this.cookie) {
@@ -333,13 +342,122 @@ describe('the page', () => {
       member: { id: string };
       memories: { text: string; placement: string; placedBy: string }[];
     };
-    expect(file).toMatchObject({ format: 'atrium-memories', version: 1 });
+    expect(file).toMatchObject({ format: 'atrium-memories', version: 2 });
     expect(file.member.id).toBe('mom@home.example');
     expect(file.memories.map((memory) => [memory.text, memory.placement]).sort()).toEqual([
       ['Loves gardening', 'shared'],
       ['Sees a doctor about her health', 'private'],
     ]);
     expect((await new Browser().get('/account/export')).status).not.toBe(200);
+  });
+
+  it('downloads the same memories as text, to paste into any assistant', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/memories', {
+      statements: 'Loves gardening\nSees a doctor about her health',
+    });
+
+    const response = await mom.get('/account/export?as=text');
+
+    expect(response.headers.get('content-type')).toContain('text/plain');
+    expect(response.headers.get('content-disposition')).toMatch(/\.txt"$/);
+    const text = await response.text();
+    expect(text).toContain('Shared with people they approved:\n- Loves gardening\n');
+    expect(text).toContain('Private:\n- Sees a doctor about her health\n');
+  });
+
+  it('imports a memories file from another server, checking every memory again', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/memories', { statements: 'Loves gardening' });
+    const file = JSON.stringify({
+      format: 'atrium-memories',
+      version: 2,
+      exportedAt: '2026-12-01T00:00:00Z',
+      member: { id: 'mom@elsewhere.example', name: 'Mom' },
+      memories: [
+        { text: 'Loves gardening', placement: 'shared', placedBy: 'filter' },
+        { text: 'Plays chess', placement: 'shared', placedBy: 'filter' },
+        { text: 'Sees a doctor about her health', placement: 'shared', placedBy: 'filter' },
+        { text: 'Her PIN is 1234', placement: 'shared', placedBy: 'owner' },
+        { text: 'Likes quiet mornings', placement: 'private', placedBy: 'filter' },
+      ],
+    });
+
+    const response = await mom.upload('/account/import', file);
+
+    expect(response.headers.get('location')).toBe('/account?imported=1.2.1.1#memories');
+    const page = await (await mom.get(response.headers.get('location') ?? '')).text();
+    expect(page).toContain('Imported: 1 shared, 2 kept private, 1 not saved');
+    expect(page).toContain('1 already here.');
+    const kept = await atrium.listMemories('mom@home.example' as never);
+    expect(kept.map((memory) => [memory.text, memory.placement]).sort()).toEqual([
+      ['Likes quiet mornings', 'private'],
+      ['Loves gardening', 'shared'],
+      ['Plays chess', 'shared'],
+      ['Sees a doctor about her health', 'private'],
+    ]);
+  });
+
+  it('moves memories between two servers through the page', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/memories', {
+      statements: 'Loves gardening\nSees a doctor about her health',
+    });
+    const file = await (await mom.get('/account/export')).text();
+
+    const otherStore = await SqliteStore.open(':memory:');
+    try {
+      const other = createAtrium({ store: otherStore, placer, serverName: 'away.example' });
+      await other.addMember({ handle: 'mom', displayName: 'Mom' });
+      const away = new Browser(createApp({ atrium: other, adminToken: ADMIN }));
+      await away.post('/account/sign-in', { key: await other.issueToken('mom@away.example') });
+
+      const response = await away.upload('/account/import', file);
+
+      expect(response.headers.get('location')).toBe('/account?imported=1.1.0.0#memories');
+      expect((await other.listMemories('mom@away.example' as never)).length).toBe(2);
+    } finally {
+      otherStore.close();
+    }
+  });
+
+  it('says plainly when a file cannot be imported, and imports nothing', async () => {
+    const mom = await signedIn('mom');
+
+    const notJson = await mom.upload('/account/import', 'Loves gardening');
+    const newer = await mom.upload(
+      '/account/import',
+      JSON.stringify({ format: 'atrium-memories', version: 99, memories: [] }),
+    );
+    const damaged = await mom.upload(
+      '/account/import',
+      JSON.stringify({
+        format: 'atrium-memories',
+        version: 2,
+        memories: [{ placement: 'shared' }],
+      }),
+    );
+
+    expect(notJson.headers.get('location')).toBe('/account?error=import-unreadable#memories');
+    expect(newer.headers.get('location')).toBe('/account?error=import-newer#memories');
+    expect(damaged.headers.get('location')).toBe('/account?error=import-unreadable#memories');
+    const page = await (await mom.get(notJson.headers.get('location') ?? '')).text();
+    expect(page).toContain('That is not a memories file');
+    expect(await atrium.listMemories('mom@home.example' as never)).toEqual([]);
+  });
+
+  it('refuses an import without the page’s form token', async () => {
+    const mom = await signedIn('mom');
+    const body = new FormData();
+    body.set('file', new File(['{}'], 'memories.json'));
+
+    const response = await app.request(`${BASE}/account/import`, {
+      method: 'POST',
+      headers: { cookie: mom.cookie, 'sec-fetch-site': 'same-origin' },
+      body,
+    });
+
+    expect(response.headers.get('location')).toBe('/account?error=expired#memories');
   });
 
   it('shows what members wrote as text, never as markup', async () => {

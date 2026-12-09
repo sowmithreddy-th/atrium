@@ -29,7 +29,10 @@ removes them for good.
 - **See what your assistants saved**: how many memories each assistant saved in each of the last 14
   days. An assistant saves only when it judges a fact worth keeping, so this is how you tell a quiet
   assistant from a broken connection.
-- **Download your memories** as a file, with where each one is placed.
+- **Take your memories with you**: download them as a file, with where each one is placed, or as
+  plain text to paste into any assistant's memory. Import a file from another Atrium on the same
+  page: each memory is checked again, private ones stay private, and none is added twice. See
+  [the memories file](../../reference/memories-file/).
 - **Move a memory** between shared and private. Your choice is final: the filter will not change it.
 - **Delete a memory.** It is gone for good.
 - **Approve people**: see who asked to read your shared memories, approve or decline them, or remove
@@ -48,9 +51,11 @@ Everything here can also be done through your assistant or the [HTTP API](../../
 
 ## How the page keeps you safe
 
-- It runs no scripts and loads nothing from other sites.
+- It loads nothing from other sites. Its only script turns your password into a key in your
+  browser, so the server never receives the password itself.
 - After five wrong passwords, signing in pauses for 30 seconds, then longer each time.
-- Passwords are stored only as scrypt hashes.
+- The server keeps only a hash of that key. Turning a password into a key takes 600,000 rounds of
+  PBKDF2, so a stolen copy of the database is slow to guess from.
 - The cookie is unreadable to scripts, is sent only to your server, and is marked secure on HTTPS.
 - Every form carries a token tied to your session, and forms sent from any other site are refused.
 - Your session ends after a week without use, after 30 days in any case, when you sign out, or when the

@@ -1,4 +1,13 @@
-import { type Atrium, AtriumError, type AuditEntry, LIMITS } from '@atrium-ai/core';
+import {
+  type Atrium,
+  AtriumError,
+  type AuditEntry,
+  LIMITS,
+  MEMORIES_FILE_LIMIT,
+  MEMORIES_FORMAT_VERSION,
+  memoriesFile,
+  memoriesText,
+} from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import {
   formFields,
@@ -213,35 +222,58 @@ export function createAccountRoutes(options: {
   );
 
   // Everything the member keeps, as a file they can take with them.
+  // Everything the member keeps, as a file they can take with them: the memories file, or the
+  // same as plain text for pasting into another assistant.
   app.get('/export', signedIn, async (c) => {
     const member = c.var.member;
     const memories = await atrium.listMemories(member.id);
     const at = new Date();
     const handle = member.id.slice(0, member.id.lastIndexOf('@')).replace(/[^a-z0-9._-]/gi, '-');
+    const name = `atrium-${handle}-${at.toISOString().slice(0, 10)}`;
+    if (c.req.query('as') === 'text') {
+      c.header('Content-Type', 'text/plain; charset=utf-8');
+      c.header('Content-Disposition', `attachment; filename="${name}.txt"`);
+      return c.body(memoriesText(member, memories, at));
+    }
     c.header('Content-Type', 'application/json; charset=utf-8');
-    c.header(
-      'Content-Disposition',
-      `attachment; filename="atrium-${handle}-${at.toISOString().slice(0, 10)}.json"`,
-    );
-    return c.body(
-      JSON.stringify(
-        {
-          format: 'atrium-memories',
-          version: 1,
-          exportedAt: at.toISOString(),
-          member: { id: member.id, name: member.displayName },
-          memories: memories.map((memory) => ({
-            text: memory.text,
-            placement: memory.placement,
-            placedBy: memory.placedBy,
-            savedVia: memory.savedVia ?? null,
-            savedAt: memory.createdAt.toISOString(),
-          })),
-        },
-        null,
-        2,
-      ),
-    );
+    c.header('Content-Disposition', `attachment; filename="${name}.json"`);
+    return c.body(JSON.stringify(memoriesFile(member, memories, at), null, 2));
+  });
+
+  // A memories file, from this server or another, added to the member's own memories.
+  app.post('/import', signedIn, async (c) => {
+    const raw = await c.req.parseBody();
+    if (!sessions.checkFormToken(c.var.session, typeof raw.form === 'string' ? raw.form : '')) {
+      return back(c, 'error=expired', 'memories');
+    }
+    const upload = raw.file;
+    if (!(upload instanceof File) || upload.size === 0) {
+      return back(c, 'error=import-unreadable', 'memories');
+    }
+    let file: unknown;
+    try {
+      file = JSON.parse(await upload.text());
+    } catch {
+      return back(c, 'error=import-unreadable', 'memories');
+    }
+    const problem = importProblem(file);
+    if (problem) {
+      return back(c, `error=${problem}`, 'memories');
+    }
+    try {
+      const result = await atrium.importMemories(c.var.member.id, file);
+      return back(
+        c,
+        `imported=${result.shared}.${result.private}.${result.refused}.${result.alreadyThere}`,
+        'memories',
+      );
+    } catch (error) {
+      return back(
+        c,
+        `error=${error instanceof AtriumError ? 'import-unreadable' : problemFor(error)}`,
+        'memories',
+      );
+    }
   });
 
   app.post(
@@ -439,15 +471,38 @@ function problemFor(error: unknown): Problem {
   return 'internal';
 }
 
+/** Why a file cannot be imported, when it is plainly not one this server takes. */
+function importProblem(file: unknown): Problem | undefined {
+  const fields = typeof file === 'object' && file !== null ? (file as Record<string, unknown>) : {};
+  if (typeof fields.version === 'number' && fields.version > MEMORIES_FORMAT_VERSION) {
+    return 'import-newer';
+  }
+  if (Array.isArray(fields.memories) && fields.memories.length > MEMORIES_FILE_LIMIT) {
+    return 'import-too-large';
+  }
+  return undefined;
+}
+
 /** Reads the result of the last action from the address. Only known values are used. */
 function readStatus(query: Record<string, string>): {
   notice?: Notice;
   problem?: Problem;
   saved?: SaveSummary;
 } {
-  const { done = '', error = '', saved = '' } = query;
+  const { done = '', error = '', saved = '', imported = '' } = query;
   if (Object.hasOwn(PROBLEMS, error)) {
     return { problem: error as Problem };
+  }
+  const brought = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(imported);
+  if (brought) {
+    return {
+      saved: {
+        shared: Number(brought[1]),
+        private: Number(brought[2]),
+        refused: Number(brought[3]),
+        alreadyThere: Number(brought[4]),
+      },
+    };
   }
   const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(saved);
   if (counts) {

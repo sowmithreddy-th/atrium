@@ -5,6 +5,7 @@ import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
 import type { Access, Block, Member, Memory, SavedVia, StoredPlacement } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
+import { type ImportedMemory, readMemoriesFile } from './portable.js';
 import { ANSWER_LENGTH, answerText, decisionQuestion, splitAnswer } from './questions.js';
 import { rankByQuestion } from './rank.js';
 import { createSessions } from './sessions.js';
@@ -29,6 +30,16 @@ export interface AtriumOptions {
 export type RememberResult =
   | { readonly status: 'stored'; readonly memory: Memory }
   | { readonly status: 'refused'; readonly reasons: readonly PlacementReason[] };
+
+/** What an import did with each memory in the file. */
+export interface ImportSummary {
+  readonly shared: number;
+  readonly private: number;
+  /** Placed never-store by the filter, or too long to keep. */
+  readonly refused: number;
+  /** Already kept, word for word, so not added twice. */
+  readonly alreadyThere: number;
+}
 
 export interface AccessOverview {
   /** People who may read my shared memories. */
@@ -359,6 +370,61 @@ export function createAtrium(options: AtriumOptions) {
       return { status: 'stored', memory };
     },
 
+    /**
+     * Adds the memories in a memories file (see `readMemoriesFile`) to the actor's own. Each one is
+     * placed by the filter again, as if typed: what it places never-store is refused. A memory the
+     * file has private stays private; one the member placed themselves keeps that placement; one
+     * the filter shared is placed as the filter decides now. Memories already kept word for word are
+     * skipped, so importing the same file twice adds nothing.
+     */
+    async importMemories(actor: PersonId, file: unknown): Promise<ImportSummary> {
+      await requireMember(actor);
+      const incoming = readMemoriesFile(file);
+      const kept = new Set((await store.listMemories(actor)).map((memory) => memory.text));
+      let alreadyThere = 0;
+      let refused = 0;
+      const fresh: ImportedMemory[] = [];
+      for (const memory of incoming) {
+        if (kept.has(memory.text)) {
+          alreadyThere += 1;
+        } else if (memory.text.length > LIMITS.statementLength) {
+          refused += 1;
+        } else {
+          kept.add(memory.text);
+          fresh.push(memory);
+        }
+      }
+
+      const at = now();
+      const counts = { shared: 0, private: 0 };
+      for (let start = 0; start < fresh.length; start += LIMITS.statementsPerCall) {
+        const batch = fresh.slice(start, start + LIMITS.statementsPerCall);
+        const results = await place(
+          actor,
+          batch.map((memory) => memory.text),
+          undefined,
+        );
+        const memories: Memory[] = [];
+        results.forEach((result, index) => {
+          const from = batch[index];
+          if (!from || result.status === 'refused') {
+            refused += 1;
+            return;
+          }
+          const memory: Memory = {
+            ...importedPlacement(from, result.memory),
+            ...(from.savedVia ? { savedVia: from.savedVia } : {}),
+            createdAt: from.savedAt && from.savedAt <= at ? from.savedAt : at,
+            updatedAt: at,
+          };
+          counts[memory.placement] += 1;
+          memories.push(memory);
+        });
+        await store.addMemories(memories);
+      }
+      return { ...counts, refused, alreadyThere };
+    },
+
     listMemories(actor: PersonId, filter: { placement?: StoredPlacement | undefined } = {}) {
       return store.listMemories(actor, filter);
     },
@@ -527,4 +593,20 @@ export type Atrium = ReturnType<typeof createAtrium>;
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Where an imported memory goes, given the file's placement and the filter's new one: never looser
+ * than the file, and a placement the member chose is theirs to keep.
+ */
+function importedPlacement(from: ImportedMemory, placed: Memory): Memory {
+  if (from.placedBy === 'owner') {
+    return { ...placed, placement: from.placement, placedBy: 'owner', reasons: [] };
+  }
+  if (from.placement === 'private' && placed.placement === 'shared') {
+    // The filter would share it now, but the member's file kept it private: it stays private,
+    // and the member's page says it was their choice, which a later move can change.
+    return { ...placed, placement: 'private', placedBy: 'owner', reasons: [] };
+  }
+  return placed;
 }

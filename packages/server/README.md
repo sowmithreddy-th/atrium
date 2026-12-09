@@ -104,9 +104,10 @@ someone, see who read their shared memories, connect and disconnect assistants a
 password. Administrators also open `/admin`, to invite people, send password reset links, remove
 people and change the server's address and model. Nothing there reads anyone's memories.
 
-The pages run no scripts. The browser keeps only a sign-in cookie, which ends after a week without
-use, after 30 days, on sign-out, or when the password changes. Passwords are stored as scrypt hashes,
-and five wrong ones pause signing in for that username.
+The pages' only script turns a password into a key in the browser (PBKDF2-SHA256, 600,000 rounds),
+so the server never receives the password and keeps only a hash of the key. The browser keeps only a
+sign-in cookie, which ends after a week without use, after 30 days, on sign-out, or when the password
+changes. Five wrong passwords pause signing in for that username.
 
 ## What the server sends elsewhere
 

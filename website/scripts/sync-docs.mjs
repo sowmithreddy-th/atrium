@@ -23,6 +23,13 @@ export const SOURCES = [
       'Every route of the Atrium server: memories, approvals, blocks, asking and the audit log.',
   },
   {
+    from: 'docs/memories-format.md',
+    to: 'reference/memories-file',
+    title: 'Memories file',
+    description:
+      'The open format a person downloads their memories in, and imports them from, to move between servers or apps.',
+  },
+  {
     from: 'docs/mcp.md',
     to: 'reference/mcp',
     title: 'MCP connector',

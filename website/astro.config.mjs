@@ -57,6 +57,7 @@ export default defineConfig({
             { label: 'Configuration', slug: 'reference/configuration' },
             { label: 'HTTP API', slug: 'reference/http-api' },
             { label: 'MCP connector', slug: 'reference/mcp' },
+            { label: 'Memories file', slug: 'reference/memories-file' },
             { label: 'TypeScript client', slug: 'reference/typescript-client' },
             { label: 'Python client', slug: 'reference/python-client' },
           ],

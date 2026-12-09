@@ -56,12 +56,14 @@ sessions all stop working. `revoked` counts all three.
 
 ## Memories
 
-| Method and path           | Body                         | Result                              |
-| ------------------------- | ---------------------------- | ----------------------------------- |
-| `POST /v1/memories`       | `{ statements: string[] }`   | `{ results }`, one per statement    |
-| `GET /v1/memories`        | `?placement=shared\|private` | `{ memories }`, newest first        |
-| `PATCH /v1/memories/:id`  | `{ placement }`              | The memory, now `placedBy: "owner"` |
-| `DELETE /v1/memories/:id` |                              | `204`; the memory is gone for good  |
+| Method and path            | Body                         | Result                                              |
+| -------------------------- | ---------------------------- | --------------------------------------------------- |
+| `POST /v1/memories`        | `{ statements: string[] }`   | `{ results }`, one per statement                    |
+| `GET /v1/memories`         | `?placement=shared\|private` | `{ memories }`, newest first                        |
+| `PATCH /v1/memories/:id`   | `{ placement }`              | The memory, now `placedBy: "owner"`                 |
+| `DELETE /v1/memories/:id`  |                              | `204`; the memory is gone for good                  |
+| `GET /v1/memories/export`  |                              | A [memories file](memories-format.md), every memory |
+| `POST /v1/memories/import` | A memories file              | `{ shared, private, refused, alreadyThere }` counts |
 
 Up to 50 statements of up to 1,000 characters each per request. Each result is either
 `{ status: "stored", memory }` or `{ status: "refused", reasons }` for a statement that must never be
@@ -71,6 +73,10 @@ Each memory also carries `savedVia`, where it was saved from: `{ "kind": "api" }
 `{ "kind": "page" }` for the member's page, `{ "kind": "assistant", "name": "Claude" }` for an
 assistant, or `null` for memories saved before this was recorded. Only the owner sees it; what
 another member reads through `/v1/ask` never says which program saved a memory.
+
+An import places every memory again, keeps private ones private and skips any already kept; see
+[the memories file](memories-format.md). It may be up to 8 MB, where any other request may be up to
+256 KB.
 
 ## Access
 

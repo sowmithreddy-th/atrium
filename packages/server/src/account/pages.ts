@@ -3,6 +3,7 @@ import {
   type AuditEntry,
   type Block,
   type Connection,
+  MEMORIES_FILE_LIMIT,
   type Member,
   type Memory,
   PASSWORD_LENGTH,
@@ -46,6 +47,11 @@ export const PROBLEMS = {
   'wrong-password': 'Your current password is not right.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
+  'import-unreadable':
+    'That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.',
+  'import-newer':
+    'That file is from a newer Atrium. Ask your administrator to update this one first.',
+  'import-too-large': `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString('en')} memories at a time.`,
 } as const;
 
 export type Problem = keyof typeof PROBLEMS;
@@ -54,6 +60,8 @@ export interface SaveSummary {
   readonly shared: number;
   readonly private: number;
   readonly refused: number;
+  /** Set for an import: memories already kept, so not added again. */
+  readonly alreadyThere?: number;
 }
 
 function reasonText(memory: Memory): string {
@@ -119,15 +127,17 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
     return banner({ text: PROBLEMS[input.problem], alert: true });
   }
   if (input.saved) {
-    const { shared, private: kept, refused } = input.saved;
+    const { shared, private: kept, refused, alreadyThere } = input.saved;
     const parts = [
       shared ? `${shared} shared` : '',
       kept ? `${kept} kept private` : '',
       refused
         ? `${refused} not saved, because ${refused === 1 ? 'it is' : 'they are'} never stored`
         : '',
+      alreadyThere ? `${alreadyThere} already here` : '',
     ].filter(Boolean);
-    return banner({ text: `Saved: ${parts.join(', ') || 'nothing'}.` });
+    const done = alreadyThere === undefined ? 'Saved' : 'Imported';
+    return banner({ text: `${done}: ${parts.join(', ') || 'nothing'}.` });
   }
   return input.notice ? banner({ text: NOTICES[input.notice] }) : '';
 }
@@ -361,7 +371,18 @@ ${questionsSection(form, input.memories)}
   ${memoryList(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
   ${memoryList(form, input.memories, 'private')}
-  <p class="hint spaced"><a href="/account/export" download>Download your memories</a> as a file, with where each one is placed.</p>
+  <h3>Take them with you</h3>
+  <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
+  <p><a href="/account/export" download>Download as a file</a> · <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
+  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack">
+    ${formToken(form)}
+    <div>
+      <label for="memories-file">Import a memories file</label>
+      <input id="memories-file" name="file" type="file" accept=".json,application/json" required>
+    </div>
+    <p class="hint">Each memory is checked again, as if you typed it. Private ones stay private, and ones you already have are not added twice. A long file can take a minute.</p>
+    <div><button type="submit">Import</button></div>
+  </form>
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People</h2>

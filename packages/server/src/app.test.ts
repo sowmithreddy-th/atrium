@@ -203,6 +203,37 @@ describe('member routes', () => {
     expect((await call('POST', '/v1/access/requests', ravi, { person: 'mom' })).status).toBe(404);
   });
 
+  it('export the memories file and import one, larger than any other request', async () => {
+    await call('POST', '/v1/memories', mom, { statements: ['Loves gardening', 'Has a secret'] });
+
+    const exported = await call('GET', '/v1/memories/export', mom);
+
+    expect(exported.body).toMatchObject({ format: 'atrium-memories', version: 2 });
+    const memories = Array.from({ length: 1_500 }, (_, index) => ({
+      text: `Fact number ${index} about the garden, the kitchen, the books and the long walks`,
+      placement: 'shared',
+      placedBy: 'filter',
+      savedVia: null,
+      savedAt: '2026-01-01T00:00:00Z',
+    }));
+    const file = {
+      ...(exported.body as object),
+      memories: [...(exported.body?.memories as []), ...memories],
+    };
+    expect(JSON.stringify(file).length).toBeGreaterThan(256 * 1024);
+
+    const imported = await call('POST', '/v1/memories/import', mom, file);
+
+    expect(imported).toMatchObject({
+      status: 200,
+      body: { shared: 1_500, private: 0, refused: 0, alreadyThere: 2 },
+    });
+    const damaged = await call('POST', '/v1/memories/import', mom, { format: 'something-else' });
+    expect(damaged).toMatchObject({ status: 400, body: { code: 'invalid' } });
+    const ordinary = await call('POST', '/v1/memories', mom, { statements: ['x'.repeat(300_000)] });
+    expect(ordinary.status).toBe(413);
+  });
+
   it('reject invalid input with a readable detail', async () => {
     const empty = await call('POST', '/v1/memories', mom, { statements: [] });
     expect(empty).toMatchObject({ status: 400, body: { code: 'invalid' } });

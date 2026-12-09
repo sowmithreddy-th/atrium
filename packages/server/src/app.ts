@@ -4,6 +4,7 @@ import {
   AtriumError,
   answeringRules,
   LIMITS,
+  memoriesFile,
   type PersonId,
   parsePersonId,
 } from '@atrium-ai/core';
@@ -35,6 +36,10 @@ import {
   sharedMemoryView,
 } from './views.js';
 import { createWebSessions } from './web/session.js';
+
+/** The largest memories file a member may import: room for the most memories a file may hold. */
+export const MEMORIES_FILE_BYTES = 8 * 1024 * 1024;
+const IMPORT_PATHS = new Set(['/account/import', '/v1/memories/import']);
 
 export interface AppOptions {
   readonly atrium: Atrium;
@@ -119,11 +124,12 @@ export function createApp(options: AppOptions) {
   const app = new Hono<Env>();
 
   app.use(secureHeaders());
-  app.use(
-    bodyLimit({
-      maxSize: 256 * 1024,
-      onError: (c) => problem(c, 'too_large', 'The request body is too large.'),
-    }),
+  // A memories file may be far larger than any other request: it has its own, larger limit.
+  const tooLarge = (c: Context) => problem(c, 'too_large', 'The request body is too large.');
+  const ordinaryBody = bodyLimit({ maxSize: 256 * 1024, onError: tooLarge });
+  const memoriesFileBody = bodyLimit({ maxSize: MEMORIES_FILE_BYTES, onError: tooLarge });
+  app.use((c, next) =>
+    IMPORT_PATHS.has(c.req.path) ? memoriesFileBody(c, next) : ordinaryBody(c, next),
   );
   app.onError((error, c) => problemFromError(c, error));
   app.notFound((c) => problem(c, 'not_found', 'No such route.'));
@@ -240,6 +246,13 @@ export function createApp(options: AppOptions) {
           : { status: 'refused', reasons: result.reasons },
       ),
     });
+  });
+  v1.get('/memories/export', async (c) => {
+    const member = await atrium.getMember(c.var.member);
+    return c.json(memoriesFile(member, await atrium.listMemories(c.var.member), new Date()));
+  });
+  v1.post('/memories/import', async (c) => {
+    return c.json(await atrium.importMemories(c.var.member, await jsonBody(c)));
   });
   v1.get('/memories', async (c) => {
     const query = parse(schemas.memoryQuery, c.req.query());

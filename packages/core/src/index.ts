@@ -5,6 +5,7 @@ export {
   type Atrium,
   type AtriumOptions,
   createAtrium,
+  type ImportSummary,
   LIMITS,
   type Placer,
   type RememberResult,
@@ -42,6 +43,17 @@ export {
   passwordProblem,
 } from './passwords.js';
 export { InvalidPersonIdError, isPersonId, type PersonId, parsePersonId } from './person-id.js';
+export {
+  type ImportedMemory,
+  MEMORIES_FILE_LIMIT,
+  MEMORIES_FORMAT,
+  MEMORIES_FORMAT_VERSION,
+  type MemoriesFile,
+  memoriesFile,
+  memoriesText,
+  type PortableMemory,
+  readMemoriesFile,
+} from './portable.js';
 export {
   ANSWER_LENGTH,
   answerText,
