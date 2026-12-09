@@ -19,7 +19,7 @@ import {
   type WebEnv,
   type WebSessions,
 } from '../web/session.js';
-import { keyPage, keyTool, keyToolLabel } from './assistants.js';
+import { keyPage } from './assistants.js';
 import {
   accountPage,
   joinPage,
@@ -386,9 +386,8 @@ export function createAccountRoutes(options: {
     if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
       return back(c, 'error=expired', 'assistants');
     }
-    const tool = keyTool(form.tool);
-    const key = await atrium.issueToken(c.var.member.id, { label: keyToolLabel(tool) });
-    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl), tool }));
+    const key = await atrium.issueToken(c.var.member.id);
+    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl) }));
   });
 
   app.post(

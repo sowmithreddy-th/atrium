@@ -1,6 +1,6 @@
 ---
 title: Connect an assistant
-description: Let ChatGPT, Claude, Gemini, Perplexity, Claude Code or Cursor save to Atrium and ask it about people.
+description: Let ChatGPT, Claude, Gemini, or Perplexity save to Atrium and ask it about people.
 ---
 
 import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
@@ -34,8 +34,11 @@ follow the steps there, with your server's address already filled in. The same s
 
 ChatGPT, Claude, Gemini and Perplexity run on the internet, so they can only reach an Atrium that is
 on the internet too, with an HTTPS address set on the administration page. See
-[run a server](../run-a-server/#serve-it-over-https). Claude Code, Cursor and VS Code run on your own
-computer and work with any Atrium, including one at `localhost`.
+[run a server](../run-a-server/#serve-it-over-https).
+
+Coding tools such as Claude Code or Cursor are not on the list on purpose: Atrium remembers people,
+and a coding tool needs memory of a project. Another app that supports MCP can still connect: on your
+page, open **Using another app?** and Atrium makes a key and shows the settings.
 
 <Tabs syncKey="assistant">
 <TabItem label="ChatGPT">
@@ -87,60 +90,6 @@ Activity turned on.
 Custom connectors need a Pro, Max or Enterprise plan, and are added on the website.
 
 </TabItem>
-<TabItem label="Claude Code">
-
-On your Atrium page, under **Your AI assistants**, choose **Claude Code**, then **Make a key and show
-the steps**. Atrium shows one command, with your key and address filled in:
-
-```sh
-claude mcp add --transport http --scope user atrium https://atrium.example.com/mcp \
-  --header "Authorization: Bearer atr_…"
-```
-
-Run it in a terminal, then type `/mcp` in Claude Code to see Atrium connected. For a server on your
-own computer, the address is `http://localhost:8080/mcp`.
-
-</TabItem>
-<TabItem label="Cursor">
-
-On your Atrium page, choose **Cursor**, then **Make a key and show the steps**. In Cursor, open
-**Settings**, then **MCP**, and add a new MCP server; Cursor opens its settings file, `mcp.json`.
-Paste in what Atrium shows:
-
-```json
-{
-  "mcpServers": {
-    "atrium": {
-      "url": "https://atrium.example.com/mcp",
-      "headers": { "Authorization": "Bearer atr_…" }
-    }
-  }
-}
-```
-
-Save the file and restart Cursor.
-
-</TabItem>
-<TabItem label="VS Code">
-
-On your Atrium page, choose **VS Code**, then **Make a key and show the steps**. In VS Code, run
-**MCP: Open User Configuration** from the Command Palette and paste in what Atrium shows:
-
-```json
-{
-  "servers": {
-    "atrium": {
-      "type": "http",
-      "url": "https://atrium.example.com/mcp",
-      "headers": { "Authorization": "Bearer atr_…" }
-    }
-  }
-}
-```
-
-Save the file, and in Copilot Chat switch to **Agent** mode.
-
-</TabItem>
 </Tabs>
 
 ## Make it use Atrium in every chat
@@ -190,9 +139,6 @@ When the assistant asks before it uses Atrium the first time, choose **Always al
 | Claude      | **Settings**, the instructions Claude follows in every chat (**Instructions for Claude**, or personal preferences) |
 | Gemini      | **Settings**, then **Personal Intelligence**, then **Instructions for Gemini**, then **Add**                      |
 | Perplexity  | **Settings**, then **Personalization**, custom instructions                                                       |
-| Claude Code | The file `~/.claude/CLAUDE.md`, which it reads in every project                                                   |
-| Cursor      | **Settings**, then **Rules**, as a **User Rule**                                                                  |
-| VS Code     | **Chat: Open Customizations**, then **Instructions**, then **+** beside **User**                                  |
 
 ## Check it works
 

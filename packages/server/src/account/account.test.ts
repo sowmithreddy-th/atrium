@@ -634,9 +634,14 @@ describe('the page', () => {
 
   it('gives each assistant its own steps', async () => {
     const offline = await (await signedIn('mom')).page();
-    for (const name of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity', 'Claude Code', 'Cursor']) {
+    for (const name of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity']) {
       expect(offline).toContain(`<summary class="plain">${name}<`);
     }
+    // Atrium remembers people; coding tools are not offered.
+    for (const name of ['Claude Code', 'Cursor', 'VS Code']) {
+      expect(offline).not.toContain(name);
+    }
+    expect(offline).toContain('<summary>Using another app?</summary>');
     expect(offline).toContain('this Atrium is not on the internet yet');
     expect(offline).not.toContain('/mcp');
 
@@ -650,22 +655,19 @@ describe('the page', () => {
     expect(online).not.toContain('not on the internet yet');
   });
 
-  it('shows the key inside the steps for the program chosen', async () => {
+  it('shows the key inside the steps for another app', async () => {
     const mom = await signedIn('mom');
-    const cursor = await (await mom.submit('/account/keys', { tool: 'cursor' })).text();
-    expect(cursor).toContain('<h1>Connect Cursor</h1>');
-    expect(cursor).toContain('mcp.json');
-    const key = /Bearer (atr_[\w-]+)/.exec(cursor)?.[1] ?? '';
+    const steps = await (await mom.submit('/account/keys')).text();
+    expect(steps).toContain('<h1>Connect another app</h1>');
+    expect(steps).toContain('mcpServers');
+    expect(steps).toContain('id="standing-other"');
+    const key = /Bearer (atr_[\w-]+)/.exec(steps)?.[1] ?? '';
     await expect(atrium.authenticate(key)).resolves.toBe('mom@home.example');
-
-    const unknown = await (await mom.submit('/account/keys', { tool: '<script>' })).text();
-    expect(unknown).toContain('<h1>Connect your program</h1>');
-    expect(unknown).not.toContain('<script>');
   });
 
   it('shows what each assistant saved, and where every memory came from', async () => {
     const mom = await signedIn('mom');
-    await mom.submit('/account/keys', { tool: 'cursor' });
+    await mom.submit('/account/keys');
     const quiet = await mom.page();
     expect(quiet).toContain('What your assistants saved');
     expect(quiet).toContain('Nothing in the last 14 days.');
@@ -694,12 +696,9 @@ describe('the page', () => {
     for (const id of ['chatgpt', 'claude', 'gemini', 'perplexity']) {
       expect(page).toContain(`id="standing-${id}"`);
     }
-    const claudeCode = await (await mom.submit('/account/keys', { tool: 'claude-code' })).text();
-    expect(claudeCode).toContain('~/.claude/CLAUDE.md');
-    for (const id of ['claude-code', 'cursor', 'vscode', 'other']) {
-      expect(claudeCode).toContain(`id="standing-${id}"`);
-    }
-    expect(claudeCode).toContain('save_memories');
+    const another = await (await mom.submit('/account/keys')).text();
+    expect(another).toContain('id="standing-other"');
+    expect(another).toContain('save_memories');
   });
 
   it('shows only its own fixed messages, whatever the address says', async () => {

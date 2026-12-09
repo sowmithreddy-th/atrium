@@ -87,8 +87,7 @@ only work from a page Atrium showed you recently.
 
 **ChatGPT or Claude cannot connect.** They reach Atrium over the internet, so the server needs an HTTPS
 address set as its web address; see [run a server](../run-a-server/#serve-it-over-https). The address to
-give them is on your page under **Your AI assistants**. Claude Code and Cursor need neither: make a key
-there instead.
+give them is on your page under **Your AI assistants**.
 
 **An assistant stopped working.** Its connection may have been disconnected on your page, ended by
 **Sign out everywhere**, or gone unused for 90 days. Keys stop working when you choose **Revoke them**.

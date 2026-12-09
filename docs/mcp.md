@@ -81,18 +81,11 @@ and PKCE stops anyone else from using it.
 `DELETE /v1/connections/:id` disconnects one. Revoking a member's tokens as administrator also
 disconnects all of their assistants.
 
-### With an access key (Claude Code, Claude Desktop, Cursor)
+### With an access key (other apps)
 
 Clients that let you set a header can use the member's access key directly, with or without
 `ATRIUM_PUBLIC_URL`. The endpoint runs in stateless mode, so any number of server instances can sit
 behind a load balancer.
-
-Claude Code:
-
-```sh
-claude mcp add --transport http --scope user atrium https://atrium.example/mcp \
-  --header "Authorization: Bearer $ATRIUM_TOKEN"
-```
 
 Any client that reads an `mcpServers` file:
 

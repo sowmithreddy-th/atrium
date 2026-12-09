@@ -34253,21 +34253,7 @@ function copyButton(id, label = "Copy") {
 __name(copyButton, "copyButton");
 
 // ../server/dist/account/assistants.js
-var KEY_TOOLS = ["claude-code", "cursor", "vscode", "other"];
-function keyTool(value) {
-  return KEY_TOOLS.includes(value ?? "") ? value : "other";
-}
-__name(keyTool, "keyTool");
 var TRY_IT = '<p class="hint">To check it works, ask it: \u201CRemember that I\u2019m vegetarian.\u201D The fact appears under <strong>Your memories</strong> on your page.</p>';
-function keyToolLabel(tool) {
-  return tool === "other" ? void 0 : KEY_TOOL_NAMES[tool];
-}
-__name(keyToolLabel, "keyToolLabel");
-var KEY_TOOL_NAMES = {
-  "claude-code": "Claude Code",
-  cursor: "Cursor",
-  vscode: "VS Code"
-};
 var CHATGPT_INSTRUCTIONS = "Atrium is my memory, connected in ChatGPT as the Atrium app. Use it in every chat without being asked. 1) Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (my work, home, a move or a new city, partner, family and friends, pets, tastes in food, music, films or clothes, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know is like, such as a gift, a meal, a visit or a trip with them, call ask_about_person. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var CLAUDE_INSTRUCTIONS = "When I ask you to remember or save something about me, or share something lasting about myself, also save it to Atrium with the Atrium connector, as well as your own memory. Before answering anything that would be better if you knew me, check Atrium first: for example my tastes in food, music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans. When the answer depends on what someone I know is like, such as a gift, a meal or a trip for them, ask Atrium about them. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var STANDING_INSTRUCTIONS = "Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium\u2019s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium\u2019s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium\u2019s ask_about_person. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
@@ -34324,11 +34310,11 @@ function hostedSteps(connector, publicUrl) {
 }
 __name(hostedSteps, "hostedSteps");
 function notOnline(admin) {
-  return `<p>This one connects over the internet, and this Atrium is not on the internet yet: it needs a public web address with HTTPS.${admin ? ' Add one under <a href="/admin#server">Server</a> on the administration page.' : " Ask whoever runs Atrium to add one."} Until then, Claude Code, Cursor and VS Code work.</p>`;
+  return `<p>This one connects over the internet, and this Atrium is not on the internet yet: it needs a public web address with HTTPS.${admin ? ' Add one under <a href="/admin#server">Server</a> on the administration page.' : " Ask whoever runs Atrium to add one."}</p>`;
 }
 __name(notOnline, "notOnline");
-function keyChoice(form, tool, intro) {
-  return `<p>${intro}</p>${action(form, "/account/keys", "Make a key and show the steps", { fields: { tool } })}`;
+function keyChoice(form, intro) {
+  return `<p>${intro}</p>${action(form, "/account/keys", "Make a key and show the steps")}`;
 }
 __name(keyChoice, "keyChoice");
 function assistantsSection(input2) {
@@ -34349,86 +34335,30 @@ function assistantsSection(input2) {
   ${choice("Claude", "website and apps", signsIn("claude"))}
   ${choice("Gemini", "website and apps", signsIn("gemini"))}
   ${choice("Perplexity", "website", signsIn("perplexity"))}
-  ${choice("Claude Code", "terminal", keyChoice(form, "claude-code", "Atrium makes a key and shows you one command to run."))}
-  ${choice("Cursor", "code editor", keyChoice(form, "cursor", "Atrium makes a key and shows you what to paste into Cursor\u2019s settings."))}
-  ${choice("VS Code", "with GitHub Copilot", keyChoice(form, "vscode", "Atrium makes a key and shows you what to paste into VS Code\u2019s settings."))}
-  ${choice("Something else", "any program that supports MCP", keyChoice(form, "other", "Atrium makes a key and shows the address and settings most programs ask for."))}
   </div>
+  <details class="more"><summary>Using another app?</summary><p>Any app that supports MCP, the standard way assistants connect to tools, can use Atrium with a key.</p>${keyChoice(form, "Atrium makes a key and shows the address and settings the app asks for.")}</details>
   ${input2.publicUrl ? TRY_IT : ""}
   ${keys}
 </section>`;
 }
 __name(assistantsSection, "assistantsSection");
-function keySteps(tool, mcp, key) {
+function anotherAppSteps(mcp, key) {
   const header = `Bearer ${key}`;
-  let blocks = 0;
-  const code = /* @__PURE__ */ __name((text4) => {
-    blocks += 1;
-    return `<pre id="paste-${blocks}">${escapeHtml(text4)}</pre>${copyButton(`paste-${blocks}`)}`;
-  }, "code");
-  const json2 = /* @__PURE__ */ __name((value) => code(JSON.stringify(value, null, 2)), "json");
-  switch (tool) {
-    case "claude-code":
-      return {
-        name: "Claude Code",
-        body: steps([
-          `Open a terminal and run this command:${code(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}`,
-          "Start Claude Code and type <strong>/mcp</strong>. Atrium is listed as connected.",
-          standing("claude-code", "add this to <code>~/.claude/CLAUDE.md</code>, the instructions file Claude Code reads in every project. Make the file if it is not there.")
-        ])
-      };
-    case "cursor":
-      return {
-        name: "Cursor",
-        body: steps([
-          "In Cursor, open <strong>Settings</strong>, then <strong>MCP</strong>, and choose to add a new MCP server. Cursor opens its settings file, <code>mcp.json</code>.",
-          `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json2({ mcpServers: { atrium: { url: mcp, headers: { Authorization: header } } } })}`,
-          "Save the file and restart Cursor. Atrium appears in the MCP list.",
-          standing("cursor", "open <strong>Settings</strong>, then <strong>Rules</strong>, and add this as a <strong>User Rule</strong>, which applies in every project.")
-        ])
-      };
-    case "vscode":
-      return {
-        name: "VS Code",
-        body: steps([
-          "In VS Code, open the Command Palette (<strong>Ctrl+Shift+P</strong>, or <strong>Cmd+Shift+P</strong> on a Mac) and run <strong>MCP: Open User Configuration</strong>.",
-          `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json2({ servers: { atrium: { type: "http", url: mcp, headers: { Authorization: header } } } })}`,
-          "Save the file. In Copilot Chat, switch to <strong>Agent</strong> mode; Atrium\u2019s tools are in the tools list.",
-          standing("vscode", "run <strong>Chat: Open Customizations</strong> from the Command Palette, open <strong>Instructions</strong>, choose <strong>+</strong> beside <strong>User</strong> and paste this as the new file.", `---
-description: Saving facts about me and asking about people I know, with Atrium
-applyTo: '**'
----
-${STANDING_INSTRUCTIONS}`)
-        ])
-      };
-    case "other":
-      return {
-        name: "your program",
-        body: `<p>Add a remote MCP server (it may be called \u201CStreamable HTTP\u201D) with this address, and send this header with every request.</p>${copyBox("mcp-address", "Address", mcp)}${copyBox("mcp-header", "Authorization header", header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json2({ mcpServers: { atrium: { type: "http", url: mcp, headers: { Authorization: header } } } })}${standing("other", "paste this where the program keeps its standing instructions or rules.")}`
-      };
-  }
+  const settings = JSON.stringify({ mcpServers: { atrium: { type: "http", url: mcp, headers: { Authorization: header } } } }, null, 2);
+  return `<p>In the app, add a remote MCP server (it may be called \u201CStreamable HTTP\u201D) with this address, and send this header with every request.</p>${copyBox("mcp-address", "Address", mcp)}${copyBox("mcp-header", "Authorization header", header)}<p>Apps that read an <code>mcpServers</code> settings file usually take this:</p><pre id="paste-1">${escapeHtml(settings)}</pre>${copyButton("paste-1")}${standing("other", "paste this where the app keeps its standing instructions.")}`;
 }
-__name(keySteps, "keySteps");
+__name(anotherAppSteps, "anotherAppSteps");
 function keyPage(input2) {
-  const mcp = `${input2.origin}/mcp`;
-  const chosen = keySteps(input2.tool, mcp, input2.key);
-  const others = KEY_TOOLS.filter((tool) => tool !== input2.tool).map((tool) => {
-    const other = keySteps(tool, mcp, input2.key);
-    return choice(tool === "other" ? "Something else" : other.name, "", other.body);
-  }).join("");
   return renderPage({
     title: "Your new access key",
     style: STYLE + KEY_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <section>
-<h1>Connect ${escapeHtml(chosen.name)}</h1>
-<p class="warning">Your new key is in the steps below. This is the only time it is shown. Anyone who has it can act as you, so put it only into a program you trust.</p>
-${chosen.body}
+<h1>Connect another app</h1>
+<p class="warning">Your new key is in the steps below. This is the only time it is shown. Anyone who has it can act as you, so put it only into an app you trust.</p>
+${anotherAppSteps(`${input2.origin}/mcp`, input2.key)}
 ${TRY_IT}
-<h2 class="spaced">Using another program?</h2>
-<p class="hint">The same key works there too.</p>
-<div class="choices">${others}</div>
 <p class="spaced"><a href="/account#assistants">Back to your page</a></p>
 </section>
 </main>`
@@ -35328,9 +35258,8 @@ function createAccountRoutes(options) {
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
       return back(c, "error=expired", "assistants");
     }
-    const tool = keyTool(form.tool);
-    const key = await atrium.issueToken(c.var.member.id, { label: keyToolLabel(tool) });
-    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl), tool }));
+    const key = await atrium.issueToken(c.var.member.id);
+    return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl) }));
   });
   app.post("/keys/revoke", signedIn, act("assistants", async (c) => {
     await atrium.revokeKeys(c.var.member.id);

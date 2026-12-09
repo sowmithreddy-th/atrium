@@ -12,14 +12,13 @@ data lives, how members reach it securely, and how to keep it backed up.
 Atrium has to be running whenever someone's assistant saves or asks something, so it needs a computer
 that stays on. ChatGPT, Claude, Gemini and Perplexity also run on their companies' computers, not
 yours: they can reach Atrium only at a public HTTPS address, such as `https://atrium.example.com`.
-Claude Code, Cursor and VS Code run on your own computer and can reach it anywhere.
 
-| Where                                                       | Assistants that can connect     | Best for                      | What to know                                                                  |
-| ----------------------------------------------------------- | ------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| [Cloudflare, free](#on-cloudflare-free)                     | All of them                     | Most families and friends     | Free, always on, HTTPS included, nothing to install. Updates itself.          |
-| [A hosting service](#on-a-hosting-service)                  | All of them                     | Running the Docker image      | Always on, with HTTPS included. Costs a few dollars a month.                  |
-| [A computer at home, with a tunnel](#on-a-computer-at-home) | All of them                     | Keeping the data in your home | Free. The computer must stay on and awake, or assistants cannot reach Atrium. |
-| [Your own computer only](#start-it)                         | Claude Code, Cursor and VS Code | Trying it out                 | Nothing outside the computer can reach it.                                    |
+| Where                                                       | Assistants that can connect    | Best for                      | What to know                                                                  |
+| ----------------------------------------------------------- | ------------------------------ | ----------------------------- | ----------------------------------------------------------------------------- |
+| [Cloudflare, free](#on-cloudflare-free)                     | All of them                    | Most families and friends     | Free, always on, HTTPS included, nothing to install. Updates itself.          |
+| [A hosting service](#on-a-hosting-service)                  | All of them                    | Running the Docker image      | Always on, with HTTPS included. Costs a few dollars a month.                  |
+| [A computer at home, with a tunnel](#on-a-computer-at-home) | All of them                    | Keeping the data in your home | Free. The computer must stay on and awake, or assistants cannot reach Atrium. |
+| [Your own computer only](#start-it)                         | None; you use your Atrium page | Trying it out                 | Nothing outside the computer can reach it.                                    |
 
 Whichever you choose, the computer needs Docker (or Node.js 22), and Atrium needs a model for the
 filter; see [choose a model](../choose-a-model/).

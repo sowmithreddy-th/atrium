@@ -7,27 +7,8 @@ import { action, confirmed, copyBox, copyButton, date, STYLE } from '../web/ui.j
  * December 2026). Menus move: when one does, change it here and in the connect-an-assistant guide.
  */
 
-/** Programs that connect with an access key instead of signing in. */
-export const KEY_TOOLS = ['claude-code', 'cursor', 'vscode', 'other'] as const;
-export type KeyTool = (typeof KEY_TOOLS)[number];
-
-export function keyTool(value: string | undefined): KeyTool {
-  return (KEY_TOOLS as readonly string[]).includes(value ?? '') ? (value as KeyTool) : 'other';
-}
-
 const TRY_IT =
   '<p class="hint">To check it works, ask it: “Remember that I’m vegetarian.” The fact appears under <strong>Your memories</strong> on your page.</p>';
-
-/** The name a key made for this program carries, so what it saves is shown as saved by it. */
-export function keyToolLabel(tool: KeyTool): string | undefined {
-  return tool === 'other' ? undefined : KEY_TOOL_NAMES[tool];
-}
-
-const KEY_TOOL_NAMES: Record<Exclude<KeyTool, 'other'>, string> = {
-  'claude-code': 'Claude Code',
-  cursor: 'Cursor',
-  vscode: 'VS Code',
-};
 
 /*
  * Words to paste where an assistant keeps standing instructions. This step is NOT optional for the
@@ -47,7 +28,7 @@ export const CHATGPT_INSTRUCTIONS =
 export const CLAUDE_INSTRUCTIONS =
   'When I ask you to remember or save something about me, or share something lasting about myself, also save it to Atrium with the Atrium connector, as well as your own memory. Before answering anything that would be better if you knew me, check Atrium first: for example my tastes in food, music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans. When the answer depends on what someone I know is like, such as a gift, a meal or a trip for them, ask Atrium about them. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
 
-/** For every other assistant, and Claude Code's CLAUDE.md. Kept in step with mcp.ts INSTRUCTIONS. */
+/** For every other app. Kept in step with mcp.ts INSTRUCTIONS. */
 export const STANDING_INSTRUCTIONS =
   'Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium’s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium’s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium’s ask_about_person. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
 
@@ -143,11 +124,11 @@ function notOnline(admin: boolean): string {
     admin
       ? ' Add one under <a href="/admin#server">Server</a> on the administration page.'
       : ' Ask whoever runs Atrium to add one.'
-  } Until then, Claude Code, Cursor and VS Code work.</p>`;
+  }</p>`;
 }
 
-function keyChoice(form: string, tool: KeyTool, intro: string): string {
-  return `<p>${intro}</p>${action(form, '/account/keys', 'Make a key and show the steps', { fields: { tool } })}`;
+function keyChoice(form: string, intro: string): string {
+  return `<p>${intro}</p>${action(form, '/account/keys', 'Make a key and show the steps')}`;
 }
 
 export function assistantsSection(input: {
@@ -189,99 +170,38 @@ export function assistantsSection(input: {
   ${choice('Claude', 'website and apps', signsIn('claude'))}
   ${choice('Gemini', 'website and apps', signsIn('gemini'))}
   ${choice('Perplexity', 'website', signsIn('perplexity'))}
-  ${choice('Claude Code', 'terminal', keyChoice(form, 'claude-code', 'Atrium makes a key and shows you one command to run.'))}
-  ${choice('Cursor', 'code editor', keyChoice(form, 'cursor', 'Atrium makes a key and shows you what to paste into Cursor’s settings.'))}
-  ${choice('VS Code', 'with GitHub Copilot', keyChoice(form, 'vscode', 'Atrium makes a key and shows you what to paste into VS Code’s settings.'))}
-  ${choice('Something else', 'any program that supports MCP', keyChoice(form, 'other', 'Atrium makes a key and shows the address and settings most programs ask for.'))}
   </div>
+  <details class="more"><summary>Using another app?</summary><p>Any app that supports MCP, the standard way assistants connect to tools, can use Atrium with a key.</p>${keyChoice(form, 'Atrium makes a key and shows the address and settings the app asks for.')}</details>
   ${input.publicUrl ? TRY_IT : ''}
   ${keys}
 </section>`;
 }
 
-function keySteps(tool: KeyTool, mcp: string, key: string): { name: string; body: string } {
+/**
+ * Steps for an app that is not one of the four above and connects with a key. Programming tools are
+ * deliberately not listed: Atrium remembers people, and a coding tool needs memory of a project.
+ */
+function anotherAppSteps(mcp: string, key: string): string {
   const header = `Bearer ${key}`;
-  let blocks = 0;
-  /** Text to paste as it is, with its own Copy button. */
-  const code = (text: string) => {
-    blocks += 1;
-    return `<pre id="paste-${blocks}">${escapeHtml(text)}</pre>${copyButton(`paste-${blocks}`)}`;
-  };
-  const json = (value: unknown) => code(JSON.stringify(value, null, 2));
-  switch (tool) {
-    case 'claude-code':
-      return {
-        name: 'Claude Code',
-        body: steps([
-          `Open a terminal and run this command:${code(`claude mcp add --transport http --scope user atrium ${mcp} --header "Authorization: ${header}"`)}`,
-          'Start Claude Code and type <strong>/mcp</strong>. Atrium is listed as connected.',
-          standing(
-            'claude-code',
-            'add this to <code>~/.claude/CLAUDE.md</code>, the instructions file Claude Code reads in every project. Make the file if it is not there.',
-          ),
-        ]),
-      };
-    case 'cursor':
-      return {
-        name: 'Cursor',
-        body: steps([
-          'In Cursor, open <strong>Settings</strong>, then <strong>MCP</strong>, and choose to add a new MCP server. Cursor opens its settings file, <code>mcp.json</code>.',
-          `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json({ mcpServers: { atrium: { url: mcp, headers: { Authorization: header } } } })}`,
-          'Save the file and restart Cursor. Atrium appears in the MCP list.',
-          standing(
-            'cursor',
-            'open <strong>Settings</strong>, then <strong>Rules</strong>, and add this as a <strong>User Rule</strong>, which applies in every project.',
-          ),
-        ]),
-      };
-    case 'vscode':
-      return {
-        name: 'VS Code',
-        body: steps([
-          'In VS Code, open the Command Palette (<strong>Ctrl+Shift+P</strong>, or <strong>Cmd+Shift+P</strong> on a Mac) and run <strong>MCP: Open User Configuration</strong>.',
-          `Paste this in. If the file already lists other servers, add the <code>atrium</code> part beside them.${json({ servers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}`,
-          'Save the file. In Copilot Chat, switch to <strong>Agent</strong> mode; Atrium’s tools are in the tools list.',
-          standing(
-            'vscode',
-            'run <strong>Chat: Open Customizations</strong> from the Command Palette, open <strong>Instructions</strong>, choose <strong>+</strong> beside <strong>User</strong> and paste this as the new file.',
-            `---
-description: Saving facts about me and asking about people I know, with Atrium
-applyTo: '**'
----
-${STANDING_INSTRUCTIONS}`,
-          ),
-        ]),
-      };
-    case 'other':
-      return {
-        name: 'your program',
-        body: `<p>Add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Programs that read an <code>mcpServers</code> settings file usually take this:</p>${json({ mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } })}${standing('other', 'paste this where the program keeps its standing instructions or rules.')}`,
-      };
-  }
+  const settings = JSON.stringify(
+    { mcpServers: { atrium: { type: 'http', url: mcp, headers: { Authorization: header } } } },
+    null,
+    2,
+  );
+  return `<p>In the app, add a remote MCP server (it may be called “Streamable HTTP”) with this address, and send this header with every request.</p>${copyBox('mcp-address', 'Address', mcp)}${copyBox('mcp-header', 'Authorization header', header)}<p>Apps that read an <code>mcpServers</code> settings file usually take this:</p><pre id="paste-1">${escapeHtml(settings)}</pre>${copyButton('paste-1')}${standing('other', 'paste this where the app keeps its standing instructions.')}`;
 }
 
-export function keyPage(input: { key: string; origin: string; tool: KeyTool }): Page {
-  const mcp = `${input.origin}/mcp`;
-  const chosen = keySteps(input.tool, mcp, input.key);
-  const others = KEY_TOOLS.filter((tool) => tool !== input.tool)
-    .map((tool) => {
-      const other = keySteps(tool, mcp, input.key);
-      return choice(tool === 'other' ? 'Something else' : other.name, '', other.body);
-    })
-    .join('');
+export function keyPage(input: { key: string; origin: string }): Page {
   return renderPage({
     title: 'Your new access key',
     style: STYLE + KEY_STYLE,
     formsStayHere: true,
     body: `<main class="page">
 <section>
-<h1>Connect ${escapeHtml(chosen.name)}</h1>
-<p class="warning">Your new key is in the steps below. This is the only time it is shown. Anyone who has it can act as you, so put it only into a program you trust.</p>
-${chosen.body}
+<h1>Connect another app</h1>
+<p class="warning">Your new key is in the steps below. This is the only time it is shown. Anyone who has it can act as you, so put it only into an app you trust.</p>
+${anotherAppSteps(`${input.origin}/mcp`, input.key)}
 ${TRY_IT}
-<h2 class="spaced">Using another program?</h2>
-<p class="hint">The same key works there too.</p>
-<div class="choices">${others}</div>
 <p class="spaced"><a href="/account#assistants">Back to your page</a></p>
 </section>
 </main>`,

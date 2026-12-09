@@ -41,7 +41,7 @@ removes them for good.
 - **Block someone**: removes all access between you in both directions.
 - **See what people's assistants saw**: each time someone's assistant asked about you, the shared
   memories it received and when. Your private ones are never among them.
-- **Connect an assistant**: choose yours, such as ChatGPT, Claude or Cursor, and follow its own
+- **Connect an assistant**: choose yours, such as ChatGPT or Claude, and follow its own
   steps, with your server's address already filled in. See
   [connect an assistant](../connect-an-assistant/).
 - **Disconnect an assistant** you connected, or revoke every key you made.
