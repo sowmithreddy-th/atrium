@@ -9285,6 +9285,9 @@ var require_x509_transport_state = __commonJS({
   }
 });
 
+// src/worker.ts
+import { DurableObject } from "cloudflare:workers";
+
 // ../server/dist/app.js
 import { timingSafeEqual as timingSafeEqual3 } from "node:crypto";
 
@@ -10384,6 +10387,113 @@ function parsePersonId(input2) {
 }
 __name(parsePersonId, "parsePersonId");
 
+// ../core/dist/portable.js
+var MEMORIES_FORMAT = "atrium-memories";
+var MEMORIES_FORMAT_VERSION = 2;
+var MEMORIES_FILE_LIMIT = 5e3;
+function memoriesFile(member, memories, at) {
+  return {
+    format: MEMORIES_FORMAT,
+    version: MEMORIES_FORMAT_VERSION,
+    exportedAt: at.toISOString(),
+    member: { id: member.id, name: member.displayName },
+    memories: memories.map((memory) => ({
+      id: memory.id,
+      text: memory.text,
+      placement: memory.placement,
+      placedBy: memory.placedBy,
+      reasons: memory.reasons,
+      savedVia: memory.savedVia ?? null,
+      savedAt: memory.createdAt.toISOString(),
+      changedAt: memory.updatedAt.toISOString()
+    }))
+  };
+}
+__name(memoriesFile, "memoriesFile");
+function memoriesText(member, memories, at) {
+  const shared = memories.filter((memory) => memory.placement === "shared");
+  const kept = memories.filter((memory) => memory.placement === "private");
+  const lines = /* @__PURE__ */ __name((list) => list.length ? list.map((memory) => `- ${oneLine(memory.text)}`).join("\n") : "(none)", "lines");
+  return `What ${oneLine(member.displayName)} keeps about themselves, ${at.toISOString().slice(0, 10)}
+
+Shared with people they approved:
+${lines(shared)}
+
+Private:
+${lines(kept)}
+`;
+}
+__name(memoriesText, "memoriesText");
+function readMemoriesFile(input2) {
+  const file2 = record(input2);
+  if (!file2 || file2.format !== MEMORIES_FORMAT) {
+    throw unreadable("This is not a memories file from Atrium.");
+  }
+  if (typeof file2.version !== "number" || file2.version < 1) {
+    throw unreadable("This memories file has no version.");
+  }
+  if (file2.version > MEMORIES_FORMAT_VERSION) {
+    throw unreadable("This memories file is from a newer Atrium. Update this server first.");
+  }
+  if (!Array.isArray(file2.memories)) {
+    throw unreadable("This memories file has no memories in it.");
+  }
+  if (file2.memories.length > MEMORIES_FILE_LIMIT) {
+    throw unreadable(`This file holds more than ${MEMORIES_FILE_LIMIT} memories. Split it into smaller files.`);
+  }
+  return file2.memories.map((entry, index) => {
+    const memory = record(entry);
+    const text4 = typeof memory?.text === "string" ? memory.text.trim() : "";
+    if (!memory || !text4) {
+      throw unreadable(`Memory ${index + 1} in this file has no text.`);
+    }
+    if (memory.placement !== "shared" && memory.placement !== "private") {
+      throw unreadable(`Memory ${index + 1} in this file is neither shared nor private.`);
+    }
+    const savedVia2 = readSavedVia(memory.savedVia);
+    const savedAt = readTime(memory.savedAt);
+    return {
+      text: text4,
+      placement: memory.placement,
+      placedBy: memory.placedBy === "owner" ? "owner" : "filter",
+      ...savedVia2 ? { savedVia: savedVia2 } : {},
+      ...savedAt ? { savedAt } : {}
+    };
+  });
+}
+__name(readMemoriesFile, "readMemoriesFile");
+function readSavedVia(value) {
+  const via = record(value);
+  if (via?.kind === "page" || via?.kind === "api") {
+    return { kind: via.kind };
+  }
+  if (via?.kind === "assistant" && typeof via.name === "string") {
+    return { kind: "assistant", name: via.name.slice(0, 200) };
+  }
+  return void 0;
+}
+__name(readSavedVia, "readSavedVia");
+function readTime(value) {
+  if (typeof value !== "string") {
+    return void 0;
+  }
+  const time3 = new Date(value);
+  return Number.isNaN(time3.getTime()) ? void 0 : time3;
+}
+__name(readTime, "readTime");
+function record(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
+}
+__name(record, "record");
+function oneLine(text4) {
+  return text4.replace(/\s+/g, " ").trim();
+}
+__name(oneLine, "oneLine");
+function unreadable(message) {
+  return new AtriumError("invalid", message);
+}
+__name(unreadable, "unreadable");
+
 // ../core/dist/questions.js
 var DECISION_QUESTIONS = [
   {
@@ -10448,13 +10558,13 @@ function decisionQuestion(id) {
   return DECISION_QUESTIONS.find((question) => question.id === id);
 }
 __name(decisionQuestion, "decisionQuestion");
-function oneLine(text4) {
+function oneLine2(text4) {
   return text4.replace(/\s+/g, " ").trim();
 }
-__name(oneLine, "oneLine");
+__name(oneLine2, "oneLine");
 function answerText(question, input2) {
-  const answer = oneLine(input2.answer ?? "");
-  const reason = oneLine(input2.reason ?? "");
+  const answer = oneLine2(input2.answer ?? "");
+  const reason = oneLine2(input2.reason ?? "");
   if (!answer) {
     return void 0;
   }
@@ -10836,6 +10946,55 @@ function createAtrium(options) {
       }
       return { status: "stored", memory };
     },
+    /**
+     * Adds the memories in a memories file (see `readMemoriesFile`) to the actor's own. Each one is
+     * placed by the filter again, as if typed: what it places never-store is refused. A memory the
+     * file has private stays private; one the member placed themselves keeps that placement; one
+     * the filter shared is placed as the filter decides now. Memories already kept word for word are
+     * skipped, so importing the same file twice adds nothing.
+     */
+    async importMemories(actor, file2) {
+      await requireMember(actor);
+      const incoming = readMemoriesFile(file2);
+      const kept = new Set((await store.listMemories(actor)).map((memory) => memory.text));
+      let alreadyThere = 0;
+      let refused = 0;
+      const fresh = [];
+      for (const memory of incoming) {
+        if (kept.has(memory.text)) {
+          alreadyThere += 1;
+        } else if (memory.text.length > LIMITS.statementLength) {
+          refused += 1;
+        } else {
+          kept.add(memory.text);
+          fresh.push(memory);
+        }
+      }
+      const at = now();
+      const counts = { shared: 0, private: 0 };
+      for (let start2 = 0; start2 < fresh.length; start2 += LIMITS.statementsPerCall) {
+        const batch = fresh.slice(start2, start2 + LIMITS.statementsPerCall);
+        const results = await place(actor, batch.map((memory) => memory.text), void 0);
+        const memories = [];
+        results.forEach((result2, index) => {
+          const from = batch[index];
+          if (!from || result2.status === "refused") {
+            refused += 1;
+            return;
+          }
+          const memory = {
+            ...importedPlacement(from, result2.memory),
+            ...from.savedVia ? { savedVia: from.savedVia } : {},
+            createdAt: from.savedAt && from.savedAt <= at ? from.savedAt : at,
+            updatedAt: at
+          };
+          counts[memory.placement] += 1;
+          memories.push(memory);
+        });
+        await store.addMemories(memories);
+      }
+      return { ...counts, refused, alreadyThere };
+    },
     listMemories(actor, filter = {}) {
       return store.listMemories(actor, filter);
     },
@@ -10978,6 +11137,16 @@ function hashToken(token) {
   return createHash5("sha256").update(token).digest("hex");
 }
 __name(hashToken, "hashToken");
+function importedPlacement(from, placed) {
+  if (from.placedBy === "owner") {
+    return { ...placed, placement: from.placement, placedBy: "owner", reasons: [] };
+  }
+  if (from.placement === "private" && placed.placement === "shared") {
+    return { ...placed, placement: "private", placedBy: "owner", reasons: [] };
+  }
+  return placed;
+}
+__name(importedPlacement, "importedPlacement");
 
 // ../../node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/http-exception.js
 var HTTPException = class extends Error {
@@ -13334,7 +13503,7 @@ __export(external_exports, {
   properties: () => _properties,
   property: () => _property,
   readonly: () => readonly,
-  record: () => record,
+  record: () => record2,
   refine: () => refine,
   regex: () => _regex,
   regexes: () => regexes_exports,
@@ -30301,8 +30470,8 @@ function rewriteKeyNames(ctx) {
       bySchema.set(entry.schema, entry);
   }
   const rewrites = /* @__PURE__ */ new Map();
-  for (const record2 of pendingRecords.get(ctx) ?? []) {
-    const seen = ctx.seen.get(record2);
+  for (const record3 of pendingRecords.get(ctx) ?? []) {
+    const seen = ctx.seen.get(record3);
     const names = (seen?.def ?? seen?.schema)?.propertyNames;
     if (!names || names === true || rewrites.has(names))
       continue;
@@ -30776,7 +30945,7 @@ __export(schemas_exports2, {
   preprocess: () => preprocess,
   promise: () => promise,
   readonly: () => readonly,
-  record: () => record,
+  record: () => record2,
   refine: () => refine,
   set: () => set,
   strictObject: () => strictObject,
@@ -31941,7 +32110,7 @@ var ZodRecord = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
 });
-function record(keyType, valueType, params) {
+function record2(keyType, valueType, params) {
   if (!valueType || !valueType._zod) {
     return new ZodRecord({
       type: "record",
@@ -31957,7 +32126,7 @@ function record(keyType, valueType, params) {
     ...util_exports.normalizeParams(params)
   });
 }
-__name(record, "record");
+__name(record2, "record");
 function partialRecord(keyType, valueType, params) {
   return new ZodRecord({
     type: "record",
@@ -32449,7 +32618,7 @@ var stringbool = /* @__PURE__ */ __name((...args) => _stringbool({
 }, ...args), "stringbool");
 function json(params) {
   const jsonSchema = lazy(() => {
-    return union([string2(params), number2(), boolean2(), _null3(), array(jsonSchema), record(string2(), jsonSchema)]);
+    return union([string2(params), number2(), boolean2(), _null3(), array(jsonSchema), record2(string2(), jsonSchema)]);
   });
   return jsonSchema;
 }
@@ -34510,7 +34679,10 @@ var PROBLEMS = {
   internal: "Something went wrong on the server. Please try again.",
   "wrong-password": "Your current password is not right.",
   "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
-  "password-mismatch": "The two new passwords are not the same."
+  "password-mismatch": "The two new passwords are not the same.",
+  "import-unreadable": "That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.",
+  "import-newer": "That file is from a newer Atrium. Ask your administrator to update this one first.",
+  "import-too-large": `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString("en")} memories at a time.`
 };
 function reasonText(memory) {
   if (memory.placedBy === "owner") {
@@ -34563,13 +34735,15 @@ function statusBanner(input2) {
     return banner({ text: PROBLEMS[input2.problem], alert: true });
   }
   if (input2.saved) {
-    const { shared, private: kept, refused } = input2.saved;
+    const { shared, private: kept, refused, alreadyThere } = input2.saved;
     const parts = [
       shared ? `${shared} shared` : "",
       kept ? `${kept} kept private` : "",
-      refused ? `${refused} not saved, because ${refused === 1 ? "it is" : "they are"} never stored` : ""
+      refused ? `${refused} not saved, because ${refused === 1 ? "it is" : "they are"} never stored` : "",
+      alreadyThere ? `${alreadyThere} already here` : ""
     ].filter(Boolean);
-    return banner({ text: `Saved: ${parts.join(", ") || "nothing"}.` });
+    const done = alreadyThere === void 0 ? "Saved" : "Imported";
+    return banner({ text: `${done}: ${parts.join(", ") || "nothing"}.` });
   }
   return input2.notice ? banner({ text: NOTICES[input2.notice] }) : "";
 }
@@ -34735,7 +34909,18 @@ ${questionsSection(form, input2.memories)}
   ${memoryList(form, input2.memories, "shared")}
   <h3>Private (${input2.memories.length - shared})</h3>
   ${memoryList(form, input2.memories, "private")}
-  <p class="hint spaced"><a href="/account/export" download>Download your memories</a> as a file, with where each one is placed.</p>
+  <h3>Take them with you</h3>
+  <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
+  <p><a href="/account/export" download>Download as a file</a> \xB7 <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
+  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack">
+    ${formToken(form)}
+    <div>
+      <label for="memories-file">Import a memories file</label>
+      <input id="memories-file" name="file" type="file" accept=".json,application/json" required>
+    </div>
+    <p class="hint">Each memory is checked again, as if you typed it. Private ones stay private, and ones you already have are not added twice. A long file can take a minute.</p>
+    <div><button type="submit">Import</button></div>
+  </form>
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People</h2>
@@ -34899,21 +35084,41 @@ function createAccountRoutes(options) {
     const memories = await atrium.listMemories(member.id);
     const at = /* @__PURE__ */ new Date();
     const handle = member.id.slice(0, member.id.lastIndexOf("@")).replace(/[^a-z0-9._-]/gi, "-");
+    const name = `atrium-${handle}-${at.toISOString().slice(0, 10)}`;
+    if (c.req.query("as") === "text") {
+      c.header("Content-Type", "text/plain; charset=utf-8");
+      c.header("Content-Disposition", `attachment; filename="${name}.txt"`);
+      return c.body(memoriesText(member, memories, at));
+    }
     c.header("Content-Type", "application/json; charset=utf-8");
-    c.header("Content-Disposition", `attachment; filename="atrium-${handle}-${at.toISOString().slice(0, 10)}.json"`);
-    return c.body(JSON.stringify({
-      format: "atrium-memories",
-      version: 1,
-      exportedAt: at.toISOString(),
-      member: { id: member.id, name: member.displayName },
-      memories: memories.map((memory) => ({
-        text: memory.text,
-        placement: memory.placement,
-        placedBy: memory.placedBy,
-        savedVia: memory.savedVia ?? null,
-        savedAt: memory.createdAt.toISOString()
-      }))
-    }, null, 2));
+    c.header("Content-Disposition", `attachment; filename="${name}.json"`);
+    return c.body(JSON.stringify(memoriesFile(member, memories, at), null, 2));
+  });
+  app.post("/import", signedIn, async (c) => {
+    const raw2 = await c.req.parseBody();
+    if (!sessions.checkFormToken(c.var.session, typeof raw2.form === "string" ? raw2.form : "")) {
+      return back(c, "error=expired", "memories");
+    }
+    const upload = raw2.file;
+    if (!(upload instanceof File) || upload.size === 0) {
+      return back(c, "error=import-unreadable", "memories");
+    }
+    let file2;
+    try {
+      file2 = JSON.parse(await upload.text());
+    } catch {
+      return back(c, "error=import-unreadable", "memories");
+    }
+    const problem2 = importProblem(file2);
+    if (problem2) {
+      return back(c, `error=${problem2}`, "memories");
+    }
+    try {
+      const result2 = await atrium.importMemories(c.var.member.id, file2);
+      return back(c, `imported=${result2.shared}.${result2.private}.${result2.refused}.${result2.alreadyThere}`, "memories");
+    } catch (error62) {
+      return back(c, `error=${error62 instanceof AtriumError ? "import-unreadable" : problemFor(error62)}`, "memories");
+    }
   });
   app.post("/memories/:id/placement", signedIn, act("memories", async (c, form) => {
     const placement = form.placement;
@@ -35044,10 +35249,32 @@ function problemFor(error62) {
   return "internal";
 }
 __name(problemFor, "problemFor");
+function importProblem(file2) {
+  const fields = typeof file2 === "object" && file2 !== null ? file2 : {};
+  if (typeof fields.version === "number" && fields.version > MEMORIES_FORMAT_VERSION) {
+    return "import-newer";
+  }
+  if (Array.isArray(fields.memories) && fields.memories.length > MEMORIES_FILE_LIMIT) {
+    return "import-too-large";
+  }
+  return void 0;
+}
+__name(importProblem, "importProblem");
 function readStatus(query) {
-  const { done = "", error: error62 = "", saved = "" } = query;
+  const { done = "", error: error62 = "", saved = "", imported = "" } = query;
   if (Object.hasOwn(PROBLEMS, error62)) {
     return { problem: error62 };
+  }
+  const brought = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(imported);
+  if (brought) {
+    return {
+      saved: {
+        shared: Number(brought[1]),
+        private: Number(brought[2]),
+        refused: Number(brought[3]),
+        alreadyThere: Number(brought[4])
+      }
+    };
   }
   const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(saved);
   if (counts) {
@@ -40047,7 +40274,7 @@ var ImplementationSchema = BaseMetadataSchema.extend({
 });
 var FormElicitationCapabilitySchema = intersection(object({
   applyDefaults: boolean2().optional()
-}), record(string2(), unknown()));
+}), record2(string2(), unknown()));
 var ElicitationCapabilitySchema = preprocess((value) => {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     if (Object.keys(value).length === 0) {
@@ -40058,7 +40285,7 @@ var ElicitationCapabilitySchema = preprocess((value) => {
 }, intersection(object({
   form: FormElicitationCapabilitySchema.optional(),
   url: AssertObjectSchema.optional()
-}), record(string2(), unknown()).optional()));
+}), record2(string2(), unknown()).optional()));
 var ClientTasksCapabilitySchema = looseObject({
   /**
    * Present if the client supports listing tasks.
@@ -40111,7 +40338,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: record2(string2(), AssertObjectSchema).optional(),
   /**
    * Present if the client supports sampling from an LLM.
    */
@@ -40146,7 +40373,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Extensions that the client supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: record2(string2(), AssertObjectSchema).optional()
 });
 var InitializeRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -40165,7 +40392,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: record2(string2(), AssertObjectSchema).optional(),
   /**
    * Present if the server supports sending log messages to the client.
    */
@@ -40212,7 +40439,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Extensions that the server supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: record2(string2(), AssertObjectSchema).optional()
 });
 var InitializeResultSchema = ResultSchema.extend({
   /**
@@ -40350,7 +40577,7 @@ var ResourceContentsSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var TextResourceContentsSchema = ResourceContentsSchema.extend({
   /**
@@ -40544,7 +40771,7 @@ var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * Arguments to use for templating the prompt.
    */
-  arguments: record(string2(), string2()).optional()
+  arguments: record2(string2(), string2()).optional()
 });
 var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
@@ -40564,7 +40791,7 @@ var TextContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var ImageContentSchema = object({
   type: literal("image"),
@@ -40584,7 +40811,7 @@ var ImageContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var AudioContentSchema = object({
   type: literal("audio"),
@@ -40604,7 +40831,7 @@ var AudioContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var ToolUseContentSchema = object({
   type: literal("tool_use"),
@@ -40622,12 +40849,12 @@ var ToolUseContentSchema = object({
    * Arguments to pass to the tool.
    * Must conform to the tool's inputSchema.
    */
-  input: record(string2(), unknown()),
+  input: record2(string2(), unknown()),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var EmbeddedResourceSchema = object({
   type: literal("resource"),
@@ -40640,7 +40867,7 @@ var EmbeddedResourceSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var ResourceLinkSchema = ResourceSchema.extend({
   type: literal("resource_link")
@@ -40730,7 +40957,7 @@ var ToolSchema = object({
    */
   inputSchema: object({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
+    properties: record2(string2(), AssertObjectSchema).optional(),
     required: array(string2()).optional()
   }).catchall(unknown()),
   /**
@@ -40740,7 +40967,7 @@ var ToolSchema = object({
    */
   outputSchema: object({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
+    properties: record2(string2(), AssertObjectSchema).optional(),
     required: array(string2()).optional()
   }).catchall(unknown()).optional(),
   /**
@@ -40755,7 +40982,7 @@ var ToolSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var ListToolsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tools/list")
@@ -40776,7 +41003,7 @@ var CallToolResultSchema = ResultSchema.extend({
    *
    * If the Tool defines an outputSchema, this field MUST be present in the result, and contain a JSON object that matches the schema.
    */
-  structuredContent: record(string2(), unknown()).optional(),
+  structuredContent: record2(string2(), unknown()).optional(),
   /**
    * Whether the tool call ended in an error.
    *
@@ -40804,7 +41031,7 @@ var CallToolRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
   /**
    * Arguments to pass to the tool.
    */
-  arguments: record(string2(), unknown()).optional()
+  arguments: record2(string2(), unknown()).optional()
 });
 var CallToolRequestSchema = RequestSchema.extend({
   method: literal("tools/call"),
@@ -40906,7 +41133,7 @@ var ToolResultContentSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var SamplingContentSchema = discriminatedUnion("type", [TextContentSchema, ImageContentSchema, AudioContentSchema]);
 var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
@@ -40923,7 +41150,7 @@ var SamplingMessageSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
   messages: array(SamplingMessageSchema),
@@ -41111,7 +41338,7 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    */
   requestedSchema: object({
     type: literal("object"),
-    properties: record(string2(), PrimitiveSchemaDefinitionSchema),
+    properties: record2(string2(), PrimitiveSchemaDefinitionSchema),
     required: array(string2()).optional()
   })
 });
@@ -41163,7 +41390,7 @@ var ElicitResultSchema = ResultSchema.extend({
    * Per MCP spec, content is "typically omitted" for decline/cancel actions.
    * We normalize null to undefined for leniency while maintaining type compatibility.
    */
-  content: preprocess((val) => val === null ? void 0 : val, record(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
+  content: preprocess((val) => val === null ? void 0 : val, record2(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
 });
 var ResourceTemplateReferenceSchema = object({
   type: literal("ref/resource"),
@@ -41198,7 +41425,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
-    arguments: record(string2(), string2()).optional()
+    arguments: record2(string2(), string2()).optional()
   }).optional()
 });
 var CompleteRequestSchema = RequestSchema.extend({
@@ -41248,7 +41475,7 @@ var RootSchema = object({
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
    */
-  _meta: record(string2(), unknown()).optional()
+  _meta: record2(string2(), unknown()).optional()
 });
 var ListRootsRequestSchema = RequestSchema.extend({
   method: literal("roots/list"),
@@ -46894,6 +47121,8 @@ var connectionView = /* @__PURE__ */ __name((connection) => ({
 }), "connectionView");
 
 // ../server/dist/app.js
+var MEMORIES_FILE_BYTES = 8 * 1024 * 1024;
+var IMPORT_PATHS = /* @__PURE__ */ new Set(["/account/import", "/v1/memories/import"]);
 var DEFAULT_CLIENT_POLICY = {
   clientHosts: parseNamedHosts(DEFAULT_CLIENT_HOSTS),
   redirectDomains: parseNamedHosts(DEFAULT_REDIRECT_DOMAINS)
@@ -46937,10 +47166,10 @@ function createApp(options) {
   };
   const app = new Hono3();
   app.use(secureHeaders());
-  app.use(bodyLimit({
-    maxSize: 256 * 1024,
-    onError: /* @__PURE__ */ __name((c) => problem(c, "too_large", "The request body is too large."), "onError")
-  }));
+  const tooLarge = /* @__PURE__ */ __name((c) => problem(c, "too_large", "The request body is too large."), "tooLarge");
+  const ordinaryBody = bodyLimit({ maxSize: 256 * 1024, onError: tooLarge });
+  const memoriesFileBody = bodyLimit({ maxSize: MEMORIES_FILE_BYTES, onError: tooLarge });
+  app.use((c, next) => IMPORT_PATHS.has(c.req.path) ? memoriesFileBody(c, next) : ordinaryBody(c, next));
   app.onError((error62, c) => problemFromError(c, error62));
   app.notFound((c) => problem(c, "not_found", "No such route."));
   app.get("/healthz", (c) => c.json({ status: "ok" }));
@@ -47025,6 +47254,13 @@ function createApp(options) {
     return c.json({
       results: results.map((result2) => result2.status === "stored" ? { status: "stored", memory: memoryView(result2.memory) } : { status: "refused", reasons: result2.reasons })
     });
+  });
+  v1.get("/memories/export", async (c) => {
+    const member = await atrium.getMember(c.var.member);
+    return c.json(memoriesFile(member, await atrium.listMemories(c.var.member), /* @__PURE__ */ new Date()));
+  });
+  v1.post("/memories/import", async (c) => {
+    return c.json(await atrium.importMemories(c.var.member, await jsonBody(c)));
   });
   v1.get("/memories", async (c) => {
     const query = parse4(schemas.memoryQuery, c.req.query());
@@ -53489,12 +53725,12 @@ function wellFormed(text4) {
 __name(wellFormed, "wellFormed");
 var FIELD_MAX = 4096;
 var LOG_MAX = 200;
-function oneLine2(text4, limit3 = FIELD_MAX) {
+function oneLine3(text4, limit3 = FIELD_MAX) {
   return cutPoints(wellFormed(text4).replace(CONTROL_RE, " ").trim(), limit3);
 }
-__name(oneLine2, "oneLine");
+__name(oneLine3, "oneLine");
 function logSafe(name) {
-  return oneLine2(name, LOG_MAX);
+  return oneLine3(name, LOG_MAX);
 }
 __name(logSafe, "logSafe");
 function quotedName(name) {
@@ -81498,13 +81734,13 @@ function createBufferedEventLedger() {
   const release = /* @__PURE__ */ __name((entry) => {
     bytes -= getBufferedLedgerEntryBytes(entry);
     for (const identity of entry.identities) {
-      const record2 = records.get(identity);
-      if (!record2?.owners.delete(entry)) {
+      const record3 = records.get(identity);
+      if (!record3?.owners.delete(entry)) {
         continue;
       }
       bytes -= BUFFERED_LEDGER_OWNER_BYTES;
-      if (record2.owners.size === 0) {
-        bytes -= getBufferedLedgerNodeBytes(record2, 0);
+      if (record3.owners.size === 0) {
+        bytes -= getBufferedLedgerNodeBytes(record3, 0);
         records.delete(identity);
       }
     }
@@ -103064,6 +103300,51 @@ async function createServer(options) {
 }
 __name(createServer, "createServer");
 
+// ../server/package.json
+var package_default = {
+  name: "@atrium-ai/server",
+  version: "0.0.0",
+  private: true,
+  description: "The Atrium server: lets people's AI assistants ask about each other, hearing only what each person shared.",
+  license: "AGPL-3.0-only",
+  repository: {
+    type: "git",
+    url: "git+https://github.com/sowmithreddy-th/atrium.git",
+    directory: "packages/server"
+  },
+  type: "module",
+  bin: {
+    atrium: "./dist/main.js"
+  },
+  exports: {
+    ".": {
+      types: "./dist/index.d.ts",
+      default: "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  files: [
+    "dist"
+  ],
+  scripts: {
+    start: "node dist/main.js"
+  },
+  engines: {
+    node: ">=22"
+  },
+  dependencies: {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@atrium-ai/core": "workspace:*",
+    "@atrium-ai/filter": "workspace:*",
+    "@atrium-ai/store-sqlite": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    hono: "4.13.23",
+    openai: "7.71.0",
+    zod: "4.6.7"
+  }
+};
+
 // ../store-sqlite/dist/cipher.js
 var PREFIX = "atr1:";
 var KEY_BYTES = 32;
@@ -103712,54 +103993,6 @@ function toWebSession(row) {
   };
 }
 __name(toWebSession, "toWebSession");
-
-// src/worker.ts
-import { DurableObject } from "cloudflare:workers";
-
-// ../server/package.json
-var package_default = {
-  name: "@atrium-ai/server",
-  version: "0.0.0",
-  private: true,
-  description: "The Atrium server: lets people's AI assistants ask about each other, hearing only what each person shared.",
-  license: "AGPL-3.0-only",
-  repository: {
-    type: "git",
-    url: "git+https://github.com/sowmithreddy-th/atrium.git",
-    directory: "packages/server"
-  },
-  type: "module",
-  bin: {
-    atrium: "./dist/main.js"
-  },
-  exports: {
-    ".": {
-      types: "./dist/index.d.ts",
-      default: "./dist/index.js"
-    },
-    "./package.json": "./package.json"
-  },
-  files: [
-    "dist"
-  ],
-  scripts: {
-    start: "node dist/main.js"
-  },
-  engines: {
-    node: ">=22"
-  },
-  dependencies: {
-    "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-ai/core": "workspace:*",
-    "@atrium-ai/filter": "workspace:*",
-    "@atrium-ai/store-sqlite": "workspace:*",
-    "@hono/node-server": "2.1.11",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    hono: "4.13.23",
-    openai: "7.71.0",
-    zod: "4.6.7"
-  }
-};
 
 // src/durable-database.ts
 var SCHEMA_VERSION = "atrium:schema_version";

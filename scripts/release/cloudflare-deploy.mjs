@@ -122,7 +122,7 @@ write(
 
 on:
   schedule:
-    - cron: '23 5 * * 1'
+    - cron: "23 5 * * 1"
   workflow_dispatch:
 
 permissions:
