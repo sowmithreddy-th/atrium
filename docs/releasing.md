@@ -52,6 +52,14 @@ Do these in order before the first release.
 3. Settings → Environments: create `npm` and `pypi`. Once the repository is public, add yourself as a
    required reviewer on both, so every publish waits for your approval.
 
+**The Cloudflare repository** (done already)
+
+The Deploy to Cloudflare button points at `sowmithreddy-th/atrium-cloudflare`, because Cloudflare's
+button cannot build a folder inside this monorepo. The _Cloudflare repository_ workflow keeps it an
+exact copy of `deploy/cloudflare` on every push to `main` that changes the folder. It pushes with a
+deploy key: the public half under that repository's Settings → Deploy keys, with write access, and
+the private half as this repository's secret `CLOUDFLARE_REPO_KEY`.
+
 **PyPI** (no token needed, even the first time)
 
 4. On [pypi.org](https://pypi.org), under _Your projects → Publishing_, add a **pending publisher**:

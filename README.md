@@ -131,7 +131,7 @@ one is published.
 
 Free, on your own Cloudflare account, with nothing to install:
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium/tree/main/deploy/cloudflare)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium-cloudflare)
 
 You need free Cloudflare and GitHub accounts, and no payment card; [run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#on-cloudflare-free)
 explains each step. Or run it with Docker, on any computer:

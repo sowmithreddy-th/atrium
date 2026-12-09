@@ -55,7 +55,7 @@ page then asks only for what the file leaves out, and the pages cannot change wh
 
 ### On Cloudflare, free
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium/tree/main/deploy/cloudflare)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium-cloudflare)
 
 The button puts Atrium on your own Cloudflare account, on its free plan. You need a free
 [Cloudflare](https://dash.cloudflare.com/sign-up) account and a free [GitHub](https://github.com/signup)
