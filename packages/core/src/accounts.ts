@@ -48,7 +48,10 @@ export function createAccounts(deps: {
   const { store, now, authenticateMember, toPersonId, vaults } = deps;
   const failures = new Map<string, { count: number; lockedUntil: number }>();
   // Compared against when there is no password to check, so a wrong username takes as long as a
-  // wrong password and does not reveal who is a member.
+  // wrong password and does not reveal who is a member. It is the hash of a random password key,
+  // made without the slow step: a page's script has already run that in the browser, and
+  // Cloudflare Workers refuse it on the server (PBKDF2 above 100,000 rounds), which turned every
+  // unknown username into a server error there.
   let decoy: Promise<string> | undefined;
 
   const older = () =>
@@ -138,8 +141,14 @@ export function createAccounts(deps: {
     const username = id ?? proof.username.trim().toLowerCase();
     checkLock(username);
     const stored = id && (await store.getPasswordHash(id));
-    decoy ??= passwordKeyFor(secret(), 'nobody@atrium').then((key) => hashPasswordKey(key ?? ''));
-    const matches = await verifyPassword(proof.password, id ?? username, stored || (await decoy));
+    decoy ??= hashPasswordKey(secret());
+    // A password sent as typed (a browser without Web Crypto) needs the slow step here, which a
+    // server that refuses it cannot run: that is a failed sign-in, never a server error.
+    const matches = await verifyPassword(
+      proof.password,
+      id ?? username,
+      stored || (await decoy),
+    ).catch(() => false);
     if (!id || !stored || !matches) {
       recordFailure(username);
       // A page's script sent a key, which an older hash cannot check.

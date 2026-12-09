@@ -9521,8 +9521,8 @@ function createAccounts(deps) {
     const username = id ?? proof.username.trim().toLowerCase();
     checkLock(username);
     const stored = id && await store.getPasswordHash(id);
-    decoy ??= passwordKeyFor(secret(), "nobody@atrium").then((key) => hashPasswordKey(key ?? ""));
-    const matches = await verifyPassword(proof.password, id ?? username, stored || await decoy);
+    decoy ??= hashPasswordKey(secret());
+    const matches = await verifyPassword(proof.password, id ?? username, stored || await decoy).catch(() => false);
     if (!id || !stored || !matches) {
       recordFailure(username);
       throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password) ? older() : wrong();

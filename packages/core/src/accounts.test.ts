@@ -1,5 +1,5 @@
 import { pbkdf2Sync, scryptSync } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryStore } from './__tests__/memory-store.js';
 import { SIGN_IN_LINK_TTL } from './accounts.js';
 import { type Atrium, createAtrium } from './atrium.js';
@@ -131,6 +131,38 @@ describe('signing in', { timeout: 30_000 }, () => {
     for (const answer of answers) {
       expect(answer.code).toBe('forbidden');
       expect(answer.message).toBe('That username and password do not match.');
+    }
+  });
+
+  it('answers an unknown username without the slow step, which Cloudflare refuses', async () => {
+    await atrium.accounts.setPassword(MOM, PASSWORD);
+    // What the page's script sends, made before the server stops allowing the step.
+    const sent = await derivePasswordKey(PASSWORD, 'nobody@home.example');
+    const momKey = await derivePasswordKey(PASSWORD, MOM);
+    const original = crypto.subtle.deriveBits.bind(crypto.subtle);
+    const refused = vi
+      .spyOn(crypto.subtle, 'deriveBits')
+      .mockImplementation(async (algorithm, key, length) => {
+        if ((algorithm as { name?: string }).name === 'PBKDF2') {
+          throw new DOMException(
+            'Pbkdf2 failed: iteration counts above 100000 are not supported',
+            'NotSupportedError',
+          );
+        }
+        return original(algorithm, key, length);
+      });
+    try {
+      for (const proof of [
+        { username: 'nobody', password: sent },
+        { username: 'ravi', password: sent },
+        { username: 'nobody', password: PASSWORD },
+      ]) {
+        const answer = await failure(atrium.accounts.signIn(proof));
+        expect(answer.code).toBe('forbidden');
+      }
+      expect(await atrium.accounts.signIn({ username: 'mom', password: momKey })).toBe(MOM);
+    } finally {
+      refused.mockRestore();
     }
   });
 
