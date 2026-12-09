@@ -29,17 +29,34 @@ const KEY_TOOL_NAMES: Record<Exclude<KeyTool, 'other'>, string> = {
   vscode: 'VS Code',
 };
 
-/**
- * Words to paste where an assistant keeps standing instructions. Atrium also sends its instructions
- * when an assistant connects, but some read them only now and then; a line in the assistant's own
- * instructions is read in every chat. Kept in step with the connector's INSTRUCTIONS in mcp.ts.
+/*
+ * Words to paste where an assistant keeps standing instructions. This step is NOT optional for the
+ * assistants on the web. Tried live on claude.ai and chatgpt.com: without it, Claude brings a
+ * connector in only when a message seems to need it, so a fact said in passing went to Claude's own
+ * memory and the connector was never even loaded; ChatGPT used a connector only once it was picked
+ * in the chat. A plain "remember that…" is the one request both answer from their own memory, so it
+ * is named on its own. The connector's descriptions (mcp.ts) cannot fix this: they are not read
+ * until the tool is loaded, and pushing an assistant to act unasked there is flagged by ChatGPT.
  */
-export const STANDING_INSTRUCTIONS =
-  'I use Atrium to keep facts about me and to read what people I know have shared. When I mention something lasting about myself (tastes, plans, work, family, habits, how I choose), save it with Atrium’s save_memories tool and tell me in one line what was saved. When my request depends on someone I know (a gift, a meal, a plan, advice, a decision), call Atrium’s ask_about_person first and follow the rules it returns.';
 
-/** The optional last step: paste the standing instructions where this assistant reads them. */
-function standing(id: string, where: string, text = STANDING_INSTRUCTIONS): string {
-  return `Optional, so it remembers to use Atrium in every chat: ${where}<textarea id="standing-${id}" class="standing" rows="5" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text)}</textarea>`;
+/** For ChatGPT: numbered rules, and "even if you also read" — without it, a turn that read skipped the save. */
+export const CHATGPT_INSTRUCTIONS =
+  'Atrium is my memory, connected in ChatGPT as the Atrium app. Use it in every chat without being asked. 1) Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (my work, home, a move or a new city, partner, family and friends, pets, tastes in food, music, films or clothes, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know is like, such as a gift, a meal, a visit or a trip with them, call ask_about_person. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
+
+/** For Claude: its instructions are read on every message, so this line is what loads the connector. */
+export const CLAUDE_INSTRUCTIONS =
+  'When I ask you to remember or save something about me, or share something lasting about myself, also save it to Atrium with the Atrium connector, as well as your own memory. Before answering anything that would be better if you knew me, check Atrium first: for example my tastes in food, music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans. When the answer depends on what someone I know is like, such as a gift, a meal or a trip for them, ask Atrium about them. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
+
+/** For every other assistant, and Claude Code's CLAUDE.md. Kept in step with mcp.ts INSTRUCTIONS. */
+export const STANDING_INSTRUCTIONS =
+  'Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium’s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium’s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium’s ask_about_person. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
+
+/**
+ * The last step: paste the standing instructions where this assistant reads them. `why` says what
+ * goes wrong without it, where that was seen live; a reason people act on, not a nicety.
+ */
+function standing(id: string, where: string, text = STANDING_INSTRUCTIONS, why = ''): string {
+  return `<strong>Last step, so it uses Atrium in every chat:</strong> ${where}${why ? ` ${why}` : ''}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text)}</textarea>`;
 }
 
 function steps(items: readonly string[]): string {
@@ -68,6 +85,8 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
       standing(
         'chatgpt',
         'open <strong>Settings</strong>, then <strong>Personalization</strong>, and add this to <strong>Custom instructions</strong>.',
+        CHATGPT_INSTRUCTIONS,
+        'Without it, ChatGPT uses Atrium only when you pick it, and a plain “remember that…” stays in ChatGPT’s own memory instead of Atrium. If ChatGPT asks before it saves to Atrium, choose <strong>Always allow</strong>.',
       ),
     ])}<p class="hint">ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need to allow it first.</p>`,
     claude: `${steps([
@@ -78,6 +97,8 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
       standing(
         'claude',
         'open <strong>Settings</strong> and add this to the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus).',
+        CLAUDE_INSTRUCTIONS,
+        'Without it, Claude opens Atrium only when a message seems to need it, and a plain “remember that…” stays in Claude’s own memory instead of Atrium. When Claude asks to use Atrium, choose <strong>Always allow</strong>.',
       ),
     ])}${portNote}<p class="hint">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under <strong>Organization settings</strong>, then <strong>Connectors</strong>, and you press <strong>Connect</strong>.</p>`,
     gemini: `${steps([

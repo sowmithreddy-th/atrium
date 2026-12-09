@@ -156,12 +156,16 @@ describe('MCP connector', () => {
     });
   });
 
-  it('asks the assistant to confirm each save in one line', async () => {
+  it('describes the tools without ordering the assistant to act unasked', async () => {
     const client = await connect(await member('mom'));
     const { tools } = await client.listTools();
     const save = tools.find((tool) => tool.name === 'save_memories');
-    expect(save?.description).toContain('tell the user in one short line what was saved');
-    expect(client.getInstructions()).toContain('tell the user in one short line what was saved');
+    expect(save?.description).toMatch(/^Remember lasting facts about the user/);
+    expect(save?.description).toContain('including while asking about something else');
+    // ChatGPT flags a connector whose text pushes it to save and report on its own.
+    for (const text of [save?.description ?? '', client.getInstructions() ?? '']) {
+      expect(text).not.toMatch(/tell the user|without being asked|same turn/i);
+    }
   });
 
   it('asks about an approved person and returns only what they shared', async () => {

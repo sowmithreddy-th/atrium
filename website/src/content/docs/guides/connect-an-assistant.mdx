@@ -143,17 +143,46 @@ Save the file, and in Copilot Chat switch to **Agent** mode.
 </TabItem>
 </Tabs>
 
-## Help it remember to use Atrium
+## Make it use Atrium in every chat
 
-Atrium tells your assistant how to use it each time it connects, but some assistants only look at
-that now and then. A few lines in the assistant's own standing instructions are read in every chat.
-This step is optional; the steps on your Atrium page end with it, ready to copy:
+Do this step. It is what makes your assistant save without being asked. Without it, ChatGPT uses
+Atrium only when you pick it in a chat, Claude opens Atrium only when a message seems to need it, and
+a plain "remember that…" stays in the assistant's own memory instead of Atrium. The steps on your
+Atrium page end with the right words for your assistant, ready to copy.
 
-> I use Atrium to keep facts about me and to read what people I know have shared. When I mention
-> something lasting about myself (tastes, plans, work, family, habits, how I choose), save it with
-> Atrium's save_memories tool and tell me in one line what was saved. When my request depends on
-> someone I know (a gift, a meal, a plan, advice, a decision), call Atrium's ask_about_person first
-> and follow the rules it returns.
+For ChatGPT:
+
+> Atrium is my memory, connected in ChatGPT as the Atrium app. Use it in every chat without being
+> asked. 1) Whenever I ask you to remember something about me, or mention anything lasting about me
+> or my life, even in passing (my work, home, a move or a new city, partner, family and friends,
+> pets, tastes in food, music, films or clothes, hobbies, sports and fitness, travel, things I own or
+> want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory
+> and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or
+> personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know
+> is like, such as a gift, a meal, a visit or a trip with them, call ask_about_person. If Atrium
+> can't be reached, say so; never take that to mean it knows nothing about me.
+
+For Claude:
+
+> When I ask you to remember or save something about me, or share something lasting about myself,
+> also save it to Atrium with the Atrium connector, as well as your own memory. Before answering
+> anything that would be better if you knew me, check Atrium first: for example my tastes in food,
+> music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel,
+> things I own or want to buy, routines, goals and plans. When the answer depends on what someone I
+> know is like, such as a gift, a meal or a trip for them, ask Atrium about them. If Atrium can't be
+> reached, say so; never take that to mean it knows nothing about me.
+
+For the others:
+
+> Atrium is my memory. Whenever I ask you to remember something about me, or mention anything
+> lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies,
+> travel, things I own or want, routines, goals and plans), save it with Atrium's save_memories tool,
+> in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium's
+> recall_my_memories first. When the answer depends on what someone I know is like, such as a gift,
+> a meal or a trip with them, call Atrium's ask_about_person. If Atrium can't be reached, say so;
+> never take that to mean it knows nothing about me.
+
+When the assistant asks before it uses Atrium the first time, choose **Always allow**.
 
 | Assistant   | Where to paste it                                                                                                 |
 | ----------- | ----------------------------------------------------------------------------------------------------------------- |
