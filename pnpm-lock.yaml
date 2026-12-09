@@ -264,8 +264,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@cloudflare/workers-types':
-        specifier: 5.20261202.1
-        version: 5.20261202.1
+        specifier: 5.20261203.1
+        version: 5.20261203.1
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
@@ -274,7 +274,7 @@ importers:
         version: 13.2.0
       wrangler:
         specifier: 4.171.0
-        version: 4.171.0(@cloudflare/workers-types@5.20261202.1)(@types/node@22.20.7)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1)))
+        version: 4.171.0(@cloudflare/workers-types@5.20261203.1)(@types/node@22.20.7)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1)))
 
   packages/core:
     dependencies:
@@ -811,8 +811,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@cloudflare/workers-types@5.20261202.1':
-    resolution: {integrity: sha512-bFux97sAXO2i2mECH8YoFmL2b4TH3+wDXL/4NWUNzLIKZr7SAVmcGUUHeuzPuZ1h9GiBxpQgguXuvFCJ2HvI6w==}
+  '@cloudflare/workers-types@5.20261203.1':
+    resolution: {integrity: sha512-eGUKXCBOnUGtTbDp+9KgyGOjVsJzxA3tRVUOy9NPgrBc7r/uI8PVXwigRgO9jVXFlY2lp9UWpyIQKj0pT7wkmQ==}
 
   '@cloudflare/workers-utils@0.61.0':
     resolution: {integrity: sha512-xJaWBTrLAn/umnvegxIrGemY8wUnKQecmHlPKOcvOHMiLrpKklipTK1XbOk2Qzivpx5yZsiDIjAv9uU8TTIJ6Q==}
@@ -4023,7 +4023,7 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261201.1':
     optional: true
 
-  '@cloudflare/workers-types@5.20261202.1': {}
+  '@cloudflare/workers-types@5.20261203.1': {}
 
   '@cloudflare/workers-utils@0.61.0(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1)))':
     dependencies:
@@ -6648,7 +6648,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261201.1
       '@cloudflare/workerd-windows-64': 1.20261201.1
 
-  wrangler@4.171.0(@cloudflare/workers-types@5.20261202.1)(@types/node@22.20.7)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))):
+  wrangler@4.171.0(@cloudflare/workers-types@5.20261203.1)(@types/node@22.20.7)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261201.1)
@@ -6664,7 +6664,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20261201.1
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261202.1
+      '@cloudflare/workers-types': 5.20261203.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'

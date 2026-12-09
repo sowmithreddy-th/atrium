@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@atrium-ai/core": "workspace:*",
-    "@cloudflare/workers-types": "5.20261202.1",
+    "@cloudflare/workers-types": "5.20261203.1",
     "@types/better-sqlite3": "9.6.0",
     "better-sqlite3": "13.2.0",
     "wrangler": "4.171.0"
