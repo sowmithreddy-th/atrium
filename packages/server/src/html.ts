@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { PASSWORD_SCRIPT } from './password-script.js';
 
 const escapes: Record<string, string> = {
   '&': '&amp;',
@@ -48,7 +49,8 @@ export interface Page {
 }
 
 /**
- * A page with no scripts and no outside resources; a fresh nonce admits its one style block.
+ * A page with no outside resources; a fresh nonce admits its one style block and, on a page with a
+ * password form, the one script that works it (see `password-script.ts`).
  * `formsStayHere` limits forms to this server; leave it off where a form's answer is a redirect to
  * another site, as the assistant sign-in's is.
  */
@@ -57,6 +59,7 @@ export function renderPage(input: {
   body: string;
   style: string;
   formsStayHere?: boolean;
+  passwordForms?: boolean;
 }): Page {
   const nonce = randomBytes(16).toString('base64');
   const html = `<!doctype html>
@@ -71,11 +74,13 @@ export function renderPage(input: {
 <body>
 <div class="brand">${LOGO}<span>Atrium</span></div>
 ${input.body}
+${input.passwordForms ? `<script nonce="${nonce}">${PASSWORD_SCRIPT}</script>` : ''}
 </body>
 </html>`;
   const csp = [
     "default-src 'none'",
     `style-src 'nonce-${nonce}'`,
+    ...(input.passwordForms ? [`script-src 'nonce-${nonce}'`] : []),
     ...(input.formsStayHere ? ["form-action 'self'"] : []),
     "frame-ancestors 'none'",
     "base-uri 'none'",

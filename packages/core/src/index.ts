@@ -32,7 +32,15 @@ export type {
   StoredPlacement,
   WebSession,
 } from './model.js';
-export { PASSWORD_LENGTH, passwordProblem } from './passwords.js';
+export {
+  derivePasswordKey,
+  isPasswordKey,
+  PASSWORD_KEY_ROUNDS,
+  PASSWORD_LENGTH,
+  PASSWORD_PROBLEMS,
+  passwordKeySalt,
+  passwordProblem,
+} from './passwords.js';
 export { InvalidPersonIdError, isPersonId, type PersonId, parsePersonId } from './person-id.js';
 export {
   ANSWER_LENGTH,

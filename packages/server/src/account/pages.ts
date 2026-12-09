@@ -132,16 +132,19 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
   return input.notice ? banner({ text: NOTICES[input.notice] }) : '';
 }
 
-/** The password fields of a form that sets a new password. */
+/**
+ * The password fields of a form that sets a new password. Their ids are not `password`: the account
+ * page's section heading is `#password`, the place its links and redirects go.
+ */
 function newPasswordFields(autofocus = false): string {
   return `<div>
-    <label for="password">New password</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required${autofocus ? ' autofocus' : ''}>
+    <label for="new-password">New password</label>
+    <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required data-hash="new"${autofocus ? ' autofocus' : ''}>
     <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember, such as “tomatoes grow in june”.</p>
   </div>
   <div>
-    <label for="confirm">Type it again</label>
-    <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required>
+    <label for="confirm-password">Type it again</label>
+    <input id="confirm-password" name="confirm" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required data-hash="new">
   </div>`;
 }
 
@@ -155,10 +158,11 @@ export function signInPage(input: {
     title: 'Sign in to Atrium',
     style: STYLE,
     formsStayHere: true,
+    passwordForms: true,
     body: `<main class="page narrow"><section>
 <h1>Sign in to Atrium</h1>
 <p>See and manage what <strong>${escapeHtml(input.serverName)}</strong> keeps about you, and who can read it.</p>
-<form method="post" action="/account/sign-in" class="stack">
+<form method="post" action="/account/sign-in" class="stack" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
   <input type="hidden" name="next" value="${escapeHtml(input.next)}">
   <div>
     <label for="username">Username</label>
@@ -166,7 +170,7 @@ export function signInPage(input: {
   </div>
   <div>
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required${input.username ? ' autofocus' : ''}>
+    <input id="password" name="password" type="password" autocomplete="current-password" required data-hash="current"${input.username ? ' autofocus' : ''}>
   </div>
   ${formError(input.error)}
   <button type="submit" class="primary">Sign in</button>
@@ -197,10 +201,11 @@ export function joinPage(input: {
     title: 'Welcome to Atrium',
     style: STYLE,
     formsStayHere: true,
+    passwordForms: true,
     body: `<main class="page narrow"><section>
 <h1>Welcome to Atrium, ${escapeHtml(input.member.displayName)}</h1>
 <p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Choose a password to finish.</p>
-<form method="post" action="/join/${escapeHtml(encodeURIComponent(input.token))}" class="stack">
+<form method="post" action="/join/${escapeHtml(encodeURIComponent(input.token))}" class="stack" data-password data-member="${escapeHtml(input.member.id)}">
   <div>
     <label for="username">Your username</label>
     <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
@@ -308,18 +313,18 @@ export function accountPage(input: {
   });
   const password = input.hasPassword
     ? `<p>Changing it signs you out everywhere else.</p>
-  <form method="post" action="/account/password" class="stack">
+  <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
     <div>
       <label for="current">Current password</label>
-      <input id="current" name="current" type="password" autocomplete="current-password" required>
+      <input id="current" name="current" type="password" autocomplete="current-password" required data-hash="current">
     </div>
     ${newPasswordFields()}
     <div><button type="submit">Change password</button></div>
   </form>`
     : `<p>Choose a password to sign in with your username instead of an access key.</p>
-  <form method="post" action="/account/password" class="stack">
+  <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
     ${newPasswordFields()}
@@ -330,6 +335,7 @@ export function accountPage(input: {
     title: 'Your Atrium',
     style: STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE,
     formsStayHere: true,
+    passwordForms: true,
     body: `<main class="page">
 <header>
   <div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div>

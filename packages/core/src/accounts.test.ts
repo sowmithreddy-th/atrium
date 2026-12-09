@@ -1,9 +1,15 @@
+import { pbkdf2Sync, scryptSync } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryStore } from './__tests__/memory-store.js';
 import { SIGN_IN_LINK_TTL } from './accounts.js';
 import { type Atrium, createAtrium } from './atrium.js';
 import { AtriumError } from './errors.js';
-import { hashPassword, passwordProblem, verifyPassword } from './passwords.js';
+import {
+  derivePasswordKey,
+  hashPasswordKey,
+  passwordProblem,
+  verifyPassword,
+} from './passwords.js';
 import type { PersonId } from './person-id.js';
 
 const MOM = 'mom@home.example' as PersonId;
@@ -37,15 +43,33 @@ async function failure(promise: Promise<unknown>) {
 }
 
 describe('passwords', { timeout: 30_000 }, () => {
-  it('are stored as salted scrypt hashes that verify only the same password', async () => {
-    const stored = await hashPassword(PASSWORD);
-    expect(stored).toMatch(/^scrypt\$15\$8\$3\$[\w-]+\$[\w-]+$/);
+  it('are stored as a salted hash of the password key, which the password or the key verifies', async () => {
+    const key = await derivePasswordKey(PASSWORD, MOM);
+    expect(key).toMatch(/^pk1:[\w-]{43}:mom@home\.example$/);
+    const stored = await hashPasswordKey(key);
+    expect(stored).toMatch(/^pk1\$[\w-]+\$[\w-]+$/);
     expect(stored).not.toContain(PASSWORD);
-    expect(await hashPassword(PASSWORD)).not.toBe(stored);
-    expect(await verifyPassword(PASSWORD, stored)).toBe(true);
-    expect(await verifyPassword(`${PASSWORD}!`, stored)).toBe(false);
-    expect(await verifyPassword(PASSWORD, 'scrypt$99$8$3$a$b')).toBe(false);
-    expect(await verifyPassword(PASSWORD, 'not a hash')).toBe(false);
+    expect(await hashPasswordKey(key)).not.toBe(stored);
+    expect(await verifyPassword(PASSWORD, MOM, stored)).toBe(true);
+    expect(await verifyPassword(key, MOM, stored)).toBe(true);
+    expect(await verifyPassword(`${PASSWORD}!`, MOM, stored)).toBe(false);
+    expect(await verifyPassword(PASSWORD, RAVI, stored)).toBe(false);
+    expect(await verifyPassword(key, RAVI, stored)).toBe(false);
+    expect(await verifyPassword(PASSWORD, MOM, 'scrypt$99$8$3$a$b')).toBe(false);
+    expect(await verifyPassword(PASSWORD, MOM, 'not a hash')).toBe(false);
+  });
+
+  it('match the standard PBKDF2-SHA256 result, which any browser computes the same', async () => {
+    const expected = pbkdf2Sync(PASSWORD, `atrium-password:${MOM}`, 600_000, 32, 'sha256');
+    expect(await derivePasswordKey(PASSWORD, MOM)).toBe(
+      `pk1:${expected.toString('base64url')}:${MOM}`,
+    );
+  });
+
+  it('accept a key only for the member it was made for', async () => {
+    const key = await derivePasswordKey(PASSWORD, MOM);
+    expect(passwordProblem(key, MOM)).toBeUndefined();
+    expect(passwordProblem(key, RAVI)).toMatch(/went wrong/);
   });
 
   it('must be long enough and not the username', () => {
@@ -57,6 +81,37 @@ describe('passwords', { timeout: 30_000 }, () => {
 });
 
 describe('signing in', { timeout: 30_000 }, () => {
+  it('accepts the password key a page made instead of the password', async () => {
+    const key = await derivePasswordKey(PASSWORD, MOM);
+    await atrium.accounts.setPassword(MOM, key);
+    expect(await atrium.accounts.signIn({ username: 'mom', password: PASSWORD })).toBe(MOM);
+    expect(await atrium.accounts.signIn({ username: 'mom', password: key })).toBe(MOM);
+    const forRavi = await derivePasswordKey(PASSWORD, RAVI);
+    const refused = await failure(atrium.accounts.signIn({ username: 'mom', password: forRavi }));
+    expect(refused.code).toBe('forbidden');
+    expect((await failure(atrium.accounts.setPassword(MOM, forRavi))).code).toBe('invalid');
+  });
+
+  it('moves a password an older Atrium saved to the new form once the password is sent', async () => {
+    const salt = Buffer.alloc(16, 7);
+    const options = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+    const old = scryptSync(PASSWORD, salt, 32, options);
+    const encoded = [salt, old].map((bytes) => bytes.toString('base64url'));
+    await store.setPasswordHash(MOM, ['scrypt', 15, 8, 3, ...encoded].join('$'));
+    const key = await derivePasswordKey(PASSWORD, MOM);
+
+    const withKey = await failure(atrium.accounts.signIn({ username: 'mom', password: key }));
+    expect(withKey.message).toMatch(/older Atrium/);
+    const wrong = await failure(
+      atrium.accounts.signIn({ username: 'mom', password: 'wrong password here' }),
+    );
+    expect(wrong.message).toBe('That username and password do not match.');
+
+    expect(await atrium.accounts.signIn({ username: 'mom', password: PASSWORD })).toBe(MOM);
+    expect(await store.getPasswordHash(MOM)).toMatch(/^pk1\$/);
+    expect(await atrium.accounts.signIn({ username: 'mom', password: key })).toBe(MOM);
+  });
+
   it('accepts the username, or the full address, with the password', async () => {
     await atrium.accounts.setPassword(MOM, PASSWORD);
     expect(await atrium.accounts.signIn({ username: 'mom', password: PASSWORD })).toBe(MOM);

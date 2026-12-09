@@ -1,6 +1,13 @@
 import { AtriumError } from './errors.js';
 import type { Member } from './model.js';
-import { hashPassword, passwordProblem, verifyPassword } from './passwords.js';
+import {
+  hashPasswordKey,
+  isOlderPasswordHash,
+  isPasswordKey,
+  passwordKeyFor,
+  passwordProblem,
+  verifyPassword,
+} from './passwords.js';
 import type { PersonId } from './person-id.js';
 import { hash, secret } from './secrets.js';
 import type { AtriumStore } from './store.js';
@@ -22,6 +29,7 @@ const REMEMBERED = 10_000;
 
 const LINK_PREFIX = 'atl_';
 
+/** `password` is the password itself or the password key a page's script made from it. */
 export type SignInProof =
   | { readonly key: string }
   | { readonly username: string; readonly password: string };
@@ -39,6 +47,12 @@ export function createAccounts(deps: {
   // Compared against when there is no password to check, so a wrong username takes as long as a
   // wrong password and does not reveal who is a member.
   let decoy: Promise<string> | undefined;
+
+  const older = () =>
+    new AtriumError(
+      'forbidden',
+      'This password was saved by an older Atrium. Ask your administrator for a new sign-in link.',
+    );
 
   const wrong = () => new AtriumError('forbidden', 'That username and password do not match.');
 
@@ -70,10 +84,11 @@ export function createAccounts(deps: {
 
   async function setPassword(member: Member, password: string): Promise<void> {
     const problem = passwordProblem(password, member.id);
-    if (problem) {
-      throw new AtriumError('invalid', problem);
+    const key = problem ? undefined : await passwordKeyFor(password, member.id);
+    if (problem || key === undefined) {
+      throw new AtriumError('invalid', problem ?? 'That password could not be used.');
     }
-    await store.setPasswordHash(member.id, await hashPassword(password));
+    await store.setPasswordHash(member.id, await hashPasswordKey(key));
   }
 
   async function requireMember(id: PersonId): Promise<Member> {
@@ -119,13 +134,23 @@ export function createAccounts(deps: {
       const username = id ?? proof.username.trim().toLowerCase();
       checkLock(username);
       const stored = id && (await store.getPasswordHash(id));
-      decoy ??= hashPassword(secret());
-      const matches = await verifyPassword(proof.password, stored || (await decoy));
+      decoy ??= passwordKeyFor(secret(), 'nobody@atrium').then((key) => hashPasswordKey(key ?? ''));
+      const matches = await verifyPassword(proof.password, id ?? username, stored || (await decoy));
       if (!id || !stored || !matches) {
         recordFailure(username);
-        throw wrong();
+        // A page's script sent a key, which an older hash cannot check.
+        throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password)
+          ? older()
+          : wrong();
       }
       failures.delete(username);
+      if (isOlderPasswordHash(stored)) {
+        // Saved before password keys; the password was sent, so it is stored the new way now.
+        const key = await passwordKeyFor(proof.password, id);
+        if (key !== undefined) {
+          await store.setPasswordHash(id, await hashPasswordKey(key));
+        }
+      }
       return id;
     },
 
@@ -141,7 +166,7 @@ export function createAccounts(deps: {
       next: string,
     ): Promise<void> {
       const stored = await store.getPasswordHash(member);
-      if (stored && !(current && (await verifyPassword(current, stored)))) {
+      if (stored && !(current && (await verifyPassword(current, member, stored)))) {
         throw new AtriumError('forbidden', 'Your current password is not right.');
       }
       await setPassword(await requireMember(member), next);

@@ -46,10 +46,11 @@ export function setupPage(
     title: 'Set up Atrium',
     style: STYLE,
     formsStayHere: true,
+    passwordForms: true,
     body: `<main class="page">
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
-<form method="post" action="/setup">
+<form method="post" action="/setup" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
 <section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
   <p>The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>.</p>
@@ -84,12 +85,12 @@ ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}
   </div>
   <div>
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required data-hash="new">
     <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember.</p>
   </div>
   <div>
     <label for="confirm">Type it again</label>
-    <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required data-hash="new">
   </div>
   </div>
 </section>

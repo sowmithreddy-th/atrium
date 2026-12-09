@@ -13,10 +13,11 @@ const STYLE = `
   summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 `;
 
-function layout(title: string, body: string): Page {
+function layout(title: string, body: string, passwordForms = false): Page {
   return renderPage({
     title,
     style: STYLE,
+    passwordForms,
     body: `<main>
 ${body}
 </main>`,
@@ -47,12 +48,12 @@ export function consentPage(input: {
   <li>Ask about people who approved you, and read what they chose to share</li>
 </ul>
 ${warning}
-<form method="post" action="/oauth/authorize">
+<form method="post" action="/oauth/authorize" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
   <input type="hidden" name="request" value="${escapeHtml(input.requestId)}">
   <label for="username">Your username</label>
   <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.username ?? '')}"${input.username ? '' : ' autofocus'}>
   <label for="password" class="spaced">Your password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password"${input.username ? ' autofocus' : ''}>
+  <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input.username ? ' autofocus' : ''}>
   <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
   <details><summary>Use an access key instead</summary>
   <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" aria-label="Access key">
@@ -60,10 +61,11 @@ ${warning}
   ${error}
   <div class="actions">
     <button type="submit" name="decision" value="allow" class="primary">Allow</button>
-    <button type="submit" name="decision" value="deny">Cancel</button>
+    <button type="submit" name="decision" value="deny" data-plain>Cancel</button>
   </div>
 </form>
 <p class="hint">You can disconnect ${client} at any time.</p>`,
+    true,
   );
 }
 

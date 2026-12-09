@@ -2,6 +2,7 @@ import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-ai/
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { PASSWORD_SCRIPT } from '../password-script.js';
 
 const ADMIN = 'a'.repeat(40);
 const BASE = 'http://localhost';
@@ -191,18 +192,21 @@ describe('signing in', () => {
 });
 
 describe('the page', () => {
-  it('has no scripts, keeps forms on this server and is never cached', async () => {
+  it('runs only its password script, keeps forms on this server and is never cached', async () => {
     const browser = await signedIn('mom');
 
     const response = await browser.get('/account');
     const csp = response.headers.get('content-security-policy') ?? '';
+    const html = await response.text();
 
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("form-action 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).not.toContain('script-src');
+    const nonce = /script-src 'nonce-([^']+)'/.exec(csp)?.[1];
+    expect(nonce).toBeDefined();
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html).toContain(`<script nonce="${nonce}">${PASSWORD_SCRIPT}</script>`);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.text()).not.toContain('<script');
   });
 
   it('walks a new member through getting started, and lets them hide it', async () => {
