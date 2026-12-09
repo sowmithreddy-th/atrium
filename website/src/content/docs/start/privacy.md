@@ -47,6 +47,9 @@ with `ATRIUM_UPDATE_CHECK=off`.
 ## Who you are trusting
 
 - **Whoever runs the server.** The pages and the API give an administrator no way to read memories.
+  An administrator could make a password reset link and use it to sign in as you, but you would see
+  it: your password stops working, and your page lists every link made for you, by whom, and when it
+  was used, under **Sign-in history**, with a warning at the top. Nobody can remove those lines.
   The database file is locked with an encryption key, so a copy of the file or a backup shows only
   scrambled text. But the server keeps the key beside it to do its work, so anyone who controls the
   machine itself can read everything. Run Atrium yourself, or let someone you trust run it.

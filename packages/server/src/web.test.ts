@@ -348,6 +348,35 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(fresh.status).toBe(303);
   });
 
+  it('shows the person every reset link, so an administrator cannot secretly sign in as them', async () => {
+    const { server, admin } = await setUp();
+    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const mom = new Browser(server);
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    // Joining with the invitation is not a reset: no warning, only the history.
+    let page = await (await mom.get('/account')).text();
+    expect(page).not.toContain('Your password was changed with a reset link');
+    expect(page).toContain('Sign-in history');
+    expect(page).toContain('Priya made a link for you to choose a password.');
+
+    // Priya makes a reset link and uses it herself, signing in as Mom.
+    const reset = await (await admin.submit('/admin', '/admin/members/mom/link')).text();
+    const link = /value="http:\/\/localhost(\/join\/[^"]+)"/.exec(reset)?.[1] ?? '';
+    const next = 'priya chose this one';
+    await new Browser(server).post(link, { password: next, confirm: next });
+
+    // Mom was signed out; back in, the page tells her at the top and in her history.
+    expect((await mom.get('/account')).status).toBe(303);
+    const back = new Browser(server);
+    await back.post('/account/sign-in', { username: 'mom', password: next, next: '/account' });
+    page = await (await back.get('/account')).text();
+    expect(page).toContain('Your password was changed with a reset link on');
+    expect(page).toContain('If that was not you, someone else signed in as you.');
+    expect(page.match(/Priya made a link for you to choose a password\./g)).toHaveLength(2);
+    expect(page.match(/Your password was set with that link/g)).toHaveLength(2);
+    expect(page).toContain('Nobody, not even an administrator, can remove these lines.');
+  });
+
   it('makes and removes administrators, but never the last one', async () => {
     const { admin } = await setUp();
     await invite(admin, { name: 'Mom', handle: 'mom' });

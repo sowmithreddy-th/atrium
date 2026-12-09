@@ -233,6 +233,23 @@ describe('sign-in links', { timeout: 30_000 }, () => {
     expect((await failure(atrium.accounts.useLink(token, PASSWORD))).code).toBe('not_found');
   });
 
+  it('are recorded for the member: who made each one, and when one was used', async () => {
+    await atrium.accounts.createLink(RAVI, MOM);
+    clock += 1000;
+    const { token } = await atrium.accounts.createLink(RAVI);
+    clock += 1000;
+    await failure(atrium.accounts.useLink(token, 'short'));
+    await atrium.accounts.useLink(token, PASSWORD);
+
+    expect(await atrium.accounts.events(RAVI)).toEqual([
+      { member: RAVI, kind: 'password-set-with-link', at: new Date(clock) },
+      { member: RAVI, kind: 'link-made', by: undefined, at: new Date(clock - 1000) },
+      { member: RAVI, kind: 'link-made', by: MOM, at: new Date(clock - 2000) },
+    ]);
+    expect(await atrium.accounts.events(MOM)).toEqual([]);
+    expect(await atrium.accounts.events(RAVI, 1)).toHaveLength(1);
+  });
+
   it('replace the earlier link for the same member', async () => {
     const first = await atrium.accounts.createLink(RAVI);
     const second = await atrium.accounts.createLink(RAVI);

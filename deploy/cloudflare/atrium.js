@@ -9556,16 +9556,20 @@ function createAccounts(deps) {
     hasPassword: /* @__PURE__ */ __name(async (member) => await store.getPasswordHash(member) !== void 0, "hasPassword"),
     /**
      * Creates a single-use link with which a member chooses their password, replacing any earlier
-     * one. The secret is returned once and stored hashed.
+     * one. The secret is returned once and stored hashed. `by` is the administrator who made it, left
+     * out when the server's command line did; the member sees it on their own page.
      */
-    async createLink(member) {
+    async createLink(member, by) {
       await requireMember(member);
       const token = LINK_PREFIX + secret();
       const createdAt = now();
       const expiresAt = new Date(createdAt.getTime() + SIGN_IN_LINK_TTL);
       await store.replaceSignInLink({ hash: hash(token), member, createdAt, expiresAt });
+      await store.addAccountEvent({ member, kind: "link-made", by, at: createdAt });
       return { token, expiresAt };
     },
+    /** What happened to a member's sign-in, newest first: links made for them and used. */
+    events: /* @__PURE__ */ __name((member, limit3 = 20) => store.listAccountEvents(member, limit3), "events"),
     /** Who a link is for, without using it: undefined once it expired or was used. */
     peekLink: linkMember,
     /**
@@ -9586,6 +9590,7 @@ function createAccounts(deps) {
         throw new AtriumError("not_found", "This link has expired or was already used.");
       }
       await setPassword(member, password);
+      await store.addAccountEvent({ member: member.id, kind: "password-set-with-link", at: now() });
       await store.deleteWebSessionsOf(member.id);
       return member.id;
     }
@@ -34633,7 +34638,7 @@ function readsSection(input2) {
   }
   const items = input2.reads.map((entry) => {
     const name = input2.names[entry.reader];
-    const who = escapeHtml(name ?? entry.reader);
+    const who2 = escapeHtml(name ?? entry.reader);
     const address = name ? `${escapeHtml(entry.reader)} \xB7 ` : "";
     const seen = entry.memoryIds.flatMap((id) => byId.get(id) ?? []);
     const gone = entry.memoryIds.length - seen.length;
@@ -34645,7 +34650,7 @@ function readsSection(input2) {
     ];
     const saw = facts.length === 0 ? '<div class="read-row"><span class="tag">Saw</span><span>No memories</span></div>' : `<div class="read-row"><span class="tag shared">Saw</span><ul class="facts">${facts.join("")}</ul></div>`;
     const kept = privateCount === 0 ? "" : `<div class="read-row"><span class="tag private">Never saw</span><span>Your ${privateCount} private ${privateCount === 1 ? "memory" : "memories"}</span></div>`;
-    return `<li class="read"><div class="read-head"><span><strong>${who}</strong>\u2019s assistant asked about you</span><span class="meta">${address}${date5(entry.at)}</span></div>${saw}${kept}</li>`;
+    return `<li class="read"><div class="read-head"><span><strong>${who2}</strong>\u2019s assistant asked about you</span><span class="meta">${address}${date5(entry.at)}</span></div>${saw}${kept}</li>`;
   });
   return `${intro}<ul class="reads">${items.join("")}</ul>`;
 }
@@ -34744,6 +34749,47 @@ var SAVES_STYLE = `
   .bar.h5 { height: 28px; } .bar.h6 { height: 34px; } .bar.h7 { height: 41px; } .bar.h8 { height: 48px; }
   .bars-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--muted); }
 `;
+
+// ../server/dist/account/sign-in-history.js
+var RECENT_MS = 14 * 24 * 60 * 60 * 1e3;
+var JOINING_MS = 7 * 24 * 60 * 60 * 1e3;
+function resets(member, events) {
+  const uses = events.filter((event) => event.kind === "password-set-with-link");
+  const first = uses.at(-1);
+  const joined = first && first.at.getTime() - member.createdAt.getTime() <= JOINING_MS ? first : void 0;
+  return uses.filter((event) => event !== joined);
+}
+__name(resets, "resets");
+function who(by, member, names) {
+  if (by === void 0) {
+    return "Someone with access to the server itself";
+  }
+  if (by === member.id) {
+    return "You";
+  }
+  return names[by] ? escapeHtml(names[by]) : "An administrator who has since left";
+}
+__name(who, "who");
+function resetWarning(member, events, now) {
+  const recent = resets(member, events).filter((event) => now.getTime() - event.at.getTime() <= RECENT_MS);
+  const latest = recent[0];
+  if (!latest) {
+    return "";
+  }
+  const text4 = recent.length === 1 ? `Your password was changed with a reset link on ${date5(latest.at)}. If that was not you, someone else signed in as you.` : `Your password was changed with a reset link ${recent.length} times in the last two weeks. If you used fewer, someone else signed in as you.`;
+  return `<p class="notice alert" role="alert">${text4} <a href="#sign-ins">See your sign-in history</a></p>`;
+}
+__name(resetWarning, "resetWarning");
+function signInHistory(member, events, names) {
+  if (events.length === 0) {
+    return "";
+  }
+  const items = events.map((event) => event.kind === "link-made" ? `<li>${date5(event.at)}: ${who(event.by, member, names)} made a link for you to choose a password.</li>` : `<li>${date5(event.at)}: Your password was set with that link, and you were signed out everywhere else.</li>`);
+  return `<h3 id="sign-ins">Sign-in history</h3>
+  <p class="hint">Every link made for you to choose a password, and every time one was used. Nobody, not even an administrator, can remove these lines. If a link was used that you did not use, someone else signed in as you: tell someone you trust.</p>
+  <ul class="history">${items.join("")}</ul>`;
+}
+__name(signInHistory, "signInHistory");
 
 // ../server/dist/account/pages.js
 var NOTICES = {
@@ -34994,6 +35040,7 @@ function accountPage(input2) {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
 ${statusBanner(input2)}
+${resetWarning(member, input2.signIns ?? [], input2.now ?? /* @__PURE__ */ new Date())}
 ${overview({ form, memories: input2.memories, access, connections: input2.connections, keys: input2.keys, reads: input2.reads, members: member.admin ? input2.members : void 0, guideHidden: input2.guideHidden ?? false })}
 ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.publicUrl, keys: input2.keys, admin: member.admin, saves: savesSection(summarizeSaves(input2.memories, input2.now ?? /* @__PURE__ */ new Date()), input2.connections.length > 0 || input2.keys > 0) })}
 <section aria-labelledby="add">
@@ -35051,6 +35098,7 @@ ${questionsSection(form, input2.memories)}
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
   ${password}
+  ${signInHistory(member, input2.signIns ?? [], input2.names ?? {})}
 </section>
 <section aria-labelledby="blocked">
   <h2 id="blocked">Blocked</h2>
@@ -35112,7 +35160,7 @@ function createAccountRoutes(options) {
   app.get("/", signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, everyone] = await Promise.all([
+    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, everyone, signIns] = await Promise.all([
       atrium.listMemories(member.id),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -35121,7 +35169,8 @@ function createAccountRoutes(options) {
       atrium.countKeys(member.id),
       atrium.accounts.hasPassword(member.id),
       atrium.guideHidden(member.id),
-      atrium.listMembers()
+      atrium.listMembers(),
+      atrium.accounts.events(member.id)
     ]);
     const names = {
       ...await readerNames(atrium, reads),
@@ -35142,6 +35191,7 @@ function createAccountRoutes(options) {
       publicUrl,
       keys,
       hasPassword,
+      signIns,
       guideHidden,
       ...members2 === void 0 ? {} : { members: members2 },
       ...readStatus(c.req.query())
@@ -35850,7 +35900,7 @@ function createAdminRoutes(options) {
   }
   __name(target, "target");
   async function showLink(c, member, invitation) {
-    const { token, expiresAt } = await atrium.accounts.createLink(member.id);
+    const { token, expiresAt } = await atrium.accounts.createLink(member.id, c.var.member.id);
     return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
   }
   __name(showLink, "showLink");
@@ -103850,6 +103900,15 @@ var MIGRATIONS = [
   `,
   `
   ALTER TABLE members ADD COLUMN guide_hidden_at INTEGER;
+  `,
+  `
+  CREATE TABLE account_events (
+    member TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('link-made', 'password-set-with-link')),
+    made_by TEXT,
+    at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX account_events_by_member ON account_events (member, at);
   `
 ];
 
@@ -104057,6 +104116,18 @@ var SqlStore = class _SqlStore {
       blocker: row.blocker,
       blocked: row.blocked,
       createdAt: new Date(row.created_at)
+    }));
+  }
+  async addAccountEvent(event) {
+    this.#db.prepare("INSERT INTO account_events (member, kind, made_by, at) VALUES (?, ?, ?, ?)").run(event.member, event.kind, event.by ?? null, event.at.getTime());
+  }
+  async listAccountEvents(member, limit3) {
+    const rows = this.#db.prepare("SELECT * FROM account_events WHERE member = ? ORDER BY at DESC, rowid DESC LIMIT ?").all(member, limit3);
+    return rows.map((row) => ({
+      member: row.member,
+      kind: row.kind,
+      by: row.made_by ?? void 0,
+      at: new Date(row.at)
     }));
   }
   async addAuditEntry(entry) {

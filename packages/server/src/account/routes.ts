@@ -116,18 +116,29 @@ export function createAccountRoutes(options: {
   app.get('/', signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, everyone] =
-      await Promise.all([
-        atrium.listMemories(member.id),
-        atrium.accessOverview(member.id),
-        atrium.listBlocks(member.id),
-        atrium.connections.list(member.id),
-        atrium.auditLog(member.id, { limit: 20 }),
-        atrium.countKeys(member.id),
-        atrium.accounts.hasPassword(member.id),
-        atrium.guideHidden(member.id),
-        atrium.listMembers(),
-      ]);
+    const [
+      memories,
+      access,
+      blocks,
+      connections,
+      reads,
+      keys,
+      hasPassword,
+      guideHidden,
+      everyone,
+      signIns,
+    ] = await Promise.all([
+      atrium.listMemories(member.id),
+      atrium.accessOverview(member.id),
+      atrium.listBlocks(member.id),
+      atrium.connections.list(member.id),
+      atrium.auditLog(member.id, { limit: 20 }),
+      atrium.countKeys(member.id),
+      atrium.accounts.hasPassword(member.id),
+      atrium.guideHidden(member.id),
+      atrium.listMembers(),
+      atrium.accounts.events(member.id),
+    ]);
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
     const names = {
       ...(await readerNames(atrium, reads)),
@@ -150,6 +161,7 @@ export function createAccountRoutes(options: {
         publicUrl,
         keys,
         hasPassword,
+        signIns,
         guideHidden,
         ...(members === undefined ? {} : { members }),
         ...readStatus(c.req.query()),

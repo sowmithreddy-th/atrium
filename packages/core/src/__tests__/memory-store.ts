@@ -1,5 +1,6 @@
 import type {
   Access,
+  AccountEvent,
   AuditEntry,
   Block,
   Connection,
@@ -24,6 +25,7 @@ export class InMemoryStore implements AtriumStore {
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
   readonly audit: AuditEntry[] = [];
+  readonly accountEvents: AccountEvent[] = [];
   readonly clients = new Map<string, RegisteredClient>();
   readonly connections = new Map<string, Connection>();
   readonly credentials = new Map<string, Credential>();
@@ -72,6 +74,11 @@ export class InMemoryStore implements AtriumStore {
       if (mine(block.blocker) || mine(block.blocked)) this.blocks.delete(key);
     }
     this.audit.splice(0, this.audit.length, ...this.audit.filter((entry) => !mine(entry.subject)));
+    this.accountEvents.splice(
+      0,
+      this.accountEvents.length,
+      ...this.accountEvents.filter((event) => !mine(event.member)),
+    );
     await this.deleteConnectionsOf(id);
     await this.deleteWebSessionsOf(id);
     this.passwords.delete(id);
@@ -197,6 +204,17 @@ export class InMemoryStore implements AtriumStore {
   }
   async listBlocks(blocker: PersonId) {
     return [...this.blocks.values()].filter((block) => block.blocker === blocker);
+  }
+
+  async addAccountEvent(event: AccountEvent) {
+    this.accountEvents.push(event);
+  }
+  async listAccountEvents(member: PersonId, limit: number) {
+    return this.accountEvents
+      .filter((event) => event.member === member)
+      .reverse()
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, limit);
   }
 
   async addAuditEntry(entry: AuditEntry) {

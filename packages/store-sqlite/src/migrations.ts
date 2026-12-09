@@ -121,4 +121,13 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE members ADD COLUMN guide_hidden_at INTEGER;
   `,
+  `
+  CREATE TABLE account_events (
+    member TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('link-made', 'password-set-with-link')),
+    made_by TEXT,
+    at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX account_events_by_member ON account_events (member, at);
+  `,
 ];

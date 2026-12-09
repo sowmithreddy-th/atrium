@@ -1,5 +1,6 @@
 import type {
   Access,
+  AccountEvent,
   AuditEntry,
   Block,
   Connection,
@@ -96,6 +97,10 @@ export interface AtriumStore {
   /** True if either person has blocked the other. */
   isBlockedEitherWay(a: PersonId, b: PersonId): Promise<boolean>;
   listBlocks(blocker: PersonId): Promise<Block[]>;
+
+  addAccountEvent(event: AccountEvent): Promise<void>;
+  /** A member's account events, newest first. */
+  listAccountEvents(member: PersonId, limit: number): Promise<AccountEvent[]>;
 
   addAuditEntry(entry: AuditEntry): Promise<void>;
   /** A member's audit entries, newest first. */

@@ -1,5 +1,6 @@
 import {
   type Access,
+  type AccountEvent,
   type AuditEntry,
   type Block,
   type Connection,
@@ -16,6 +17,7 @@ import { OVERVIEW_STYLE, overview } from './overview.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { READS_STYLE, readsSection } from './reads.js';
 import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
+import { resetWarning, signInHistory } from './sign-in-history.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
@@ -270,6 +272,8 @@ export function accountPage(input: {
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
+  /** Links made for them and used, newest first. */
+  signIns?: readonly AccountEvent[];
   /** Whether the member hid the getting-started steps. */
   guideHidden?: boolean;
   /** For an administrator: how many people the server has. */
@@ -389,6 +393,7 @@ export function accountPage(input: {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${statusBanner(input)}
+${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
 ${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, reads: input.reads, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
@@ -446,6 +451,7 @@ ${questionsSection(form, input.memories)}
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
   ${password}
+  ${signInHistory(member, input.signIns ?? [], input.names ?? {})}
 </section>
 <section aria-labelledby="blocked">
   <h2 id="blocked">Blocked</h2>

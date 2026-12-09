@@ -19,6 +19,7 @@ export {
 export { AtriumError, type AtriumErrorCode } from './errors.js';
 export type {
   Access,
+  AccountEvent,
   AuditEntry,
   Block,
   Connection,

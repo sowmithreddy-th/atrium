@@ -176,16 +176,21 @@ export function createAccounts(deps: {
 
     /**
      * Creates a single-use link with which a member chooses their password, replacing any earlier
-     * one. The secret is returned once and stored hashed.
+     * one. The secret is returned once and stored hashed. `by` is the administrator who made it, left
+     * out when the server's command line did; the member sees it on their own page.
      */
-    async createLink(member: PersonId): Promise<{ token: string; expiresAt: Date }> {
+    async createLink(member: PersonId, by?: PersonId): Promise<{ token: string; expiresAt: Date }> {
       await requireMember(member);
       const token = LINK_PREFIX + secret();
       const createdAt = now();
       const expiresAt = new Date(createdAt.getTime() + SIGN_IN_LINK_TTL);
       await store.replaceSignInLink({ hash: hash(token), member, createdAt, expiresAt });
+      await store.addAccountEvent({ member, kind: 'link-made', by, at: createdAt });
       return { token, expiresAt };
     },
+
+    /** What happened to a member's sign-in, newest first: links made for them and used. */
+    events: (member: PersonId, limit = 20) => store.listAccountEvents(member, limit),
 
     /** Who a link is for, without using it: undefined once it expired or was used. */
     peekLink: linkMember,
@@ -208,6 +213,7 @@ export function createAccounts(deps: {
         throw new AtriumError('not_found', 'This link has expired or was already used.');
       }
       await setPassword(member, password);
+      await store.addAccountEvent({ member: member.id, kind: 'password-set-with-link', at: now() });
       await store.deleteWebSessionsOf(member.id);
       return member.id;
     },

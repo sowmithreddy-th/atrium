@@ -130,7 +130,7 @@ export function createAdminRoutes(options: {
   }
 
   async function showLink(c: Context<WebEnv>, member: Member, invitation: boolean) {
-    const { token, expiresAt } = await atrium.accounts.createLink(member.id);
+    const { token, expiresAt } = await atrium.accounts.createLink(member.id, c.var.member.id);
     return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
   }
 

@@ -1,5 +1,6 @@
 import type {
   Access,
+  AccountEvent,
   AtriumStore,
   AuditEntry,
   Block,
@@ -417,6 +418,26 @@ export class SqlStore implements AtriumStore {
         blocker: row.blocker as PersonId,
         blocked: row.blocked as PersonId,
         createdAt: new Date(row.created_at as number),
+      }),
+    );
+  }
+
+  async addAccountEvent(event: AccountEvent) {
+    this.#db
+      .prepare('INSERT INTO account_events (member, kind, made_by, at) VALUES (?, ?, ?, ?)')
+      .run(event.member, event.kind, event.by ?? null, event.at.getTime());
+  }
+
+  async listAccountEvents(member: PersonId, limit: number) {
+    const rows = this.#db
+      .prepare('SELECT * FROM account_events WHERE member = ? ORDER BY at DESC, rowid DESC LIMIT ?')
+      .all(member, limit) as Row[];
+    return rows.map(
+      (row): AccountEvent => ({
+        member: row.member as PersonId,
+        kind: row.kind as AccountEvent['kind'],
+        by: (row.made_by as PersonId | null) ?? undefined,
+        at: new Date(row.at as number),
       }),
     );
   }

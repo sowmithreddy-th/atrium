@@ -51,8 +51,11 @@ describe('members and administrators', () => {
     await atrium.ask(MOM, { about: 'ravi' });
     await atrium.issueToken(RAVI);
     await atrium.sessions.startFor(RAVI);
-    await atrium.accounts.createLink(RAVI);
+    await atrium.accounts.createLink(RAVI, MOM);
     await atrium.accounts.setPassword(RAVI, 'cricket on sundays');
+    expect(await store.listAccountEvents(RAVI, 10)).toEqual([
+      expect.objectContaining({ member: RAVI, kind: 'link-made', by: MOM }),
+    ]);
 
     expect(await store.removeMember(RAVI)).toBe(true);
     expect(await store.removeMember(RAVI)).toBe(false);
@@ -61,6 +64,7 @@ describe('members and administrators', () => {
     expect(await store.listAccess({ owner: RAVI })).toEqual([]);
     expect(await store.countTokens(RAVI)).toBe(0);
     expect(await store.listAuditEntries(RAVI, { limit: 10 })).toEqual([]);
+    expect(await store.listAccountEvents(RAVI, 10)).toEqual([]);
     expect((await store.listAuditEntries(MOM, { limit: 10 })).map((e) => e.reader)).toEqual([RAVI]);
     expect((await store.listMemberAccounts(new Date())).map((a) => a.member.id)).toEqual([MOM]);
   });

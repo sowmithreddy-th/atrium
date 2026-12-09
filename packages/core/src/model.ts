@@ -88,6 +88,20 @@ export interface AuditEntry {
   readonly at: Date;
 }
 
+/**
+ * Something that happened to a member's way of signing in, shown on their own page. Nothing lets an
+ * administrator change or remove it, so a reset link an administrator used themselves cannot be hidden
+ * from the person it was for.
+ */
+export interface AccountEvent {
+  readonly member: PersonId;
+  /** A sign-in link was made for them; their password was set with one. */
+  readonly kind: 'link-made' | 'password-set-with-link';
+  /** The administrator who made the link; undefined when the server's command line made it. */
+  readonly by?: PersonId | undefined;
+  readonly at: Date;
+}
+
 /** A client that registered itself because it has no metadata document (RFC 7591). */
 export interface RegisteredClient {
   readonly id: string;
