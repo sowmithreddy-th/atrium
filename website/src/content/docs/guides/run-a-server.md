@@ -63,8 +63,12 @@ account: Cloudflare copies Atrium into a repository of yours and deploys it from
 asks for a payment card.
 
 1. Press the button and sign in to Cloudflare. Connect GitHub when it asks.
-2. Keep the suggested names, or change them. In **ATRIUM_SETUP_CODE**, make up a code of at least
-   12 characters, such as three words. Press **Deploy**. It takes a minute or two.
+2. Keep the suggested names, or change them. The project name becomes the name of the repository
+   Cloudflare makes in your GitHub, so if you already have a repository called `atrium`, choose
+   another, such as `atrium-family`. In **ATRIUM_SETUP_CODE**, make up a code of at least 12
+   characters, such as three words, and keep it. Leave **Preview builds** and **Cloudflare Access**
+   off: Access would stop ChatGPT and Claude from reaching your Atrium. Press **Deploy**. It takes a
+   minute or two.
 3. Open the address Cloudflare shows, such as `https://atrium.your-name.workers.dev`. It opens the
    setup page: type your setup code and answer the rest. The web address is filled in for you.
 
