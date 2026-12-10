@@ -248,10 +248,7 @@ export function createAtrium(options: AtriumOptions) {
       displayName: string;
       admin?: boolean | undefined;
     }): Promise<Member> {
-      const id = toPersonId(input.handle);
-      if (parsePersonId(id).server !== serverName) {
-        throw new AtriumError('invalid', 'Members must belong to this server.');
-      }
+      const id = ownId(input.handle);
       const displayName = displayNameOf(input.displayName);
       const member: Member = { id, displayName, admin: input.admin === true, createdAt: now() };
       if (!(await store.addMember(member))) {

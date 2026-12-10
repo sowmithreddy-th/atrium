@@ -6,7 +6,7 @@ export const STYLE = `
   header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
   header p { margin: 0; }
   nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  nav a { font-weight: 600; text-decoration: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  nav a, nav button { font-weight: 600; text-decoration: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
   h2 { font-size: 17px; margin: 0 0 4px; }
   h3 { font-size: 15px; margin: 16px 0 4px; }
@@ -24,8 +24,15 @@ export const STYLE = `
   summary { list-style: none; cursor: pointer; padding: 6px 12px; font-size: 14px; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; color: var(--danger); }
   summary.plain { color: inherit; }
   summary::-webkit-details-marker { display: none; }
-  details[open] summary { margin-bottom: 8px; }
+  details[open] > summary { margin-bottom: 8px; }
   details.more { margin-top: 2px; }
+  /* The last press of a two-step action, so it never looks like the press that opened it. */
+  details > form > button.danger { background: var(--danger); border-color: var(--danger); color: var(--panel); }
+  /* A person's other actions: one column of equal buttons under "More". */
+  .person-more > summary { display: inline-block; }
+  .person-more > .stack { gap: 8px; margin-top: 0; }
+  .person-more[open] > .stack { min-width: min(240px, 100%); }
+  .person-more > .stack button, .person-more > .stack summary { display: block; width: 100%; text-align: left; }
   details.list-more .when-open, details.list-more[open] > summary .when-closed { display: none; }
   details.list-more[open] > summary .when-open { display: inline; }
   /* Drawn as a link, with a finger-sized place to press. */

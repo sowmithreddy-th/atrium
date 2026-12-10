@@ -527,8 +527,22 @@ describe('administration', { timeout: 30_000 }, () => {
 
     expect(taken.response.status).toBe(400);
     expect(taken.page).toContain('The username mom is taken');
+    // What was typed comes back, so nothing has to be typed twice.
+    expect(taken.page).toContain('value="Another Mom"');
+    expect(taken.page).toMatch(/id="handle"[^>]*value="mom" autofocus/);
     const people = await (await admin.get('/admin')).text();
     expect(people).toContain('Invited; the link works until');
+    // Someone who has not joined has nothing to sign out of.
+    expect(people).not.toContain('/admin/members/mom/sign-out');
+
+    const noLetters = await invite(admin, { name: '李雷', handle: '' });
+    expect(noLetters.page).toContain('Their name has no letters a to z');
+    expect(noLetters.page).toContain('value="李雷"');
+    const badHandle = await invite(admin, { name: 'Ravi', handle: 'a b' });
+    expect(badHandle.page).toContain('up to 64, and start and end with a letter or number');
+    expect(badHandle.page).toContain('value="a b"');
+    const longName = await invite(admin, { name: 'x'.repeat(101), handle: 'long' });
+    expect(longName.page).toContain('Use a name of 1 to 100 characters.');
   });
 
   it('sends a reset link that ends the old password', async () => {
@@ -739,6 +753,7 @@ describe('administration', { timeout: 30_000 }, () => {
       publicUrl: 'http://x.example',
     });
     expect(bad.status).toBe(400);
+    expect(await bad.text()).toContain('value="http://x.example" autofocus');
 
     // Leaving the key empty keeps the saved one.
     const model = await admin.submit('/admin', '/admin/settings/model', {

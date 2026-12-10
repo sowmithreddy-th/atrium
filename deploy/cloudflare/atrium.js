@@ -11499,10 +11499,7 @@ function createAtrium(options) {
     serverName,
     /** Adds a member. Only the server's administrator should be able to call this. */
     async addMember(input2) {
-      const id = toPersonId(input2.handle);
-      if (parsePersonId(id).server !== serverName) {
-        throw new AtriumError("invalid", "Members must belong to this server.");
-      }
+      const id = ownId(input2.handle);
       const displayName = displayNameOf(input2.displayName);
       const member = { id, displayName, admin: input2.admin === true, createdAt: now() };
       if (!await store.addMember(member)) {
@@ -34874,6 +34871,14 @@ var PAGE_SCRIPT = `(() => {
     if (save) save.hidden = true;
     form.addEventListener('change', () => form.requestSubmit());
   }
+  // An action's message is shown once: the address loses it, so reloading does not say it again.
+  if (/[?&](done|error)=/.test(location.search)) {
+    const query = new URLSearchParams(location.search);
+    query.delete('done');
+    query.delete('error');
+    const rest = query.toString();
+    history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  }
   const notice = document.querySelector('main > .notice[data-result]');
   const section = location.hash && document.getElementById(location.hash.slice(1));
   const home = section && section.closest('section');
@@ -35173,7 +35178,7 @@ var STYLE = `
   header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
   header p { margin: 0; }
   nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  nav a { font-weight: 600; text-decoration: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  nav a, nav button { font-weight: 600; text-decoration: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
   h2 { font-size: 17px; margin: 0 0 4px; }
   h3 { font-size: 15px; margin: 16px 0 4px; }
@@ -35191,8 +35196,15 @@ var STYLE = `
   summary { list-style: none; cursor: pointer; padding: 6px 12px; font-size: 14px; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; color: var(--danger); }
   summary.plain { color: inherit; }
   summary::-webkit-details-marker { display: none; }
-  details[open] summary { margin-bottom: 8px; }
+  details[open] > summary { margin-bottom: 8px; }
   details.more { margin-top: 2px; }
+  /* The last press of a two-step action, so it never looks like the press that opened it. */
+  details > form > button.danger { background: var(--danger); border-color: var(--danger); color: var(--panel); }
+  /* A person's other actions: one column of equal buttons under "More". */
+  .person-more > summary { display: inline-block; }
+  .person-more > .stack { gap: 8px; margin-top: 0; }
+  .person-more[open] > .stack { min-width: min(240px, 100%); }
+  .person-more > .stack button, .person-more > .stack summary { display: block; width: 100%; text-align: left; }
   details.list-more .when-open, details.list-more[open] > summary .when-closed { display: none; }
   details.list-more[open] > summary .when-open { display: inline; }
   /* Drawn as a link, with a finger-sized place to press. */
@@ -37155,7 +37167,7 @@ function statusOf(account) {
   if (account.linkExpiresAt) {
     return `Invited; the link works until ${day(account.linkExpiresAt)}`;
   }
-  return "Has not chosen a password yet";
+  return "Their invitation link has run out. Make a new one to send them.";
 }
 __name(statusOf, "statusOf");
 function peopleList(form, me, accounts) {
@@ -37169,7 +37181,8 @@ function peopleList(form, me, accounts) {
     ].join("");
     const link = action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
     const role = member.admin ? action(form, `${base}/admin`, "Remove administrator", { fields: { admin: "false" } }) : action(form, `${base}/admin`, "Make administrator", { fields: { admin: "true" } });
-    const more = self2 ? "" : `<details><summary class="plain">More</summary><div class="stack">${role}${confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now")}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`)}</div></details>`;
+    const signOut = account.hasPassword ? confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now") : "";
+    const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`)}</div></details>`;
     return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN2);
@@ -37247,7 +37260,7 @@ function updatesSection(form, updates, cloudflare) {
   const what = "Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else.";
   const label = /* @__PURE__ */ __name((on, note, attributes = "") => `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? " checked" : ""}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`, "label");
   const newer = updates.newer ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>` : "";
-  const control = updates.fixed ? `<div class="switch-row">${label(false, "Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server\u2019s environment; change it there.", " disabled")}</div>` : `<form method="post" action="/admin/settings/updates" class="switch-row" data-switch>
+  const control = updates.fixed ? `<div class="switch-row">${label(false, "Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server\u2019s environment; change it there.", " disabled")}</div>` : `<form method="post" action="/admin/settings/updates#updates" class="switch-row" data-switch>
     ${formToken(form)}
     ${label(updates.on, "Atrium checks GitHub once a day. Nothing about you or your people is sent.")}
     <button type="submit" data-switch-save>Save</button>
@@ -37258,12 +37271,12 @@ function updatesSection(form, updates, cloudflare) {
   <details class="more"><summary>What the check sends</summary><p class="hint">${what}</p></details>`;
 }
 __name(updatesSection, "updatesSection");
-function serverSection(form, settings, origin, updates, cloudflare, modelTry) {
-  const address = settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address" class="stack">
+function serverSection(form, settings, origin, updates, cloudflare, modelTry, typedAddress) {
+  const address = settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
-      <input id="publicUrl" name="publicUrl" value="${escapeHtml(settings.publicUrl ?? "")}" placeholder="${escapeHtml(origin.startsWith("https:") ? origin : "https://atrium.example.com")}" spellcheck="false" autocomplete="off">
+      <input id="publicUrl" name="publicUrl" value="${escapeHtml(typedAddress ?? settings.publicUrl ?? "")}"${typedAddress === void 0 ? "" : " autofocus"} placeholder="${escapeHtml(origin.startsWith("https:") ? origin : "https://atrium.example.com")}" spellcheck="false" autocomplete="off">
       <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Atrium is used only on this computer or network.</p>
     </div>
     <div><button type="submit">Save address</button></div>
@@ -37291,7 +37304,7 @@ function serverSection(form, settings, origin, updates, cloudflare, modelTry) {
 }
 __name(serverSection, "serverSection");
 function adminPage(input2) {
-  const { form, settings } = input2;
+  const { form, settings, typed } = input2;
   const message = input2.message ? { text: input2.message, alert: true } : input2.problem ? { text: PROBLEMS2[input2.problem], alert: true } : input2.notice ? { text: NOTICES2[input2.notice] } : void 0;
   return renderPage({
     title: "Atrium administration",
@@ -37309,16 +37322,16 @@ ${newerNotice(input2.updates)}
   <h2 id="invite">Invite someone</h2>
   <p>Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories.</p>
   ${settings.publicUrl ? "" : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
-  <form method="post" action="/admin/invite" class="stack">
+  <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
     <div class="grid-2">
       <div>
         <label for="name">Name</label>
-        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off">
+        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off" value="${escapeHtml(typed?.name ?? "")}">
       </div>
       <div>
         <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? "")}"${typed?.handle !== void 0 ? " autofocus" : ""}>
       </div>
     </div>
     <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? "")}. Left empty, it is made from the name.</p>
@@ -37330,7 +37343,7 @@ ${newerNotice(input2.updates)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input2.me, input2.accounts)}
 </section>
-${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry)}
+${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl)}
 ${keySection(form, input2.encryption)}
 </main>`
   });
@@ -37462,20 +37475,21 @@ function createAdminRoutes(options) {
   __name(showLink, "showLink");
   app.post("/invite", act("invite", async (c, form) => {
     const name = (form.name ?? "").trim();
-    const handle = (form.handle ?? "").trim().toLowerCase() || handleFromName(name);
+    const typedHandle = (form.handle ?? "").trim();
+    const handle = typedHandle.toLowerCase() || handleFromName(name);
+    const again = /* @__PURE__ */ __name((message) => render(c, { message, typed: { name, handle: typedHandle } }, 400), "again");
     if (!name) {
-      return render(c, { message: "Give the person\u2019s name." }, 400);
+      return again("Give the person\u2019s name.");
     }
     if (!handle) {
-      return render(c, { message: "Choose a username for them, using letters a to z and numbers." }, 400);
+      return again("Their name has no letters a to z to make a username from. Choose one for them.");
     }
     let member;
     try {
       member = await atrium.addMember({ handle, displayName: name });
     } catch (error62) {
       if (error62 instanceof AtriumError && error62.code === "invalid") {
-        const message = error62.message.endsWith("is already a member.") ? `The username ${handle} is taken. Choose another.` : "Usernames use lowercase letters, numbers, dots, dashes and underscores, and start and end with a letter or number.";
-        return render(c, { message }, 400);
+        return again(error62.message.endsWith("is already a member.") ? `The username ${handle} is taken. Choose another.` : error62.message);
       }
       throw error62;
     }
@@ -37528,7 +37542,7 @@ function createAdminRoutes(options) {
     const value = (form.publicUrl ?? "").trim();
     const problem2 = await control.changePublicUrl(value || void 0);
     if (problem2) {
-      return render(c, { message: problem2 }, 400);
+      return render(c, { message: problem2, typed: { publicUrl: value } }, 400);
     }
     return value ? "done=address-saved" : "done=address-removed";
   }));

@@ -81,6 +81,7 @@ export function createAdminRoutes(options: {
       problem?: Problem;
       message?: string;
       modelTry?: ModelTry;
+      typed?: { name?: string; handle?: string; publicUrl?: string };
     },
     code: 200 | 400 = 200,
   ) {
@@ -149,15 +150,17 @@ export function createAdminRoutes(options: {
     '/invite',
     act('invite', async (c, form) => {
       const name = (form.name ?? '').trim();
-      const handle = (form.handle ?? '').trim().toLowerCase() || handleFromName(name);
+      const typedHandle = (form.handle ?? '').trim();
+      const handle = typedHandle.toLowerCase() || handleFromName(name);
+      // A refused invitation comes back with what was typed, beside its message.
+      const again = (message: string) =>
+        render(c, { message, typed: { name, handle: typedHandle } }, 400);
       if (!name) {
-        return render(c, { message: 'Give the person’s name.' }, 400);
+        return again('Give the person’s name.');
       }
       if (!handle) {
-        return render(
-          c,
-          { message: 'Choose a username for them, using letters a to z and numbers.' },
-          400,
+        return again(
+          'Their name has no letters a to z to make a username from. Choose one for them.',
         );
       }
       let member: Member;
@@ -165,10 +168,11 @@ export function createAdminRoutes(options: {
         member = await atrium.addMember({ handle, displayName: name });
       } catch (error) {
         if (error instanceof AtriumError && error.code === 'invalid') {
-          const message = error.message.endsWith('is already a member.')
-            ? `The username ${handle} is taken. Choose another.`
-            : 'Usernames use lowercase letters, numbers, dots, dashes and underscores, and start and end with a letter or number.';
-          return render(c, { message }, 400);
+          return again(
+            error.message.endsWith('is already a member.')
+              ? `The username ${handle} is taken. Choose another.`
+              : error.message,
+          );
         }
         throw error;
       }
@@ -256,7 +260,7 @@ export function createAdminRoutes(options: {
       const value = (form.publicUrl ?? '').trim();
       const problem = await control.changePublicUrl(value || undefined);
       if (problem) {
-        return render(c, { message: problem }, 400);
+        return render(c, { message: problem, typed: { publicUrl: value } }, 400);
       }
       return value ? 'done=address-saved' : 'done=address-removed';
     }),

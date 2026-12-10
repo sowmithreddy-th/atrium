@@ -9,7 +9,8 @@
  * - Messages: after an action the server sends the page back to the section it came from
  *   (`#people`), with its message at the top of the page, out of sight. The message is moved into
  *   that section, so it is read where the person acted. Only an action's own message
- *   (`data-result`) moves; a standing warning stays where it is.
+ *   (`data-result`) moves; a standing warning stays where it is. The message is then taken out of
+ *   the address, so reloading the page does not say it again.
  * - Busy: once a form is sent, its button says what is happening (`data-busy` on the form, or
  *   "One moment…") and cannot be pressed again, so a slow step is never mistaken for a broken one.
  * - Import: a form with `data-import-parts="<n>"` sends a long memories file n memories at a time,
@@ -66,6 +67,14 @@ export const PAGE_SCRIPT = `(() => {
     const save = form.querySelector('[data-switch-save]');
     if (save) save.hidden = true;
     form.addEventListener('change', () => form.requestSubmit());
+  }
+  // An action's message is shown once: the address loses it, so reloading does not say it again.
+  if (/[?&](done|error)=/.test(location.search)) {
+    const query = new URLSearchParams(location.search);
+    query.delete('done');
+    query.delete('error');
+    const rest = query.toString();
+    history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
   }
   const notice = document.querySelector('main > .notice[data-result]');
   const section = location.hash && document.getElementById(location.hash.slice(1));

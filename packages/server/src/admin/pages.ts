@@ -103,7 +103,7 @@ function statusOf(account: MemberAccount): string {
   if (account.linkExpiresAt) {
     return `Invited; the link works until ${day(account.linkExpiresAt)}`;
   }
-  return 'Has not chosen a password yet';
+  return 'Their invitation link has run out. Make a new one to send them.';
 }
 
 function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]): string {
@@ -123,9 +123,13 @@ function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]
     const role = member.admin
       ? action(form, `${base}/admin`, 'Remove administrator', { fields: { admin: 'false' } })
       : action(form, `${base}/admin`, 'Make administrator', { fields: { admin: 'true' } });
+    // Someone who has not joined has no sign-in, key or assistant to end.
+    const signOut = account.hasPassword
+      ? confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now')
+      : '';
     const more = self
       ? ''
-      : `<details><summary class="plain">More</summary><div class="stack">${role}${confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now')}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`)}</div></details>`;
+      : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`)}</div></details>`;
     return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN);
@@ -260,7 +264,7 @@ function updatesSection(
   // One switch that saves as it is flipped; without the page's script, its Save button does.
   const control = updates.fixed
     ? `<div class="switch-row">${label(false, 'Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server’s environment; change it there.', ' disabled')}</div>`
-    : `<form method="post" action="/admin/settings/updates" class="switch-row" data-switch>
+    : `<form method="post" action="/admin/settings/updates#updates" class="switch-row" data-switch>
     ${formToken(form)}
     ${label(updates.on, 'Atrium checks GitHub once a day. Nothing about you or your people is sent.')}
     <button type="submit" data-switch-save>Save</button>
@@ -278,14 +282,15 @@ function serverSection(
   updates: UpdateStatus | undefined,
   cloudflare: boolean,
   modelTry?: ModelTry,
+  typedAddress?: string,
 ): string {
   const address = settings.fixed.publicUrl
     ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
-    : `<form method="post" action="/admin/settings/address" class="stack">
+    : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
-      <input id="publicUrl" name="publicUrl" value="${escapeHtml(settings.publicUrl ?? '')}" placeholder="${escapeHtml(origin.startsWith('https:') ? origin : 'https://atrium.example.com')}" spellcheck="false" autocomplete="off">
+      <input id="publicUrl" name="publicUrl" value="${escapeHtml(typedAddress ?? settings.publicUrl ?? '')}"${typedAddress === undefined ? '' : ' autofocus'} placeholder="${escapeHtml(origin.startsWith('https:') ? origin : 'https://atrium.example.com')}" spellcheck="false" autocomplete="off">
       <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Atrium is used only on this computer or network.</p>
     </div>
     <div><button type="submit">Save address</button></div>
@@ -330,11 +335,13 @@ export function adminPage(input: {
   origin: string;
   /** A model that did not pass its check: what was typed (never the key), and why. */
   modelTry?: ModelTry | undefined;
+  /** What was typed into a form that was refused, shown again with its message. */
+  typed?: { name?: string; handle?: string; publicUrl?: string } | undefined;
   notice?: Notice;
   problem?: Problem;
   message?: string;
 }): Page {
-  const { form, settings } = input;
+  const { form, settings, typed } = input;
   const message = input.message
     ? { text: input.message, alert: true }
     : input.problem
@@ -358,16 +365,16 @@ ${newerNotice(input.updates)}
   <h2 id="invite">Invite someone</h2>
   <p>Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories.</p>
   ${settings.publicUrl ? '' : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
-  <form method="post" action="/admin/invite" class="stack">
+  <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
     <div class="grid-2">
       <div>
         <label for="name">Name</label>
-        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off">
+        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off" value="${escapeHtml(typed?.name ?? '')}">
       </div>
       <div>
         <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? '')}"${typed?.handle !== undefined ? ' autofocus' : ''}>
       </div>
     </div>
     <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? '')}. Left empty, it is made from the name.</p>
@@ -379,7 +386,7 @@ ${newerNotice(input.updates)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input.me, input.accounts)}
 </section>
-${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry)}
+${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry, typed?.publicUrl)}
 ${keySection(form, input.encryption)}
 </main>`,
   });
