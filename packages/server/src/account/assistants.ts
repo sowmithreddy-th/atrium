@@ -53,8 +53,8 @@ function steps(items: readonly string[]): string {
   return `<ol class="steps">${items.map((item) => `<li>${item}</li>`).join('')}</ol>`;
 }
 
-function choice(name: string, where: string, body: string): string {
-  return `<details class="choice"><summary class="plain">${escapeHtml(name)}<span class="where">${escapeHtml(where)}</span></summary><div class="choice-body">${body}</div></details>`;
+function choice(name: string, body: string): string {
+  return `<details class="choice"><summary class="plain">${escapeHtml(name)}</summary><div class="choice-body">${body}</div></details>`;
 }
 
 type SignInAssistant = 'chatgpt' | 'claude' | 'gemini' | 'perplexity';
@@ -166,10 +166,10 @@ export function assistantsSection(input: {
   <h3>Connect an assistant</h3>
   <p class="hint">Choose yours to see the steps.</p>
   <div class="choices">
-  ${choice('ChatGPT', 'website', signsIn('chatgpt'))}
-  ${choice('Claude', 'website and apps', signsIn('claude'))}
-  ${choice('Gemini', 'website and apps', signsIn('gemini'))}
-  ${choice('Perplexity', 'website', signsIn('perplexity'))}
+  ${choice('ChatGPT', signsIn('chatgpt'))}
+  ${choice('Claude', signsIn('claude'))}
+  ${choice('Gemini', signsIn('gemini'))}
+  ${choice('Perplexity', signsIn('perplexity'))}
   </div>
   <details class="more"><summary>Using another app?</summary><p>Any app that supports MCP, the standard way assistants connect to tools, can use Atrium with a key.</p>${keyChoice(form, 'Atrium makes a key and shows the address and settings the app asks for.')}</details>
   ${input.publicUrl ? TRY_IT : ''}
@@ -219,7 +219,6 @@ export const KEY_STYLE = `
   details.choice summary::after { content: '+'; color: var(--muted); font-weight: 400; }
   details.choice[open] summary::after { content: '–'; }
   details.choice[open] summary { margin-bottom: 0; border-bottom: 1px solid var(--line); }
-  .where { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--muted); }
   .choice-body { padding: 4px 14px 14px; }
   ol.steps { margin: 8px 0 0; padding-left: 22px; }
   ol.steps li { margin-top: 10px; }
