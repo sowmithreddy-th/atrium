@@ -154,6 +154,70 @@ describe('first-run setup', { timeout: 30_000 }, () => {
     expect(lines.join('\n')).toMatch(/not set up yet.*\/setup\?code=/);
   });
 
+  it('recovers when the environment that named it and chose its model is removed', async () => {
+    const model: ModelSettings = {
+      provider: 'openai',
+      id: 'llama3.1',
+      baseURL: 'http://ollama:11434/v1',
+    };
+    const first = await start({ serverName: 'family.example', model });
+    await new Browser(first).post('/setup', {
+      code: await codeOf(first),
+      displayName: 'Priya',
+      handle: 'priya',
+      password: PASSWORD,
+      confirm: PASSWORD,
+    });
+    checked.length = 0;
+    lines.length = 0;
+
+    // Restarted with neither setting: the name comes back from its people, the model is asked for.
+    const server = await start();
+    expect(server.serverName).toBeUndefined();
+    const code = await codeOf(server);
+    expect(lines.join('\n')).toContain('Atrium has no model to sort facts. To choose one, open');
+    const browser = new Browser(server);
+    const home = await browser.get('/account');
+    expect(home.headers.get('location')).toBe('/setup');
+    // The setup page stays open, instead of sending everyone back to /account, round and round.
+    const setup = await browser.get('/setup');
+    expect(setup.status).toBe(200);
+    const page = await setup.text();
+    expect(page).toContain('Choose a model again');
+    expect(page).toContain('<strong>family.example</strong> keeps its people and memories');
+    expect(page).not.toContain('name="handle"');
+    expect(page).not.toContain('name="password"');
+
+    const wrong = await browser.post('/setup', {
+      code: 'AAAA-AAAA-AAAA',
+      provider: 'openai',
+      apiKey: MODEL_KEY,
+    });
+    expect(await wrong.text()).toContain('That setup code is not right');
+    modelProblem = 'The provider did not accept the API key.';
+    const refused = await browser.post('/setup', { code, provider: 'openai', apiKey: MODEL_KEY });
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain('did not accept the API key');
+    expect((await browser.get('/account')).headers.get('location')).toBe('/setup');
+
+    modelProblem = undefined;
+    const done = await browser.post('/setup', { code, provider: 'openai', apiKey: MODEL_KEY });
+    expect(done.headers.get('location')).toBe('/admin?done=model-saved#sorting');
+    expect(server.serverName).toBe('family.example');
+    // Nobody's account changed: Priya signs in as before, still the administrator.
+    const signIn = await browser.post('/account/sign-in', {
+      username: 'priya',
+      password: PASSWORD,
+      next: '/admin',
+    });
+    expect(signIn.headers.get('location')).toBe('/admin');
+    expect((await browser.get('/admin')).status).toBe(200);
+    expect((await browser.get('/setup')).headers.get('location')).toBe('/account');
+    expect((await store.listMembers()).map((member) => member.id)).toEqual([
+      'priya@family.example',
+    ]);
+  });
+
   it('needs the code from the log', async () => {
     const server = await start();
     const browser = new Browser(server);

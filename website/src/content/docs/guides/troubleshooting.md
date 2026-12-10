@@ -30,6 +30,10 @@ open the link Atrium prints, which now uses port 8081.
 environment is wrong; the message names each one and why. Everything there is optional, so you can
 also remove the line and choose it on the setup page.
 
+**Every page sends me to "Choose a model again".** The model was set in the server's environment
+(`ATRIUM_MODEL` and the others), and that setting was removed. Your people and memories are kept. Enter
+the setup code from the log and choose a model on that page, or put the setting back and restart.
+
 ## The model
 
 When you set or change the model, Atrium sends it one tiny request first and saves nothing if that

@@ -67,6 +67,16 @@ export async function createServer(options: ServerOptions) {
   const code = options.setupCode ?? newSetupCode((size) => randomBytes(size));
 
   let settings: ServerSettings = await readSettings(store, config.environment);
+  // The name is part of every member's address, so once anyone has joined it is known from them.
+  // A server named only in its environment keeps its name when that setting is later removed.
+  if (!settings.serverName) {
+    const [first] = await store.listMembers();
+    if (first) {
+      const serverName = parsePersonId(first.id).server;
+      await saveSettings(store, { serverName });
+      settings = { ...settings, serverName };
+    }
+  }
   const savedAt = (await store.getSettings())[KEY_SAVED];
   let keySavedAt = savedAt ? new Date(savedAt) : undefined;
   const updates: UpdateCheck | undefined = options.updates
@@ -171,6 +181,7 @@ export async function createServer(options: ServerOptions) {
     async view() {
       const members = (await store.listMembers()).length;
       return {
+        resuming: app === undefined && members > 0,
         // The name is part of every address, so it is fixed once the service runs or anyone joined.
         fixedServerName: atrium?.serverName ?? (members > 0 ? settings.serverName : undefined),
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : undefined,
@@ -179,7 +190,15 @@ export async function createServer(options: ServerOptions) {
         codeChosen: options.setupCode !== undefined,
       };
     },
-    done: hasAdmin,
+    // Over once there is an administrator and the server runs. With an administrator but no model
+    // (one set only in the environment, then removed), the page asks again for the model alone.
+    done: async () => app !== undefined && (await hasAdmin()),
+    async resume(model) {
+      await saveSettings(store, { model });
+      settings = await readSettings(store, config.environment);
+      placer = options.createPlacer(model);
+      build();
+    },
     checkModel: options.checkModel,
     async finish(input) {
       await saveSettings(store, {
@@ -260,14 +279,17 @@ export async function createServer(options: ServerOptions) {
     fetch: server.fetch,
     /** Prints how to finish setting up, while no administrator exists. */
     async announce(origin: string) {
-      if (await hasAdmin()) {
+      const admin = await hasAdmin();
+      if (admin && app) {
         return;
       }
       const link = `${origin}/setup?code=${code}`;
       log(
-        app
-          ? `To add the first administrator, open ${link}`
-          : `Atrium is not set up yet. To set it up, open ${link}`,
+        admin
+          ? `Atrium has no model to sort facts. To choose one, open ${link}`
+          : app
+            ? `To add the first administrator, open ${link}`
+            : `Atrium is not set up yet. To set it up, open ${link}`,
       );
       log(`Setup code: ${code}`);
     },

@@ -12,8 +12,10 @@ export interface SetupHost {
   readonly code: string;
   /** What the page shows as fixed, and what it offers again. */
   view(): Promise<SetupView>;
-  /** True once an administrator exists: setup is over. */
+  /** True once an administrator exists and the server runs: setup is over. */
   done(): Promise<boolean>;
+  /** Saves the model of a server that has people but lost its model, and starts it. */
+  resume(model: ModelSettings): Promise<void>;
   checkModel(model: ModelSettings): Promise<ModelCheck>;
   /**
    * Saves what was entered, creates the administrator and returns their id. Returns a problem in
@@ -82,6 +84,32 @@ export function createSetupRoutes(host: SetupHost) {
           ? 'That setup code is not right. Use the one you made up when you deployed Atrium.'
           : 'That setup code is not right. Copy it from the server’s log.',
       );
+    }
+
+    if (view.resuming) {
+      const read = readModelForm(form, view.savedModel);
+      if ('problem' in read) {
+        return again(read.problem, {});
+      }
+      if (busy) {
+        return again(
+          'Setup is already being finished in another window. Wait a moment, then reload.',
+        );
+      }
+      busy = true;
+      try {
+        const checked = await host.checkModel(read.model);
+        if ('problem' in checked) {
+          return again(checked.problem, { choices: checked.choices });
+        }
+        await host.resume(checked.model);
+        return c.redirect(
+          `/admin?done=${'slow' in checked ? 'model-saved-slow' : 'model-saved'}#sorting`,
+          303,
+        );
+      } finally {
+        busy = false;
+      }
     }
 
     let serverName = view.fixedServerName;

@@ -104785,7 +104785,35 @@ function setupPage(input2) {
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
   </div>`;
   const model = input2.fixedModel ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input2.fixedModel))}</strong>, set in the server\u2019s environment.</p>` : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
-  ${modelFields({ model: input2.savedModel, values: input2.values, keyOptional: input2.savedModel?.apiKey !== void 0, choices: input2.modelProblem?.choices, focus: input2.modelProblem !== void 0, problem: input2.modelProblem && `${input2.modelProblem.text} Then enter your password again below: it is never sent back to the page.` })}`;
+  ${modelFields({ model: input2.savedModel, values: input2.values, keyOptional: input2.savedModel?.apiKey !== void 0, choices: input2.modelProblem?.choices, focus: input2.modelProblem !== void 0, problem: input2.modelProblem && (input2.resuming ? input2.modelProblem.text : `${input2.modelProblem.text} Then enter your password again below: it is never sent back to the page.`) })}`;
+  const codeSection = `<section aria-labelledby="code">
+  <h2 id="code">Setup code</h2>
+  <p>${input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : values.code ? "Filled in from the setup link Atrium printed when it started, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. Find it in Atrium\u2019s log; with Docker, run <code>docker compose logs atrium</code>."}</p>
+  <label for="setupCode" class="visually-hidden">Setup code</label>
+  <input id="setupCode" name="code" required value="${value("code")}" placeholder="${input2.codeChosen ? "" : "ABCD-EFGH-JKLM"}" autocapitalize="none" spellcheck="false" autocomplete="off">
+</section>`;
+  if (input2.resuming) {
+    return renderPage({
+      title: "Choose a model for Atrium",
+      style: STYLE,
+      formsStayHere: true,
+      body: `<main class="page">
+<header><div><h1>Choose a model again</h1><p>${input2.fixedServerName ? `<strong>${escapeHtml(input2.fixedServerName)}</strong> keeps its people and memories, but ` : "This Atrium keeps its people and memories, but "}has no model to sort new facts, so it is paused. This happens when the model was set in the server\u2019s environment and that setting was removed.</p></div></header>
+${input2.error ? `<p class="notice alert" role="alert">${escapeHtml(input2.error)}</p>` : ""}
+<form method="post" action="/setup" data-busy-text="Checking the model\u2026 this can take a minute">
+${codeSection}
+<section aria-labelledby="model-heading">
+  <h2 id="model-heading">The model that sorts facts</h2>
+  <div class="stack">
+  ${model}
+  <p class="hint">Or set the model in the server\u2019s environment again and restart it. Nobody\u2019s account changes either way.</p>
+  </div>
+</section>
+<button type="submit" class="primary">Save and start Atrium</button>
+</form>
+</main>`
+    });
+  }
   return renderPage({
     title: "Set up Atrium",
     style: STYLE,
@@ -104795,12 +104823,7 @@ function setupPage(input2) {
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input2.error ? `<p class="notice alert" role="alert">${escapeHtml(input2.error)}</p>` : ""}
 <form method="post" action="/setup" data-busy-text="Checking the model\u2026 this can take a minute" data-password data-username="handle" ${input2.fixedServerName ? `data-server="${escapeHtml(input2.fixedServerName)}"` : 'data-server-field="serverName"'}>
-<section aria-labelledby="code">
-  <h2 id="code">Setup code</h2>
-  <p>${input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : values.code ? "Filled in from the setup link Atrium printed when it started, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. Find it in Atrium\u2019s log; with Docker, run <code>docker compose logs atrium</code>."}</p>
-  <label for="setupCode" class="visually-hidden">Setup code</label>
-  <input id="setupCode" name="code" required value="${value("code")}" placeholder="${input2.codeChosen ? "" : "ABCD-EFGH-JKLM"}" autocapitalize="none" spellcheck="false" autocomplete="off">
-</section>
+${codeSection}
 <section aria-labelledby="server">
   <h2 id="server">This Atrium</h2>
   <div class="stack">
@@ -104879,6 +104902,26 @@ function createSetupRoutes(host) {
     if (!sameCode(form.code ?? "", host.code)) {
       wrongCodes += 1;
       return again(view.codeChosen ? "That setup code is not right. Use the one you made up when you deployed Atrium." : "That setup code is not right. Copy it from the server\u2019s log.");
+    }
+    if (view.resuming) {
+      const read = readModelForm(form, view.savedModel);
+      if ("problem" in read) {
+        return again(read.problem, {});
+      }
+      if (busy) {
+        return again("Setup is already being finished in another window. Wait a moment, then reload.");
+      }
+      busy = true;
+      try {
+        const checked = await host.checkModel(read.model);
+        if ("problem" in checked) {
+          return again(checked.problem, { choices: checked.choices });
+        }
+        await host.resume(checked.model);
+        return c.redirect(`/admin?done=${"slow" in checked ? "model-saved-slow" : "model-saved"}#sorting`, 303);
+      } finally {
+        busy = false;
+      }
     }
     let serverName = view.fixedServerName;
     if (!serverName) {
@@ -105084,6 +105127,14 @@ async function createServer(options) {
   const log = options.log ?? console.log;
   const code = options.setupCode ?? newSetupCode((size) => randomBytes4(size));
   let settings = await readSettings(store, config2.environment);
+  if (!settings.serverName) {
+    const [first] = await store.listMembers();
+    if (first) {
+      const serverName = parsePersonId(first.id).server;
+      await saveSettings(store, { serverName });
+      settings = { ...settings, serverName };
+    }
+  }
   const savedAt = (await store.getSettings())[KEY_SAVED];
   let keySavedAt = savedAt ? new Date(savedAt) : void 0;
   const updates = options.updates ? await createUpdateCheck({
@@ -105176,6 +105227,7 @@ async function createServer(options) {
     async view() {
       const members2 = (await store.listMembers()).length;
       return {
+        resuming: app === void 0 && members2 > 0,
         // The name is part of every address, so it is fixed once the service runs or anyone joined.
         fixedServerName: atrium?.serverName ?? (members2 > 0 ? settings.serverName : void 0),
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : void 0,
@@ -105184,7 +105236,15 @@ async function createServer(options) {
         codeChosen: options.setupCode !== void 0
       };
     },
-    done: hasAdmin,
+    // Over once there is an administrator and the server runs. With an administrator but no model
+    // (one set only in the environment, then removed), the page asks again for the model alone.
+    done: /* @__PURE__ */ __name(async () => app !== void 0 && await hasAdmin(), "done"),
+    async resume(model) {
+      await saveSettings(store, { model });
+      settings = await readSettings(store, config2.environment);
+      placer = options.createPlacer(model);
+      build();
+    },
     checkModel: options.checkModel,
     async finish(input2) {
       await saveSettings(store, {
@@ -105255,11 +105315,12 @@ async function createServer(options) {
     fetch: server.fetch,
     /** Prints how to finish setting up, while no administrator exists. */
     async announce(origin) {
-      if (await hasAdmin()) {
+      const admin = await hasAdmin();
+      if (admin && app) {
         return;
       }
       const link = `${origin}/setup?code=${code}`;
-      log(app ? `To add the first administrator, open ${link}` : `Atrium is not set up yet. To set it up, open ${link}`);
+      log(admin ? `Atrium has no model to sort facts. To choose one, open ${link}` : app ? `To add the first administrator, open ${link}` : `Atrium is not set up yet. To set it up, open ${link}`);
       log(`Setup code: ${code}`);
     },
     get serverName() {

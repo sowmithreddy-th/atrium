@@ -5,6 +5,11 @@ import { describeModel, type ModelSettings } from '../settings.js';
 import { STYLE } from '../web/ui.js';
 
 export interface SetupView {
+  /**
+   * The server has people but no model to sort facts (one set only in its environment, then
+   * removed): the page asks for the model alone, and nobody's account changes.
+   */
+  readonly resuming?: boolean | undefined;
   /** The name, if it can no longer be chosen here. */
   readonly fixedServerName?: string | undefined;
   /** The public address, if it is set in the environment. */
@@ -58,7 +63,36 @@ export function setupPage(
   const model = input.fixedModel
     ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, set in the server’s environment.</p>`
     : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
-  ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined, choices: input.modelProblem?.choices, focus: input.modelProblem !== undefined, problem: input.modelProblem && `${input.modelProblem.text} Then enter your password again below: it is never sent back to the page.` })}`;
+  ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined, choices: input.modelProblem?.choices, focus: input.modelProblem !== undefined, problem: input.modelProblem && (input.resuming ? input.modelProblem.text : `${input.modelProblem.text} Then enter your password again below: it is never sent back to the page.`) })}`;
+  const codeSection = `<section aria-labelledby="code">
+  <h2 id="code">Setup code</h2>
+  <p>${input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : values.code ? 'Filled in from the setup link Atrium printed when it started, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. Find it in Atrium’s log; with Docker, run <code>docker compose logs atrium</code>.'}</p>
+  <label for="setupCode" class="visually-hidden">Setup code</label>
+  <input id="setupCode" name="code" required value="${value('code')}" placeholder="${input.codeChosen ? '' : 'ABCD-EFGH-JKLM'}" autocapitalize="none" spellcheck="false" autocomplete="off">
+</section>`;
+
+  if (input.resuming) {
+    return renderPage({
+      title: 'Choose a model for Atrium',
+      style: STYLE,
+      formsStayHere: true,
+      body: `<main class="page">
+<header><div><h1>Choose a model again</h1><p>${input.fixedServerName ? `<strong>${escapeHtml(input.fixedServerName)}</strong> keeps its people and memories, but ` : 'This Atrium keeps its people and memories, but '}has no model to sort new facts, so it is paused. This happens when the model was set in the server’s environment and that setting was removed.</p></div></header>
+${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
+<form method="post" action="/setup" data-busy-text="Checking the model… this can take a minute">
+${codeSection}
+<section aria-labelledby="model-heading">
+  <h2 id="model-heading">The model that sorts facts</h2>
+  <div class="stack">
+  ${model}
+  <p class="hint">Or set the model in the server’s environment again and restart it. Nobody’s account changes either way.</p>
+  </div>
+</section>
+<button type="submit" class="primary">Save and start Atrium</button>
+</form>
+</main>`,
+    });
+  }
 
   return renderPage({
     title: 'Set up Atrium',
@@ -69,12 +103,7 @@ export function setupPage(
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
 <form method="post" action="/setup" data-busy-text="Checking the model… this can take a minute" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
-<section aria-labelledby="code">
-  <h2 id="code">Setup code</h2>
-  <p>${input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : values.code ? 'Filled in from the setup link Atrium printed when it started, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. Find it in Atrium’s log; with Docker, run <code>docker compose logs atrium</code>.'}</p>
-  <label for="setupCode" class="visually-hidden">Setup code</label>
-  <input id="setupCode" name="code" required value="${value('code')}" placeholder="${input.codeChosen ? '' : 'ABCD-EFGH-JKLM'}" autocapitalize="none" spellcheck="false" autocomplete="off">
-</section>
+${codeSection}
 <section aria-labelledby="server">
   <h2 id="server">This Atrium</h2>
   <div class="stack">
