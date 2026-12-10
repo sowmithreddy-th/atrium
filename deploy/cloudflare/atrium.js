@@ -11749,14 +11749,14 @@ function hashToken(token) {
   return createHash5("sha256").update(token).digest("hex");
 }
 __name(hashToken, "hashToken");
-function importedPlacement(from, placed) {
+function importedPlacement(from, placed2) {
   if (from.placedBy === "owner") {
-    return { ...placed, placement: from.placement, placedBy: "owner", reasons: [] };
+    return { ...placed2, placement: from.placement, placedBy: "owner", reasons: [] };
   }
-  if (from.placement === "private" && placed.placement === "shared") {
-    return { ...placed, placement: "private", placedBy: "owner", reasons: [] };
+  if (from.placement === "private" && placed2.placement === "shared") {
+    return { ...placed2, placement: "private", placedBy: "owner", reasons: [] };
   }
-  return placed;
+  return placed2;
 }
 __name(importedPlacement, "importedPlacement");
 
@@ -34907,6 +34907,8 @@ var STYLE = `
   summary::-webkit-details-marker { display: none; }
   details[open] summary { margin-bottom: 8px; }
   details.more { margin-top: 2px; }
+  details.list-more .when-open, details.list-more[open] > summary .when-closed { display: none; }
+  details.list-more[open] > summary .when-open { display: inline; }
   /* Drawn as a link, with a finger-sized place to press. */
   details.more summary { display: inline-block; color: var(--accent); border: 0; padding: 10px 0; }
   .empty { margin: 8px 0 0; }
@@ -34972,7 +34974,7 @@ function shortList(items, shown) {
     return `<ul class="items">${items.join("")}</ul>`;
   }
   const rest = items.length - shown;
-  return `<ul class="items">${items.slice(0, shown).join("")}</ul><details class="more"><summary>Show ${rest} more</summary><ul class="items">${items.slice(shown).join("")}</ul></details>`;
+  return `<ul class="items">${items.slice(0, shown).join("")}</ul><details class="more list-more"><summary><span class="when-closed">Show ${rest} more</span><span class="when-open">Show less</span></summary><ul class="items">${items.slice(shown).join("")}</ul></details>`;
 }
 __name(shortList, "shortList");
 function banner(message) {
@@ -35354,12 +35356,38 @@ var OVERVIEW_STYLE = `
   @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go, .step-post { margin-left: 40px; } .step-post .step-go { margin-left: 0; } }
 `;
 
+// ../server/dist/account/placement.js
+function reasonText(memory) {
+  if (memory.placedBy === "owner") {
+    return "You chose this.";
+  }
+  const reasons = memory.reasons.map((reason) => {
+    switch (reason.kind) {
+      case "sensitive_category":
+        return `It is about ${reason.category.replaceAll("_", " ")}, which is kept private.`;
+      case "kept_private":
+        return "Most people would keep this to themselves.";
+      case "unsure":
+        return "The filter was not sure it is safe to share.";
+      case "check_failed":
+        return "The filter could not check it, so it stayed private.";
+      default:
+        return "The filter kept it private.";
+    }
+  });
+  return [...new Set(reasons)].join(" ") || "The filter kept it private.";
+}
+__name(reasonText, "reasonText");
+
 // ../server/dist/account/questions.js
 var QUESTIONS_STYLE = `
   .picks { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
   .picks label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; font-weight: 500; cursor: pointer; }
   .picks input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .answer { display: block; margin-top: 4px; }
+  .placed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+  .placed form { display: inline; }
+  .placed button { padding: 6px 12px; }
 `;
 function currentAnswers(memories) {
   const answers = /* @__PURE__ */ new Map();
@@ -35406,6 +35434,14 @@ var GROUPS = {
     why: "When someone asks their assistant how you would choose, a real answer beats a guess."
   }
 };
+function placed(form, memory, section) {
+  const path4 = `/account/memories/${encodeURIComponent(memory.id)}/placement`;
+  if (memory.placement === "shared") {
+    return `<span class="placed"><span class="meta"><strong>Shared</strong>: the people who can read you can see this answer.</span>${action(form, path4, "Make private", { fields: { placement: "private", section } })}</span>`;
+  }
+  return `<span class="placed"><span class="meta"><strong>Private</strong>: ${escapeHtml(reasonText(memory))}</span>${action(form, path4, "Share", { fields: { placement: "shared", section } })}</span>`;
+}
+__name(placed, "placed");
 function groupSection(form, group, answers) {
   const { id, title, why } = GROUPS[group];
   const questions = QUESTIONS.filter((question) => question.group === group);
@@ -35416,7 +35452,7 @@ function groupSection(form, group, answers) {
   ];
   const items = ordered.map((question) => {
     const current = answers.get(question.id);
-    const shown = current ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span><span class="meta">${current.memory.placement === "shared" ? "Shared" : "Private"}</span>` : '<span class="meta">Not answered yet</span>';
+    const shown = current ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory, id)}` : '<span class="meta">Not answered yet</span>';
     return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? "Change your answer" : "Answer"}</summary>${answerForm(form, question, current)}</details></span></li>`;
   });
   return `<section aria-labelledby="${id}">
@@ -35602,27 +35638,6 @@ var PROBLEMS = {
   "import-newer": "That file is from a newer Atrium. Ask your administrator to update this one first.",
   "import-too-large": `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString("en")} memories at a time.`
 };
-function reasonText(memory) {
-  if (memory.placedBy === "owner") {
-    return "You chose this.";
-  }
-  const reasons = memory.reasons.map((reason) => {
-    switch (reason.kind) {
-      case "sensitive_category":
-        return `It is about ${reason.category.replaceAll("_", " ")}, which is kept private.`;
-      case "kept_private":
-        return "Most people would keep this to themselves.";
-      case "unsure":
-        return "The filter was not sure it is safe to share.";
-      case "check_failed":
-        return "The filter could not check it, so it stayed private.";
-      default:
-        return "The filter kept it private.";
-    }
-  });
-  return [...new Set(reasons)].join(" ") || "The filter kept it private.";
-}
-__name(reasonText, "reasonText");
 var CHOICE_STYLE = `
   label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
   label.choice { padding: 6px 0; }
@@ -36100,7 +36115,7 @@ function createAccountRoutes(options) {
   const act = /* @__PURE__ */ __name((within, run) => /* @__PURE__ */ __name(async function handle(c) {
     const form = await formFields(c);
     const to = returnTo(form.back);
-    const section = typeof within === "function" ? within(c) : within;
+    const section = typeof within === "function" ? within(c, form) : within;
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
       return back(c, "error=expired", section, to);
     }
@@ -36210,14 +36225,18 @@ function createAccountRoutes(options) {
       return fail(error62 instanceof AtriumError ? "import-unreadable" : problemFor(error62));
     }
   });
-  app.post("/memories/:id/placement", signedIn, act("memories", async (c, form) => {
-    const placement = form.placement;
-    if (placement !== "shared" && placement !== "private") {
-      throw new AtriumError("invalid", "Choose shared or private.");
+  app.post("/memories/:id/placement", signedIn, act(
+    // A button beside a question's answer returns to that question's section.
+    (_c, form) => form.section === "likes" || form.section === "decide" ? form.section : "memories",
+    async (c, form) => {
+      const placement = form.placement;
+      if (placement !== "shared" && placement !== "private") {
+        throw new AtriumError("invalid", "Choose shared or private.");
+      }
+      await atrium.setPlacement(c.var.member.id, c.req.param("id") ?? "", placement, c.var.key);
+      return `done=memory-${placement}`;
     }
-    await atrium.setPlacement(c.var.member.id, c.req.param("id") ?? "", placement, c.var.key);
-    return `done=memory-${placement}`;
-  }));
+  ));
   app.post("/memories/:id/delete", signedIn, act("memories", async (c) => {
     await atrium.forget(c.var.member.id, c.req.param("id") ?? "");
     return "done=memory-deleted";

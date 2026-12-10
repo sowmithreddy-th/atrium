@@ -373,6 +373,24 @@ describe('the page', () => {
     expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
       'What would you rather not be given — or already have too much of? Scented candles, I have a cupboard full',
     ]);
+    // The answer says where it went, and the same button as a memory moves it, back to this section.
+    expect(likes).toContain(
+      '<strong>Shared</strong>: the people who can read you can see this answer.',
+    );
+    const [memory] = await atrium.listMemories('mom@home.example');
+    const moved = await browser.submit(`/account/memories/${memory?.id}/placement`, {
+      placement: 'private',
+      section: 'likes',
+    });
+    expect(moved.headers.get('location')).toBe('/account?done=memory-private#likes');
+    const now = await browser.page();
+    expect(now.slice(now.indexOf('id="likes"'), now.indexOf('id="decide"'))).toContain(
+      '<strong>Private</strong>: You chose this.',
+    );
+    // A long list's toggle reads "Show less" while open.
+    expect(now).toContain(
+      '<span class="when-closed">Show 7 more</span><span class="when-open">Show less</span>',
+    );
   });
 
   it('answers a How you decide question, then changes the answer', async () => {
@@ -390,7 +408,7 @@ describe('the page', () => {
       page.slice(page.indexOf('id="decide"'), page.indexOf('id="memories"'));
     const section = decide(await browser.page());
     expect(section).toContain('1 of 10 answered');
-    expect(section).toContain('<summary>Show 7 more</summary>');
+    expect(section).toContain('<span class="when-closed">Show 7 more</span>');
     const shown = section.slice(0, section.indexOf('Show 7 more'));
     expect(shown).not.toContain('The best gift for you');
     expect(section.indexOf('The best gift for you')).toBeGreaterThan(
@@ -635,7 +653,7 @@ describe('the page', () => {
 
     const page = await mom.page();
     const people = page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
-    expect(people).toContain('<summary>Show 2 more</summary>');
+    expect(people).toContain('<span class="when-closed">Show 2 more</span>');
     expect(people).toContain('gus');
   });
 

@@ -26,6 +26,8 @@ export const STYLE = `
   summary::-webkit-details-marker { display: none; }
   details[open] summary { margin-bottom: 8px; }
   details.more { margin-top: 2px; }
+  details.list-more .when-open, details.list-more[open] > summary .when-closed { display: none; }
+  details.list-more[open] > summary .when-open { display: inline; }
   /* Drawn as a link, with a finger-sized place to press. */
   details.more summary { display: inline-block; color: var(--accent); border: 0; padding: 10px 0; }
   .empty { margin: 8px 0 0; }
@@ -118,7 +120,7 @@ export function shortList(items: readonly string[], shown: number): string {
     return `<ul class="items">${items.join('')}</ul>`;
   }
   const rest = items.length - shown;
-  return `<ul class="items">${items.slice(0, shown).join('')}</ul><details class="more"><summary>Show ${rest} more</summary><ul class="items">${items.slice(shown).join('')}</ul></details>`;
+  return `<ul class="items">${items.slice(0, shown).join('')}</ul><details class="more list-more"><summary><span class="when-closed">Show ${rest} more</span><span class="when-open">Show less</span></summary><ul class="items">${items.slice(shown).join('')}</ul></details>`;
 }
 
 /** A one-line message at the top of a page. */

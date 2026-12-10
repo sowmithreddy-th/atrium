@@ -8,13 +8,17 @@ import {
   TIPS_IT,
 } from '@atrium-ai/core';
 import { escapeHtml } from '../html.js';
-import { formToken, shortList } from '../web/ui.js';
+import { action, formToken, shortList } from '../web/ui.js';
+import { reasonText } from './placement.js';
 
 export const QUESTIONS_STYLE = `
   .picks { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
   .picks label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; font-weight: 500; cursor: pointer; }
   .picks input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .answer { display: block; margin-top: 4px; }
+  .placed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+  .placed form { display: inline; }
+  .placed button { padding: 6px 12px; }
 `;
 
 /** The member's current answer to each question they answered, by question id. */
@@ -79,6 +83,18 @@ const GROUPS: Readonly<Record<QuestionGroup, { id: string; title: string; why: s
   },
 };
 
+/**
+ * Where an answer went and why, with the button to move it, as on a memory. A shared answer can be
+ * read by the people who may read the member; a private one says why the filter kept it.
+ */
+function placed(form: string, memory: Memory, section: string): string {
+  const path = `/account/memories/${encodeURIComponent(memory.id)}/placement`;
+  if (memory.placement === 'shared') {
+    return `<span class="placed"><span class="meta"><strong>Shared</strong>: the people who can read you can see this answer.</span>${action(form, path, 'Make private', { fields: { placement: 'private', section } })}</span>`;
+  }
+  return `<span class="placed"><span class="meta"><strong>Private</strong>: ${escapeHtml(reasonText(memory))}</span>${action(form, path, 'Share', { fields: { placement: 'shared', section } })}</span>`;
+}
+
 /** The page section of one group of questions: the ones still to answer first, three shown. */
 function groupSection(
   form: string,
@@ -95,7 +111,7 @@ function groupSection(
   const items = ordered.map((question) => {
     const current = answers.get(question.id);
     const shown = current
-      ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span><span class="meta">${current.memory.placement === 'shared' ? 'Shared' : 'Private'}</span>`
+      ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory, id)}`
       : '<span class="meta">Not answered yet</span>';
     return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? 'Change your answer' : 'Answer'}</summary>${answerForm(form, question, current)}</details></span></li>`;
   });

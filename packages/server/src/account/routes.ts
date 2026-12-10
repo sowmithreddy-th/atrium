@@ -171,13 +171,13 @@ export function createAccountRoutes(options: {
   /** A form action: checks the form token, runs it, and returns to the page with its result. */
   const act = (
     /** Where the page returns to, or a way to choose it from the request. */
-    within: Section | ((c: Context<WebEnv>) => Section),
+    within: Section | ((c: Context<WebEnv>, form: Record<string, string>) => Section),
     run: (c: Context<WebEnv>, form: Record<string, string>) => Promise<string>,
   ) =>
     async function handle(c: Context<WebEnv>) {
       const form = await formFields(c);
       const to = returnTo(form.back);
-      const section = typeof within === 'function' ? within(c) : within;
+      const section = typeof within === 'function' ? within(c, form) : within;
       if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
         return back(c, 'error=expired', section, to);
       }
@@ -349,14 +349,19 @@ export function createAccountRoutes(options: {
   app.post(
     '/memories/:id/placement',
     signedIn,
-    act('memories', async (c, form) => {
-      const placement = form.placement;
-      if (placement !== 'shared' && placement !== 'private') {
-        throw new AtriumError('invalid', 'Choose shared or private.');
-      }
-      await atrium.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement, c.var.key);
-      return `done=memory-${placement}`;
-    }),
+    act(
+      // A button beside a question's answer returns to that question's section.
+      (_c, form) =>
+        form.section === 'likes' || form.section === 'decide' ? form.section : 'memories',
+      async (c, form) => {
+        const placement = form.placement;
+        if (placement !== 'shared' && placement !== 'private') {
+          throw new AtriumError('invalid', 'Choose shared or private.');
+        }
+        await atrium.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement, c.var.key);
+        return `done=memory-${placement}`;
+      },
+    ),
   );
 
   app.post(

@@ -27,6 +27,7 @@ import {
 import { assistantsSection, KEY_STYLE } from './assistants.js';
 import { LOCK_STYLE, LOCKED_TEXT, type LockState, lockNotice, recoverySection } from './lock.js';
 import { guideShowing, OVERVIEW_STYLE, type OverviewInput, overview } from './overview.js';
+import { reasonText } from './placement.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { readsSection } from './reads.js';
 import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
@@ -93,27 +94,6 @@ export interface SaveSummary {
   readonly refused: number;
   /** Set for an import: memories already kept, so not added again. */
   readonly alreadyThere?: number;
-}
-
-function reasonText(memory: Memory): string {
-  if (memory.placedBy === 'owner') {
-    return 'You chose this.';
-  }
-  const reasons = memory.reasons.map((reason) => {
-    switch (reason.kind) {
-      case 'sensitive_category':
-        return `It is about ${reason.category.replaceAll('_', ' ')}, which is kept private.`;
-      case 'kept_private':
-        return 'Most people would keep this to themselves.';
-      case 'unsure':
-        return 'The filter was not sure it is safe to share.';
-      case 'check_failed':
-        return 'The filter could not check it, so it stayed private.';
-      default:
-        return 'The filter kept it private.';
-    }
-  });
-  return [...new Set(reasons)].join(' ') || 'The filter kept it private.';
 }
 
 const CHOICE_STYLE = `
