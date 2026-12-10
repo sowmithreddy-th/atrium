@@ -170,6 +170,7 @@ describe('MCP connector', () => {
 
   it('asks about an approved person and returns only what they shared', async () => {
     const momToken = await member('mom');
+    await atrium.setReaders('mom@home.example', 'approved');
     const raviToken = await member('ravi');
     const mom = await connect(momToken);
     await call(mom, 'save_memories', {

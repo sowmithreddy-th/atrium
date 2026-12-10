@@ -206,27 +206,42 @@ describe('signing in', () => {
 });
 
 describe('the page', () => {
-  it('offers the others on this Atrium by name, and asking back after approving', async () => {
+  it('lets everyone here read each other at once, and asks first only for who chose it', async () => {
     const mom = await signedIn('mom');
     const ravi = await signedIn('ravi');
-
     const people = (page: string) =>
       page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
-    const before = people(await mom.page());
-    expect(before).toContain('Others on this Atrium');
-    expect(before).toContain('<strong>ravi</strong>');
-    expect(before).toContain('name="person" value="ravi@home.example"');
+    const part = (page: string, from: string, to: string) =>
+      page.slice(page.indexOf(from), to ? page.indexOf(to) : undefined);
 
-    // One press asks; ravi then sees Mom by name, and once approved, can ask back.
+    // Nothing to do: both can read each other's shared memories from the start.
+    const before = people(await mom.page());
+    expect(before).toContain('name="readers" value="everyone" checked');
+    expect(part(before, 'Can read what you share', 'You can ask about')).toContain(
+      '<strong>ravi</strong>',
+    );
+    expect(part(before, 'You can ask about', '')).toContain('<strong>ravi</strong>');
+    expect(before).not.toContain('Ask first');
+
+    // Ravi chooses to approve his readers: Mom now asks first, and Ravi chooses.
+    const chose = await ravi.submit('/account/readers', { readers: 'approved' });
+    expect(chose.headers.get('location')).toBe('/account?done=readers-approved#people');
+    const asking = people(await mom.page());
+    expect(part(asking, 'Ask first', '')).toContain('name="person" value="ravi@home.example"');
+    expect(part(asking, 'You can ask about', 'Ask first')).not.toContain('<strong>ravi</strong>');
+
     await mom.submit('/account/people/request', { person: 'ravi@home.example' });
-    const asked = people(await ravi.page());
-    expect(asked).toContain('<strong>Mom</strong>');
-    expect(asked).not.toContain('Others on this Atrium');
+    expect(people(await mom.page())).toContain('Withdraw request');
+    expect(part(people(await ravi.page()), 'Asking to read what you share', 'Can read')).toContain(
+      '<strong>Mom</strong>',
+    );
     await ravi.submit('/account/people/mom%40home.example/approve');
-    const approved = people(await ravi.page());
-    expect(approved).toContain('Ask to read theirs too');
-    await ravi.submit('/account/people/request', { person: 'mom@home.example' });
-    expect(people(await ravi.page())).not.toContain('Ask to read theirs too');
+    const after = people(await mom.page());
+    expect(part(after, 'You can ask about', '')).toContain('<strong>ravi</strong>');
+    expect(after).not.toContain('Ask first');
+    expect(
+      (await ravi.submit('/account/readers', { readers: 'nobody' })).headers.get('location'),
+    ).toBe('/account?error=invalid#people');
   });
 
   it('puts a copy button beside every address and set of words to paste', async () => {
@@ -265,12 +280,11 @@ describe('the page', () => {
     const fresh = await mom.page();
     expect(fresh).toContain('<h2 id="start">Get started</h2>');
     // Signing in with a key counts as having connected one.
-    expect(fresh).toContain('1 of 3 done');
+    expect(fresh).toContain('1 of 2 done');
     expect(fresh).toContain('href="#add">Add facts</a>');
     expect(fresh).not.toContain('Invite your people');
-
-    await mom.submit('/account/memories', { statements: 'Loves gardening' });
-    expect(await mom.page()).toContain('2 of 3 done');
+    // There is no one to approve: being on the same Atrium is enough.
+    expect(fresh).not.toContain('Connect with someone');
 
     const hidden = await mom.submit('/account/guide/hide');
     expect(hidden.headers.get('location')).toBe('/account?done=guide-hidden#start');
@@ -287,9 +301,9 @@ describe('the page', () => {
     });
     const page = await boss.page();
     expect(page).toContain('Invite your people');
-    expect(page).toContain('1 of 4 done');
+    expect(page).toContain('1 of 3 done');
     await addMember('mom');
-    expect(await boss.page()).toContain('2 of 4 done');
+    expect(await boss.page()).toContain('2 of 3 done');
   });
 
   it('sums up the page at the top and links to each part', async () => {
@@ -297,6 +311,7 @@ describe('the page', () => {
     await mom.submit('/account/memories', {
       statements: 'Loves gardening\nSees a doctor about her health',
     });
+    await atrium.setReaders('mom@home.example', 'approved');
     await signedIn('ravi').then((ravi) =>
       ravi.submit('/account/people/request', { person: 'mom' }),
     );
@@ -697,11 +712,14 @@ describe('the page', () => {
     const mom = await signedIn('mom');
     const ravi = await signedIn('ravi');
     await mom.submit('/account/memories', { statements: 'Loves gardening' });
+    await mom.submit('/account/readers', { readers: 'approved' });
 
     await ravi.submit('/account/people/request', { person: 'mom' });
     expect(await mom.page()).toContain('ravi@home.example');
     await mom.submit('/account/people/ravi%40home.example/approve');
-    expect(await ravi.page()).toContain('Stop reading');
+    expect((await atrium.peopleToAsk('ravi@home.example')).map((m) => m.id)).toEqual([
+      'mom@home.example',
+    ]);
     await atrium.ask('ravi@home.example', { about: 'mom' });
     expect(await mom.page()).toContain('<strong>1</strong> question answered from what you share');
 

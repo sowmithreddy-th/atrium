@@ -10,7 +10,7 @@ Ask it for a gift idea and it looks the person up before answering, says which s
 suggestion comes from, and never sees what the person kept private.
 
 ```sh
-# Run the quick start first, so Mom has shared something and approved Ravi.
+# Run the quick start first, so Mom has shared something.
 # Then, from the repository root, as Ravi:
 export ATRIUM_BASE_URL=http://127.0.0.1:8080
 export ATRIUM_TOKEN=atr_...        # Ravi's key

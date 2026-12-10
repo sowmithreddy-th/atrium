@@ -1,7 +1,7 @@
 """Atrium in a few lines, from Python.
 
-Two people join a family server; Mom saves a few facts about herself; Ravi asks to read what she
-shares, she approves, and he asks for gift ideas.
+Two people join a family server; Mom saves a few facts about herself; Ravi, on the same server,
+asks for gift ideas and reads only what she shared.
 
 Start a server and set ATRIUM_BASE_URL and ATRIUM_ADMIN_TOKEN (see README.md), then:
 
@@ -10,7 +10,7 @@ Start a server and set ATRIUM_BASE_URL and ATRIUM_ADMIN_TOKEN (see README.md), t
 
 import os
 
-from atrium_ai import Atrium, AtriumAdmin, AtriumApiError
+from atrium_ai import Atrium, AtriumAdmin
 
 base_url = os.environ.get("ATRIUM_BASE_URL", "http://127.0.0.1:8080")
 
@@ -44,17 +44,8 @@ with (
             kinds = ", ".join(reason["kind"] for reason in result.reasons)
             print(f"  refused  (never stored: {kinds})")
 
-    # 3. Ravi cannot read anything of Mom's until she approves him.
-    try:
-        ravi.ask("mom")
-    except AtriumApiError as error:
-        if error.code != "not_available":
-            raise
-        print("\nBefore approval, Ravi gets nothing: not_available.")
-    ravi.access.request("mom")
-    mom.access.approve("ravi")
-
-    # 4. Now Ravi asks. He gets only what Mom's filter, or Mom herself, chose to share.
+    # 3. Ravi is on the same server as Mom, so he can ask straight away. He gets only what Mom's
+    #    filter, or Mom herself, chose to share; her private facts are never returned.
     answer = ravi.ask("mom", question="birthday gift ideas")
     print(f"\nRavi asks about {answer.about.display_name} for birthday gift ideas:")
     for memory in answer.memories:

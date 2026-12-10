@@ -1,4 +1,4 @@
-import type { Access, Connection, Memory } from '@atrium-ai/core';
+import type { Access, Connection, Memory, Readers } from '@atrium-ai/core';
 import { action } from '../web/ui.js';
 
 /**
@@ -16,6 +16,10 @@ export interface OverviewInput {
     readonly reading: readonly Access[];
     readonly pending: readonly Access[];
   };
+  /** Who may read the member's shared memories. */
+  readonly readers: Readers;
+  /** How many members may read them. */
+  readonly readerCount: number;
   readonly connections: readonly Connection[];
   readonly keys: number;
   /** Questions about the member answered from what they share, lately. */
@@ -34,7 +38,6 @@ interface Step {
 }
 
 function steps(input: OverviewInput): Step[] {
-  const { access } = input;
   const invite: Step[] =
     input.members === undefined
       ? []
@@ -62,18 +65,6 @@ function steps(input: OverviewInput): Step[] {
       detail: 'Tell your assistant, or type them here. Atrium decides which are safe to share.',
       href: '#add',
       cta: 'Add facts',
-    },
-    {
-      done:
-        access.viewers.length +
-          access.reading.length +
-          access.pending.length +
-          access.requests.length >
-        0,
-      title: 'Connect with someone',
-      detail: 'Ask to read what someone shares, or approve someone who asked you.',
-      href: '#people',
-      cta: 'Go to People',
     },
   ];
 }
@@ -109,8 +100,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 function tiles(input: OverviewInput): string {
   const shared = input.memories.filter((memory) => memory.placement === 'shared').length;
   const kept = input.memories.length - shared;
-  const asking = input.access.requests.length;
-  const readers = input.access.viewers.length;
+  const asking = input.readers === 'approved' ? input.access.requests.length : 0;
+  const readers = input.readerCount;
   const assistants = input.connections.length;
   const answered = input.answered;
   return `<div class="tiles">

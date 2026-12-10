@@ -16,7 +16,7 @@ with Atrium(base_url="https://atrium.example", token="atr_...") as atrium:
     # Save what the member said about themselves. The server places each fact.
     atrium.memories.save(["Is training for the Chicago marathon in October"])
 
-    # Read what someone who approved this member has shared.
+    # Read what someone on this Atrium has shared.
     answer = atrium.ask("mom", question="birthday gift ideas")
     for memory in answer.memories:
         print(memory.text)
@@ -35,7 +35,7 @@ async with AsyncAtrium() as atrium:
 | ---------- | -------------------------------------------------------------------------------------- |
 | The member | `me()`                                                                                 |
 | Memories   | `memories.save`, `memories.list`, `memories.set_placement`, `memories.delete`          |
-| Approvals  | `access.overview`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
+| Access     | `access.overview`, `access.set_readers`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
 | Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                           |
 | Asking     | `ask(person, question=..., limit=...)`                                                 |
 | Assistants | `connections.list`, `connections.remove`                                               |
@@ -54,7 +54,7 @@ try:
     atrium.ask("uncle")
 except AtriumApiError as error:
     if error.code == "not_available":
-        ...  # Not approved, blocked or not a member: the server never says which.
+        ...  # Not allowed, blocked or not a member: the server never says which.
 ```
 
 `network` means the server could not be reached or did not answer as Atrium does; its `status` is 0

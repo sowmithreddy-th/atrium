@@ -8,6 +8,7 @@ import {
   type Member,
   type Memory,
   PASSWORD_LENGTH,
+  type Readers,
   splitAnswer,
 } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
@@ -34,7 +35,10 @@ import { resetWarning, signInHistory } from './sign-in-history.js';
 export const NOTICES = {
   welcome: 'Welcome to Atrium. Start by connecting the assistant you already use.',
   'guide-hidden': 'The getting-started steps are hidden.',
-  'memory-shared': 'Shared. People you approved can now read it.',
+  'memory-shared': 'Shared. The people who can read what you share can now read it.',
+  'readers-everyone':
+    'Everyone on this Atrium can now read what you share. Your private memories stay private.',
+  'readers-approved': 'Now only people you approve can read what you share.',
   'memory-private': 'Made private. Only you can see it now.',
   'memory-deleted': 'Deleted for good.',
   approved: 'Approved. They can now read what you share.',
@@ -110,6 +114,12 @@ function reasonText(memory: Memory): string {
   });
   return [...new Set(reasons)].join(' ') || 'The filter kept it private.';
 }
+
+const CHOICE_STYLE = `
+  label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+  label.choice input { width: auto; margin-top: 5px; }
+  label.choice > span { display: grid; }
+`;
 
 /** How many of each kind the main page shows; the rest are on the kind's own page. */
 export const MEMORIES_SHOWN = 5;
@@ -412,8 +422,14 @@ export function accountPage(input: {
   answered: number;
   /** Display names of the people on this page, by address. */
   names?: Readonly<Record<string, string>>;
-  /** The other members of this Atrium, by address, offered to ask without typing a username. */
+  /** The other members of this Atrium, by address. */
   others?: readonly string[];
+  /** Who may read this member's shared memories. */
+  readers?: Readers;
+  /** The members who may read this member's shared memories, by address. */
+  readersOf?: readonly string[];
+  /** The members this member may ask about, by address. */
+  canAsk?: readonly string[];
   publicUrl: string | undefined;
   keys: number;
   hasPassword: boolean;
@@ -437,16 +453,12 @@ export function accountPage(input: {
   const shared = input.memories.filter((memory) => memory.placement === 'shared').length;
   const askTo = (id: string, label: string) =>
     action(form, '/account/people/request', label, { fields: { person: id } });
-  /** People this member already reads, or asked to. */
-  const asked = new Set<string>([...access.reading, ...access.pending].map((item) => item.owner));
+  const mode = input.readers ?? 'everyone';
+  const canAsk = input.canAsk ?? [];
   const blocked = new Set<string>(input.blocks.map((item) => item.blocked));
-  /** Shown once: someone who reads you, or asks to, already has a row with their own buttons. */
-  const listed = new Set<string>(
-    [...access.viewers, ...access.requests].map((item) => item.viewer),
-  );
-  const others = (input.others ?? []).filter(
-    (id) => !asked.has(id) && !blocked.has(id) && !listed.has(id),
-  );
+  const pending = new Set<string>(access.pending.map((item) => item.owner));
+  /** People who chose to approve their readers, and have not approved this member. */
+  const askFirst = (input.others ?? []).filter((id) => !canAsk.includes(id) && !blocked.has(id));
 
   const requests = personList(
     access.requests.map((item) => ({
@@ -459,42 +471,48 @@ export function accountPage(input: {
     'No one is asking.',
     names,
   );
-  const viewers = personList(
-    access.viewers.map((item) => ({
-      id: item.viewer,
-      at: item.updatedAt,
-      actions:
-        (asked.has(item.viewer) || blocked.has(item.viewer)
-          ? ''
-          : askTo(item.viewer, 'Ask to read theirs too')) +
-        confirmed(
-          form,
-          `/account/people/${person(item.viewer)}/remove`,
-          'Remove',
-          'Stop them reading',
-        ),
-    })),
-    'No one yet. People you approve appear here.',
-    names,
-  );
-  const reading = personList(
-    [...access.reading, ...access.pending].map((item) => ({
-      id: item.owner,
-      at: item.updatedAt,
-      actions: action(
-        form,
-        `/account/people/${person(item.owner)}/leave`,
-        item.state === 'approved' ? 'Stop reading' : 'Withdraw request',
-      ),
-    })),
-    others.length > 0 ? 'No one yet. Ask someone below.' : 'No one yet.',
+  const viewers =
+    mode === 'approved'
+      ? personList(
+          access.viewers.map((item) => ({
+            id: item.viewer,
+            at: item.updatedAt,
+            actions: confirmed(
+              form,
+              `/account/people/${person(item.viewer)}/remove`,
+              'Remove',
+              'Stop them reading',
+            ),
+          })),
+          'No one yet. People you approve appear here.',
+          names,
+        )
+      : personList(
+          (input.readersOf ?? []).map((id) => ({ id, actions: '' })),
+          'No one else is on this Atrium yet.',
+          names,
+        );
+  const askable = personList(
+    canAsk.map((id) => ({ id, actions: '' })),
+    'No one yet.',
     names,
   );
   const ask = personList(
-    others.map((id) => ({ id, actions: askTo(id, 'Ask to read') })),
+    askFirst.map((id) => ({
+      id,
+      actions: pending.has(id)
+        ? action(form, `/account/people/${person(id)}/leave`, 'Withdraw request')
+        : askTo(id, 'Ask to read'),
+    })),
     '',
     names,
   );
+  const readersForm = `<form method="post" action="/account/readers" class="stack">
+    ${formToken(form)}
+    <label class="choice"><input type="radio" name="readers" value="everyone"${mode === 'everyone' ? ' checked' : ''}><span><strong>Everyone on this Atrium</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
+    <label class="choice"><input type="radio" name="readers" value="approved"${mode === 'approved' ? ' checked' : ''}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
+    <div><button type="submit">Save</button></div>
+  </form>`;
   const blocks = personList(
     input.blocks.map((item) => ({
       id: item.blocked,
@@ -528,7 +546,14 @@ export function accountPage(input: {
   return renderPage({
     title: 'Your Atrium',
     sendsRequests: true,
-    style: STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
+    style:
+      STYLE +
+      CHOICE_STYLE +
+      OVERVIEW_STYLE +
+      KEY_STYLE +
+      QUESTIONS_STYLE +
+      SAVES_STYLE +
+      LOCK_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -539,7 +564,7 @@ export function accountPage(input: {
 ${statusBanner(input)}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
 ${input.lock ? lockNotice(form, member.id, input.lock, input.memories) : ''}
-${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, answered: input.answered, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
+${overview({ form, memories: input.memories, access, readers: mode, readerCount: (input.readersOf ?? []).length, connections: input.connections, keys: input.keys, answered: input.answered, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
@@ -554,7 +579,7 @@ ${assistantsSection({ form, connections: input.connections, publicUrl: input.pub
 ${questionsSection(form, input.memories)}
 <section aria-labelledby="memories">
   <h2 id="memories">Your memories</h2>
-  <p>People you approve can read what is shared. Private memories are only for you and the assistants you connect.</p>
+  <p>Shared memories can be read by the people listed under <a href="#people">People</a>. Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
   ${memoryGroup(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
@@ -575,20 +600,16 @@ ${questionsSection(form, input.memories)}
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People</h2>
-  <h3>Asking to read what you share</h3>
-  ${requests}
+  <h3>Who can read what you share</h3>
+  ${readersForm}
+  ${mode === 'approved' ? `<h3>Asking to read what you share</h3>${requests}` : ''}
   <h3>Can read what you share</h3>
   ${viewers}
-  <h3>You read, or asked to read</h3>
-  ${reading}
-  ${others.length > 0 ? `<h3>Others on this Atrium</h3><p class="hint">Ask to read what they share. They see your request and choose.</p>${ask}` : ''}
-  <details class="more"><summary>Ask someone by username</summary>
-  <form method="post" action="/account/people/request" class="inline">
-    ${formToken(form)}
-    <input name="person" aria-label="Username or address" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
-    <button type="submit">Ask to read</button>
-  </form>
-  </details>
+  ${mode === 'everyone' ? '<p class="hint">To stop someone, block them below, or choose “Only people I approve”.</p>' : ''}
+  <h3>You can ask about</h3>
+  <p class="hint">Your assistant can read what these people share.</p>
+  ${askable}
+  ${askFirst.length > 0 ? `<h3>Ask first</h3><p class="hint">These people approve who reads them. They see your request and choose.</p>${ask}` : ''}
 </section>
 <section aria-labelledby="reads">
   <h2 id="reads">When people’s assistants ask about you</h2>

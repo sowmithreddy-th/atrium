@@ -14,6 +14,7 @@ from ._types import (
     PersonId,
     Placement,
     PlacementReason,
+    Readers,
     SaveResult,
     SharedMemory,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "PersonId",
     "Placement",
     "PlacementReason",
+    "Readers",
     "SaveResult",
     "SharedMemory",
     "__version__",

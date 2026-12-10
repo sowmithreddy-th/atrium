@@ -65,6 +65,14 @@ GROUPS: dict[str, list[Method]] = {
             "Who reads my shared memories, who asks to, and whose I read.",
         ),
         Method(
+            "set_readers",
+            "readers: Readers",
+            "Readers",
+            "set_readers(readers)",
+            "Chooses who may read my shared memories: everyone on this Atrium, or only people I\n"
+            "        approve.",
+        ),
+        Method(
             "request",
             "person: str",
             "Access",
@@ -250,7 +258,7 @@ def module(is_async: bool) -> str:
         f"from ._transport import DEFAULT_TIMEOUT, {transport}, settings\n"
         "from ._types import (\n"
         "    Access,\n    AccessOverview,\n    Answer,\n    Block,\n"
-        "    Connection,\n    Member,\n    Memory,\n    Placement,\n    SaveResult,\n"
+        "    Connection,\n    Member,\n    Memory,\n    Placement,\n    Readers,\n    SaveResult,\n"
         ")\n"
     ]
     for group, methods in GROUPS.items():

@@ -80,20 +80,23 @@ An import places every memory again, keeps private ones private and skips any al
 
 ## Access
 
-A member reads another member's shared memories only after that member approves them.
+Everyone on the same Atrium may read each other's shared memories. A member who sets `readers` to
+`"approved"` is read only by the members they approve; approvals given earlier are kept whichever they
+choose.
 
-| Method and path                     | Body         | Result                                            |
-| ----------------------------------- | ------------ | ------------------------------------------------- |
-| `GET /v1/access`                    |              | `{ viewers, requests, reading, pending }`         |
-| `POST /v1/access/requests`          | `{ person }` | Ask a member for access, `201`                    |
-| `PUT /v1/access/viewers/:person`    |              | Approve a member, whether or not they asked       |
-| `DELETE /v1/access/viewers/:person` |              | Decline a request or remove a reader, `204`       |
-| `DELETE /v1/access/reading/:person` |              | Withdraw a request or stop reading someone, `204` |
+| Method and path                     | Body          | Result                                             |
+| ----------------------------------- | ------------- | -------------------------------------------------- |
+| `GET /v1/access`                    |               | `{ readers, viewers, requests, reading, pending }` |
+| `PUT /v1/access/readers`            | `{ readers }` | `"everyone"` or `"approved"`; `{ readers }`        |
+| `POST /v1/access/requests`          | `{ person }`  | Ask a member for access, `201`                     |
+| `PUT /v1/access/viewers/:person`    |               | Approve a member, whether or not they asked        |
+| `DELETE /v1/access/viewers/:person` |               | Decline a request or remove a reader, `204`        |
+| `DELETE /v1/access/reading/:person` |               | Withdraw a request or stop reading someone, `204`  |
 
 ## Blocks
 
 Blocking a member removes all access between the two of you, in both directions, and stops either
-from requesting access or asking about the other. Unblocking does not restore access.
+from requesting access or asking about the other. Unblocking does not restore approvals.
 
 | Method and path             | Result       |
 | --------------------------- | ------------ |

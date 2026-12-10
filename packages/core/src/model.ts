@@ -2,6 +2,14 @@ import type { Placement, PlacementReason } from '@atrium-ai/filter';
 import type { PersonId } from './person-id.js';
 
 /** A person with an account on this server. */
+/**
+ * Who may read a member's shared memories: everyone on this Atrium (the default: being invited is
+ * the trust step, as in a family circle), or only people the member approved.
+ */
+export type Readers = 'everyone' | 'approved';
+
+export const READERS: readonly Readers[] = ['everyone', 'approved'];
+
 export interface Member {
   readonly id: PersonId;
   readonly displayName: string;

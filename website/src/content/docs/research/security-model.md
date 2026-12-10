@@ -10,7 +10,8 @@ whom, what it does not cover, and how each claim is checked.
 ## What is protected
 
 - A member's **private** facts reach no one but that member.
-- A member's **shared** facts reach only people they approved.
+- A member's **shared** facts reach only members of the same Atrium, or only those they approved if
+  they chose to approve their readers.
 - **Who asked** about a member, and what, is not kept anywhere: they see only a count.
 - A **never-store** statement is not written anywhere, not even in the database file.
 
@@ -28,7 +29,7 @@ whom, what it does not cover, and how each claim is checked.
 ## Not covered
 
 - Shared facts, against someone with access to the server's machine: the server holds their key so
-  it can answer approved people while the owner is away. Private facts are locked with each member's
+  it can answer the people who may read them while the owner is away. Private facts are locked with each member's
   own key, opened only by their password, their recovery key, or a copy held by their own signed-in
   browser or assistant (each locked by that token, which the server keeps only as a hash). A reset
   link gives a new password that opens none of them.
@@ -36,12 +37,12 @@ whom, what it does not cover, and how each claim is checked.
   send it next. A server you do not control can always do that.
 - The model provider you configure, which sees each statement the filter judges. Use a local model
   to avoid this.
-- What an approved person's assistant does with shared facts after reading them.
+- What a reader's assistant does with shared facts after reading them.
 
 ## How it is tested
 
 - **The server, on every change.** A test gives one member private facts containing unique words, then
-  tries every route as an approved reader, a stranger, a blocked member, the administrator and callers
+  tries every route as an approved reader, a member Mom has not approved, a stranger, a blocked member, the administrator and callers
   with no key or a false key, with every spelling of the member's address and guessed memory ids. No
   response may contain those words, refusals must be identical whatever the reason, and a never-store
   statement must be absent from the database files. The test was checked by breaking the server on

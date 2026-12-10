@@ -16,7 +16,8 @@ acknowledgement within three working days and an assessment within ten.
 Of particular interest:
 
 - A person's `private` or `never_store` facts reaching anyone else
-- Shared facts reaching someone without an approval, after a block, or after an approval is removed
+- Shared facts reaching someone outside the person's Atrium, after a block, or, for a person who
+  approves their readers, without an approval or after it is removed
 - Anything that lets one member learn who asked about them, or what
 - Authentication or authorization bypasses in the server or the MCP connector
 - Prompt injection that changes where a fact is placed or who may read it

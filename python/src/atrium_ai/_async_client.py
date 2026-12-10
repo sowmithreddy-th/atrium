@@ -19,6 +19,7 @@ from ._types import (
     Member,
     Memory,
     Placement,
+    Readers,
     SaveResult,
 )
 
@@ -52,6 +53,11 @@ class AsyncAccessResource:
     async def overview(self) -> AccessOverview:
         """Who reads my shared memories, who asks to, and whose I read."""
         return await self._transport.send(_api.access_overview())
+
+    async def set_readers(self, readers: Readers) -> Readers:
+        """Chooses who may read my shared memories: everyone on this Atrium, or only people I
+        approve."""
+        return await self._transport.send(_api.set_readers(readers))
 
     async def request(self, person: str) -> Access:
         """Asks a member for permission to read their shared memories."""

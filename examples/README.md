@@ -4,7 +4,7 @@ Small programs that use Atrium. Each runs against a server you start yourself.
 
 | Example                                  | What it shows                                                     | Needs                    |
 | ---------------------------------------- | ----------------------------------------------------------------- | ------------------------ |
-| [`quickstart`](quickstart)               | Add two people, save facts, approve, ask                          | Node.js 22               |
+| [`quickstart`](quickstart)               | Add two people, save facts, ask                                   | Node.js 22               |
 | [`quickstart-python`](quickstart-python) | The same, from Python                                             | Python 3.11, uv          |
 | [`gift-helper`](gift-helper)             | A Claude assistant that suggests a gift from what a person shared | Node.js 22, a Claude key |
 

@@ -2,7 +2,7 @@
   "name": "@atrium-ai/example-quickstart",
   "version": "0.0.0",
   "private": true,
-  "description": "Atrium in a few lines: add two people, save facts, approve, ask.",
+  "description": "Atrium in a few lines: add two people, save facts, ask.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

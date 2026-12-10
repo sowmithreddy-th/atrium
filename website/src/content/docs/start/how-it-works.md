@@ -1,7 +1,7 @@
 ---
 
 title: How it works
-description: Placements, approvals, asking and blocks.
+description: Placements, who can read, asking and blocks.
 ---
 
 Atrium has two parts with two different jobs. A **filter** decides where each fact belongs. The
@@ -16,9 +16,9 @@ asks his assistant what Mom might like for her birthday.
 
 1. Mom's assistant saves "Is getting back into gardening". The filter places it as `shared`.
 2. It saves "Is worried about a loan". The filter places it as `private`.
-3. Ravi asks to read what Mom shares, and Mom approves him.
+3. Ravi is on the same Atrium as Mom, so nothing more is needed.
 4. Ravi's assistant asks Atrium about Mom, with the question "birthday gift ideas".
-5. Atrium checks that Mom approved Ravi, and returns her shared facts, best match first: "Is getting
+5. Atrium checks that Ravi may read Mom, and returns her shared facts, best match first: "Is getting
    back into gardening". The loan is never returned.
 6. Mom's page counts one more question answered. Nothing records that it was Ravi, or what he asked,
    so the gift stays a surprise.
@@ -27,7 +27,7 @@ asks his assistant what Mom might like for her birthday.
 
 Every fact has one placement.
 
-- **`shared`**: returned to the assistants of people the owner approved.
+- **`shared`**: returned to the assistants of the people who may read the owner (see below).
 - **`private`**: used only by the owner's own assistant, through the owner's own key.
 - **`never_store`**: refused and never written: passwords and codes, identity and card numbers, street
   addresses, a child's age, and a few similar kinds of fact.
@@ -57,26 +57,30 @@ A fact is shared only when both checks clear it with confidence. If either check
 times out or gives an incomplete answer, the fact stays private. See
 [choose a model](../../guides/choose-a-model/) for which models to use and how to measure them.
 
-## Approvals
+## Who can read what you share
 
-Nobody reads your shared facts until you approve them. Someone asks for access, and you approve or
-decline; you can also approve someone who did not ask. Approval is one way: approving Ravi lets Ravi
-read you, not the reverse. Either side can end it at any time.
+An Atrium belongs to one family or group of friends, and nobody joins without an invitation, so
+being invited is the trust step: **everyone on the same Atrium can read each other's shared facts**,
+with nothing to request or approve, as in a family circle. Private facts are never shown to anyone.
+
+Anyone who wants more control chooses **Only people I approve** on their page. Others then ask
+first, and that person approves or declines; approval is one way, and either side can end it.
+Approvals given earlier are kept, so switching back and forth loses nothing.
 
 ## Asking
 
-An approved member's assistant asks about a person, optionally with a question, and receives up to 25
+A member's assistant asks about a person, optionally with a question, and receives up to 25
 of that person's shared facts, ranked against the question. Private facts are never considered. The
 question itself is not stored.
 
-If you cannot ask about someone, whether because they have not approved you, they blocked you, or no
-such member exists, the answer is the same `not_available`. Nobody learns from a refusal that they were
+If you cannot ask about someone, whether because they approve their readers and have not approved
+you, they blocked you, or no such member exists, the answer is the same `not_available`. Nobody learns from a refusal that they were
 blocked.
 
 ## Blocks
 
 Blocking a member removes all access between the two of you in both directions, and stops either of
-you from asking for access again. Unblocking restores nothing; access must be approved again.
+you from asking for access again. Unblocking restores no approvals.
 
 ## Questions answered
 

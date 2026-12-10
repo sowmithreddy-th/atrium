@@ -120,6 +120,9 @@ describe('member routes', () => {
   beforeEach(async () => {
     mom = await member('mom');
     ravi = await member('ravi');
+    // These routes are about approvals: both chose "only people I approve".
+    await store.setReaders('mom@home.example', 'approved');
+    await store.setReaders('ravi@home.example', 'approved');
   });
 
   it('refuse a missing or unknown token', async () => {

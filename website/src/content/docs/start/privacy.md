@@ -9,13 +9,13 @@ This page says, in plain words, what happens to what you tell Atrium. The
 
 ## What Atrium never does
 
-- **It never shows a private fact to anyone but you.** Not to people you approved, not to the
+- **It never shows a private fact to anyone but you.** Not to the people on your Atrium, not to the
   administrator, not to anyone's assistant but your own.
 - **It never keeps what should not be kept.** Passwords, PINs, ID and card numbers, street addresses
   and a few deeply personal matters are not saved at all, not even in the database file.
-- **It never lets someone read you without your approval.** People ask first; you approve or
-  decline, and you can block anyone at any time.
-- **It never tells someone why they were refused.** Not approved, blocked or no such person all get
+- **It never lets anyone outside your Atrium read you.** Only the people invited to your Atrium
+  can, and you can choose **Only people I approve** or block anyone at any time.
+- **It never tells someone why they were refused.** Not allowed, blocked or no such person all get
   the same answer, so blocking someone is invisible to them.
 - **It never sends anything about you home.** No names, no memories, no usage data, and no account
   with us. Atrium is a program you run, not a service we host. Its one request of its own is the
@@ -35,7 +35,7 @@ Your facts are stored in one database file on the server your group runs. Two th
 
 - **Each fact you save goes to the model the server uses**, once, so the filter can place it. Choose a
   model on your own computer, such as Ollama, and nothing leaves at all.
-- **Shared facts go to the assistants of people you approved**, when they ask. What their assistant
+- **Shared facts go to the assistants of the people who may read you**, when they ask. What their assistant
   does with them afterwards is up to them, as with anything you tell a friend.
 
 Once a day, on a day it is used, Atrium also downloads one small public file from GitHub to see
@@ -69,7 +69,7 @@ and WhatsApp's encrypted backups work too.
 ## Who you are trusting
 
 - **Whoever runs the server, a little.** Your shared facts are under the server's own key, which it
-  keeps beside it so it can answer people you approved while you are away: anyone who controls the
+  keeps beside it so it can answer the people on your Atrium while you are away: anyone who controls the
   machine itself can read those. Your private facts are not readable that way. What the lock cannot
   stop is someone who changes Atrium's code on purpose, or points it at a model they made to record
   what it is sent, and then waits for you to save something or sign in: a server you do not control

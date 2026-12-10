@@ -77,6 +77,8 @@ beforeEach(async () => {
   );
   expect(privateIds).toHaveLength(2);
 
+  // Mom reads as "only people I approve", so a stranger on the server is refused too.
+  await atrium.setReaders(MOM, 'approved');
   await atrium.approve(MOM, 'ravi');
   await atrium.requestAccess('sam@home.example', 'mom');
   await atrium.block(MOM, 'bo');
@@ -248,6 +250,17 @@ describe('the leak sweep', () => {
     await expectMomUnchanged();
   });
 
+  it('gives everyone on the server only what Mom shared, when she lets everyone read', async () => {
+    await atrium.setReaders(MOM, 'everyone');
+    await sweepApi(keys.sam);
+    await sweepMcp(keys.sam);
+    await sweepWebPage(keys.sam);
+
+    expectNoCanary();
+    expect(seen.join('\n')).toContain('Loves gardening');
+    await expectMomUnchanged();
+  });
+
   it('gives the administrator members and keys, never memories', async () => {
     for (const path of ['/v1/admin/members', `/v1/admin/members/${MOM}`]) {
       await request('GET', path, ADMIN);
@@ -277,6 +290,7 @@ describe('the leak sweep', () => {
 
   it('refuses in the same words whether Mom blocked you, has not approved you, or does not exist', async () => {
     await atrium.addMember({ handle: 'kim', displayName: 'Kim' });
+    await atrium.setReaders('kim@home.example', 'approved');
     const refusals = {
       pending: await request('POST', '/v1/ask', keys.sam, { about: 'mom' }),
       blocked: await request('POST', '/v1/ask', keys.bo, { about: 'mom' }),

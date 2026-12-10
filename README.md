@@ -32,7 +32,7 @@ each person's AI keeps them in a sealed room, and the only way to open it is to 
 their tastes and plans, but also their health, their money and their worries.
 
 **We believe the people in your life should be able to lend your AI what they know about themselves,
-on their terms.** Only what they choose to share, read only by people they approve, with the private
+on their terms.** Only what they choose to share, read only by the people they let in, with the private
 parts never leaving. Not a copy of anyone, and never an AI speaking for them: just the people you
 love, a little closer in every answer.
 
@@ -43,11 +43,11 @@ want AI that brings people together without exposing them, build it with us.
 
 Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
 
-| Placement     | Example                   | Who can use it                         |
-| ------------- | ------------------------- | -------------------------------------- |
-| `shared`      | "Loves gardening"         | Assistants of people you have approved |
-| `private`     | "Is worried about a loan" | Only your own assistant                |
-| `never_store` | A card number, a password | Nobody — it is not kept                |
+| Placement     | Example                   | Who can use it                          |
+| ------------- | ------------------------- | --------------------------------------- |
+| `shared`      | "Loves gardening"         | Assistants of the people on your Atrium |
+| `private`     | "Is worried about a loan" | Only your own assistant                 |
+| `never_store` | A card number, a password | Nobody — it is not kept                 |
 
 Each fact is placed automatically when it is learned. Nobody has to sort hundreds of memories by hand,
 and when the filter is unsure, it chooses the more private placement.
@@ -77,14 +77,14 @@ of thumb they go by. Atrium keeps the reason with each answer. When your assista
 which part the person shared and which part is its guess from it, and it never guesses their money
 choices, their feelings or what is happening in their life; for those, it suggests asking them.
 
-In every case your assistant reads only what each person chose to share, and only if they approved
-you. Atrium does not speak for anyone: your assistant uses what they shared, and they can see every
+In every case your assistant reads only what each person chose to share, and only if you are on
+their Atrium (or they approved you, if they chose to approve their readers). Atrium does not speak for anyone: your assistant uses what they shared, and they can see every
 read.
 
 ## How it is different
 
 - **Memory for one assistant** (Mem0, Zep, Letta) helps an app remember its own user. Atrium sits
-  between people: each person's own assistant saves to it, and the assistants of people they approved
+  between people: each person's own assistant saves to it, and the assistants of the people on the same Atrium
   ask it.
 - **An AI version of yourself** (Second Me) is built to act and speak as you. Atrium speaks for
   nobody: it hands over only what a person chose to share.
@@ -103,13 +103,14 @@ sequenceDiagram
     Mom->>A: save "worried about a loan"
     A->>A: filter places it: private
     Ravi->>A: what would Mom like for her birthday?
-    A->>A: has Mom approved Ravi? yes
+    A->>A: may Ravi read Mom? yes, they are on the same Atrium
     A-->>Ravi: shared facts only: "getting back into gardening"
     A->>A: count one more answer for Mom (never who asked)
 ```
 
-- **Permission first.** A person's shared facts are read only by people they approved, and private ones
-  are never sent. Looking someone up leaves no trace: they see only how many questions what they share
+- **Permission first.** A person's shared facts are read only by the people on their Atrium, the
+  family or friends invited there, or only by those they approve if they choose. Private ones are
+  never sent. Looking someone up leaves no trace: they see only how many questions what they share
   answered, never who asked or what, so a surprise stays a surprise.
 
 - **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as

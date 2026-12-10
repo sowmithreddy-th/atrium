@@ -1,7 +1,7 @@
 ---
 
 title: Manage your memories
-description: See what Atrium keeps about you, change where it is placed, approve people and connect assistants.
+description: See what Atrium keeps about you, change where it is placed, choose who reads you and connect assistants.
 ---
 
 Every member has a web page at `/account` on their server, such as
@@ -37,8 +37,8 @@ removes them for good.
   one of that kind, newest first, with a search box that matches every word you type, in any order.
 - **Move a memory** between shared and private. Your choice is final: the filter will not change it.
 - **Delete a memory.** It is gone for good.
-- **Approve people**: see who asked to read your shared memories, approve or decline them, or remove
-  someone you approved.
+- **Choose who can read what you share**: everyone on this Atrium (the default), or only people you
+  approve. In the second case you see who asked, and approve, decline or remove them.
 - **Ask for access** to someone else's shared memories, or stop reading someone.
 - **Block someone**: removes all access between you in both directions.
 - **See how many questions** what you share answered in the last 30 days. Atrium never keeps who

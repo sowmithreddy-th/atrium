@@ -1,6 +1,6 @@
 # @atrium-ai/store-sqlite
 
-Keeps Atrium's members, memories, approvals and blocks in a single SQLite file.
+Keeps Atrium's members, memories, who may read them, approvals and blocks in a single SQLite file.
 
 > Part of [Atrium](../../README.md). Under development.
 

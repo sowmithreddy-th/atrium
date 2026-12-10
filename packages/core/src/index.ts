@@ -27,12 +27,14 @@ export type {
   MemberAccount,
   Memory,
   PlacedBy,
+  Readers,
   RegisteredClient,
   SavedVia,
   SignInLink,
   StoredPlacement,
   WebSession,
 } from './model.js';
+export { READERS } from './model.js';
 export {
   derivePasswordKey,
   isPasswordKey,

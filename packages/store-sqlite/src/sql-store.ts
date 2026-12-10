@@ -10,6 +10,7 @@ import type {
   Memory,
   PersonId,
   PlacedBy,
+  Readers,
   RegisteredClient,
   SavedVia,
   SignInLink,
@@ -114,6 +115,17 @@ export class SqlStore implements AtriumStore {
     this.#db
       .prepare('UPDATE members SET guide_hidden_at = coalesce(guide_hidden_at, ?) WHERE id = ?')
       .run(at.getTime(), id);
+  }
+
+  async getReaders(id: PersonId): Promise<Readers> {
+    const row = this.#db.prepare('SELECT readers FROM members WHERE id = ?').get(id) as
+      | { readers: string }
+      | undefined;
+    return row?.readers === 'approved' ? 'approved' : 'everyone';
+  }
+
+  async setReaders(id: PersonId, readers: Readers) {
+    this.#db.prepare('UPDATE members SET readers = ? WHERE id = ?').run(readers, id);
   }
 
   async guideHidden(id: PersonId) {

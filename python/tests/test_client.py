@@ -39,6 +39,8 @@ def test_approves_asks_and_blocks(member: Member) -> None:
     mom, ravi = member("mom"), member("ravi")
     mom_id, ravi_id = mom.me().id, ravi.me().id
     assert mom_id.endswith(f"@{SERVER_NAME}")
+    assert mom.access.overview().readers == "everyone"
+    assert mom.access.set_readers("approved") == "approved"
     [saved] = mom.memories.save(["Is getting back into gardening"])
     assert saved.memory is not None
     mom.memories.set_placement(saved.memory.id, "shared")

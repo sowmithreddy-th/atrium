@@ -23,6 +23,7 @@ export class InMemoryStore implements AtriumStore {
   readonly tokenVaults = new Map<string, string>();
   readonly vaults = new Map<PersonId, VaultRecord>();
   readonly guidesHidden = new Set<PersonId>();
+  readonly readers = new Map<PersonId, Readers>();
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
@@ -61,11 +62,18 @@ export class InMemoryStore implements AtriumStore {
   async guideHidden(id: PersonId) {
     return this.guidesHidden.has(id);
   }
+  async getReaders(id: PersonId) {
+    return this.readers.get(id) ?? 'everyone';
+  }
+  async setReaders(id: PersonId, readers: Readers) {
+    if (this.members.has(id)) this.readers.set(id, readers);
+  }
   async removeMember(id: PersonId) {
     if (!this.members.delete(id)) {
       return false;
     }
     this.guidesHidden.delete(id);
+    this.readers.delete(id);
     const mine = (owner: PersonId) => owner === id;
     for (const [key, owner] of this.tokens) if (mine(owner)) this.tokens.delete(key);
     this.vaults.delete(id);

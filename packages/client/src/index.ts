@@ -11,6 +11,7 @@ export type {
   PersonId,
   Placement,
   PlacementReason,
+  Readers,
   SavedVia,
   SaveResult,
   SharedMemory,

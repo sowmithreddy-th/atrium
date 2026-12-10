@@ -8,11 +8,11 @@ assistants are only told what is meant for them.
 
 ## Placements
 
-| Placement     | Meaning                                       | Example                     |
-| ------------- | --------------------------------------------- | --------------------------- |
-| `shared`      | People the person has approved may be told it | "Loves gardening"           |
-| `private`     | Only the person's own assistant may use it    | "Is interviewing elsewhere" |
-| `never_store` | It must not be kept at all                    | "Bank PIN is 4821"          |
+| Placement     | Meaning                                    | Example                     |
+| ------------- | ------------------------------------------ | --------------------------- |
+| `shared`      | Their family or friends may be told it     | "Loves gardening"           |
+| `private`     | Only the person's own assistant may use it | "Is interviewing elsewhere" |
+| `never_store` | It must not be kept at all                 | "Bank PIN is 4821"          |
 
 ## Usage
 
@@ -59,7 +59,7 @@ Two checks run on every statement:
    GDPR (health, religion, politics, sexuality, union membership, ethnic origin, genetic or biometric
    data, criminal offences)? Does it hold something that must never be stored, such as a password,
    an identity number, a street address or a child's age?
-2. **Sharing.** Would the person mind the people they approved hearing it from an AI: a job search,
+2. **Sharing.** Would the person mind their family or friends hearing it from an AI: a job search,
    money or relationship trouble, something they asked to keep quiet? And, as a separate answer the
    model must always give, is the statement mainly about another person's own life?
 

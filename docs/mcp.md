@@ -1,7 +1,7 @@
 # MCP connector
 
 Atrium serves the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, so an AI
-assistant can save what a member tells it and ask about the people who approved them.
+assistant can save what a member tells it and ask about the other people on their Atrium.
 
 ## Tools
 
@@ -9,7 +9,7 @@ assistant can save what a member tells it and ask about the people who approved 
 | -------------------- | -------------------------------------------------------------------------------- |
 | `save_memories`      | Saves facts the member shares about themselves; each is placed shared or private |
 | `recall_my_memories` | Returns the member's own facts, shared and private, best match to the request    |
-| `ask_about_person`   | Returns what an approved person shared, best match to the question first         |
+| `ask_about_person`   | Returns what a person the member may read shared, best match to the question     |
 | `list_people`        | Lists the people the member can ask about                                        |
 | `list_my_memories`   | Lists what Atrium keeps about the member and where each fact is placed           |
 

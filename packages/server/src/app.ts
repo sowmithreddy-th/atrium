@@ -96,6 +96,7 @@ const schemas = {
     limit: z.number().int().min(1).max(LIMITS.answerSize).optional(),
   }),
   person: z.object({ person: z.string().min(1).max(320) }),
+  readers: z.object({ readers: z.enum(['everyone', 'approved']) }),
   memoryQuery: z.object({ placement: placementSchema.optional() }),
 };
 
@@ -285,7 +286,12 @@ export function createApp(options: AppOptions) {
       requests: overview.requests.map(accessView),
       reading: overview.reading.map(accessView),
       pending: overview.pending.map(accessView),
+      readers: await atrium.readers(c.var.member),
     });
+  });
+  v1.put('/access/readers', async (c) => {
+    const { readers } = parse(schemas.readers, await jsonBody(c));
+    return c.json({ readers: await atrium.setReaders(c.var.member, readers) });
   });
   v1.post('/access/requests', async (c) => {
     const { person } = parse(schemas.person, await jsonBody(c));

@@ -3,6 +3,9 @@ export type PersonId = string;
 
 export type Placement = 'shared' | 'private';
 
+/** Who may read a member's shared memories: everyone on the Atrium, or only people they approved. */
+export type Readers = 'everyone' | 'approved';
+
 export interface Member {
   readonly id: PersonId;
   readonly displayName: string;
@@ -66,11 +69,13 @@ export interface Access {
 }
 
 export interface AccessOverview {
-  /** People who may read my shared memories. */
+  /** Who may read my shared memories: everyone on this Atrium (the default) or only `viewers`. */
+  readonly readers: Readers;
+  /** People I approved, who may read my shared memories whichever `readers` I chose. */
   readonly viewers: readonly Access[];
   /** People asking to read my shared memories. */
   readonly requests: readonly Access[];
-  /** People whose shared memories I may read. */
+  /** People who approved me. Everyone else on the Atrium who lets everyone read may be asked too. */
   readonly reading: readonly Access[];
   /** My requests still waiting for an answer. */
   readonly pending: readonly Access[];

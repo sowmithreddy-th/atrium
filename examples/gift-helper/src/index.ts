@@ -48,7 +48,7 @@ const askAboutPerson = betaZodTool({
       });
     } catch (error) {
       if (error instanceof AtriumApiError && error.code === 'not_available') {
-        return `${person} cannot be asked: they have not approved the user, or are not a member.`;
+        return `${person} cannot be asked: they do not let the user read them, or are not a member.`;
       }
       throw error;
     }

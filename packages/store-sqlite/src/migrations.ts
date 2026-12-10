@@ -153,4 +153,9 @@ export const MIGRATIONS: readonly string[] = [
   INSERT INTO answers (subject, at) SELECT subject, at FROM audit_entries;
   DROP TABLE audit_entries;
   `,
+  // Being on the same Atrium lets people read each other's shared memories unless a member chooses
+  // "only people I approve". Approvals already given are kept for that choice.
+  `
+  ALTER TABLE members ADD COLUMN readers TEXT NOT NULL DEFAULT 'everyone' CHECK (readers IN ('everyone', 'approved'));
+  `,
 ];

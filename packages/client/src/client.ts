@@ -10,6 +10,7 @@ import type {
   PersonId,
   Placement,
   PlacementReason,
+  Readers,
   SaveResult,
   SharedMemory,
 } from './types.js';
@@ -105,17 +106,22 @@ export class AtriumClient {
 
   readonly access = {
     overview: async (): Promise<AccessOverview> => {
-      const raw = await this.#http.request<Record<keyof AccessOverview, Wire<Access>[]>>(
-        'GET',
-        '/v1/access',
-      );
+      const raw = await this.#http.request<
+        Record<Exclude<keyof AccessOverview, 'readers'>, Wire<Access>[]> & { readers: Readers }
+      >('GET', '/v1/access');
       return {
+        readers: raw.readers,
         viewers: raw.viewers.map(access),
         requests: raw.requests.map(access),
         reading: raw.reading.map(access),
         pending: raw.pending.map(access),
       };
     },
+
+    /** Chooses who may read my shared memories: everyone on this Atrium, or only people I approve. */
+    setReaders: async (readers: Readers): Promise<Readers> =>
+      (await this.#http.request<{ readers: Readers }>('PUT', '/v1/access/readers', { readers }))
+        .readers,
 
     /** Asks a member for permission to read their shared memories. */
     request: async (person: PersonId): Promise<Access> =>

@@ -114,6 +114,9 @@ export function createAccountRoutes(options: {
       signIns,
       lockStatus,
       hasRecoveryKey,
+      readers,
+      readersOf,
+      canAsk,
     ] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -127,6 +130,9 @@ export function createAccountRoutes(options: {
       atrium.accounts.events(member.id),
       atrium.vaults.status(member.id),
       atrium.vaults.hasRecoveryKey(member.id),
+      atrium.readers(member.id),
+      atrium.readersOf(member.id),
+      atrium.peopleToAsk(member.id),
     ]);
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
     const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
@@ -144,6 +150,9 @@ export function createAccountRoutes(options: {
         answered,
         names,
         others,
+        readers,
+        readersOf: readersOf.map((other) => other.id),
+        canAsk: canAsk.map((other) => other.id),
         publicUrl,
         keys,
         hasPassword,
@@ -348,6 +357,15 @@ export function createAccountRoutes(options: {
     act('memories', async (c) => {
       await atrium.forget(c.var.member.id, c.req.param('id') ?? '');
       return 'done=memory-deleted';
+    }),
+  );
+
+  app.post(
+    '/readers',
+    signedIn,
+    act('people', async (c, form) => {
+      const readers = await atrium.setReaders(c.var.member.id, form.readers ?? '');
+      return `done=readers-${readers}`;
     }),
   );
 

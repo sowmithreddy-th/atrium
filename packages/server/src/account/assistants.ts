@@ -160,7 +160,7 @@ export function assistantsSection(input: {
       : `<details class="more"><summary>You have made ${input.keys} ${input.keys === 1 ? 'key' : 'keys'}. Revoke them</summary>${action(form, '/account/keys/revoke', 'Revoke every key now', { danger: true })}</details>`;
   return `<section aria-labelledby="assistants">
   <h2 id="assistants">Your AI assistants</h2>
-  <p>Connect the assistant you already use. It saves what you tell it about yourself, and when you ask about someone who approved you, it reads what they shared.</p>
+  <p>Connect the assistant you already use. It saves what you tell it about yourself, and when you ask about someone here, it reads what they shared.</p>
   ${connected}
   ${input.saves}
   <h3>Connect an assistant</h3>

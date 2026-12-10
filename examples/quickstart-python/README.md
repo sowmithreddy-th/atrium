@@ -1,7 +1,7 @@
 # Quick start in Python
 
 [`quickstart.py`](quickstart.py) is the [TypeScript quick start](../quickstart) in Python: two
-invented people, Mom and Ravi; Mom saves facts, approves Ravi, and Ravi asks for gift ideas.
+invented people, Mom and Ravi; Mom saves facts, and Ravi asks for gift ideas.
 
 ```sh
 # With a server running (see ../README.md):

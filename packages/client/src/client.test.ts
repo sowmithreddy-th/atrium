@@ -77,6 +77,8 @@ describe('AtriumClient', () => {
 
   it('approves, asks and blocks', async () => {
     const mom = await memberClient('mom');
+    expect((await mom.access.overview()).readers).toBe('everyone');
+    expect(await mom.access.setReaders('approved')).toBe('approved');
     const ravi = await memberClient('ravi');
     await mom.memories.save(['Is getting back into gardening']);
 

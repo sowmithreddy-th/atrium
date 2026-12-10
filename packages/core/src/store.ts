@@ -8,6 +8,7 @@ import type {
   MemberAccount,
   Memory,
   PlacedBy,
+  Readers,
   RegisteredClient,
   SignInLink,
   StoredPlacement,
@@ -31,6 +32,9 @@ export interface AtriumStore {
   hideGuide(id: PersonId, at: Date): Promise<void>;
   /** Whether a member hid the getting-started steps on their page. */
   guideHidden(id: PersonId): Promise<boolean>;
+  /** Who may read a member's shared memories; `everyone` unless they chose otherwise. */
+  getReaders(id: PersonId): Promise<Readers>;
+  setReaders(id: PersonId, readers: Readers): Promise<void>;
   /**
    * Deletes a member and everything that is theirs: memories, keys, approvals both ways, blocks,
    * connections, sessions, sign-in links and the count of answers about them. Returns false if there was none.

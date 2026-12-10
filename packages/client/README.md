@@ -19,21 +19,21 @@ const atrium = new AtriumClient({
 // Save what the member said about themselves. The server places each fact.
 const results = await atrium.memories.save(['Is training for the Chicago marathon in October']);
 
-// Read what someone who approved this member has shared.
+// Read what someone on this Atrium has shared.
 const answer = await atrium.ask('mom', { question: 'birthday gift ideas' });
 for (const memory of answer.memories) {
   console.log(memory.text);
 }
 ```
 
-| Area       | Methods                                                                                |
-| ---------- | -------------------------------------------------------------------------------------- |
-| The member | `me()`                                                                                 |
-| Memories   | `memories.save`, `memories.list`, `memories.setPlacement`, `memories.delete`           |
-| Approvals  | `access.overview`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
-| Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                           |
-| Asking     | `ask(person, { question, limit })`                                                     |
-| Assistants | `connections.list`, `connections.remove`                                               |
+| Area       | Methods                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------- |
+| The member | `me()`                                                                                                      |
+| Memories   | `memories.save`, `memories.list`, `memories.setPlacement`, `memories.delete`                                |
+| Access     | `access.overview`, `access.setReaders`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
+| Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                                                |
+| Asking     | `ask(person, { question, limit })`                                                                          |
+| Assistants | `connections.list`, `connections.remove`                                                                    |
 
 Dates are `Date` objects. People are named by handle (`mom`) or address (`mom@atrium.example`).
 
@@ -48,7 +48,7 @@ try {
   await atrium.ask('uncle');
 } catch (error) {
   if (error instanceof AtriumApiError && error.code === 'not_available') {
-    // Not approved, blocked or not a member: the server never says which.
+    // Not allowed, blocked or not a member: the server never says which.
   }
 }
 ```

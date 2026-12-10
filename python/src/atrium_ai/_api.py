@@ -17,6 +17,7 @@ from ._types import (
     Member,
     Memory,
     Placement,
+    Readers,
     SaveResult,
     SharedMemory,
 )
@@ -137,13 +138,18 @@ def delete_memory(memory_id: str) -> Call[None]:
 def access_overview() -> Call[AccessOverview]:
     def parse(raw: Json) -> AccessOverview:
         return AccessOverview(
+            readers=raw["readers"],
             **{
                 key: tuple(_access(item) for item in raw[key])
                 for key in ("viewers", "requests", "reading", "pending")
-            }
+            },
         )
 
     return Call("GET", "/v1/access", parse)
+
+
+def set_readers(readers: Readers) -> Call[Readers]:
+    return Call("PUT", "/v1/access/readers", lambda raw: raw["readers"], body={"readers": readers})
 
 
 def request_access(person: str) -> Call[Access]:

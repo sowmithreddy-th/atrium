@@ -1,7 +1,7 @@
 # @atrium-ai/server
 
 The Atrium server: an HTTP API where each member's memories are placed as shared or private, and
-approved members can ask about each other.
+members of the same Atrium can ask about each other.
 
 > Part of [Atrium](../../README.md). Under development.
 
@@ -99,8 +99,8 @@ node packages/server/dist/main.js reset-password priya              # with Node.
 ## The pages
 
 Members sign in at `/account` with their username and password, or an access key. There they add
-and remove memories, move them between shared and private, approve or decline people, block
-someone, see who read their shared memories, connect and disconnect assistants and change their
+and remove memories, move them between shared and private, choose who can read what they share,
+block someone, see how many questions their shared memories answered, connect and disconnect assistants and change their
 password. Administrators also open `/admin`, to invite people, send password reset links, remove
 people and change the server's address and model. Nothing there reads anyone's memories.
 

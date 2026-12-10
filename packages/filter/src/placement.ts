@@ -1,7 +1,7 @@
 /**
  * Where a fact about a person belongs.
  *
- * - `shared`: people the person has approved may be told it.
+ * - `shared`: the people who may read the person (their family or friends) may be told it.
  * - `private`: only the person's own assistant may use it.
  * - `never_store`: it must not be kept at all (credentials, identity numbers and similar).
  */

@@ -1,11 +1,11 @@
 /**
  * Atrium in a few lines. Two people join a family server; Mom saves a few facts about herself;
- * Ravi asks to read what she shares, she approves, and he asks for gift ideas.
+ * Ravi, on the same server, asks his assistant for gift ideas and reads only what she shared.
  *
  * Start a server first (see README.md), then:
  *   ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=... pnpm start
  */
-import { AtriumAdmin, AtriumApiError, AtriumClient } from '@atrium-ai/client';
+import { AtriumAdmin, AtriumClient } from '@atrium-ai/client';
 
 const baseUrl = process.env.ATRIUM_BASE_URL ?? 'http://127.0.0.1:8080';
 const adminToken = process.env.ATRIUM_ADMIN_TOKEN ?? '';
@@ -40,20 +40,8 @@ for (const result of results) {
   );
 }
 
-// 3. Ravi cannot read anything of Mom's until she approves him.
-try {
-  await ravi.ask('mom');
-} catch (error) {
-  if (error instanceof AtriumApiError && error.code === 'not_available') {
-    console.log('\nBefore approval, Ravi gets nothing: not_available.');
-  } else {
-    throw error;
-  }
-}
-await ravi.access.request('mom');
-await mom.access.approve('ravi');
-
-// 4. Now Ravi asks. He gets only what Mom's filter, or Mom herself, chose to share.
+// 3. Ravi is on the same server as Mom, so he can ask straight away. He gets only what Mom's
+//    filter, or Mom herself, chose to share; her private facts are never returned.
 const answer = await ravi.ask('mom', { question: 'birthday gift ideas' });
 console.log(`\nRavi asks about ${answer.about.displayName} for birthday gift ideas:`);
 for (const memory of answer.memories) {

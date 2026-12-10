@@ -3,7 +3,16 @@ import type { Placement, PlacementReason } from '@atrium-ai/filter';
 import { createAccounts } from './accounts.js';
 import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
-import type { Access, Block, Member, Memory, SavedVia, StoredPlacement } from './model.js';
+import {
+  type Access,
+  type Block,
+  type Member,
+  type Memory,
+  READERS,
+  type Readers,
+  type SavedVia,
+  type StoredPlacement,
+} from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
 import { type ImportedMemory, readMemoriesFile } from './portable.js';
 import { ANSWER_LENGTH, answerText, decisionQuestion, splitAnswer } from './questions.js';
@@ -118,6 +127,17 @@ export function createAtrium(options: AtriumOptions) {
     });
   }
 
+  /** Whether `reader` may read `subject`'s shared memories. */
+  async function mayRead(reader: PersonId, subject: PersonId): Promise<boolean> {
+    if (reader === subject || (await store.isBlockedEitherWay(reader, subject))) {
+      return false;
+    }
+    if ((await store.getReaders(subject)) === 'everyone') {
+      return true;
+    }
+    return (await store.getAccess(subject, reader))?.state === 'approved';
+  }
+
   /** Someone other than the actor who may be reached: a member, with no block either way. */
   async function reachable(actor: PersonId, other: string): Promise<PersonId> {
     const id = toPersonId(other);
@@ -216,6 +236,36 @@ export function createAtrium(options: AtriumOptions) {
 
     /** Whether the member hid the getting-started steps on their page. */
     guideHidden: (member: PersonId): Promise<boolean> => store.guideHidden(member),
+
+    /** Who may read the member's shared memories. */
+    readers: (member: PersonId): Promise<Readers> => store.getReaders(member),
+
+    /** Chooses who may read the actor's shared memories. Approvals given before are kept. */
+    async setReaders(actor: PersonId, readers: string): Promise<Readers> {
+      if (!READERS.includes(readers as Readers)) {
+        throw new AtriumError(
+          'invalid',
+          'Choose everyone on this Atrium, or only people you approve.',
+        );
+      }
+      await requireMember(actor);
+      await store.setReaders(actor, readers as Readers);
+      return readers as Readers;
+    },
+
+    /** The members the actor may ask about: everyone whose shared memories they can read. */
+    async peopleToAsk(actor: PersonId): Promise<Member[]> {
+      const others = (await store.listMembers()).filter((member) => member.id !== actor);
+      const allowed = await Promise.all(others.map((member) => mayRead(actor, member.id)));
+      return others.filter((_, index) => allowed[index]);
+    },
+
+    /** The members who may read the actor's shared memories. */
+    async readersOf(actor: PersonId): Promise<Member[]> {
+      const others = (await store.listMembers()).filter((member) => member.id !== actor);
+      const allowed = await Promise.all(others.map((member) => mayRead(member.id, actor)));
+      return others.filter((_, index) => allowed[index]);
+    },
 
     /** Turns a username, or a full address, into a member id on this server. */
     personId: toPersonId,
@@ -603,8 +653,8 @@ export function createAtrium(options: AtriumOptions) {
     listBlocks: (actor: PersonId) => store.listBlocks(actor),
 
     /**
-     * Returns another member's shared memories, most relevant to the question first, if they
-     * approved the actor. Only a count of answers is kept for them, never who asked. Any reason the person
+     * Returns another member's shared memories, most relevant to the question first, if the actor
+     * may read them: everyone on this Atrium may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
      */
     async ask(
@@ -616,8 +666,7 @@ export function createAtrium(options: AtriumOptions) {
         throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
       }
       const subject = await reachable(actor, input.about);
-      const access = await store.getAccess(subject, actor);
-      if (access?.state !== 'approved') {
+      if (!(await mayRead(actor, subject))) {
         throw new AtriumError('not_available', 'That person cannot be reached.');
       }
 
