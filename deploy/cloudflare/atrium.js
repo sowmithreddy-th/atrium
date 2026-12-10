@@ -35698,6 +35698,10 @@ var CHOICE_STYLE = `
   label.choice { padding: 6px 0; }
   label.choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
   label.choice > span { display: grid; }
+  .person .meta { display: inline; }
+  .status { margin-top: 2px; }
+  .status::first-letter { text-transform: uppercase; }
+  .status .asking { color: var(--accent); }
   /* Shown only while "Only people I approve" is chosen; hidden, its ticks still go with the form. */
   fieldset.keep { display: none; border: 0; padding: 0 0 0 30px; margin: 0; min-width: 0; }
   fieldset.keep legend { font-weight: 600; padding: 0; }
@@ -35963,22 +35967,44 @@ function accountPage(input2) {
   const canAsk = input2.canAsk ?? [];
   const blocked = new Set(input2.blocks.map((item) => item.blocked));
   const pending = new Set(access.pending.map((item) => item.owner));
-  const askFirst = (input2.others ?? []).filter((id) => !canAsk.includes(id) && !blocked.has(id));
-  const requests = personList(access.requests.map((item) => ({
-    id: item.viewer,
-    at: item.createdAt,
-    actions: action(form, `/account/people/${person(item.viewer)}/approve`, "Approve") + action(form, `/account/people/${person(item.viewer)}/remove`, "Decline")
-  })), "No one is asking.", names);
-  const viewers = mode === "approved" ? personList(access.viewers.map((item) => ({
-    id: item.viewer,
-    at: item.updatedAt,
-    actions: confirmed(form, `/account/people/${person(item.viewer)}/remove`, "Remove", "Stop them reading")
-  })), "No one yet. People you approve appear here.", names) : personList((input2.readersOf ?? []).map((id) => ({ id, actions: "" })), "No one else is on this Atrium yet.", names);
-  const askable = personList(canAsk.map((id) => ({ id, actions: "" })), "No one yet.", names);
-  const ask2 = personList(askFirst.map((id) => ({
-    id,
-    actions: pending.has(id) ? action(form, `/account/people/${person(id)}/leave`, "Withdraw request") : askTo(id, "Ask to read")
-  })), "", names);
+  const readsMe = new Set(mode === "approved" ? access.viewers.map((item) => item.viewer) : input2.readersOf ?? []);
+  const askingMe = new Set(mode === "approved" ? access.requests.map((item) => item.viewer) : []);
+  const canAskSet = new Set(canAsk);
+  const byName = /* @__PURE__ */ __name((a, b) => (names[a] ?? a).localeCompare(names[b] ?? b), "byName");
+  const here = [.../* @__PURE__ */ new Set([...input2.others ?? [], ...readsMe, ...canAsk, ...askingMe])].filter((id) => !blocked.has(id));
+  const order2 = [
+    ...here.filter((id) => askingMe.has(id)).sort(byName),
+    ...here.filter((id) => !askingMe.has(id)).sort(byName)
+  ];
+  const rows = order2.map((id) => {
+    const facts = [];
+    const buttons = [];
+    const who2 = person(id);
+    if (askingMe.has(id)) {
+      facts.push('<strong class="asking">Asks to read you</strong>');
+      buttons.push(action(form, `/account/people/${who2}/approve`, "Approve"), action(form, `/account/people/${who2}/remove`, "Decline"));
+    } else if (readsMe.has(id)) {
+      facts.push("Reads you");
+      if (mode === "approved") {
+        buttons.push(confirmed(form, `/account/people/${who2}/remove`, "Remove", "Stop them reading"));
+      }
+    } else {
+      facts.push("Does not read you");
+      buttons.push(action(form, `/account/people/${who2}/approve`, "Let them read"));
+    }
+    if (canAskSet.has(id)) {
+      facts.push("you can ask about them");
+    } else if (pending.has(id)) {
+      facts.push("your request to read them is waiting");
+      buttons.push(action(form, `/account/people/${who2}/leave`, "Withdraw request"));
+    } else {
+      facts.push("they approve who reads them");
+      buttons.push(askTo(id, "Ask to read"));
+    }
+    const name = names[id];
+    return `<li><span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span><span class="row-actions">${buttons.join("")}</span></li>`;
+  });
+  const peopleHere = rows.length > 0 ? shortList(rows, PEOPLE_SHOWN) : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
   const current = input2.readersOf ?? [];
   const keepList = mode === "everyone" && current.length > 0 ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
       <p class="meta">They can read you now. Untick anyone who should ask first, then press Save.</p>
@@ -36069,14 +36095,9 @@ ${questionsSection(form, input2.memories)}
   <h2 id="people">People</h2>
   <h3>Who can read what you share</h3>
   ${readersForm}
-  ${mode === "approved" ? `<h3>Asking to read what you share</h3>${requests}` : ""}
-  <h3>Can read what you share</h3>
-  ${viewers}
-  ${mode === "everyone" ? '<p class="hint">To stop someone without blocking them, choose \u201COnly people I approve\u201D and untick them.</p>' : ""}
-  <h3>You can ask about</h3>
-  <p class="hint">Your assistant can read what these people share.</p>
-  ${askable}
-  ${askFirst.length > 0 ? `<h3>Ask first</h3><p class="hint">These people approve who reads them. They see your request and choose.</p>${ask2}` : ""}
+  <h3>People on this Atrium</h3>
+  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === "everyone" ? " To stop someone without blocking them, choose \u201COnly people I approve\u201D above and untick them." : ""}</p>
+  ${peopleHere}
 </section>
 <section aria-labelledby="reads">
   <h2 id="reads">When people\u2019s assistants ask about you</h2>

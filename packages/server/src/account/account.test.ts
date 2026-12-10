@@ -211,17 +211,19 @@ describe('the page', () => {
     const ravi = await signedIn('ravi');
     const people = (page: string) =>
       page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
-    const part = (page: string, from: string, to: string) =>
-      page.slice(page.indexOf(from), to ? page.indexOf(to) : undefined);
+    // One row per person: the <li> holding their address.
+    const row = (page: string, id: string) => {
+      const list = page.slice(page.indexOf('People on this Atrium'));
+      const at = list.indexOf(`<span class="meta">${id}</span>`);
+      return at < 0 ? '' : list.slice(list.lastIndexOf('<li>', at), list.indexOf('</li>', at));
+    };
 
     // Nothing to do: both can read each other's shared memories from the start.
     const before = people(await mom.page());
     expect(before).toContain('name="readers" value="everyone" checked');
-    expect(part(before, 'Can read what you share', 'You can ask about')).toContain(
-      '<strong>ravi</strong>',
-    );
-    expect(part(before, 'You can ask about', '')).toContain('<strong>ravi</strong>');
-    expect(before).not.toContain('Ask first');
+    expect(before).toContain('People on this Atrium');
+    expect(row(before, 'ravi@home.example')).toContain('Reads you · you can ask about them');
+    expect(row(before, 'ravi@home.example')).not.toContain('Ask to read');
 
     // The switch lists who reads you now, ticked, to keep (on Mom's page, Ravi).
     expect(before).toContain('Keep these people reading you');
@@ -234,18 +236,22 @@ describe('the page', () => {
     expect(ravisPage).toContain('class="change to-everyone"');
     expect(ravisPage).not.toContain('fieldset class="keep"');
     const asking = people(await mom.page());
-    expect(part(asking, 'Ask first', '')).toContain('name="person" value="ravi@home.example"');
-    expect(part(asking, 'You can ask about', 'Ask first')).not.toContain('<strong>ravi</strong>');
+    expect(row(asking, 'ravi@home.example')).toContain('they approve who reads them');
+    expect(row(asking, 'ravi@home.example')).toContain('name="person" value="ravi@home.example"');
 
     await mom.submit('/account/people/request', { person: 'ravi@home.example' });
     expect(people(await mom.page())).toContain('Withdraw request');
-    expect(part(people(await ravi.page()), 'Asking to read what you share', 'Can read')).toContain(
-      '<strong>Mom</strong>',
+    const ravis = people(await ravi.page());
+    expect(row(ravis, 'mom@home.example')).toContain('Asks to read you');
+    expect(row(ravis, 'mom@home.example')).toContain('Approve');
+    // Whoever is asking comes first in the list.
+    expect(ravis.indexOf('Asks to read you')).toBeLessThan(
+      ravis.indexOf('<li>', ravis.indexOf('People on this Atrium')) + 400,
     );
     await ravi.submit('/account/people/mom%40home.example/approve');
     const after = people(await mom.page());
-    expect(part(after, 'You can ask about', '')).toContain('<strong>ravi</strong>');
-    expect(after).not.toContain('Ask first');
+    expect(row(after, 'ravi@home.example')).toContain('you can ask about them');
+    expect(row(after, 'ravi@home.example')).not.toContain('Ask to read');
     expect(
       (await ravi.submit('/account/readers', { readers: 'nobody' })).headers.get('location'),
     ).toBe('/account?error=invalid#people');
