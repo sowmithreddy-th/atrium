@@ -39,7 +39,8 @@ Atrium is not set up yet. To set it up, open http://localhost:8080/setup?code=K7
 
 The page asks for the server's name, the model that sorts facts (checked before it is saved) and the
 first administrator's account. From then on the administrator invites people at `/admin`: each gets
-a link, chooses their own password, and lands on their page at `/account`.
+a link, checks the name and username the administrator suggested, chooses their own password, and
+lands on their page at `/account`.
 
 The image runs as an unprivileged user, keeps the database in the `/data` volume and reports its
 health at `/healthz`. Compose publishes the port on `127.0.0.1` only; put a TLS proxy such as Caddy

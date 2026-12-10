@@ -262,6 +262,71 @@ describe('sign-in links', { timeout: 30_000 }, () => {
     expect((await atrium.accounts.useLink(token, PASSWORD)).member).toBe(RAVI);
   });
 
+  it('let the invited person choose their own name and username before they join', async () => {
+    await atrium.addMember({ handle: 'aunt', displayName: 'Auntie' });
+    const aunt = 'aunt@home.example' as PersonId;
+    const { token } = await atrium.accounts.createLink(aunt, MOM);
+    // Someone asked about her before she joined, and Ravi asked to read her: both follow her.
+    await atrium.requestAccess(RAVI, 'aunt');
+    await store.addAnswer(aunt, new Date(clock));
+
+    expect(
+      (await failure(atrium.chooseOwnName(token, { name: 'Meera', handle: 'ravi' }))).message,
+    ).toBe('The username ravi is taken. Choose another.');
+    expect(
+      (await failure(atrium.chooseOwnName(token, { name: 'Meera', handle: 'Not ok' }))).message,
+    ).toContain('Usernames use lowercase letters');
+    expect(
+      (
+        await failure(
+          atrium.chooseOwnName(token, { name: 'Meera', handle: 'meera@elsewhere.example' }),
+        )
+      ).code,
+    ).toBe('invalid');
+    expect(
+      (await failure(atrium.chooseOwnName(token, { name: ' ', handle: 'meera' }))).message,
+    ).toBe('Use a name of 1 to 100 characters.');
+    expect(await store.getMember(aunt)).toBeDefined();
+
+    const meera = 'meera@home.example' as PersonId;
+    expect(
+      await atrium.chooseOwnName(token, { name: ' Meera Rao ', handle: 'Meera' }),
+    ).toMatchObject({
+      id: meera,
+      displayName: 'Meera Rao',
+    });
+    expect(await store.getMember(aunt)).toBeUndefined();
+    expect((await atrium.accounts.peekLink(token))?.id).toBe(meera);
+    // Her browser made the password key for the username she typed.
+    const key = await derivePasswordKey(PASSWORD, meera);
+    expect((await atrium.accounts.useLink(token, key)).member).toBe(meera);
+    expect(await atrium.accounts.signIn({ username: 'meera', password: PASSWORD })).toBe(meera);
+    expect((await store.listAccess({ owner: meera })).map((access) => access.viewer)).toEqual([
+      RAVI,
+    ]);
+    expect(await store.countAnswers(meera, new Date(0))).toBe(1);
+    expect((await atrium.accounts.events(meera)).map((event) => event.kind)).toEqual([
+      'password-set-with-link',
+      'link-made',
+    ]);
+
+    // Joined: her username stays, and the used link renames nobody.
+    const reset = await atrium.accounts.createLink(meera, MOM);
+    expect(
+      (await failure(atrium.chooseOwnName(reset.token, { name: 'X', handle: 'x' }))).code,
+    ).toBe('forbidden');
+    expect((await failure(atrium.chooseOwnName(token, { name: 'X', handle: 'x' }))).code).toBe(
+      'not_found',
+    );
+  });
+
+  it('let a member change the name everyone sees them by', async () => {
+    expect((await atrium.setDisplayName(RAVI, '  Ravi Kumar ')).displayName).toBe('Ravi Kumar');
+    expect((await atrium.getMember(RAVI)).displayName).toBe('Ravi Kumar');
+    expect((await failure(atrium.setDisplayName(RAVI, 'x'.repeat(101)))).code).toBe('invalid');
+    expect((await failure(atrium.setDisplayName(RAVI, ''))).code).toBe('invalid');
+  });
+
   it('expire after seven days', async () => {
     const { token } = await atrium.accounts.createLink(RAVI);
     clock += SIGN_IN_LINK_TTL;

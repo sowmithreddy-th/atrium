@@ -12,6 +12,7 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { newKey } from './cipher.js';
 import { MIGRATIONS } from './migrations.js';
+import { MEMBER_COLUMNS, MEMBER_REFERENCES } from './sql-store.js';
 import { SqliteStore } from './sqlite-store.js';
 
 const MOM = 'mom@home.example' as PersonId;
@@ -128,6 +129,59 @@ describe('SqliteStore', () => {
       label: 'Claude Code',
     });
     await expect(atrium.authenticateKey(plain)).resolves.toEqual({ member: MOM, label: undefined });
+  });
+
+  it('moves a member who has not joined, and every row naming them, to a new id', async () => {
+    const { store, atrium } = await withFamily();
+    const aunt = 'aunt@home.example' as PersonId;
+    const meera = 'meera@home.example' as PersonId;
+    await atrium.addMember({ handle: 'aunt', displayName: 'Auntie' });
+    await atrium.accounts.createLink(aunt, MOM);
+    await atrium.requestAccess(RAVI, 'aunt');
+    await atrium.block(aunt, 'mom');
+    await store.addAnswer(aunt, new Date());
+    await atrium.hideGuide(aunt);
+    await atrium.setReaders(aunt, 'approved');
+
+    await expect(store.changeIdBeforeJoining(aunt, RAVI)).resolves.toBe('taken');
+    await expect(store.changeIdBeforeJoining(aunt, meera)).resolves.toBe('changed');
+
+    await expect(store.getMember(aunt)).resolves.toBeUndefined();
+    await expect(store.getMember(meera)).resolves.toMatchObject({ displayName: 'Auntie' });
+    await expect(store.isBlockedEitherWay(meera, MOM)).resolves.toBe(true);
+    await expect(store.countAnswers(meera, new Date(0))).resolves.toBe(1);
+    await expect(store.listAccountEvents(meera, 5)).resolves.toHaveLength(1);
+    await expect(store.guideHidden(meera)).resolves.toBe(true);
+    await expect(store.getReaders(meera)).resolves.toBe('approved');
+    const [{ member }] = await store
+      .listMemberAccounts(new Date())
+      .then((all) => all.filter((account) => account.member.id === meera && account.linkExpiresAt));
+    expect(member.id).toBe(meera);
+
+    await expect(store.changeIdBeforeJoining(aunt, meera)).resolves.toBe('missing');
+    await store.setPasswordHash(meera, 'pk1$a$b');
+    await expect(store.changeIdBeforeJoining(meera, aunt)).resolves.toBe('joined');
+  });
+
+  it('knows every column of members and every column that names one', () => {
+    const db = new Database(':memory:');
+    for (const migration of MIGRATIONS) db.exec(migration);
+    const columns = (db.pragma('table_info(members)') as { name: string }[])
+      .map((column) => column.name)
+      .filter((name) => name !== 'id');
+    expect([...MEMBER_COLUMNS].sort()).toEqual(columns.sort());
+    const tables = (
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]
+    ).map((table) => table.name);
+    const references = tables.flatMap((table) =>
+      (db.pragma(`foreign_key_list(${table})`) as { table: string; from: string }[])
+        .filter((key) => key.table === 'members')
+        .map((key) => `${table}.${key.from}`),
+    );
+    expect(MEMBER_REFERENCES.map(([table, column]) => `${table}.${column}`).sort()).toEqual(
+      references.sort(),
+    );
+    db.close();
   });
 
   it('remembers that a member hid the getting-started steps', async () => {

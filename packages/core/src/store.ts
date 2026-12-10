@@ -28,6 +28,18 @@ export interface AtriumStore {
   getMember(id: PersonId): Promise<Member | undefined>;
   listMembers(): Promise<Member[]>;
   setAdmin(id: PersonId, admin: boolean): Promise<void>;
+  /** Changes the name a member is shown by. */
+  setDisplayName(id: PersonId, displayName: string): Promise<void>;
+  /**
+   * Gives a member who has not chosen a password yet a new id, and moves every row that names them
+   * to it, atomically: `taken` when the new id is someone else's, `joined` once they have a
+   * password (people and assistants find someone by their id, so it changes only before they join),
+   * `missing` when there is no such member.
+   */
+  changeIdBeforeJoining(
+    from: PersonId,
+    to: PersonId,
+  ): Promise<'changed' | 'taken' | 'joined' | 'missing'>;
   /** Records that a member hid the getting-started steps on their page. */
   hideGuide(id: PersonId, at: Date): Promise<void>;
   /** Whether a member hid the getting-started steps on their page. */

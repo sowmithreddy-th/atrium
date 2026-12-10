@@ -56,6 +56,55 @@ export class InMemoryStore implements AtriumStore {
       this.members.set(id, { ...member, admin });
     }
   }
+  async setDisplayName(id: PersonId, displayName: string) {
+    const member = this.members.get(id);
+    if (member) {
+      this.members.set(id, { ...member, displayName });
+    }
+  }
+  async changeIdBeforeJoining(from: PersonId, to: PersonId) {
+    const member = this.members.get(from);
+    if (!member) return 'missing' as const;
+    if (this.passwords.has(from)) return 'joined' as const;
+    if (from === to) return 'changed' as const;
+    if (this.members.has(to)) return 'taken' as const;
+    const move = (id: PersonId) => (id === from ? to : id);
+    this.members.delete(from);
+    this.members.set(to, { ...member, id: to });
+    if (this.guidesHidden.delete(from)) this.guidesHidden.add(to);
+    const readers = this.readers.get(from);
+    if (readers) {
+      this.readers.delete(from);
+      this.readers.set(to, readers);
+    }
+    for (const [key, owner] of this.tokens) this.tokens.set(key, move(owner));
+    for (const [key, memory] of this.memories) {
+      this.memories.set(key, { ...memory, owner: move(memory.owner) });
+    }
+    for (const [key, access] of [...this.access]) {
+      this.access.delete(key);
+      const moved = { ...access, owner: move(access.owner), viewer: move(access.viewer) };
+      this.access.set(`${moved.owner}|${moved.viewer}`, moved);
+    }
+    for (const [key, block] of [...this.blocks]) {
+      this.blocks.delete(key);
+      const moved = { ...block, blocker: move(block.blocker), blocked: move(block.blocked) };
+      this.blocks.set(`${moved.blocker}|${moved.blocked}`, moved);
+    }
+    for (const answer of this.answers) answer.subject = move(answer.subject);
+    for (const [index, event] of this.accountEvents.entries()) {
+      this.accountEvents[index] = { ...event, member: move(event.member) };
+    }
+    for (const [key, connection] of this.connections) {
+      this.connections.set(key, { ...connection, member: move(connection.member) });
+    }
+    for (const [key, session] of this.webSessions) {
+      this.webSessions.set(key, { ...session, member: move(session.member) });
+    }
+    for (const [key, link] of this.links)
+      this.links.set(key, { ...link, member: move(link.member) });
+    return 'changed' as const;
+  }
   async hideGuide(id: PersonId) {
     if (this.members.has(id)) this.guidesHidden.add(id);
   }

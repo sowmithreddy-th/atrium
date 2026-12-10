@@ -5,9 +5,13 @@ description: See what Atrium keeps about you, change where it is placed, choose 
 ---
 
 Every member has a web page at `/account` on their server, such as
-`https://atrium.example.com/account`. You choose your password with the invitation link your
-administrator sends you, then sign in with your username and password. If you forget it, ask them for
-a new link.
+`https://atrium.example.com/account`. The invitation link your administrator sends you lets you
+check your name and username, which they only suggested, and choose your password. Then you sign in
+with your username and password. If you forget it, ask them for a new link.
+
+Your name is what everyone on your Atrium, and their assistants, know you by; change it any time
+under **Your name** on your page. Your username stays once you join, because people and assistants
+find you by it.
 
 ## What you can do there
 

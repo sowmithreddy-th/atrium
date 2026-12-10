@@ -144,8 +144,9 @@ Claude, with no restart; see [connect an assistant](../connect-an-assistant/).
 ## Add people
 
 On the administration page, type a person's name and choose **Create invitation link**. Send them the
-link privately. It works once, for seven days; they choose their own password with it, and you never
-see it.
+link privately. It works once, for seven days. When they open it, they can change the name and
+username you gave them (everyone on your Atrium sees the name, so use the one everyone knows them by,
+not what you call them), and they choose their own password, which you never see.
 
 When someone forgets their password, choose **Password reset link** beside their name and send them
 that. Their old password stops working once they choose a new one, and they are signed out of other

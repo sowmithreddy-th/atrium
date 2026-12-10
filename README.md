@@ -162,7 +162,7 @@ docker compose logs atrium
 
 The log shows a link to a setup page. It asks for a name, the model that sorts facts and your own
 account; then you invite people from the administration page with a link, and each chooses their
-own password. Members connect ChatGPT, Claude, Gemini or Perplexity with their username and
+own name, username and password. Members connect ChatGPT, Claude, Gemini or Perplexity with their username and
 password. The [quick start](https://sowmithreddy-th.github.io/atrium/start/quick-start/)
 walks through it.
 

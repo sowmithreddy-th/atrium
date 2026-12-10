@@ -5,6 +5,7 @@ import {
   LIMITS,
   MEMORIES_FILE_LIMIT,
   MEMORIES_FORMAT_VERSION,
+  type Member,
   memoriesFile,
   memoriesText,
   type OpenKey,
@@ -46,6 +47,7 @@ type Section =
   | 'memories'
   | 'people'
   | 'assistants'
+  | 'name'
   | 'password'
   | 'blocked';
 
@@ -389,6 +391,18 @@ export function createAccountRoutes(options: {
   );
 
   app.post(
+    '/name',
+    signedIn,
+    act('name', async (c, form) => {
+      if (!(form.name ?? '').trim() || [...(form.name ?? '').trim()].length > 100) {
+        return 'error=name-length';
+      }
+      await atrium.setDisplayName(c.var.member.id, form.name ?? '');
+      return 'done=name-saved';
+    }),
+  );
+
+  app.post(
     '/readers',
     signedIn,
     act('people', async (c, form) => {
@@ -609,6 +623,7 @@ export function createJoinRoutes(options: {
       return page(c, linkGonePage(), 404);
     }
     const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
+    const firstJoin = !(await atrium.accounts.hasPassword(member.id));
     return page(
       c,
       joinPage({
@@ -617,18 +632,30 @@ export function createJoinRoutes(options: {
         origin: siteOrigin(c, publicUrl),
         token,
         hasLock,
+        firstJoin,
       }),
     );
   });
 
   app.post('/:token', async (c) => {
     const token = c.req.param('token');
-    const member = await atrium.accounts.peekLink(token);
-    if (!member) {
+    const found = await atrium.accounts.peekLink(token);
+    if (!found) {
       return page(c, linkGonePage(), 404);
     }
+    let member: Member = found;
     const form = await formFields(c);
     const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
+    const firstJoin = !(await atrium.accounts.hasPassword(member.id));
+    // A field left out (a page drawn before these fields existed) keeps what the link was made with.
+    const values = firstJoin
+      ? {
+          name: form.name === undefined ? member.displayName : form.name.trim(),
+          username:
+            (form.username ?? '').trim().toLowerCase() ||
+            member.id.slice(0, member.id.lastIndexOf('@')),
+        }
+      : undefined;
     const again = (error: string) =>
       page(
         c,
@@ -639,11 +666,28 @@ export function createJoinRoutes(options: {
           token,
           error,
           hasLock,
+          firstJoin,
+          ...(values ? { values } : {}),
         }),
         400,
       );
     if ((form.password ?? '') !== (form.confirm ?? '')) {
       return again(PROBLEMS['password-mismatch']);
+    }
+    if (values) {
+      // Their own name and username first: the password key their browser made is for the
+      // username they typed, so the account must carry it before the password is set.
+      try {
+        member = await atrium.chooseOwnName(token, { name: values.name, handle: values.username });
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return again(error.message);
+        }
+        if (error instanceof AtriumError && error.code === 'not_found') {
+          return page(c, linkGonePage(), 404);
+        }
+        throw error;
+      }
     }
     let key: OpenKey | undefined;
     try {

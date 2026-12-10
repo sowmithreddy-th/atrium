@@ -53,6 +53,32 @@ async function keyLocker(key: string): Promise<Locker> {
   };
 }
 
+/** Every column of `members` but its id; a test checks this against the table. */
+export const MEMBER_COLUMNS = [
+  'display_name',
+  'created_at',
+  'admin',
+  'password_hash',
+  'guide_hidden_at',
+  'readers',
+] as const;
+
+/** Every column that names a member, as [table, column]; a test checks this against the tables. */
+export const MEMBER_REFERENCES = [
+  ['tokens', 'member'],
+  ['memories', 'owner'],
+  ['access', 'owner'],
+  ['access', 'viewer'],
+  ['blocks', 'blocker'],
+  ['blocks', 'blocked'],
+  ['connections', 'member'],
+  ['web_sessions', 'member'],
+  ['sign_in_links', 'member'],
+  ['account_events', 'member'],
+  ['vaults', 'member'],
+  ['answers', 'subject'],
+] as const;
+
 const memoryText = (id: string) => `memory:${id}:text`;
 const memoryReasons = (id: string) => `memory:${id}:reasons`;
 const setting = (name: string) => `setting:${name}`;
@@ -109,6 +135,35 @@ export class SqlStore implements AtriumStore {
 
   async setAdmin(id: PersonId, admin: boolean) {
     this.#db.prepare('UPDATE members SET admin = ? WHERE id = ?').run(admin ? 1 : 0, id);
+  }
+
+  async setDisplayName(id: PersonId, displayName: string) {
+    this.#db.prepare('UPDATE members SET display_name = ? WHERE id = ?').run(displayName, id);
+  }
+
+  async changeIdBeforeJoining(from: PersonId, to: PersonId) {
+    return this.#db.transaction(() => {
+      const row = this.#db.prepare('SELECT password_hash FROM members WHERE id = ?').get(from) as
+        | { password_hash: string | null }
+        | undefined;
+      if (!row) return 'missing' as const;
+      if (row.password_hash !== null) return 'joined' as const;
+      if (from === to) return 'changed' as const;
+      if (this.#db.prepare('SELECT 1 FROM members WHERE id = ?').get(to)) return 'taken' as const;
+      // The new row first, then everything that names the old one, then the old row: deleting it
+      // earlier would take every row that names it along (they cascade).
+      const columns = MEMBER_COLUMNS.join(', ');
+      this.#db
+        .prepare(
+          `INSERT INTO members (id, ${columns}) SELECT ?, ${columns} FROM members WHERE id = ?`,
+        )
+        .run(to, from);
+      for (const [table, column] of MEMBER_REFERENCES) {
+        this.#db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(to, from);
+      }
+      this.#db.prepare('DELETE FROM members WHERE id = ?').run(from);
+      return 'changed' as const;
+    });
   }
 
   async hideGuide(id: PersonId, at: Date) {

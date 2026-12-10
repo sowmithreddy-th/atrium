@@ -62,6 +62,7 @@ export const NOTICES = {
   unblocked: 'Unblocked. Approvals between you are not restored.',
   disconnected: 'Disconnected. That assistant can no longer act for you.',
   'keys-revoked': 'Your keys no longer work. Programs that used them are disconnected.',
+  'name-saved': 'Saved. Everyone on this Atrium now sees your new name.',
   'password-changed':
     'Password saved. Every other browser was signed out; your assistants stay connected.',
   unlocked: 'Your private memories are open.',
@@ -90,6 +91,7 @@ export const PROBLEMS = {
   rate_limited: 'Too many wrong passwords. Wait a few minutes, then try again.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
+  'name-length': 'Use a name of 1 to 100 characters.',
   'block-self': 'You cannot block yourself.',
   'block-unknown':
     'There is no one with that username on this Atrium. Check the spelling, or pick a name as you type.',
@@ -418,23 +420,50 @@ export function joinPage(input: {
   token: string;
   /** They already have a lock: this is a reset, and their recovery key opens it. */
   hasLock?: boolean;
+  /**
+   * They have never chosen a password: this is their invitation, so they set their own name and
+   * username, which the administrator only suggested. A reset link changes neither.
+   */
+  firstJoin?: boolean;
+  /** What they typed, shown again after a problem. */
+  values?: { name: string; username: string };
 }): Page {
   const handle = input.member.id.slice(0, input.member.id.lastIndexOf('@'));
+  const site = input.origin
+    ? ` at <strong>${escapeHtml(input.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</strong>`
+    : '';
+  const joinAt = `/join/${escapeHtml(encodeURIComponent(input.token))}`;
+  const head = input.firstJoin
+    ? `<h1>Welcome to Atrium</h1>
+<p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Check your name and username, then choose a password to finish.</p>
+<form method="post" action="${joinAt}" class="stack" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
+  <div>
+    <label for="name">Your name</label>
+    <input id="name" name="name" required maxlength="100" autocomplete="name" value="${escapeHtml(input.values?.name ?? input.member.displayName)}">
+    <p class="hint">Everyone on this Atrium, and their assistants, know you by this. You can change it later on your page.</p>
+  </div>
+  <div>
+    <label for="username">Your username</label>
+    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]([A-Za-z0-9._\\-]{0,62}[A-Za-z0-9])?" title="Letters a to z, numbers, dots, dashes and underscores, starting and ending with a letter or number" value="${escapeHtml(input.values?.username ?? handle)}">
+    <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input.serverName)}. Change it now if you like: it stays once you join.</p>
+  </div>
+  ${newPasswordFields()}`
+    : `<h1>Welcome to Atrium, ${escapeHtml(input.member.displayName)}</h1>
+<p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Choose a password to finish.</p>
+<form method="post" action="${joinAt}" class="stack" data-password data-member="${escapeHtml(input.member.id)}">
+  <div>
+    <label for="username">Your username</label>
+    <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
+    <p class="hint">You sign in with this${site}. Your address, which others use to find you, is ${escapeHtml(input.member.id)}.</p>
+  </div>
+  ${newPasswordFields(true)}`;
   return renderPage({
     title: 'Welcome to Atrium',
     style: STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page narrow"><section>
-<h1>Welcome to Atrium, ${escapeHtml(input.member.displayName)}</h1>
-<p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Choose a password to finish.</p>
-<form method="post" action="/join/${escapeHtml(encodeURIComponent(input.token))}" class="stack" data-password data-member="${escapeHtml(input.member.id)}">
-  <div>
-    <label for="username">Your username</label>
-    <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
-    <p class="hint">You sign in with this${input.origin ? ` at <strong>${escapeHtml(input.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</strong>` : ''}. Your address, which others use to find you, is ${escapeHtml(input.member.id)}.</p>
-  </div>
-  ${newPasswordFields(true)}
+${head}
   ${
     input.hasLock
       ? `<div>
@@ -731,6 +760,16 @@ ${questionsSection(form, input.memories)}
 <section aria-labelledby="reads">
   <h2 id="reads">When people’s assistants ask about you</h2>
   ${reads}
+</section>
+<section aria-labelledby="name">
+  <h2 id="name">Your name</h2>
+  <p>Everyone on this Atrium, and their assistants, know you by this name.</p>
+  <form method="post" action="/account/name" class="inline">
+    ${formToken(form)}
+    <input name="name" aria-label="Your name" required maxlength="100" autocomplete="name" value="${escapeHtml(member.displayName)}">
+    <button type="submit">Save name</button>
+  </form>
+  <p class="hint">Your username, ${escapeHtml(member.id.slice(0, member.id.lastIndexOf('@')))}, stays the same: people and assistants find you by it.</p>
 </section>
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>

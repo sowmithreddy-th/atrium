@@ -188,6 +188,31 @@ export function createAtrium(options: AtriumOptions) {
     }
   }
 
+  /** A name to show someone by: 1 to 100 characters once trimmed. */
+  function displayNameOf(input: string): string {
+    const displayName = input.trim();
+    if (!displayName || [...displayName].length > 100) {
+      throw new AtriumError('invalid', 'Use a name of 1 to 100 characters.');
+    }
+    return displayName;
+  }
+
+  /** The id a username gives on this server, with a sentence for one that will not do. */
+  function ownId(handle: string): PersonId {
+    try {
+      const parsed = parsePersonId(handle.includes('@') ? handle : `${handle}@${serverName}`);
+      if (parsed.server === serverName) {
+        return parsed.id;
+      }
+    } catch {
+      // Said below.
+    }
+    throw new AtriumError(
+      'invalid',
+      'Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64, and start and end with a letter or number.',
+    );
+  }
+
   async function keepAnAdmin() {
     const admins = (await store.listMembers()).filter((member) => member.admin);
     if (admins.length <= 1) {
@@ -227,15 +252,49 @@ export function createAtrium(options: AtriumOptions) {
       if (parsePersonId(id).server !== serverName) {
         throw new AtriumError('invalid', 'Members must belong to this server.');
       }
-      const displayName = input.displayName.trim();
-      if (!displayName || displayName.length > 100) {
-        throw new AtriumError('invalid', 'A display name of 1 to 100 characters is required.');
-      }
+      const displayName = displayNameOf(input.displayName);
       const member: Member = { id, displayName, admin: input.admin === true, createdAt: now() };
       if (!(await store.addMember(member))) {
         throw new AtriumError('invalid', `${id} is already a member.`);
       }
       return member;
+    },
+
+    /** The actor changes the name everyone on this Atrium sees them by. */
+    async setDisplayName(actor: PersonId, name: string): Promise<Member> {
+      const member = await requireMember(actor);
+      const displayName = displayNameOf(name);
+      await store.setDisplayName(actor, displayName);
+      return { ...member, displayName };
+    },
+
+    /**
+     * Someone opening their invitation link sets their own name and username, which the
+     * administrator only suggested. The username can change only until they join (they choose a
+     * password): after that, people and assistants find them by it. Returns them as they are now.
+     */
+    async chooseOwnName(token: string, input: { name: string; handle: string }): Promise<Member> {
+      const member = await accounts.peekLink(token);
+      if (!member) {
+        throw new AtriumError('not_found', 'This link has expired or was already used.');
+      }
+      const displayName = displayNameOf(input.name);
+      const id = ownId(input.handle.trim());
+      const moved = await store.changeIdBeforeJoining(member.id, id);
+      if (moved === 'taken') {
+        throw new AtriumError(
+          'invalid',
+          `The username ${id.slice(0, id.lastIndexOf('@'))} is taken. Choose another.`,
+        );
+      }
+      if (moved === 'missing') {
+        throw new AtriumError('not_found', 'This link has expired or was already used.');
+      }
+      if (moved === 'joined') {
+        throw new AtriumError('forbidden', 'Your username can no longer change.');
+      }
+      await store.setDisplayName(id, displayName);
+      return { ...member, id, displayName };
     },
 
     listMembers: () => store.listMembers(),

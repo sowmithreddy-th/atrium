@@ -11453,6 +11453,25 @@ function createAtrium(options) {
     }
   }
   __name(toPersonId, "toPersonId");
+  function displayNameOf(input2) {
+    const displayName = input2.trim();
+    if (!displayName || [...displayName].length > 100) {
+      throw new AtriumError("invalid", "Use a name of 1 to 100 characters.");
+    }
+    return displayName;
+  }
+  __name(displayNameOf, "displayNameOf");
+  function ownId(handle) {
+    try {
+      const parsed = parsePersonId(handle.includes("@") ? handle : `${handle}@${serverName}`);
+      if (parsed.server === serverName) {
+        return parsed.id;
+      }
+    } catch {
+    }
+    throw new AtriumError("invalid", "Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64, and start and end with a letter or number.");
+  }
+  __name(ownId, "ownId");
   async function keepAnAdmin() {
     const admins = (await store.listMembers()).filter((member) => member.admin);
     if (admins.length <= 1) {
@@ -11484,15 +11503,44 @@ function createAtrium(options) {
       if (parsePersonId(id).server !== serverName) {
         throw new AtriumError("invalid", "Members must belong to this server.");
       }
-      const displayName = input2.displayName.trim();
-      if (!displayName || displayName.length > 100) {
-        throw new AtriumError("invalid", "A display name of 1 to 100 characters is required.");
-      }
+      const displayName = displayNameOf(input2.displayName);
       const member = { id, displayName, admin: input2.admin === true, createdAt: now() };
       if (!await store.addMember(member)) {
         throw new AtriumError("invalid", `${id} is already a member.`);
       }
       return member;
+    },
+    /** The actor changes the name everyone on this Atrium sees them by. */
+    async setDisplayName(actor, name) {
+      const member = await requireMember(actor);
+      const displayName = displayNameOf(name);
+      await store.setDisplayName(actor, displayName);
+      return { ...member, displayName };
+    },
+    /**
+     * Someone opening their invitation link sets their own name and username, which the
+     * administrator only suggested. The username can change only until they join (they choose a
+     * password): after that, people and assistants find them by it. Returns them as they are now.
+     */
+    async chooseOwnName(token, input2) {
+      const member = await accounts.peekLink(token);
+      if (!member) {
+        throw new AtriumError("not_found", "This link has expired or was already used.");
+      }
+      const displayName = displayNameOf(input2.name);
+      const id = ownId(input2.handle.trim());
+      const moved = await store.changeIdBeforeJoining(member.id, id);
+      if (moved === "taken") {
+        throw new AtriumError("invalid", `The username ${id.slice(0, id.lastIndexOf("@"))} is taken. Choose another.`);
+      }
+      if (moved === "missing") {
+        throw new AtriumError("not_found", "This link has expired or was already used.");
+      }
+      if (moved === "joined") {
+        throw new AtriumError("forbidden", "Your username can no longer change.");
+      }
+      await store.setDisplayName(id, displayName);
+      return { ...member, id, displayName };
     },
     listMembers: /* @__PURE__ */ __name(() => store.listMembers(), "listMembers"),
     /** Every member, with whether they can sign in yet. For the administrator's page. */
@@ -35869,6 +35917,7 @@ var NOTICES = {
   unblocked: "Unblocked. Approvals between you are not restored.",
   disconnected: "Disconnected. That assistant can no longer act for you.",
   "keys-revoked": "Your keys no longer work. Programs that used them are disconnected.",
+  "name-saved": "Saved. Everyone on this Atrium now sees your new name.",
   "password-changed": "Password saved. Every other browser was signed out; your assistants stay connected.",
   unlocked: "Your private memories are open.",
   "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again."
@@ -35885,6 +35934,7 @@ var PROBLEMS = {
   rate_limited: "Too many wrong passwords. Wait a few minutes, then try again.",
   "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   "password-mismatch": "The two new passwords are not the same.",
+  "name-length": "Use a name of 1 to 100 characters.",
   "block-self": "You cannot block yourself.",
   "block-unknown": "There is no one with that username on this Atrium. Check the spelling, or pick a name as you type.",
   "recovery-wrong": "That recovery key does not match. Check it and try again.",
@@ -36119,21 +36169,37 @@ function signInPage(input2) {
 __name(signInPage, "signInPage");
 function joinPage(input2) {
   const handle = input2.member.id.slice(0, input2.member.id.lastIndexOf("@"));
+  const site = input2.origin ? ` at <strong>${escapeHtml(input2.origin.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</strong>` : "";
+  const joinAt = `/join/${escapeHtml(encodeURIComponent(input2.token))}`;
+  const head = input2.firstJoin ? `<h1>Welcome to Atrium</h1>
+<p>You have a place on <strong>${escapeHtml(input2.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Check your name and username, then choose a password to finish.</p>
+<form method="post" action="${joinAt}" class="stack" data-password data-username="username" data-server="${escapeHtml(input2.serverName)}">
+  <div>
+    <label for="name">Your name</label>
+    <input id="name" name="name" required maxlength="100" autocomplete="name" value="${escapeHtml(input2.values?.name ?? input2.member.displayName)}">
+    <p class="hint">Everyone on this Atrium, and their assistants, know you by this. You can change it later on your page.</p>
+  </div>
+  <div>
+    <label for="username">Your username</label>
+    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]([A-Za-z0-9._\\-]{0,62}[A-Za-z0-9])?" title="Letters a to z, numbers, dots, dashes and underscores, starting and ending with a letter or number" value="${escapeHtml(input2.values?.username ?? handle)}">
+    <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input2.serverName)}. Change it now if you like: it stays once you join.</p>
+  </div>
+  ${newPasswordFields()}` : `<h1>Welcome to Atrium, ${escapeHtml(input2.member.displayName)}</h1>
+<p>You have a place on <strong>${escapeHtml(input2.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Choose a password to finish.</p>
+<form method="post" action="${joinAt}" class="stack" data-password data-member="${escapeHtml(input2.member.id)}">
+  <div>
+    <label for="username">Your username</label>
+    <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
+    <p class="hint">You sign in with this${site}. Your address, which others use to find you, is ${escapeHtml(input2.member.id)}.</p>
+  </div>
+  ${newPasswordFields(true)}`;
   return renderPage({
     title: "Welcome to Atrium",
     style: STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page narrow"><section>
-<h1>Welcome to Atrium, ${escapeHtml(input2.member.displayName)}</h1>
-<p>You have a place on <strong>${escapeHtml(input2.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Choose a password to finish.</p>
-<form method="post" action="/join/${escapeHtml(encodeURIComponent(input2.token))}" class="stack" data-password data-member="${escapeHtml(input2.member.id)}">
-  <div>
-    <label for="username">Your username</label>
-    <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
-    <p class="hint">You sign in with this${input2.origin ? ` at <strong>${escapeHtml(input2.origin.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</strong>` : ""}. Your address, which others use to find you, is ${escapeHtml(input2.member.id)}.</p>
-  </div>
-  ${newPasswordFields(true)}
+${head}
   ${input2.hasLock ? `<div>
     <label for="recovery">Recovery key <span class="meta">If you have it</span></label>
     <input id="recovery" name="recovery" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
@@ -36332,6 +36398,16 @@ ${questionsSection(form, input2.memories)}
 <section aria-labelledby="reads">
   <h2 id="reads">When people\u2019s assistants ask about you</h2>
   ${reads}
+</section>
+<section aria-labelledby="name">
+  <h2 id="name">Your name</h2>
+  <p>Everyone on this Atrium, and their assistants, know you by this name.</p>
+  <form method="post" action="/account/name" class="inline">
+    ${formToken(form)}
+    <input name="name" aria-label="Your name" required maxlength="100" autocomplete="name" value="${escapeHtml(member.displayName)}">
+    <button type="submit">Save name</button>
+  </form>
+  <p class="hint">Your username, ${escapeHtml(member.id.slice(0, member.id.lastIndexOf("@")))}, stays the same: people and assistants find you by it.</p>
 </section>
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
@@ -36575,6 +36651,13 @@ function createAccountRoutes(options) {
     await atrium.restoreMemory(c.var.member.id, c.req.param("id") ?? "");
     return "done=memory-restored";
   }));
+  app.post("/name", signedIn, act("name", async (c, form) => {
+    if (!(form.name ?? "").trim() || [...(form.name ?? "").trim()].length > 100) {
+      return "error=name-length";
+    }
+    await atrium.setDisplayName(c.var.member.id, form.name ?? "");
+    return "done=name-saved";
+  }));
   app.post("/readers", signedIn, act("people", async (c, form) => {
     const keep = form.choosing ? Object.keys(form).filter((name) => name.startsWith("keep:")).map((name) => name.slice("keep:".length)) : void 0;
     const readers = await atrium.setReaders(c.var.member.id, form.readers ?? "", keep);
@@ -36708,32 +36791,55 @@ function createJoinRoutes(options) {
       return page(c, linkGonePage(), 404);
     }
     const hasLock = await atrium.vaults.status(member.id) !== "none";
+    const firstJoin = !await atrium.accounts.hasPassword(member.id);
     return page(c, joinPage({
       member,
       serverName: atrium.serverName,
       origin: siteOrigin(c, publicUrl),
       token,
-      hasLock
+      hasLock,
+      firstJoin
     }));
   });
   app.post("/:token", async (c) => {
     const token = c.req.param("token");
-    const member = await atrium.accounts.peekLink(token);
-    if (!member) {
+    const found = await atrium.accounts.peekLink(token);
+    if (!found) {
       return page(c, linkGonePage(), 404);
     }
+    let member = found;
     const form = await formFields(c);
     const hasLock = await atrium.vaults.status(member.id) !== "none";
+    const firstJoin = !await atrium.accounts.hasPassword(member.id);
+    const values = firstJoin ? {
+      name: form.name === void 0 ? member.displayName : form.name.trim(),
+      username: (form.username ?? "").trim().toLowerCase() || member.id.slice(0, member.id.lastIndexOf("@"))
+    } : void 0;
     const again = /* @__PURE__ */ __name((error62) => page(c, joinPage({
       member,
       serverName: atrium.serverName,
       origin: siteOrigin(c, publicUrl),
       token,
       error: error62,
-      hasLock
+      hasLock,
+      firstJoin,
+      ...values ? { values } : {}
     }), 400), "again");
     if ((form.password ?? "") !== (form.confirm ?? "")) {
       return again(PROBLEMS["password-mismatch"]);
+    }
+    if (values) {
+      try {
+        member = await atrium.chooseOwnName(token, { name: values.name, handle: values.username });
+      } catch (error62) {
+        if (error62 instanceof AtriumError && error62.code === "invalid") {
+          return again(error62.message);
+        }
+        if (error62 instanceof AtriumError && error62.code === "not_found") {
+          return page(c, linkGonePage(), 404);
+        }
+        throw error62;
+      }
     }
     let key;
     try {
@@ -37174,21 +37280,21 @@ ${keyReminder(input2.encryption)}
 ${newerNotice(input2.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
-  <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
+  <p>Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories.</p>
   ${settings.publicUrl ? "" : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite" class="stack">
     ${formToken(form)}
     <div class="grid-2">
       <div>
         <label for="name">Name</label>
-        <input id="name" name="name" required maxlength="100" placeholder="Mom" autocomplete="off">
+        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off">
       </div>
       <div>
         <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="64" placeholder="mom" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false">
       </div>
     </div>
-    <p class="hint">The username is how others find them: mom becomes mom@${escapeHtml(settings.serverName ?? "")}. Left empty, it is made from the name.</p>
+    <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? "")}. Left empty, it is made from the name.</p>
     <div><button type="submit" class="primary">Create invitation link</button></div>
   </form>
 </section>
@@ -37211,13 +37317,13 @@ function linkPage(input2) {
     formsStayHere: true,
     body: `<main class="page narrow"><section>
 <h1>Send this link to ${name}</h1>
-<p>${input2.invitation ? `${name} opens it, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
+<p>${input2.invitation ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
 ${copyBox("link", "Link", input2.url, {
       share: input2.invitation ? "Here is your link to join our Atrium. Open it to choose your password:" : "Here is your link to choose a new Atrium password:"
     })}
 ${onlyThisComputer(input2.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium\u2019s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ""}
 <p class="hint">It works once, until ${day(input2.expiresAt)}. Whoever opens it can set ${name}\u2019s password, so send it only to them, in a private message.</p>
-<p>Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.</p>
+<p>${input2.invitation ? `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong> for now. They can change it, and their name, when they open the link.` : `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.`}</p>
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`
   });
@@ -105448,6 +105554,28 @@ async function keyLocker(key) {
   };
 }
 __name(keyLocker, "keyLocker");
+var MEMBER_COLUMNS = [
+  "display_name",
+  "created_at",
+  "admin",
+  "password_hash",
+  "guide_hidden_at",
+  "readers"
+];
+var MEMBER_REFERENCES = [
+  ["tokens", "member"],
+  ["memories", "owner"],
+  ["access", "owner"],
+  ["access", "viewer"],
+  ["blocks", "blocker"],
+  ["blocks", "blocked"],
+  ["connections", "member"],
+  ["web_sessions", "member"],
+  ["sign_in_links", "member"],
+  ["account_events", "member"],
+  ["vaults", "member"],
+  ["answers", "subject"]
+];
 var memoryText = /* @__PURE__ */ __name((id) => `memory:${id}:text`, "memoryText");
 var memoryReasons = /* @__PURE__ */ __name((id) => `memory:${id}:reasons`, "memoryReasons");
 var setting = /* @__PURE__ */ __name((name) => `setting:${name}`, "setting");
@@ -105482,6 +105610,29 @@ var SqlStore = class _SqlStore {
   }
   async setAdmin(id, admin) {
     this.#db.prepare("UPDATE members SET admin = ? WHERE id = ?").run(admin ? 1 : 0, id);
+  }
+  async setDisplayName(id, displayName) {
+    this.#db.prepare("UPDATE members SET display_name = ? WHERE id = ?").run(displayName, id);
+  }
+  async changeIdBeforeJoining(from, to) {
+    return this.#db.transaction(() => {
+      const row = this.#db.prepare("SELECT password_hash FROM members WHERE id = ?").get(from);
+      if (!row)
+        return "missing";
+      if (row.password_hash !== null)
+        return "joined";
+      if (from === to)
+        return "changed";
+      if (this.#db.prepare("SELECT 1 FROM members WHERE id = ?").get(to))
+        return "taken";
+      const columns = MEMBER_COLUMNS.join(", ");
+      this.#db.prepare(`INSERT INTO members (id, ${columns}) SELECT ?, ${columns} FROM members WHERE id = ?`).run(to, from);
+      for (const [table, column] of MEMBER_REFERENCES) {
+        this.#db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(to, from);
+      }
+      this.#db.prepare("DELETE FROM members WHERE id = ?").run(from);
+      return "changed";
+    });
   }
   async hideGuide(id, at) {
     this.#db.prepare("UPDATE members SET guide_hidden_at = coalesce(guide_hidden_at, ?) WHERE id = ?").run(at.getTime(), id);

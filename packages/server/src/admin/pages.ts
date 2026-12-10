@@ -353,21 +353,21 @@ ${keyReminder(input.encryption)}
 ${newerNotice(input.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
-  <p>Add a person and send them a link. They choose their own password; you never see it, and nothing here lets you read their memories.</p>
+  <p>Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories.</p>
   ${settings.publicUrl ? '' : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite" class="stack">
     ${formToken(form)}
     <div class="grid-2">
       <div>
         <label for="name">Name</label>
-        <input id="name" name="name" required maxlength="100" placeholder="Mom" autocomplete="off">
+        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off">
       </div>
       <div>
         <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="64" placeholder="mom" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false">
       </div>
     </div>
-    <p class="hint">The username is how others find them: mom becomes mom@${escapeHtml(settings.serverName ?? '')}. Left empty, it is made from the name.</p>
+    <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? '')}. Left empty, it is made from the name.</p>
     <div><button type="submit" class="primary">Create invitation link</button></div>
   </form>
 </section>
@@ -397,7 +397,7 @@ export function linkPage(input: {
 <h1>Send this link to ${name}</h1>
 <p>${
       input.invitation
-        ? `${name} opens it, chooses a password, and lands on their own page.`
+        ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.`
         : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`
     }</p>
 ${copyBox('link', 'Link', input.url, {
@@ -407,7 +407,11 @@ ${copyBox('link', 'Link', input.url, {
 })}
 ${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
 <p class="hint">It works once, until ${day(input.expiresAt)}. Whoever opens it can set ${name}’s password, so send it only to them, in a private message.</p>
-<p>Their username is <strong>${escapeHtml(handleOf(input.member))}</strong>.</p>
+<p>${
+      input.invitation
+        ? `Their username is <strong>${escapeHtml(handleOf(input.member))}</strong> for now. They can change it, and their name, when they open the link.`
+        : `Their username is <strong>${escapeHtml(handleOf(input.member))}</strong>.`
+    }</p>
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`,
   });

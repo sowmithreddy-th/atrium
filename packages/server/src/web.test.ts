@@ -1,4 +1,4 @@
-import type { Placer } from '@atrium-ai/core';
+import type { PersonId, Placer } from '@atrium-ai/core';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { keyReminder } from './admin/pages.js';
@@ -277,7 +277,8 @@ describe('administration', { timeout: 30_000 }, () => {
     const { page, path } = await invite(admin, { name: 'Mom', handle: '' });
 
     expect(page).toContain('Send this link to Mom');
-    expect(page).toContain('Their username is <strong>mom</strong>');
+    expect(page).toContain('Their username is <strong>mom</strong> for now');
+    expect(page).toContain('They can change it, and their name, when they open the link.');
     expect(path).toMatch(/^\/join\/atl_/);
     // One press copies the link, and on a phone one more sends it in any app.
     expect(page).toContain('data-copy="link"');
@@ -290,7 +291,10 @@ describe('administration', { timeout: 30_000 }, () => {
     // Opening the link, as a chat app's preview does, uses nothing up.
     expect((await mom.get(path)).status).toBe(200);
     const welcome = await (await mom.get(path)).text();
-    expect(welcome).toContain('Welcome to Atrium, Mom');
+    expect(welcome).toContain('Check your name and username');
+    expect(welcome).toContain(
+      'name="name" required maxlength="100" autocomplete="name" value="Mom"',
+    );
     // Before choosing a password, Mom is told where she will sign in afterwards.
     expect(welcome).toContain('You sign in with this at <strong>localhost</strong>');
 
@@ -325,6 +329,122 @@ describe('administration', { timeout: 30_000 }, () => {
 
     const people = await (await admin.get('/admin')).text();
     expect(people).toContain('Has joined');
+  });
+
+  it('lets the person choose their own name and username when they join', async () => {
+    const { server, admin } = await setUp();
+    const { path } = await invite(admin, { name: 'Mom', handle: '' });
+    await invite(admin, { name: 'Ravi', handle: 'ravi' });
+    const sasha = new Browser(server);
+
+    const page = await (await sasha.get(path)).text();
+    // Both are filled in with what the administrator gave, and both can be changed.
+    expect(page).toContain('value="Mom"');
+    expect(page).toMatch(/<input id="username" name="username" required[^>]*value="mom">/);
+    expect(page).not.toContain('readonly value="mom"');
+    // The page makes the password key for the username typed, not the one the link was made with.
+    expect(page).toContain('data-username="username" data-server="smith-family"');
+    expect(page).not.toContain('data-member=');
+    // Browsers compile a pattern with the v flag, anchored; one they cannot compile checks nothing.
+    const pattern = /pattern="([^"]+)"/.exec(page)?.[1] ?? '';
+    const allowed = new RegExp(`^(?:${pattern})$`, 'v');
+    expect(['Sasha', 'sasha.k', 'a', 'sasha-k_2'].every((name) => allowed.test(name))).toBe(true);
+    expect(['sasha smith', '-sasha', 'sasha.', 'sa@sha'].some((name) => allowed.test(name))).toBe(
+      false,
+    );
+
+    const fields = { password: PASSWORD, confirm: PASSWORD };
+    const taken = await sasha.post(path, { ...fields, name: 'Sasha Smith', username: 'ravi' });
+    expect(taken.status).toBe(400);
+    const takenPage = await taken.text();
+    expect(takenPage).toContain('The username ravi is taken. Choose another.');
+    // What they typed stays, so they change only the username.
+    expect(takenPage).toContain('value="Sasha Smith"');
+    expect(takenPage).toContain('value="ravi"');
+
+    const invalid = await sasha.post(path, { ...fields, name: 'Sasha', username: 'sasha smith' });
+    expect(await invalid.text()).toContain('Usernames use lowercase letters');
+    const noName = await sasha.post(path, { ...fields, name: '  ', username: 'sasha' });
+    expect(await noName.text()).toContain('Use a name of 1 to 100 characters.');
+    // Nothing changed yet: the link still works, for the same person.
+    expect((await store.listMembers()).map((member) => member.id)).toContain('mom@smith-family');
+
+    const joined = await sasha.post(path, { ...fields, name: ' Sasha Smith ', username: 'Sasha' });
+    expect(joined.headers.get('location')).toBe('/account?done=welcome');
+    const own = await (await sasha.get('/account')).text();
+    expect(own).toContain('<h1>Sasha Smith</h1><p>sasha@smith-family</p>');
+    // The link the administrator made moved with them: their history still shows it.
+    expect(own).toContain('Priya made a link for you to choose a password.');
+    expect((await store.listMembers()).map((member) => member.id).sort()).toEqual([
+      'priya@smith-family',
+      'ravi@smith-family',
+      'sasha@smith-family',
+    ]);
+
+    // From then on they sign in with the username they chose.
+    const back = new Browser(server);
+    const signIn = await back.post('/account/sign-in', {
+      username: 'sasha',
+      password: PASSWORD,
+      next: '/account',
+    });
+    expect(signIn.headers.get('location')).toBe('/account');
+    const people = await (await admin.get('/admin')).text();
+    expect(people).toContain('Sasha Smith');
+    expect(people).not.toContain('mom@smith-family');
+  });
+
+  it('keeps the username once someone has joined: a reset link changes neither name', async () => {
+    const { server, admin } = await setUp();
+    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    await new Browser(server).post(path, { password: PASSWORD, confirm: PASSWORD });
+
+    const reset = await (await admin.submit('/admin', '/admin/members/mom/link')).text();
+    expect(reset).toContain('Their username is <strong>mom</strong>.');
+    const link = /value="http:\/\/localhost(\/join\/[^"]+)"/.exec(reset)?.[1] ?? '';
+    const page = await (await new Browser(server).get(link)).text();
+    expect(page).toContain('Welcome to Atrium, Mom');
+    expect(page).toContain('readonly value="mom"');
+    expect(page).not.toContain('name="name"');
+
+    const next = 'a brand new password';
+    await new Browser(server).post(link, {
+      password: next,
+      confirm: next,
+      name: 'Someone Else',
+      username: 'someone',
+    });
+    expect(
+      (await store.listMembers()).find((member) => member.id === 'mom@smith-family'),
+    ).toMatchObject({ displayName: 'Mom' });
+  });
+
+  it('lets a member change their name on their page, but not their username', async () => {
+    const { server, admin } = await setUp();
+    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const mom = new Browser(server);
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+
+    const page = await (await mom.get('/account')).text();
+    expect(page).toContain('<h2 id="name">Your name</h2>');
+    expect(page).toContain('Your username, mom, stays the same');
+
+    const saved = await mom.submit('/account', '/account/name', { name: 'Anita Smith' });
+    expect(saved.headers.get('location')).toBe('/account?done=name-saved#name');
+    const after = await (await mom.get('/account?done=name-saved')).text();
+    expect(after).toContain('Everyone on this Atrium now sees your new name.');
+    expect(after).toContain('<h1>Anita Smith</h1><p>mom@smith-family</p>');
+
+    const empty = await mom.submit('/account', '/account/name', { name: '   ' });
+    expect(empty.headers.get('location')).toBe('/account?error=name-length#name');
+    const long = await mom.submit('/account', '/account/name', { name: 'x'.repeat(101) });
+    expect(long.headers.get('location')).toBe('/account?error=name-length#name');
+    expect(await (await mom.get('/account?error=name-length')).text()).toContain(
+      'Use a name of 1 to 100 characters.',
+    );
+    expect((await store.getMember('mom@smith-family' as PersonId))?.displayName).toBe(
+      'Anita Smith',
+    );
   });
 
   it('refuses a taken username and keeps the people list honest', async () => {
