@@ -136,17 +136,22 @@ Free, on your own Cloudflare account, with nothing to install:
 You need free [Cloudflare](https://dash.cloudflare.com/sign-up) and
 [GitHub](https://github.com/signup) accounts. Neither asks for a payment card.
 
-1. **Press the button** and sign in to Cloudflare. When it asks, connect GitHub: Cloudflare keeps
-   your copy of Atrium there.
-2. **Fill in the form.** Keep the names it suggests; if your GitHub already has a repository called
-   `atrium`, change the project name, for example to `atrium-family`. In **ATRIUM_SETUP_CODE**, make
-   up a code of at least 12 characters, such as `blue-river-lamp-42`, and write it down. Leave
-   **Preview builds** and **Cloudflare Access** off.
-3. **Press Deploy** and wait a minute or two, until it says **Success**.
-4. **Open your Atrium.** Its address ends in `.workers.dev`, such as
+1. **Press the button** and sign in to Cloudflare, or sign up. A new account first asks you to
+   choose a name for your `workers.dev` address.
+2. **Connect GitHub.** Under **Git account**, choose **New GitHub connection** (not GitLab). On
+   GitHub, pick your account, choose **All repositories**, and press **Install & Authorize**.
+   If Cloudflare then shows a list of repositories to import, do not pick one: press the button
+   above again. GitHub is connected now, so it opens the right form.
+3. **Fill in the form.** Keep the name `atrium` (if your GitHub already has a repository called
+   `atrium`, choose another, such as `atrium-family`). Leave **KEYS** on **create new**. In
+   **ATRIUM_SETUP_CODE**, make up a code of at least 12 characters, such as `blue-river-lamp-42`,
+   and write it down. **Switch Preview builds off**: it is on at first, and would put up test copies
+   of your Atrium. Leave **Cloudflare Access** off: it would stop ChatGPT and Claude reaching it.
+4. **Press Deploy** and wait a minute or two, until it says **Success**.
+5. **Open your Atrium.** Its address ends in `.workers.dev`, such as
    `https://atrium.your-name.workers.dev`. It is in the last lines on the screen, and always in the
    [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**, then your project.
-5. **Set it up.** Type your setup code, give your Atrium a name, choose the model that sorts facts
+6. **Set it up.** Type your setup code, give your Atrium a name, choose the model that sorts facts
    and paste its key, and create your own account. Then invite your family from the administration
    page.
 
