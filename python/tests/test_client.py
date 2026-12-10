@@ -41,6 +41,11 @@ def test_approves_asks_and_blocks(member: Member) -> None:
     assert mom_id.endswith(f"@{SERVER_NAME}")
     assert mom.access.overview().readers == "everyone"
     assert mom.access.set_readers("approved") == "approved"
+    # Switching keeps whoever could read her until then; she stops them all to start afresh.
+    kept = [access.viewer for access in mom.access.overview().viewers]
+    assert ravi_id in kept
+    for viewer in kept:
+        mom.access.remove(viewer)
     [saved] = mom.memories.save(["Is getting back into gardening"])
     assert saved.memory is not None
     mom.memories.set_placement(saved.memory.id, "shared")
