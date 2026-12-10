@@ -15,8 +15,8 @@ The top of the page sums things up: how many memories you have and how many are 
 read you (or who is asking, when someone is), your connected assistants, and how often people's
 assistants looked you up. Each number links to its part of the page, and a row of links below them
 jumps to the rest. A new member also sees **Get started**, three steps (four for the administrator,
-who starts by inviting people) that tick themselves off as they are done. **Hide these steps**
-removes them for good.
+who starts by inviting people) that tick themselves off as they are done. When all are done, it
+says what to try next. **Hide these steps** removes them for good.
 
 - **Add memories**: write facts about yourself, one per line. The page tells you how many were shared,
   kept private and refused. A fact you already have is not saved twice, even in other words.
