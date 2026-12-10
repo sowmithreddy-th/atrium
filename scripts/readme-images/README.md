@@ -23,7 +23,7 @@ Pillow (`pip install pillow`).
 | File          | What it does                                                |
 | ------------- | ----------------------------------------------------------- |
 | `scene.mjs`   | Builds the family in a real Atrium                          |
-| `banner.mjs`  | The banner                                                  |
+| `banner.mjs`  | The banner, and the picture a link to the website shows     |
 | `demo.mjs`    | The frames of the demo                                      |
 | `browser.mjs` | Screenshots with a headless Chrome or Edge                  |
 | `finish.py`   | Trims the page pictures and joins the demo frames into GIFs |

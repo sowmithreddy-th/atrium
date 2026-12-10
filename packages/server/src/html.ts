@@ -16,8 +16,10 @@ export function escapeHtml(value: string): string {
 
 /** Colours, type and controls shared by every page the server draws. */
 const BASE_STYLE = `
-  :root { color-scheme: light dark; --ink: #1d1d1f; --muted: #5f6368; --line: #d9d9de; --panel: #ffffff; --ground: #f5f5f7; --accent: #b24a2f; --danger: #b3261e; --logo: #c4553a; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #f2f2f4; --muted: #a1a1a8; --line: #3a3a3f; --panel: #1c1c1f; --ground: #111113; --accent: #e0785a; --danger: #f2b8b5; } }
+  /* Terracotta, the colour of Roman roof tiles, for everything to act on; a crimson well apart from it
+     for warnings and deleting, so a warning never reads as an ordinary highlight. */
+  :root { color-scheme: light dark; --ink: #1d1d1f; --muted: #5f6368; --line: #d9d9de; --panel: #ffffff; --ground: #f5f5f7; --accent: #b24a2f; --danger: #b8123a; --logo: #c4553a; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f2f2f4; --muted: #a1a1a8; --line: #3a3a3f; --panel: #1c1c1f; --ground: #111113; --accent: #e0785a; --danger: #f47b95; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; padding: 24px; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   h1 { font-size: 20px; line-height: 1.3; margin: 0 0 12px; }
@@ -41,9 +43,12 @@ const BASE_STYLE = `
   @media (prefers-reduced-motion: no-preference) { button { transition: opacity .15s; } button:hover { opacity: .85; } }
 `;
 
-/** The mark from the website and the social image, drawn in the page so no image is loaded. */
+/**
+ * The mark from the website and the social image, drawn in the page so no image is loaded: an atrium
+ * seen from above, its roof sloping in on four sides to the opening in the middle.
+ */
 const LOGO =
-  '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="27" height="27" rx="5" stroke="currentColor" stroke-width="3"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="currentColor"/><path d="M2.5 16H11M21 16h8.5M16 2.5V11M16 21v8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4.34 2.5L27.66 2.5L20.16 10L11.84 10ZM29.5 4.34L29.5 27.66L22 20.16L22 11.84ZM27.66 29.5L4.34 29.5L11.84 22L20.16 22ZM2.5 27.66L2.5 4.34L10 11.84L10 20.16Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
 /** The same mark for the browser tab, in the page itself, so no icon file is fetched. */
 const TAB_ICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg" color="#c4553a"'))}`;

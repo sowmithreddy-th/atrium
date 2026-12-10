@@ -3,6 +3,7 @@
 //   docs/images/banner-*.png          the banner
 //   docs/images/member-page-*.png     Mom's page: the numbers at the top and her memories
 //   docs/images/demo-*.gif            the family weekend, start to finish
+//   website/public/og.png             the picture a link to the website shows in chats
 //
 // Run `pnpm build`, then `node scripts/readme-images/build.mjs`. Needs Chrome or Edge, Python
 // with Pillow, and Ollama (see scene.mjs). With verdicts.json and answer.json in place, no model
@@ -13,7 +14,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BANNER, bannerHtml } from './banner.mjs';
+import { BANNER, bannerHtml, SOCIAL, socialHtml } from './banner.mjs';
 import { screenshot } from './browser.mjs';
 import { demoFrames, STAGE } from './demo.mjs';
 import { buildScene } from './scene.mjs';
@@ -43,6 +44,11 @@ try {
   console.log('Building the family in a real Atrium (the first run asks the local model)…');
   const scene = await buildScene();
   const jobs = [];
+  screenshot(socialHtml(), fileURLToPath(new URL('../../website/public/og.png', import.meta.url)), {
+    ...SOCIAL,
+    scale: 1,
+    dark: true,
+  });
 
   for (const theme of THEMES) {
     const dark = theme === 'dark';
