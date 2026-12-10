@@ -9312,6 +9312,7 @@ var PASSWORD_PROBLEMS = {
   short: `Use at least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember.`,
   long: `Use at most ${PASSWORD_LENGTH.max} characters.`,
   username: "Your password cannot be your username.",
+  edges: "Your password cannot start or end with a space.",
   mismatch: "The two passwords are not the same."
 };
 var KEY = /^pk1:([A-Za-z0-9_-]{43}):(.+)$/;
@@ -9425,6 +9426,9 @@ function passwordProblem(password, member) {
     if (plain === address || plain === address.slice(0, address.lastIndexOf("@"))) {
       return PASSWORD_PROBLEMS.username;
     }
+  }
+  if (password !== password.trim()) {
+    return PASSWORD_PROBLEMS.edges;
   }
   return void 0;
 }
@@ -34744,6 +34748,9 @@ function problemInPage(config2, password, member) {
   const plain = password.trim().toLowerCase();
   if (plain === member || plain === member.slice(0, member.lastIndexOf("@"))) {
     return config2.problems.username;
+  }
+  if (password !== password.trim()) {
+    return config2.problems.edges;
   }
   return void 0;
 }

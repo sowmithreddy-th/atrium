@@ -26,6 +26,7 @@ export const PASSWORD_PROBLEMS = {
   short: `Use at least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember.`,
   long: `Use at most ${PASSWORD_LENGTH.max} characters.`,
   username: 'Your password cannot be your username.',
+  edges: 'Your password cannot start or end with a space.',
   mismatch: 'The two passwords are not the same.',
 } as const;
 
@@ -191,6 +192,10 @@ export function passwordProblem(password: string, member?: string): string | und
     if (plain === address || plain === address.slice(0, address.lastIndexOf('@'))) {
       return PASSWORD_PROBLEMS.username;
     }
+  }
+  // Spaces between words are welcome; one at either end is invisible, and easily not typed again.
+  if (password !== password.trim()) {
+    return PASSWORD_PROBLEMS.edges;
   }
   return undefined;
 }

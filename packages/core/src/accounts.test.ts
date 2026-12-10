@@ -77,6 +77,10 @@ describe('passwords', { timeout: 30_000 }, () => {
     expect(passwordProblem('x'.repeat(201))).toMatch(/at most 200/);
     expect(passwordProblem('grandmother1', 'grandmother1@home.example')).toMatch(/username/);
     expect(passwordProblem(PASSWORD, 'mom@home.example')).toBeUndefined();
+    // Spaces between words are fine; one at either end is not.
+    expect(passwordProblem('tomatoes grow in june')).toBeUndefined();
+    expect(passwordProblem(' tomatoes grow in june')).toMatch(/start or end with a space/);
+    expect(passwordProblem('tomatoes grow in june ')).toMatch(/start or end with a space/);
   });
 });
 

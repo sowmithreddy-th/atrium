@@ -24,7 +24,7 @@ export interface PageConfig {
   saltPrefix: string;
   min: number;
   max: number;
-  problems: { short: string; long: string; username: string; mismatch: string };
+  problems: { short: string; long: string; username: string; edges: string; mismatch: string };
 }
 
 export const PAGE_CONFIG: PageConfig = {
@@ -88,6 +88,9 @@ export function problemInPage(
   const plain = password.trim().toLowerCase();
   if (plain === member || plain === member.slice(0, member.lastIndexOf('@'))) {
     return config.problems.username;
+  }
+  if (password !== password.trim()) {
+    return config.problems.edges;
   }
   return undefined;
 }

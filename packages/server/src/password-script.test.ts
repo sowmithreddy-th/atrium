@@ -25,6 +25,8 @@ describe('the password script', { timeout: 30_000 }, () => {
       'grandmother1',
       ' Grandmother1@home.example ',
       'tomatoes in the garden',
+      ' tomatoes in the garden',
+      'tomatoes in the garden ',
     ]) {
       expect(problemInPage(PAGE_CONFIG, password, member)).toBe(passwordProblem(password, member));
     }
