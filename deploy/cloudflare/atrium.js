@@ -35703,6 +35703,9 @@ var CHOICE_STYLE = `
   fieldset.keep legend { font-weight: 600; padding: 0; }
   form:has(input[name="readers"][value="approved"]:checked) fieldset.keep { display: block; }
   p.change { display: none; margin: 0 0 0 30px; }
+  /* Save lights up once the choice differs from what is saved, so a switch shows what to press. */
+  form.readers[data-current="everyone"]:has(input[name="readers"][value="approved"]:checked) button[type="submit"],
+  form.readers[data-current="approved"]:has(input[name="readers"][value="everyone"]:checked) button[type="submit"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   form:has(input[name="readers"][value="everyone"]:checked) p.to-everyone,
   form:has(input[name="readers"][value="approved"]:checked) p.to-approved { display: block; }
 `;
@@ -35983,7 +35986,7 @@ function accountPage(input2) {
       ${current.map((id) => `<label class="choice"><input type="checkbox" name="keep:${escapeHtml(id)}" value="1" checked><span>${personName(id, names)}</span></label>`).join("")}
     </fieldset>` : mode === "everyone" ? '<p class="change to-approved">From now on, people ask before they can read what you share, and you choose. Press Save to change.</p>' : "";
   const toEveryone = mode === "approved" ? `<p class="change to-everyone">Everyone on this Atrium will be able to read what you share, without asking${access.requests.length > 0 ? `, including ${access.requests.length === 1 ? "the person" : `the ${access.requests.length} people`} asking now` : ""}. The people you approved stay approved if you switch back. Press Save to change.</p>` : "";
-  const readersForm = `<form method="post" action="/account/readers" class="stack">
+  const readersForm = `<form method="post" action="/account/readers" class="stack readers" data-current="${mode}">
     ${formToken(form)}
     <label class="choice"><input type="radio" name="readers" value="everyone"${mode === "everyone" ? " checked" : ""}><span><strong>Everyone on this Atrium</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
     ${toEveryone}
