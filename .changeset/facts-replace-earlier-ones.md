@@ -20,6 +20,10 @@ assistants included. The account page shows it folded under **Replaced** with wh
 fact brings the earlier one back. A fact the owner chose to keep private stays private in its new
 form.
 
+An answer to one of the account page's questions is compared the same way: it is always kept, and
+it replaces another fact it changes. A fact an earlier answer replaced comes back when a new answer to
+that question no longer changes it.
+
 `remember` results gain `replaces` (the earlier memory); the REST API returns it, the save tool tells
 the assistant `replaced`, and both clients read it. A `Placer` may offer `relateMany`; without it every
 fact is kept as before. `AtriumStore` gains `setReplaced` and a `replaced` filter on `listMemories`,

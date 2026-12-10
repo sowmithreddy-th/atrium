@@ -520,9 +520,10 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /**
-     * Keeps the actor's answer to one of the "How you decide" questions, in place of any earlier
-     * answer to it. The answer is placed like any memory. If the owner had made an earlier answer
-     * private, the new one stays private too. A refused answer leaves the earlier one as it was.
+     * Keeps the actor's answer to one of the questions, in place of any earlier answer to it. The
+     * answer is placed like any memory, and like a saved fact it replaces another fact it changes
+     * (see `remember`). If the owner had made an earlier answer or the changed fact private, the
+     * new answer stays private too. A refused answer leaves the earlier one as it was.
      */
     async answerQuestion(
       actor: PersonId,
@@ -549,14 +550,40 @@ export function createAtrium(options: AtriumOptions) {
         throw new AtriumError('invalid', 'Write an answer first.');
       }
 
-      const earlier = (await vaults.reveal(await store.listMemories(actor), key)).filter(
+      const current = await vaults.reveal(await store.listMemories(actor), key);
+      const earlier = current.filter(
         (memory) => splitAnswer(memory.text)?.question.id === question.id,
       );
       const [result] = await place(actor, [text], { kind: 'page' });
       if (!result || result.status === 'refused') {
         return result ?? { status: 'refused', reasons: [] };
       }
-      const keptPrivate = earlier.some(
+
+      // An answer that changes another fact kept before ("Is vegetarian" against "Eats fish on
+      // weekends") sets that fact aside, as a save does. The answer itself is always kept, since it
+      // is what the page shows, so only a change is acted on; unsure or failed means keep both.
+      // Facts the earlier answer replaced are weighed again: the new answer may change them too,
+      // and any it does not change come back, since the answer that replaced them is gone.
+      const earlierIds = new Set(earlier.map((memory) => memory.id));
+      const replacedByEarlier = (
+        await vaults.reveal(await store.listMemories(actor, { replaced: 'only' }), key)
+      ).filter((memory) => memory.replaced !== undefined && earlierIds.has(memory.replaced.by));
+      const others = [...current, ...replacedByEarlier].filter(
+        (memory) => !memory.locked && splitAnswer(memory.text)?.question.id !== question.id,
+      );
+      const compared = earlierToCompare([text], others);
+      const [relation] =
+        placer.relateMany && compared.length > 0
+          ? await placer
+              .relateMany(
+                [text],
+                compared.map((memory) => memory.text),
+              )
+              .catch(() => [SEPARATE])
+          : [SEPARATE];
+      const replaces = relation?.relation === 'updates' ? compared[relation.earlier] : undefined;
+
+      const keptPrivate = [...earlier, ...(replaces ? [replaces] : [])].some(
         (memory) => memory.placedBy === 'owner' && memory.placement === 'private',
       );
       const memory: Memory = keptPrivate
@@ -565,6 +592,15 @@ export function createAtrium(options: AtriumOptions) {
       await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
+      }
+      for (const old of replacedByEarlier) {
+        if (old.id !== replaces?.id) {
+          await store.setReplaced(old.id, undefined);
+        }
+      }
+      if (replaces) {
+        await store.setReplaced(replaces.id, { by: memory.id, at: now() });
+        return { status: 'stored', memory, replaces };
       }
       return { status: 'stored', memory };
     },
@@ -706,7 +742,6 @@ export function createAtrium(options: AtriumOptions) {
       return moved;
     },
 
-    /** Deletes one of the actor's memories for good. */
     /** Deletes a memory. Memories it replaced come back, since nothing replaces them any more. */
     async forget(actor: PersonId, id: string): Promise<void> {
       await ownMemory(actor, id);

@@ -386,7 +386,7 @@ describe('the page', () => {
 
     const page = await (await browser.get('/account?saved=1.0.0.0.1')).text();
     expect(page).toContain(
-      'Saved: 1 shared. One changes what you saved before, so the earlier fact is now under Replaced, where you can restore it.',
+      'Saved: 1 shared. One changes what you saved before, so the earlier fact is now under Replaced in Your memories, where you can restore it.',
     );
     const aside = page.slice(page.indexOf('id="replaced"'));
     expect(page.indexOf('id="replaced"')).toBeGreaterThan(0);

@@ -335,7 +335,7 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
     }
     const done = alreadyThere === undefined ? 'Saved' : 'Imported';
     const change = updated
-      ? ` ${updated === 1 ? 'One changes' : `${updated} change`} what you saved before, so the earlier ${updated === 1 ? 'fact is' : 'facts are'} now under Replaced, where you can restore ${updated === 1 ? 'it' : 'them'}.`
+      ? ` ${updated === 1 ? 'One changes' : `${updated} change`} what you saved before, so the earlier ${updated === 1 ? 'fact is' : 'facts are'} now under Replaced in Your memories, where you can restore ${updated === 1 ? 'it' : 'them'}.`
       : '';
     return banner({ text: `${done}: ${parts.join(', ') || 'nothing'}.${change}` });
   }

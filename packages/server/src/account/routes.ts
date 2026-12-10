@@ -251,7 +251,9 @@ export function createAccountRoutes(options: {
         if (result.status === 'refused') {
           return 'saved=0.0.1';
         }
-        return result.memory.placement === 'shared' ? 'saved=1.0.0' : 'saved=0.1.0';
+        const counts = result.memory.placement === 'shared' ? '1.0.0' : '0.1.0';
+        // An answer that changed an earlier fact says so, as a save does.
+        return `saved=${counts}${result.status === 'stored' && result.replaces ? '.0.1' : ''}`;
       },
     ),
   );

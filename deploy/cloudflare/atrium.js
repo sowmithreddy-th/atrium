@@ -11694,9 +11694,10 @@ function createAtrium(options) {
       });
     },
     /**
-     * Keeps the actor's answer to one of the "How you decide" questions, in place of any earlier
-     * answer to it. The answer is placed like any memory. If the owner had made an earlier answer
-     * private, the new one stays private too. A refused answer leaves the earlier one as it was.
+     * Keeps the actor's answer to one of the questions, in place of any earlier answer to it. The
+     * answer is placed like any memory, and like a saved fact it replaces another fact it changes
+     * (see `remember`). If the owner had made an earlier answer or the changed fact private, the
+     * new answer stays private too. A refused answer leaves the earlier one as it was.
      */
     async answerQuestion(actor, questionId, input2, key) {
       await requireMember(actor);
@@ -11711,16 +11712,32 @@ function createAtrium(options) {
       if (!text5) {
         throw new AtriumError("invalid", "Write an answer first.");
       }
-      const earlier = (await vaults.reveal(await store.listMemories(actor), key)).filter((memory2) => splitAnswer(memory2.text)?.question.id === question.id);
+      const current = await vaults.reveal(await store.listMemories(actor), key);
+      const earlier = current.filter((memory2) => splitAnswer(memory2.text)?.question.id === question.id);
       const [result2] = await place(actor, [text5], { kind: "page" });
       if (!result2 || result2.status === "refused") {
         return result2 ?? { status: "refused", reasons: [] };
       }
-      const keptPrivate = earlier.some((memory2) => memory2.placedBy === "owner" && memory2.placement === "private");
+      const earlierIds = new Set(earlier.map((memory2) => memory2.id));
+      const replacedByEarlier = (await vaults.reveal(await store.listMemories(actor, { replaced: "only" }), key)).filter((memory2) => memory2.replaced !== void 0 && earlierIds.has(memory2.replaced.by));
+      const others = [...current, ...replacedByEarlier].filter((memory2) => !memory2.locked && splitAnswer(memory2.text)?.question.id !== question.id);
+      const compared = earlierToCompare([text5], others);
+      const [relation] = placer.relateMany && compared.length > 0 ? await placer.relateMany([text5], compared.map((memory2) => memory2.text)).catch(() => [SEPARATE2]) : [SEPARATE2];
+      const replaces = relation?.relation === "updates" ? compared[relation.earlier] : void 0;
+      const keptPrivate = [...earlier, ...replaces ? [replaces] : []].some((memory2) => memory2.placedBy === "owner" && memory2.placement === "private");
       const memory = keptPrivate ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory;
       await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
+      }
+      for (const old of replacedByEarlier) {
+        if (old.id !== replaces?.id) {
+          await store.setReplaced(old.id, void 0);
+        }
+      }
+      if (replaces) {
+        await store.setReplaced(replaces.id, { by: memory.id, at: now() });
+        return { status: "stored", memory, replaces };
       }
       return { status: "stored", memory };
     },
@@ -11827,7 +11844,6 @@ function createAtrium(options) {
       });
       return moved;
     },
-    /** Deletes one of the actor's memories for good. */
     /** Deletes a memory. Memories it replaced come back, since nothing replaces them any more. */
     async forget(actor, id) {
       await ownMemory(actor, id);
@@ -36023,7 +36039,7 @@ function statusBanner(input2) {
       });
     }
     const done = alreadyThere === void 0 ? "Saved" : "Imported";
-    const change = updated ? ` ${updated === 1 ? "One changes" : `${updated} change`} what you saved before, so the earlier ${updated === 1 ? "fact is" : "facts are"} now under Replaced, where you can restore ${updated === 1 ? "it" : "them"}.` : "";
+    const change = updated ? ` ${updated === 1 ? "One changes" : `${updated} change`} what you saved before, so the earlier ${updated === 1 ? "fact is" : "facts are"} now under Replaced in Your memories, where you can restore ${updated === 1 ? "it" : "them"}.` : "";
     return banner({ text: `${done}: ${parts.join(", ") || "nothing"}.${change}` });
   }
   return input2.notice ? banner({ text: NOTICES[input2.notice] }) : "";
@@ -36443,7 +36459,8 @@ function createAccountRoutes(options) {
     if (result2.status === "refused") {
       return "saved=0.0.1";
     }
-    return result2.memory.placement === "shared" ? "saved=1.0.0" : "saved=0.1.0";
+    const counts = result2.memory.placement === "shared" ? "1.0.0" : "0.1.0";
+    return `saved=${counts}${result2.status === "stored" && result2.replaces ? ".0.1" : ""}`;
   }));
   app.get("/memories/:placement", signedIn, async (c) => {
     const placement = c.req.param("placement");

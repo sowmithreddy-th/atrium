@@ -190,6 +190,67 @@ describe('memories', () => {
       expect(asked).toEqual([['Lives in Pune']]);
       expect(await atrium.listMemories(MOM)).toHaveLength(2);
     });
+
+    const NEVER_GIFT = 'What would you rather not be given — or already have too much of?';
+
+    it('lets an answer replace a fact it changes, and compares it with other facts only', async () => {
+      const { atrium, asked } = relating({
+        [`${NEVER_GIFT} Candles`]: ['updates', 'Collects scented candles'],
+      });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await atrium.remember(MOM, ['Collects scented candles']);
+      const result = await atrium.answerQuestion(MOM, 'never_gift', { answer: 'Candles' });
+
+      expect(result.status === 'stored' && result.replaces?.text).toBe('Collects scented candles');
+      expect((await atrium.listMemories(MOM)).map((m) => m.text)).toEqual([
+        `${NEVER_GIFT} Candles`,
+      ]);
+      // A changed answer to the same question is not compared with the answer it replaces.
+      await atrium.answerQuestion(MOM, 'never_gift', { answer: 'Socks' });
+      expect(asked.at(-1)).toEqual(['Collects scented candles']);
+    });
+
+    it('brings back what an earlier answer replaced when a new answer no longer changes it', async () => {
+      const { atrium } = relating({
+        [`${NEVER_GIFT} Candles`]: ['updates', 'Collects scented candles'],
+      });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await atrium.remember(MOM, ['Collects scented candles']);
+      await atrium.answerQuestion(MOM, 'never_gift', { answer: 'Candles' });
+      await atrium.answerQuestion(MOM, 'never_gift', { answer: 'Socks' });
+
+      expect((await atrium.listMemories(MOM)).map((m) => m.text).sort()).toEqual([
+        'Collects scented candles',
+        `${NEVER_GIFT} Socks`,
+      ]);
+      expect(await atrium.listMemories(MOM, { replaced: 'only' })).toHaveLength(0);
+    });
+
+    it('keeps the answer and every fact when the check fails or calls it the same', async () => {
+      const failing = relating({}, true);
+      await failing.atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await failing.atrium.remember(MOM, ['Collects scented candles']);
+      await failing.atrium.answerQuestion(MOM, 'never_gift', { answer: 'Candles' });
+      expect(await failing.atrium.listMemories(MOM)).toHaveLength(2);
+
+      const same = relating({ [`${NEVER_GIFT} Candles`]: ['same', 'Collects scented candles'] });
+      await same.atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await same.atrium.remember(MOM, ['Collects scented candles']);
+      const result = await same.atrium.answerQuestion(MOM, 'never_gift', { answer: 'Candles' });
+      expect(result.status).toBe('stored');
+      expect(await same.atrium.listMemories(MOM)).toHaveLength(2);
+    });
+
+    it('keeps an answer private when the fact it changes was made private by its owner', async () => {
+      const { atrium } = relating({
+        [`${NEVER_GIFT} Candles`]: ['updates', 'Collects scented candles'],
+      });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      const [fact] = await atrium.remember(MOM, ['Collects scented candles']);
+      await atrium.setPlacement(MOM, fact?.status === 'stored' ? fact.memory.id : '', 'private');
+      const result = await atrium.answerQuestion(MOM, 'never_gift', { answer: 'Candles' });
+      expect(result.status === 'stored' && result.memory.placement).toBe('private');
+    });
   });
 
   it('keeps shared and private statements and refuses never_store ones', async () => {

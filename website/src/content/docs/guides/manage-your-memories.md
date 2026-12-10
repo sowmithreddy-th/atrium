@@ -27,7 +27,8 @@ removes them for good.
 - **Answer a few questions**: ten about what you like, such as food you love and won't eat or a
   gift you would rather not get, and ten about how you choose, such as what is worth paying more
   for. When someone asks their assistant about you, your own answer beats a guess. Each answer is
-  placed shared or private like any memory, and a new answer replaces the old one.
+  placed shared or private like any memory, and a new answer replaces the old one. An answer that
+  changes something you saved before sets that fact aside under **Replaced**, as a saved fact does.
 - **See every memory** with its placement, where it was saved from (this page, the API, or the
   assistant that saved it) and, for a private one, the reason in plain words.
 - **See what your assistants saved**: how many memories each assistant saved in each of the last 14
