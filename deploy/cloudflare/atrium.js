@@ -35604,8 +35604,12 @@ function who(by, member, names) {
   return names[by] ? escapeHtml(names[by]) : "An administrator who has since left";
 }
 __name(who, "who");
+function recentResets(member, events, now) {
+  return resets(member, events).filter((event) => now.getTime() - event.at.getTime() <= RECENT_MS);
+}
+__name(recentResets, "recentResets");
 function resetWarning(member, events, now) {
-  const recent = resets(member, events).filter((event) => now.getTime() - event.at.getTime() <= RECENT_MS);
+  const recent = recentResets(member, events, now);
   const latest = recent[0];
   if (!latest) {
     return "";
@@ -35614,14 +35618,16 @@ function resetWarning(member, events, now) {
   return `<p class="notice alert" role="alert">${text5} <a href="#sign-ins">See your sign-in history</a></p>`;
 }
 __name(resetWarning, "resetWarning");
-function signInHistory(member, events, names) {
+function signInHistory(member, events, names, now) {
   if (events.length === 0) {
     return "";
   }
   const items = events.map((event) => event.kind === "link-made" ? `<li>${date5(event.at)}: ${who(event.by, member, names)} made a link for you to choose a password.</li>` : `<li>${date5(event.at)}: Your password was set with that link. Any other browser signed in as you was signed out.</li>`);
-  return `<h3 id="sign-ins">Sign-in history</h3>
+  const open2 = recentResets(member, events, now).length > 0 ? " open" : "";
+  return `<details class="more" id="sign-ins"${open2}><summary>Sign-in history</summary>
   <p class="hint">Every link made for you to choose a password, and every time one was used. Nobody, not even an administrator, can remove these lines. If a link was used that you did not use, someone else signed in as you: tell someone you trust.</p>
-  <ul class="history">${items.join("")}</ul>`;
+  <ul class="history">${items.join("")}</ul>
+  </details>`;
 }
 __name(signInHistory, "signInHistory");
 
@@ -36038,7 +36044,7 @@ ${questionsSection(form, input2.memories)}
   <h2 id="password">Password</h2>
   ${password}
   ${input2.lock ? recoverySection(form, input2.lock) : ""}
-  ${signInHistory(member, input2.signIns ?? [], input2.names ?? {})}
+  ${signInHistory(member, input2.signIns ?? [], input2.names ?? {}, input2.now ?? /* @__PURE__ */ new Date())}
 </section>
 <section aria-labelledby="blocked">
   <h2 id="blocked">Blocked</h2>

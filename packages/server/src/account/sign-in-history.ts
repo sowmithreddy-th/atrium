@@ -36,11 +36,14 @@ function who(
   return names[by] ? escapeHtml(names[by]) : 'An administrator who has since left';
 }
 
+/** Resets in the last two weeks, newest first. */
+function recentResets(member: Member, events: readonly AccountEvent[], now: Date): AccountEvent[] {
+  return resets(member, events).filter((event) => now.getTime() - event.at.getTime() <= RECENT_MS);
+}
+
 /** The warning at the top of the page while a recent reset may not have been theirs. */
 export function resetWarning(member: Member, events: readonly AccountEvent[], now: Date): string {
-  const recent = resets(member, events).filter(
-    (event) => now.getTime() - event.at.getTime() <= RECENT_MS,
-  );
+  const recent = recentResets(member, events, now);
   const latest = recent[0];
   if (!latest) {
     return '';
@@ -52,11 +55,15 @@ export function resetWarning(member: Member, events: readonly AccountEvent[], no
   return `<p class="notice alert" role="alert">${text} <a href="#sign-ins">See your sign-in history</a></p>`;
 }
 
-/** The history under Password. */
+/**
+ * The history under Password, folded away like a security log: open by itself only while a recent
+ * reset may not have been theirs, which is when the warning at the top links here.
+ */
 export function signInHistory(
   member: Member,
   events: readonly AccountEvent[],
   names: Readonly<Record<string, string>>,
+  now: Date,
 ): string {
   if (events.length === 0) {
     return '';
@@ -66,7 +73,9 @@ export function signInHistory(
       ? `<li>${date(event.at)}: ${who(event.by, member, names)} made a link for you to choose a password.</li>`
       : `<li>${date(event.at)}: Your password was set with that link. Any other browser signed in as you was signed out.</li>`,
   );
-  return `<h3 id="sign-ins">Sign-in history</h3>
+  const open = recentResets(member, events, now).length > 0 ? ' open' : '';
+  return `<details class="more" id="sign-ins"${open}><summary>Sign-in history</summary>
   <p class="hint">Every link made for you to choose a password, and every time one was used. Nobody, not even an administrator, can remove these lines. If a link was used that you did not use, someone else signed in as you: tell someone you trust.</p>
-  <ul class="history">${items.join('')}</ul>`;
+  <ul class="history">${items.join('')}</ul>
+  </details>`;
 }

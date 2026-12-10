@@ -637,7 +637,7 @@ ${questionsSection(form, input.memories)}
   <h2 id="password">Password</h2>
   ${password}
   ${input.lock ? recoverySection(form, input.lock) : ''}
-  ${signInHistory(member, input.signIns ?? [], input.names ?? {})}
+  ${signInHistory(member, input.signIns ?? [], input.names ?? {}, input.now ?? new Date())}
 </section>
 <section aria-labelledby="blocked">
   <h2 id="blocked">Blocked</h2>

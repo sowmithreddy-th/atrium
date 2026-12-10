@@ -370,7 +370,9 @@ describe('administration', { timeout: 30_000 }, () => {
     // Joining with the invitation is not a reset: no warning, only the history.
     let page = await (await mom.get('/account')).text();
     expect(page).not.toContain('Your password was changed with a reset link');
-    expect(page).toContain('Sign-in history');
+    expect(page).toContain(
+      '<details class="more" id="sign-ins"><summary>Sign-in history</summary>',
+    );
     expect(page).toContain('Priya made a link for you to choose a password.');
 
     // Priya makes a reset link and uses it herself, signing in as Mom.
@@ -389,6 +391,8 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(page.match(/Priya made a link for you to choose a password\./g)).toHaveLength(2);
     expect(page.match(/Your password was set with that link/g)).toHaveLength(2);
     expect(page).toContain('Nobody, not even an administrator, can remove these lines.');
+    // A recent reset opens the history by itself, where the warning's link lands.
+    expect(page).toContain('<details class="more" id="sign-ins" open>');
   });
 
   it('puts only an action’s own message where the person acted, never a standing warning', async () => {
