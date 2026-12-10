@@ -69,8 +69,11 @@ also sets up your setup code, the store for the encryption key and the weekly up
    choose a name for your `workers.dev` address.
 2. **Connect GitHub.** Under **Git account**, choose **New GitHub connection** (not GitLab). On
    GitHub, pick your account, choose **All repositories**, and press **Install & Authorize**.
-   If Cloudflare then shows a list of repositories to import, do not pick one: press the button
-   above again. GitHub is connected now, so it opens the right form.
+   If Cloudflare then shows a list of repositories to import, do not pick one. Press the button
+   again; GitHub is connected now, so it opens the right form:
+
+   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium-cloudflare)
+
 3. **Fill in the form.** Keep the name `atrium` (if your GitHub already has a repository called
    `atrium`, choose another, such as `atrium-family`). Leave **KEYS** on **create new**. In
    **ATRIUM_SETUP_CODE**, make up a code of at least 12 characters, such as `blue-river-lamp-42`,
