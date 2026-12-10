@@ -204,14 +204,23 @@ describe('first-run setup', { timeout: 30_000 }, () => {
     const done = await browser.post('/setup', { code, provider: 'openai', apiKey: MODEL_KEY });
     expect(done.headers.get('location')).toBe('/admin?done=model-saved#sorting');
     expect(server.serverName).toBe('family.example');
-    // Nobody's account changed: Priya signs in as before, still the administrator.
+    // Nobody's account changed: Priya signs in as before, still the administrator, and the
+    // "Saved." the setup page sent her with is still there after signing in.
+    const toSignIn = await browser.get('/admin?done=model-saved');
+    expect(toSignIn.headers.get('location')).toBe(
+      '/account/sign-in?next=%2Fadmin%3Fdone%3Dmodel-saved',
+    );
+    const signInPage = await (await browser.get(toSignIn.headers.get('location') ?? '')).text();
+    expect(signInPage).toContain('name="next" value="/admin?done=model-saved"');
     const signIn = await browser.post('/account/sign-in', {
       username: 'priya',
       password: PASSWORD,
-      next: '/admin',
+      next: '/admin?done=model-saved',
     });
-    expect(signIn.headers.get('location')).toBe('/admin');
-    expect((await browser.get('/admin')).status).toBe(200);
+    expect(signIn.headers.get('location')).toBe('/admin?done=model-saved');
+    const admin = await browser.get('/admin?done=model-saved');
+    expect(admin.status).toBe(200);
+    expect(await admin.text()).toContain('Saved. New facts are sorted with this model');
     expect((await browser.get('/setup')).headers.get('location')).toBe('/account');
     expect((await store.listMembers()).map((member) => member.id)).toEqual([
       'priya@family.example',

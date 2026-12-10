@@ -34708,8 +34708,15 @@ var deleteCookie = /* @__PURE__ */ __name((c, name, opt) => {
 
 // ../server/dist/web/session.js
 var RETURN_PATHS = /* @__PURE__ */ new Set(["/account", "/admin"]);
+var NOTICE_WORD = /^[a-z][a-z-]{0,39}$/;
 function returnPath(value) {
-  return typeof value === "string" && RETURN_PATHS.has(value) ? value : "/account";
+  if (typeof value !== "string")
+    return "/account";
+  const [path4 = "", query] = value.split("?", 2);
+  if (!RETURN_PATHS.has(path4))
+    return "/account";
+  const done = query === void 0 ? void 0 : new URLSearchParams(query).get("done");
+  return done && NOTICE_WORD.test(done) ? `${path4}?done=${done}` : path4;
 }
 __name(returnPath, "returnPath");
 function createWebSessions(options) {
@@ -34762,7 +34769,9 @@ function createWebSessions(options) {
     const session = await current(c);
     if (!session) {
       clear(c);
-      return c.redirect(back3 === "/account" ? "/account/sign-in" : `/account/sign-in?next=${back3}`, 303);
+      const done = c.req.query("done");
+      const to = returnPath(done ? `${back3}?done=${done}` : back3);
+      return c.redirect(to === "/account" ? "/account/sign-in" : `/account/sign-in?next=${encodeURIComponent(to)}`, 303);
     }
     c.set("member", session.member);
     c.set("session", session.token);

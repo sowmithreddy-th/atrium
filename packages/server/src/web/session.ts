@@ -12,8 +12,19 @@ export type WebEnv = { Variables: { member: Member; session: string; key: OpenKe
 /** Pages a sign-in may return to. Anything else returns to the member's own page. */
 const RETURN_PATHS = new Set(['/account', '/admin']);
 
+/** A message a page was about to show, such as `model-saved`; each page shows only its own. */
+const NOTICE_WORD = /^[a-z][a-z-]{0,39}$/;
+
+/**
+ * Where a sign-in returns to: one of the pages above, keeping a `done` message it was sent with,
+ * so "Saved." still shows after the sign-in it led to.
+ */
 export function returnPath(value: unknown): string {
-  return typeof value === 'string' && RETURN_PATHS.has(value) ? value : '/account';
+  if (typeof value !== 'string') return '/account';
+  const [path = '', query] = value.split('?', 2);
+  if (!RETURN_PATHS.has(path)) return '/account';
+  const done = query === undefined ? undefined : new URLSearchParams(query).get('done');
+  return done && NOTICE_WORD.test(done) ? `${path}?done=${done}` : path;
 }
 
 /**
@@ -82,8 +93,12 @@ export function createWebSessions(options: { atrium: Atrium; publicUrl?: string 
       const session = await current(c);
       if (!session) {
         clear(c);
+        const done = c.req.query('done');
+        const to = returnPath(done ? `${back}?done=${done}` : back);
         return c.redirect(
-          back === '/account' ? '/account/sign-in' : `/account/sign-in?next=${back}`,
+          to === '/account'
+            ? '/account/sign-in'
+            : `/account/sign-in?next=${encodeURIComponent(to)}`,
           303,
         );
       }
