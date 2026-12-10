@@ -228,7 +228,7 @@ export function createAccountRoutes(options: {
         results.filter(test).length;
       const shared = count((r) => r.status === 'stored' && r.memory.placement === 'shared');
       const kept = count((r) => r.status === 'stored' && r.memory.placement === 'private');
-      return `saved=${shared}.${kept}.${count((r) => r.status === 'refused')}`;
+      return `saved=${shared}.${kept}.${count((r) => r.status === 'refused')}.${count((r) => r.status === 'already')}`;
     }),
   );
 
@@ -428,7 +428,18 @@ export function createAccountRoutes(options: {
     '/blocks',
     signedIn,
     act('blocked', async (c, form) => {
-      await atrium.block(c.var.member.id, (form.person ?? '').trim());
+      try {
+        await atrium.block(c.var.member.id, (form.person ?? '').trim());
+      } catch (error) {
+        // Said plainly: who cannot be blocked, rather than a general "that did not work".
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return 'error=block-self';
+        }
+        if (error instanceof AtriumError && error.code === 'not_found') {
+          return 'error=block-unknown';
+        }
+        throw error;
+      }
       return 'done=blocked';
     }),
   );
@@ -701,10 +712,15 @@ function readStatus(query: Record<string, string>): {
       },
     };
   }
-  const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(saved);
+  const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?$/.exec(saved);
   if (counts) {
     return {
-      saved: { shared: Number(counts[1]), private: Number(counts[2]), refused: Number(counts[3]) },
+      saved: {
+        shared: Number(counts[1]),
+        private: Number(counts[2]),
+        refused: Number(counts[3]),
+        alreadySaved: Number(counts[4] ?? 0),
+      },
     };
   }
   return Object.hasOwn(NOTICES, done) ? { notice: done as Notice } : {};

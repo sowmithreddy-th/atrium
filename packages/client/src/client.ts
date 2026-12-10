@@ -45,7 +45,7 @@ const connection = (raw: Wire<Connection>): Connection => ({
 });
 
 type WireSaveResult =
-  | { status: 'stored'; memory: Wire<Memory> }
+  | { status: 'stored' | 'already'; memory: Wire<Memory> }
   | { status: 'refused'; reasons: readonly PlacementReason[] };
 
 /**
@@ -81,7 +81,9 @@ export class AtriumClient {
         { statements },
       );
       return results.map((result) =>
-        result.status === 'stored' ? { status: 'stored', memory: memory(result.memory) } : result,
+        result.status === 'refused'
+          ? result
+          : { status: result.status, memory: memory(result.memory) },
       );
     },
 

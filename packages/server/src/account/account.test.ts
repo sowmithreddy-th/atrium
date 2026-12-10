@@ -359,13 +359,20 @@ describe('the page', () => {
       statements: 'Loves gardening\r\n\r\nSees a doctor about her health\nMy PIN is 4821',
     });
 
-    expect(response.headers.get('location')).toBe('/account?saved=1.1.1#add');
+    expect(response.headers.get('location')).toBe('/account?saved=1.1.1.0#add');
     const page = await browser.get(response.headers.get('location') ?? '');
     const html = await page.text();
     expect(html).toContain('Saved: 1 shared, 1 kept private, 1 not saved');
     expect(html).toContain('Loves gardening');
     expect(html).toContain('It is about health, which is kept private.');
     expect(html).not.toContain('4821');
+
+    // Saying it again adds nothing, and the page says so.
+    const again = await browser.submit('/account/memories', { statements: 'loves gardening' });
+    expect(again.headers.get('location')).toBe('/account?saved=0.0.0.1#add');
+    expect(await (await browser.get('/account?saved=0.0.0.1')).text()).toContain(
+      'Nothing new: that is already saved.',
+    );
   });
 
   it('asks what you like, and an answer returns to that section', async () => {
@@ -835,6 +842,17 @@ describe('the page', () => {
     expect(await (await mom.get('/account?error=not_available')).text()).toContain(
       'That person cannot be reached.',
     );
+
+    // A name nobody has, and herself, each say why in plain words.
+    const unknown = await mom.submit('/account/blocks', { person: 'nobody' });
+    expect(unknown.headers.get('location')).toBe('/account?error=block-unknown#blocked');
+    expect(await (await mom.get('/account?error=block-unknown')).text()).toContain(
+      'There is no one with that username on this Atrium.',
+    );
+    const self = await mom.submit('/account/blocks', { person: 'mom' });
+    expect(self.headers.get('location')).toBe('/account?error=block-self#blocked');
+    // The box suggests the people here as you type.
+    expect(await mom.page()).toContain('<option value="ravi@home.example">');
 
     await mom.submit('/account/blocks', { person: 'ravi' });
     await expect(atrium.listBlocks('mom@home.example')).resolves.toHaveLength(1);

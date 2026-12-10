@@ -39,9 +39,10 @@ class Memory:
 class SaveResult:
     """The result for one saved statement."""
 
-    status: Literal["stored", "refused"]
+    status: Literal["stored", "already", "refused"]
+    """``already`` when the same fact was kept before, so it was not added again."""
     memory: Memory | None
-    """The stored memory, or ``None`` when the statement was refused."""
+    """The stored memory (for ``already``, the one kept before), or ``None`` when refused."""
     reasons: tuple[PlacementReason, ...]
     """Why the statement was refused or kept private. Empty for a shared memory."""
 

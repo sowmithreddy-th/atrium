@@ -92,6 +92,21 @@ describe('memories', () => {
     await world.atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
   });
 
+  it('does not keep a fact twice: not when it is already kept, nor said twice in one go', async () => {
+    await world.atrium.remember(MOM, ['Loves gardening']);
+    const results = await world.atrium.remember(MOM, [
+      'loves  Gardening.',
+      'Is vegetarian',
+      'Is vegetarian',
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['already', 'stored', 'already']);
+    expect(results[0]?.status === 'already' && results[0].memory.text).toBe('Loves gardening');
+    expect((await world.atrium.listMemories(MOM)).map((m) => m.text).sort()).toEqual([
+      'Is vegetarian',
+      'Loves gardening',
+    ]);
+  });
+
   it('keeps shared and private statements and refuses never_store ones', async () => {
     const results = await world.atrium.remember(MOM, [
       'Loves gardening',

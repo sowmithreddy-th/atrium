@@ -79,6 +79,9 @@ export const PROBLEMS = {
   rate_limited: 'Too many wrong passwords. Wait a few minutes, then try again.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
+  'block-self': 'You cannot block yourself.',
+  'block-unknown':
+    'There is no one with that username on this Atrium. Check the spelling, or pick a name as you type.',
   'recovery-wrong': 'That recovery key does not match. Check it and try again.',
   'not-open': 'Open your private memories first, with your password.',
   'import-unreadable':
@@ -96,6 +99,8 @@ export interface SaveSummary {
   readonly refused: number;
   /** Set for an import: memories already kept, so not added again. */
   readonly alreadyThere?: number;
+  /** Typed facts already kept, so not saved again. */
+  readonly alreadySaved?: number;
 }
 
 const CHOICE_STYLE = `
@@ -279,7 +284,7 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
     return banner({ text: PROBLEMS[input.problem], alert: true });
   }
   if (input.saved) {
-    const { shared, private: kept, refused, alreadyThere } = input.saved;
+    const { shared, private: kept, refused, alreadyThere, alreadySaved } = input.saved;
     const parts = [
       shared ? `${shared} shared` : '',
       kept ? `${kept} kept private` : '',
@@ -287,7 +292,13 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
         ? `${refused} not saved, because ${refused === 1 ? 'it is' : 'they are'} never stored`
         : '',
       alreadyThere ? `${alreadyThere} already here` : '',
+      alreadySaved ? `${alreadySaved} already saved, so not added again` : '',
     ].filter(Boolean);
+    if (alreadySaved && !shared && !kept && !refused) {
+      return banner({
+        text: `Nothing new: ${alreadySaved === 1 ? 'that is' : 'those are'} already saved.`,
+      });
+    }
     const done = alreadyThere === undefined ? 'Saved' : 'Imported';
     return banner({ text: `${done}: ${parts.join(', ') || 'nothing'}.` });
   }
@@ -683,7 +694,8 @@ ${questionsSection(form, input.memories)}
   ${blocks}
   <form method="post" action="/account/blocks" class="inline">
     ${formToken(form)}
-    <input name="person" aria-label="Username or address to block" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
+    <input name="person" aria-label="Username or address to block" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none" list="block-people">
+    <datalist id="block-people">${here.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(names[id] ?? id)}</option>`).join('')}</datalist>
     <button type="submit" class="danger">Block</button>
   </form>
 </section>

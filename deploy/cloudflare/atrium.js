@@ -11558,9 +11558,41 @@ function createAtrium(options) {
       if (texts.some((text5) => !text5 || text5.length > LIMITS.statementLength)) {
         throw new AtriumError("invalid", `Each statement must be 1 to ${LIMITS.statementLength} characters.`);
       }
-      const results = await place(actor, texts, savedVia2);
-      await store.addMemories(await vaults.protect(results.flatMap((result2) => result2.status === "stored" ? [result2.memory] : []), key));
-      return results;
+      const kept = /* @__PURE__ */ new Map();
+      for (const memory of await vaults.reveal(await store.listMemories(actor), key)) {
+        if (!memory.locked) {
+          kept.set(sameWords(memory.text), memory);
+        }
+      }
+      const fresh = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (const text5 of texts) {
+        const words3 = sameWords(text5);
+        if (!kept.has(words3) && !seen.has(words3)) {
+          seen.add(words3);
+          fresh.push(text5);
+        }
+      }
+      const placed2 = fresh.length > 0 ? await place(actor, fresh, savedVia2) : [];
+      await store.addMemories(await vaults.protect(placed2.flatMap((result2) => result2.status === "stored" ? [result2.memory] : []), key));
+      const byWords = new Map(fresh.map((text5, index) => [sameWords(text5), placed2[index]]));
+      const firstSeen = /* @__PURE__ */ new Set();
+      return texts.map((text5) => {
+        const words3 = sameWords(text5);
+        const earlier = kept.get(words3);
+        if (earlier) {
+          return { status: "already", memory: earlier };
+        }
+        const result2 = byWords.get(words3);
+        if (!result2) {
+          throw new Error("A statement was not placed.");
+        }
+        if (firstSeen.has(words3)) {
+          return result2.status === "stored" ? { status: "already", memory: result2.memory } : result2;
+        }
+        firstSeen.add(words3);
+        return result2;
+      });
     },
     /**
      * Keeps the actor's answer to one of the "How you decide" questions, in place of any earlier
@@ -11790,6 +11822,10 @@ function createAtrium(options) {
   };
 }
 __name(createAtrium, "createAtrium");
+function sameWords(text5) {
+  return text5.toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!]+$/, "");
+}
+__name(sameWords, "sameWords");
 function hashToken(token) {
   return createHash5("sha256").update(token).digest("hex");
 }
@@ -35687,6 +35723,8 @@ var PROBLEMS = {
   rate_limited: "Too many wrong passwords. Wait a few minutes, then try again.",
   "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
   "password-mismatch": "The two new passwords are not the same.",
+  "block-self": "You cannot block yourself.",
+  "block-unknown": "There is no one with that username on this Atrium. Check the spelling, or pick a name as you type.",
   "recovery-wrong": "That recovery key does not match. Check it and try again.",
   "not-open": "Open your private memories first, with your password.",
   "import-unreadable": "That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.",
@@ -35827,13 +35865,19 @@ function statusBanner(input2) {
     return banner({ text: PROBLEMS[input2.problem], alert: true });
   }
   if (input2.saved) {
-    const { shared, private: kept, refused, alreadyThere } = input2.saved;
+    const { shared, private: kept, refused, alreadyThere, alreadySaved } = input2.saved;
     const parts = [
       shared ? `${shared} shared` : "",
       kept ? `${kept} kept private` : "",
       refused ? `${refused} not saved, because ${refused === 1 ? "it is" : "they are"} never stored` : "",
-      alreadyThere ? `${alreadyThere} already here` : ""
+      alreadyThere ? `${alreadyThere} already here` : "",
+      alreadySaved ? `${alreadySaved} already saved, so not added again` : ""
     ].filter(Boolean);
+    if (alreadySaved && !shared && !kept && !refused) {
+      return banner({
+        text: `Nothing new: ${alreadySaved === 1 ? "that is" : "those are"} already saved.`
+      });
+    }
     const done = alreadyThere === void 0 ? "Saved" : "Imported";
     return banner({ text: `${done}: ${parts.join(", ") || "nothing"}.` });
   }
@@ -36115,7 +36159,8 @@ ${questionsSection(form, input2.memories)}
   ${blocks}
   <form method="post" action="/account/blocks" class="inline">
     ${formToken(form)}
-    <input name="person" aria-label="Username or address to block" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none">
+    <input name="person" aria-label="Username or address to block" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none" list="block-people">
+    <datalist id="block-people">${here.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(names[id] ?? id)}</option>`).join("")}</datalist>
     <button type="submit" class="danger">Block</button>
   </form>
 </section>
@@ -36242,7 +36287,7 @@ function createAccountRoutes(options) {
     const count3 = /* @__PURE__ */ __name((test) => results.filter(test).length, "count");
     const shared = count3((r) => r.status === "stored" && r.memory.placement === "shared");
     const kept = count3((r) => r.status === "stored" && r.memory.placement === "private");
-    return `saved=${shared}.${kept}.${count3((r) => r.status === "refused")}`;
+    return `saved=${shared}.${kept}.${count3((r) => r.status === "refused")}.${count3((r) => r.status === "already")}`;
   }));
   app.post("/questions/:id", signedIn, act((c) => findQuestion(c.req.param("id") ?? "")?.group === "likes" ? "likes" : "decide", async (c, form) => {
     const result2 = await atrium.answerQuestion(c.var.member.id, c.req.param("id") ?? "", { answer: form.answer, reason: form.reason }, c.var.key);
@@ -36358,7 +36403,17 @@ function createAccountRoutes(options) {
     return "done=left";
   }));
   app.post("/blocks", signedIn, act("blocked", async (c, form) => {
-    await atrium.block(c.var.member.id, (form.person ?? "").trim());
+    try {
+      await atrium.block(c.var.member.id, (form.person ?? "").trim());
+    } catch (error62) {
+      if (error62 instanceof AtriumError && error62.code === "invalid") {
+        return "error=block-self";
+      }
+      if (error62 instanceof AtriumError && error62.code === "not_found") {
+        return "error=block-unknown";
+      }
+      throw error62;
+    }
     return "done=blocked";
   }));
   app.post("/blocks/:person/remove", signedIn, act("blocked", async (c) => {
@@ -36558,10 +36613,15 @@ function readStatus(query) {
       }
     };
   }
-  const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(saved);
+  const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?$/.exec(saved);
   if (counts) {
     return {
-      saved: { shared: Number(counts[1]), private: Number(counts[2]), refused: Number(counts[3]) }
+      saved: {
+        shared: Number(counts[1]),
+        private: Number(counts[2]),
+        refused: Number(counts[3]),
+        alreadySaved: Number(counts[4] ?? 0)
+      }
     };
   }
   return Object.hasOwn(NOTICES, done) ? { notice: done } : {};
@@ -47831,7 +47891,12 @@ function createMcpServer(atrium, caller, version2) {
   }, ({ statements }) => guarded(async () => {
     const results = await atrium.remember(member, statements, { kind: "assistant", name: caller.assistant }, caller.key);
     return result({
-      results: results.map((saved, index) => saved.status === "stored" ? { statement: statements[index], saved: true, placement: saved.memory.placement } : { statement: statements[index], saved: false, reason: "must not be stored" })
+      results: results.map((saved, index) => saved.status === "stored" ? { statement: statements[index], saved: true, placement: saved.memory.placement } : saved.status === "already" ? {
+        statement: statements[index],
+        saved: true,
+        placement: saved.memory.placement,
+        alreadySaved: true
+      } : { statement: statements[index], saved: false, reason: "must not be stored" })
     });
   }));
   server.registerTool("ask_about_person", {
@@ -48578,7 +48643,7 @@ function createApp(options) {
     const { statements } = parse5(schemas.remember, await jsonBody(c));
     const results = await atrium.remember(c.var.member, statements, { kind: "api" }, c.var.key);
     return c.json({
-      results: results.map((result2) => result2.status === "stored" ? { status: "stored", memory: memoryView(result2.memory) } : { status: "refused", reasons: result2.reasons })
+      results: results.map((result2) => result2.status === "refused" ? { status: "refused", reasons: result2.reasons } : { status: result2.status, memory: memoryView(result2.memory) })
     });
   });
   v1.get("/memories/export", async (c) => {

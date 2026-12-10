@@ -65,9 +65,11 @@ sessions all stop working. `revoked` counts all three.
 | `GET /v1/memories/export`  |                              | A [memories file](memories-format.md), every memory |
 | `POST /v1/memories/import` | A memories file              | `{ shared, private, refused, alreadyThere }` counts |
 
-Up to 50 statements of up to 1,000 characters each per request. Each result is either
-`{ status: "stored", memory }` or `{ status: "refused", reasons }` for a statement that must never be
-stored. A stored memory carries the filter's `reasons` when it was kept private.
+Up to 50 statements of up to 1,000 characters each per request. Each result is
+`{ status: "stored", memory }`, `{ status: "already", memory }` for a fact the member already keeps
+(the same words, whatever the capitals, spacing or final full stop; `memory` is the one kept, and
+nothing is added), or `{ status: "refused", reasons }` for a statement that must never be stored. A
+stored memory carries the filter's `reasons` when it was kept private.
 
 Each memory also carries `savedVia`, where it was saved from: `{ "kind": "api" }` for this route,
 `{ "kind": "page" }` for the member's page, `{ "kind": "assistant", "name": "Claude" }` for an

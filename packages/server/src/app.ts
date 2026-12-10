@@ -253,9 +253,9 @@ export function createApp(options: AppOptions) {
     const results = await atrium.remember(c.var.member, statements, { kind: 'api' }, c.var.key);
     return c.json({
       results: results.map((result) =>
-        result.status === 'stored'
-          ? { status: 'stored', memory: memoryView(result.memory) }
-          : { status: 'refused', reasons: result.reasons },
+        result.status === 'refused'
+          ? { status: 'refused', reasons: result.reasons }
+          : { status: result.status, memory: memoryView(result.memory) },
       ),
     });
   });

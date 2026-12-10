@@ -40,6 +40,8 @@ export interface AtriumOptions {
 
 export type RememberResult =
   | { readonly status: 'stored'; readonly memory: Memory }
+  /** Already kept (same words, whatever the capitals, spacing or final full stop): not added again. */
+  | { readonly status: 'already'; readonly memory: Memory }
   | { readonly status: 'refused'; readonly reasons: readonly PlacementReason[] };
 
 /** What an import did with each memory in the file. */
@@ -409,14 +411,48 @@ export function createAtrium(options: AtriumOptions) {
         );
       }
 
-      const results = await place(actor, texts, savedVia);
+      // A fact already kept, or said twice in one go, is not placed or kept again.
+      const kept = new Map<string, Memory>();
+      for (const memory of await vaults.reveal(await store.listMemories(actor), key)) {
+        if (!memory.locked) {
+          kept.set(sameWords(memory.text), memory);
+        }
+      }
+      const fresh: string[] = [];
+      const seen = new Set<string>();
+      for (const text of texts) {
+        const words = sameWords(text);
+        if (!kept.has(words) && !seen.has(words)) {
+          seen.add(words);
+          fresh.push(text);
+        }
+      }
+      const placed = fresh.length > 0 ? await place(actor, fresh, savedVia) : [];
       await store.addMemories(
         await vaults.protect(
-          results.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
+          placed.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
           key,
         ),
       );
-      return results;
+      const byWords = new Map(fresh.map((text, index) => [sameWords(text), placed[index]]));
+      const firstSeen = new Set<string>();
+      return texts.map((text): RememberResult => {
+        const words = sameWords(text);
+        const earlier = kept.get(words);
+        if (earlier) {
+          return { status: 'already', memory: earlier };
+        }
+        const result = byWords.get(words);
+        if (!result) {
+          throw new Error('A statement was not placed.');
+        }
+        if (firstSeen.has(words)) {
+          // Said twice in one go: the second is the first one, already saved.
+          return result.status === 'stored' ? { status: 'already', memory: result.memory } : result;
+        }
+        firstSeen.add(words);
+        return result;
+      });
     },
 
     /**
@@ -713,6 +749,15 @@ export function createAtrium(options: AtriumOptions) {
 }
 
 export type Atrium = ReturnType<typeof createAtrium>;
+
+/** A memory's words compared as people read them: capitals, spacing and a final full stop aside. */
+function sameWords(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.!]+$/, '');
+}
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');

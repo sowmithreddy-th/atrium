@@ -34,9 +34,9 @@ const results = await mom.memories.save([
 console.log('Mom saved:');
 for (const result of results) {
   console.log(
-    result.status === 'stored'
-      ? `  ${result.memory.placement.padEnd(8)} ${result.memory.text}`
-      : `  refused  (never stored: ${result.reasons.map((reason) => reason.kind).join(', ')})`,
+    result.status === 'refused'
+      ? `  refused  (never stored: ${result.reasons.map((reason) => reason.kind).join(', ')})`
+      : `  ${result.memory.placement.padEnd(8)} ${result.memory.text}${result.status === 'already' ? ' (already saved)' : ''}`,
   );
 }
 

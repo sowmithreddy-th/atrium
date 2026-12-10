@@ -109,7 +109,14 @@ export function createMcpServer(atrium: Atrium, caller: McpCaller, version: stri
           results: results.map((saved, index) =>
             saved.status === 'stored'
               ? { statement: statements[index], saved: true, placement: saved.memory.placement }
-              : { statement: statements[index], saved: false, reason: 'must not be stored' },
+              : saved.status === 'already'
+                ? {
+                    statement: statements[index],
+                    saved: true,
+                    placement: saved.memory.placement,
+                    alreadySaved: true,
+                  }
+                : { statement: statements[index], saved: false, reason: 'must not be stored' },
           ),
         });
       }),
