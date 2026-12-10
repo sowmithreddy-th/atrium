@@ -25,7 +25,14 @@ import {
   shortList,
 } from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
-import { LOCK_STYLE, LOCKED_TEXT, type LockState, lockNotice, recoverySection } from './lock.js';
+import {
+  LOCK_STYLE,
+  LOCKED_TEXT,
+  type LockState,
+  lockNotice,
+  recoverySection,
+  unlockLine,
+} from './lock.js';
 import { guideShowing, OVERVIEW_STYLE, type OverviewInput, overview } from './overview.js';
 import { reasonText } from './placement.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
@@ -674,7 +681,7 @@ export function accountPage(input: {
 </header>
 ${welcome ? keepAddress(input.origin ?? '', member) : statusBanner(input)}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
-${input.lock && !(recoveryKey && guideShowing(start)) ? lockNotice(form, member.id, input.lock, input.memories) : ''}
+${input.lock && !(recoveryKey && guideShowing(start)) ? lockNotice(form, member.id, input.lock) : ''}
 ${overview(start)}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
@@ -694,6 +701,7 @@ ${questionsSection(form, input.memories)}
   <h3>Shared (${shared})</h3>
   ${memoryGroup(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
+  ${input.lock ? unlockLine(form, member.id, input.lock, input.memories) : ''}
   ${memoryGroup(form, input.memories, 'private')}
   ${replacedGroup(form, input.replaced ?? [], input.memories)}
   <h3>Take them with you</h3>

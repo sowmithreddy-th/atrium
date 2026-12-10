@@ -511,25 +511,29 @@ export function createAccountRoutes(options: {
   app.post(
     '/unlock',
     signedIn,
-    act('password', async (c, form) => {
-      try {
-        const key = await atrium.accounts.openWith(
-          c.var.member.id,
-          form.password ?? '',
-          form.recovery,
-        );
-        await atrium.vaults.giveSession(c.var.session, key);
-        return 'done=unlocked';
-      } catch (error) {
-        if (error instanceof AtriumError && error.code === 'forbidden') {
-          return 'error=wrong-password';
+    // The recovery key form sits under the lock warning, the password line in Your memories.
+    act(
+      (_c, form) => (form.recovery === undefined ? 'memories' : 'password'),
+      async (c, form) => {
+        try {
+          const key = await atrium.accounts.openWith(
+            c.var.member.id,
+            form.password ?? '',
+            form.recovery,
+          );
+          await atrium.vaults.giveSession(c.var.session, key);
+          return 'done=unlocked';
+        } catch (error) {
+          if (error instanceof AtriumError && error.code === 'forbidden') {
+            return 'error=wrong-password';
+          }
+          if (error instanceof AtriumError && error.code === 'invalid') {
+            return 'error=recovery-wrong';
+          }
+          throw error;
         }
-        if (error instanceof AtriumError && error.code === 'invalid') {
-          return 'error=recovery-wrong';
-        }
-        throw error;
-      }
-    }),
+      },
+    ),
   );
 
   app.post(

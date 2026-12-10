@@ -35373,7 +35373,7 @@ function passwordField(member, id) {
   </div>`;
 }
 __name(passwordField, "passwordField");
-function lockNotice(form, member, lock2, memories) {
+function lockNotice(form, member, lock2) {
   if (lock2.status === "locked" && !lock2.opened) {
     return `<section class="lock-alert" aria-labelledby="locked">
   <h2 id="locked">Your private memories are locked</h2>
@@ -35397,17 +35397,6 @@ function lockNotice(form, member, lock2, memories) {
   </details>
 </section>`;
   }
-  if (lock2.status === "open" && !lock2.opened && memories.some((memory) => memory.locked)) {
-    return `<section class="lock-note" aria-labelledby="locked">
-  <h2 id="locked">Open your private memories</h2>
-  <p>This browser cannot open your private memories. Enter your password to open them here.</p>
-  <form method="post" action="/account/unlock" class="stack" data-password data-member="${escapeHtml(member)}">
-    ${formToken(form)}
-    ${passwordField(member, "unlock-password")}
-    <div><button type="submit" class="primary">Open them</button></div>
-  </form>
-</section>`;
-  }
   if (lock2.status === "open" && lock2.opened && !lock2.hasRecoveryKey) {
     return `<section class="lock-alert" aria-labelledby="recovery">
   <h2 id="recovery">One more step: make your recovery key</h2>
@@ -35418,6 +35407,21 @@ function lockNotice(form, member, lock2, memories) {
   return "";
 }
 __name(lockNotice, "lockNotice");
+function unlockLine(form, member, lock2, memories) {
+  const locked = memories.filter((memory) => memory.locked).length;
+  if (lock2.status !== "open" || lock2.opened || locked === 0) {
+    return "";
+  }
+  return `<form method="post" action="/account/unlock" class="unlock-line" data-password data-member="${escapeHtml(member)}">
+    ${formToken(form)}
+    <p>${locked === 1 ? "1 private memory is" : `${locked} private memories are`} locked in this browser, because you signed in here without your password. Enter it to open them.</p>
+    <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member)}">
+    <label for="unlock-password" class="visually-hidden">Your password</label>
+    <input id="unlock-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required data-hash="current">
+    <button type="submit">Open them</button>
+  </form>`;
+}
+__name(unlockLine, "unlockLine");
 function recoverySection(form, lock2) {
   if (lock2.status !== "open" || !lock2.opened || !lock2.hasRecoveryKey) {
     return "";
@@ -35446,7 +35450,9 @@ ${copyButton("recovery-key", "Copy")}
 __name(recoveryKeyPage, "recoveryKeyPage");
 var LOCK_STYLE = `
   section.lock-alert { border-color: var(--danger); border-left-width: 3px; }
-  section.lock-note { border-color: var(--accent); border-left-width: 3px; }
+  form.unlock-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; margin: 8px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; }
+  form.unlock-line p { flex-basis: 100%; margin: 0; }
+  form.unlock-line input[type="password"] { flex: 1 1 200px; width: auto; }
   .lock-text { color: var(--muted); font-style: italic; }`;
 var LOCKED_TEXT = "A private memory, locked with your own key";
 
@@ -36261,7 +36267,7 @@ function accountPage(input2) {
 </header>
 ${welcome ? keepAddress(input2.origin ?? "", member) : statusBanner(input2)}
 ${resetWarning(member, input2.signIns ?? [], input2.now ?? /* @__PURE__ */ new Date())}
-${input2.lock && !(recoveryKey && guideShowing(start2)) ? lockNotice(form, member.id, input2.lock, input2.memories) : ""}
+${input2.lock && !(recoveryKey && guideShowing(start2)) ? lockNotice(form, member.id, input2.lock) : ""}
 ${overview(start2)}
 ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.publicUrl, keys: input2.keys, admin: member.admin, saves: savesSection(summarizeSaves(input2.memories, input2.now ?? /* @__PURE__ */ new Date()), input2.connections.length > 0 || input2.keys > 0) })}
 <section aria-labelledby="add">
@@ -36281,6 +36287,7 @@ ${questionsSection(form, input2.memories)}
   <h3>Shared (${shared})</h3>
   ${memoryGroup(form, input2.memories, "shared")}
   <h3>Private (${input2.memories.length - shared})</h3>
+  ${input2.lock ? unlockLine(form, member.id, input2.lock, input2.memories) : ""}
   ${memoryGroup(form, input2.memories, "private")}
   ${replacedGroup(form, input2.replaced ?? [], input2.memories)}
   <h3>Take them with you</h3>
@@ -36616,21 +36623,26 @@ function createAccountRoutes(options) {
     }
     return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key)));
   });
-  app.post("/unlock", signedIn, act("password", async (c, form) => {
-    try {
-      const key = await atrium.accounts.openWith(c.var.member.id, form.password ?? "", form.recovery);
-      await atrium.vaults.giveSession(c.var.session, key);
-      return "done=unlocked";
-    } catch (error62) {
-      if (error62 instanceof AtriumError && error62.code === "forbidden") {
-        return "error=wrong-password";
+  app.post(
+    "/unlock",
+    signedIn,
+    // The recovery key form sits under the lock warning, the password line in Your memories.
+    act((_c, form) => form.recovery === void 0 ? "memories" : "password", async (c, form) => {
+      try {
+        const key = await atrium.accounts.openWith(c.var.member.id, form.password ?? "", form.recovery);
+        await atrium.vaults.giveSession(c.var.session, key);
+        return "done=unlocked";
+      } catch (error62) {
+        if (error62 instanceof AtriumError && error62.code === "forbidden") {
+          return "error=wrong-password";
+        }
+        if (error62 instanceof AtriumError && error62.code === "invalid") {
+          return "error=recovery-wrong";
+        }
+        throw error62;
       }
-      if (error62 instanceof AtriumError && error62.code === "invalid") {
-        return "error=recovery-wrong";
-      }
-      throw error62;
-    }
-  }));
+    })
+  );
   app.post("/start-again", signedIn, act("password", async (c, form) => {
     try {
       const key = await atrium.accounts.startAgain(c.var.member.id, form.password ?? "");

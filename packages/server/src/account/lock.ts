@@ -25,12 +25,7 @@ function passwordField(member: string, id: string): string {
 }
 
 /** What goes at the top of the page about the lock, if anything needs doing. */
-export function lockNotice(
-  form: string,
-  member: string,
-  lock: LockState,
-  memories: readonly Memory[],
-): string {
+export function lockNotice(form: string, member: string, lock: LockState): string {
   if (lock.status === 'locked' && !lock.opened) {
     return `<section class="lock-alert" aria-labelledby="locked">
   <h2 id="locked">Your private memories are locked</h2>
@@ -54,17 +49,6 @@ export function lockNotice(
   </details>
 </section>`;
   }
-  if (lock.status === 'open' && !lock.opened && memories.some((memory) => memory.locked)) {
-    return `<section class="lock-note" aria-labelledby="locked">
-  <h2 id="locked">Open your private memories</h2>
-  <p>This browser cannot open your private memories. Enter your password to open them here.</p>
-  <form method="post" action="/account/unlock" class="stack" data-password data-member="${escapeHtml(member)}">
-    ${formToken(form)}
-    ${passwordField(member, 'unlock-password')}
-    <div><button type="submit" class="primary">Open them</button></div>
-  </form>
-</section>`;
-  }
   if (lock.status === 'open' && lock.opened && !lock.hasRecoveryKey) {
     return `<section class="lock-alert" aria-labelledby="recovery">
   <h2 id="recovery">One more step: make your recovery key</h2>
@@ -73,6 +57,31 @@ export function lockNotice(
 </section>`;
   }
   return '';
+}
+
+/**
+ * At the top of the private memories, when this browser cannot open some of them: one line with the
+ * password field, where the locked memories are, rather than a section of its own. It shows only when
+ * the browser was signed in without the password, such as with an access key.
+ */
+export function unlockLine(
+  form: string,
+  member: string,
+  lock: LockState,
+  memories: readonly Memory[],
+): string {
+  const locked = memories.filter((memory) => memory.locked).length;
+  if (lock.status !== 'open' || lock.opened || locked === 0) {
+    return '';
+  }
+  return `<form method="post" action="/account/unlock" class="unlock-line" data-password data-member="${escapeHtml(member)}">
+    ${formToken(form)}
+    <p>${locked === 1 ? '1 private memory is' : `${locked} private memories are`} locked in this browser, because you signed in here without your password. Enter it to open them.</p>
+    <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member)}">
+    <label for="unlock-password" class="visually-hidden">Your password</label>
+    <input id="unlock-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required data-hash="current">
+    <button type="submit">Open them</button>
+  </form>`;
 }
 
 /** Under Password: the recovery key, once there is a lock. */
@@ -106,7 +115,9 @@ ${copyButton('recovery-key', 'Copy')}
 /** Marks the sections that ask the member to do something about their lock. */
 export const LOCK_STYLE = `
   section.lock-alert { border-color: var(--danger); border-left-width: 3px; }
-  section.lock-note { border-color: var(--accent); border-left-width: 3px; }
+  form.unlock-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; margin: 8px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; }
+  form.unlock-line p { flex-basis: 100%; margin: 0; }
+  form.unlock-line input[type="password"] { flex: 1 1 200px; width: auto; }
   .lock-text { color: var(--muted); font-style: italic; }`;
 
 /** A private memory this browser cannot open. */
