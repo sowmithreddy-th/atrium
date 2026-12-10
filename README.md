@@ -24,6 +24,10 @@ is sorted as it is saved, so health, money and passwords never reach anyone else
 > **Status:** early development. The design is settled and the packages below are being built in the open.
 > Nothing is ready for production use yet.
 
+> **To run your own Atrium, you do not need this repository.** Press the **Deploy to Cloudflare**
+> button under [Run it](#run-it), or use Docker. Do not fork this repository or import it into
+> Cloudflare: it is the source code, and Cloudflare cannot deploy it.
+
 ## Our vision
 
 Every AI assistant is being built to know one person. But people don't live alone: most of what

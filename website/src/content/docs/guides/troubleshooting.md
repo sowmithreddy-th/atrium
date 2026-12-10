@@ -30,6 +30,13 @@ open the link Atrium prints, which now uses port 8081.
 environment is wrong; the message names each one and why. Everything there is optional, so you can
 also remove the line and choose it on the setup page.
 
+**A Cloudflare build fails with "The Cloudflare application detection logic has been run in the
+root of a workspace", or "This is Atrium's source code".** Cloudflare was given the main Atrium
+repository, or a fork of it, which is the source code and cannot be deployed. In Cloudflare, delete
+that Worker (**Settings**, then **Delete**); in GitHub, delete that repository or fork. Then press the
+[Deploy to Cloudflare](../run-a-server/#on-cloudflare-free) button, which copies the ready-to-run Atrium
+into a new repository of yours.
+
 **Every page sends me to "Choose a model again".** The model was set in the server's environment
 (`ATRIUM_MODEL` and the others), and that setting was removed. Your people and memories are kept. Enter
 the setup code from the log and choose a model on that page, or put the setting back and restart.

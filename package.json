@@ -13,7 +13,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc --build",
+    "build": "node scripts/not-on-cloudflare.mjs && tsc --build",
     "clean": "tsc --build --clean",
     "test": "vitest run",
     "test:watch": "vitest",

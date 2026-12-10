@@ -61,6 +61,10 @@ The button puts Atrium on your own Cloudflare account, on its free plan. You nee
 account: Cloudflare copies Atrium into a repository of yours and deploys it from there. Neither
 asks for a payment card.
 
+Use the button, not **Import a repository** in Cloudflare, and do not fork Atrium on GitHub first.
+The main Atrium repository is the source code; the button uses a small, ready-to-run copy of it, and
+also sets up your setup code, the store for the encryption key and the weekly updates.
+
 1. **Press the button** and sign in to Cloudflare. When it asks, connect GitHub: Cloudflare keeps
    your copy of Atrium there.
 2. **Fill in the form.** Keep the names it suggests. The project name becomes the name of the
