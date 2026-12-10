@@ -4,6 +4,7 @@ import { type FailedVerdict, runCheck } from './check.js';
 import type { ClassifierModel } from './model.js';
 import type { Placement } from './placement.js';
 import { type Relation, relateMany } from './relation.js';
+import { selectRelevant } from './relevance.js';
 import { findSecret } from './secrets.js';
 import { type SensitivityVerdict, sensitivityCheck } from './sensitivity.js';
 import { type SharingVerdict, sharingCheck } from './sharing.js';
@@ -53,6 +54,17 @@ export interface Filter {
     earlier: readonly string[],
     options?: { signal?: AbortSignal },
   ): Promise<Relation[]>;
+  /**
+   * Which of a person's shared facts bear on a question asked about them, in one request: their
+   * indexes, most useful first, at most `max`. `undefined` when the model failed, which means
+   * "could not check": the caller sends nothing.
+   */
+  selectRelevant(
+    question: string,
+    facts: readonly string[],
+    max: number,
+    options?: { signal?: AbortSignal },
+  ): Promise<number[] | undefined>;
 }
 
 /**
@@ -117,6 +129,11 @@ export function createFilter(options: FilterOptions): Filter {
       const timeout = AbortSignal.timeout(timeoutMs);
       const signal = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
       return relateMany(options.model, statements, earlier, signal);
+    },
+    selectRelevant(question, facts, max, call = {}) {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const signal = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
+      return selectRelevant(options.model, question, facts, max, signal);
     },
     async place(statement, call) {
       const [decision] = await placeMany([statement], call);

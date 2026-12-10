@@ -54,8 +54,13 @@ export interface SharedMemory {
 
 export interface Answer {
   readonly about: Member;
-  /** Best match to the question first. */
+  /** What bears on the question, most useful first. */
   readonly memories: readonly SharedMemory[];
+  /**
+   * Which memories bear on the question could not be checked just now, so none were sent. It does
+   * not mean they shared nothing.
+   */
+  readonly unchecked?: true;
   /**
    * How to answer from these memories: what may be guessed and what never. Give it to the model
    * that writes the answer.

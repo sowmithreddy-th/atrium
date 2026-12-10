@@ -5,13 +5,13 @@ assistant can save what a member tells it and ask about the other people on thei
 
 ## Tools
 
-| Tool                 | What it does                                                                     |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `save_memories`      | Saves facts the member shares about themselves; each is placed shared or private |
-| `recall_my_memories` | Returns the member's own facts, shared and private, best match to the request    |
-| `ask_about_person`   | Returns what a person the member may read shared, best match to the question     |
-| `list_people`        | Lists the people the member can ask about                                        |
-| `list_my_memories`   | Lists what Atrium keeps about the member and where each fact is placed           |
+| Tool                 | What it does                                                                      |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `save_memories`      | Saves facts the member shares about themselves; each is placed shared or private  |
+| `recall_my_memories` | Returns the member's own facts, shared and private, best match to the request     |
+| `ask_about_people`   | Returns what up to 6 people the member may read shared that bears on the question |
+| `list_people`        | Lists the people the member can ask about                                         |
+| `list_my_memories`   | Lists what Atrium keeps about the member and where each fact is placed            |
 
 The connector follows the same rules as the HTTP API: a person who cannot be asked returns
 `not_available`, whatever the reason, and Atrium keeps no record of who asked, what, or which facts answered; the person asked about sees
@@ -27,13 +27,20 @@ administrator). The member's page shows how many memories each assistant saved i
 "Plans trips in detail because they hate wasting a day off", and never to add one they did not say.
 
 `recall_my_memories` takes the member's request and returns up to 10 of their own memories, shared and
-private, ranked against it as `ask_about_person` ranks a person's shared ones. The server's
+private, ranked by the words they share with it. The server's
 instructions ask the assistant to call it before planning, recommending, choosing or deciding
 something for the member. It only ever reads the caller's own memories, so nothing is counted, and the tool tells the assistant not to repeat a private fact in anything meant for
 someone else or save it elsewhere.
 
-`ask_about_person` returns `how_to_answer` beside what the person shared: the rules for answering
-from it. The assistant may guess the person's tastes and way of choosing, said as a guess with the
+`ask_about_people` takes everyone a question is about, up to 6 (a dinner, a trip, a gift from all of
+them), and answers for each on their own. For each person the server's model reads their shared
+facts against the question and sends at most 5, only those that bear on it; a question often shares
+no words with what answers it ("a birthday present" against "loves gardening"). If the model cannot
+check just then, nothing is sent for that person and the result says Atrium could not check, so the
+assistant does not take it to mean they shared nothing. Someone who cannot be asked reads
+`available: false`, whatever the reason.
+
+Beside what each person shared comes `how_to_answer`: the rules for answering from it. The assistant may guess the person's tastes and way of choosing, said as a guess with the
 shared fact it follows from. It may never guess what is happening in their life, a money choice,
 how they would feel, anything about another person or a sensitive category.
 

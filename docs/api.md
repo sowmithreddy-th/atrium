@@ -113,8 +113,10 @@ from requesting access or asking about the other. Unblocking does not restore ap
 
 ## Asking
 
-`POST /v1/ask` with `{ about, question?, limit? }` returns up to `limit` (default 10, at most 25) of
-that member's shared memories, best match to the question first:
+`POST /v1/ask` with `{ about, question?, limit? }` returns up to `limit` (default 5, at most 25) of
+that member's shared memories. With a question, the server's model chooses those that bear on it,
+most useful first; if it cannot check just then, `memories` is empty and `unchecked` is `true`.
+Without a question, the newest come first:
 
 ```json
 {

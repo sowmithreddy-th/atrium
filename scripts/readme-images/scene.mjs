@@ -218,14 +218,14 @@ export async function buildScene() {
     );
   }
 
-  // Ravi's assistant looks each of them up for his question.
+  // Ravi's assistant looks all of them up for his question, in one call.
+  const asked = await mcp(app, people.ravi.key, 'ask_about_people', {
+    people: ['mom', 'dad', 'priya'],
+    question: QUESTION,
+  });
   const answers = {};
-  for (const handle of ['mom', 'dad', 'priya']) {
-    answers[handle] = await mcp(app, people.ravi.key, 'ask_about_person', {
-      person: handle,
-      question: QUESTION,
-    });
-  }
+  for (const answer of asked.people)
+    answers[answer.person] = { ...answer, shared: answer.shared ?? [] };
 
   const lookups = Object.values(answers);
   const answer = await writeAnswer(QUESTION, lookups);

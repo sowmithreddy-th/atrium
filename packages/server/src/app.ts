@@ -341,6 +341,8 @@ export function createApp(options: AppOptions) {
       about: memberView(answer.about),
       memories: answer.memories.map(sharedMemoryView),
       guidance: answeringRules(answer.about.displayName),
+      // Which facts bear on the question could not be checked just now: nothing is sent.
+      ...(answer.unchecked ? { unchecked: true } : {}),
     });
   });
 

@@ -158,7 +158,7 @@ export class AtriumClient {
   };
 
   /**
-   * Reads what another member has shared, best match to the question first. Fails with
+   * Reads what another member has shared that bears on the question, most useful first. Fails with
    * `not_available` when this member may not read them (they approve their readers and have not
    * approved this one, a block, or no such member), whatever the reason.
    */
@@ -167,11 +167,13 @@ export class AtriumClient {
       about: Wire<Member>;
       memories: Wire<SharedMemory>[];
       guidance: string;
+      unchecked?: true;
     }>('POST', '/v1/ask', { about, ...options });
     return {
       about: member(raw.about),
       memories: raw.memories.map(sharedMemory),
       guidance: raw.guidance,
+      ...(raw.unchecked ? { unchecked: true as const } : {}),
     };
   }
 

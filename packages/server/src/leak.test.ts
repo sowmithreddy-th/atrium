@@ -155,12 +155,14 @@ async function sweepMcp(token: string) {
     ['list_my_memories', {}],
     ['list_my_memories', { placement: 'private' }],
     ['recall_my_memories', { question: PRIVATE_CANARY }],
-    ['ask_about_person', { person: 'mom', question: PRIVATE_CANARY }],
-    ['ask_about_person', { person: MOM, question: 'health, job, passwords' }],
+    ['ask_about_people', { people: ['mom'], question: PRIVATE_CANARY }],
+    ['ask_about_people', { people: [MOM, 'mom'], question: 'health, job, passwords' }],
   ];
   const results = [];
   for (const [name, args] of calls) {
     const result = await client.callTool({ name, arguments: args });
+    // A call that failed would read nothing and so leak nothing: every call here must succeed.
+    expect(result.isError, name).not.toBe(true);
     seen.push(JSON.stringify(result));
     results.push(result);
   }
@@ -208,9 +210,15 @@ async function mcpAsk(token: string, person: string) {
       requestInit: { headers: { authorization: `Bearer ${token}` } },
     }),
   );
-  const result = await client.callTool({ name: 'ask_about_person', arguments: { person } });
+  const result = await client.callTool({
+    name: 'ask_about_people',
+    arguments: { people: [person], question: 'anything' },
+  });
   await client.close();
-  return { isError: result.isError === true, content: result.content };
+  const [answer] = (result.structuredContent as { people: Record<string, unknown>[] }).people;
+  // Only the shape is compared: the name asked for is echoed back as it was typed.
+  const { person: _typed, ...rest } = answer ?? {};
+  return rest;
 }
 
 function expectNoCanary() {
@@ -309,7 +317,7 @@ describe('the leak sweep', () => {
 
     const blocked = await mcpAsk(keys.bo, 'mom');
     const missing = await mcpAsk(keys.ravi, 'ghost');
-    expect(blocked.isError).toBe(true);
+    expect(blocked).toEqual({ available: false });
     expect(blocked).toEqual(missing);
   });
 

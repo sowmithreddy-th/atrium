@@ -15,7 +15,7 @@ Atrium, without you having to think about Atrium at all.
 | -------------------- | --------------------------------------------------------------------- |
 | `save_memories`      | Saves facts you share about yourself; each is placed by the filter    |
 | `recall_my_memories` | Returns your own facts, shared and private, that fit what you asked   |
-| `ask_about_person`   | Returns what a person on the Atrium shared, best match to the question |
+| `ask_about_people`   | Returns what people on the Atrium shared that bears on your question   |
 | `list_people`        | Lists the people you can ask about                                    |
 | `list_my_memories`   | Lists what Atrium keeps about you and where each fact is placed       |
 
@@ -108,8 +108,8 @@ For ChatGPT:
 > want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory
 > and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or
 > personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know
-> is like, such as a gift, a meal, a visit or a trip with them, call ask_about_person. If Atrium
-> can't be reached, say so; never take that to mean it knows nothing about me.
+> is like, such as a gift, a meal, a visit or a trip with them, call ask_about_people with everyone
+> it is for. If Atrium can't be reached, say so; never take that to mean it knows nothing about me.
 
 For Claude:
 
@@ -117,9 +117,9 @@ For Claude:
 > also save it to Atrium with the Atrium connector, as well as your own memory. Before answering
 > anything that would be better if you knew me, check Atrium first: for example my tastes in food,
 > music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel,
-> things I own or want to buy, routines, goals and plans. When the answer depends on what someone I
-> know is like, such as a gift, a meal or a trip for them, ask Atrium about them. If Atrium can't be
-> reached, say so; never take that to mean it knows nothing about me.
+> things I own or want to buy, routines, goals and plans. When the answer depends on what people I
+> know are like, such as a gift, a meal or a trip for them, ask Atrium about all of them at once. If
+> Atrium can't be reached, say so; never take that to mean it knows nothing about me.
 
 For the others:
 
@@ -128,8 +128,8 @@ For the others:
 > travel, things I own or want, routines, goals and plans), save it with Atrium's save_memories tool,
 > in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium's
 > recall_my_memories first. When the answer depends on what someone I know is like, such as a gift,
-> a meal or a trip with them, call Atrium's ask_about_person. If Atrium can't be reached, say so;
-> never take that to mean it knows nothing about me.
+> a meal or a trip with them, call Atrium's ask_about_people with everyone it is for. If Atrium can't
+> be reached, say so; never take that to mean it knows nothing about me.
 
 When the assistant asks before it uses Atrium the first time, choose **Always allow**.
 

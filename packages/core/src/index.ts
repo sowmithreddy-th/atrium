@@ -2,6 +2,8 @@ export { SIGN_IN_LINK_TTL, type SignInProof } from './accounts.js';
 export { answeringRules } from './answering.js';
 export {
   type AccessOverview,
+  ANSWER_FACTS,
+  type AskAnswer,
   type Atrium,
   type AtriumOptions,
   createAtrium,

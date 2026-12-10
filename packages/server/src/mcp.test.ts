@@ -31,7 +31,11 @@ beforeEach(async () => {
   app = createApp({ atrium, adminToken: ADMIN, version: '1.2.3' });
 });
 
-afterEach(() => store.close());
+afterEach(() => {
+  store.close();
+  // Each test that judges relevance sets its own judge.
+  delete placer.selectRelevant;
+});
 
 async function admin(method: string, path: string, body?: unknown) {
   const response = await app.request(path, {
@@ -80,17 +84,17 @@ describe('MCP connector', () => {
     const client = await connect(await member('mom'));
 
     expect(client.getServerVersion()).toMatchObject({ name: 'atrium', version: '1.2.3' });
-    expect(client.getInstructions()).toContain('ask_about_person');
+    expect(client.getInstructions()).toContain('ask_about_people');
     expect(client.getInstructions()).toContain('recall_my_memories');
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'ask_about_person',
+      'ask_about_people',
       'list_my_memories',
       'list_people',
       'recall_my_memories',
       'save_memories',
     ]);
-    expect(tools.find((tool) => tool.name === 'ask_about_person')?.annotations).toMatchObject({
+    expect(tools.find((tool) => tool.name === 'ask_about_people')?.annotations).toMatchObject({
       readOnlyHint: true,
     });
   });
@@ -178,9 +182,8 @@ describe('MCP connector', () => {
     });
     const ravi = await connect(raviToken);
 
-    const before = await call(ravi, 'ask_about_person', { person: 'mom', question: 'gift' });
-    expect(before.isError).toBe(true);
-    expect(JSON.stringify(before.content)).toContain('not_available');
+    const before = await call(ravi, 'ask_about_people', { people: ['mom'], question: 'gift' });
+    expect(before.data).toEqual({ people: [{ person: 'mom', available: false }] });
     expect(JSON.stringify(before.content)).not.toContain('approve');
 
     await app.request('/v1/access/viewers/ravi', {
@@ -191,12 +194,98 @@ describe('MCP connector', () => {
     expect((await call(ravi, 'list_people')).data).toEqual({
       people: [{ id: 'mom@home.example', name: 'MOM' }],
     });
-    const answer = await call(ravi, 'ask_about_person', { person: 'mom', question: 'gift' });
+    const answer = await call(ravi, 'ask_about_people', { people: ['mom'], question: 'gift' });
     expect(answer.data).toEqual({
-      person: { id: 'mom@home.example', name: 'MOM' },
-      shared: ['Is getting back into gardening'],
-      how_to_answer: answeringRules('MOM'),
+      people: [
+        {
+          person: 'mom',
+          id: 'mom@home.example',
+          name: 'MOM',
+          shared: ['Is getting back into gardening'],
+          how_to_answer: answeringRules('MOM'),
+        },
+      ],
     });
+  });
+
+  it('asks about several people in one call, each on their own', async () => {
+    const momToken = await member('mom');
+    const dadToken = await member('dad');
+    const raviToken = await member('ravi');
+    await atrium.setReaders('dad@home.example', 'approved', []);
+    await call(await connect(momToken), 'save_memories', { statements: ['Loves gardening'] });
+    await call(await connect(dadToken), 'save_memories', { statements: ['Collects old maps'] });
+    const ravi = await connect(raviToken);
+
+    const answer = await call(ravi, 'ask_about_people', {
+      people: ['mom', 'dad', 'ghost', 'MOM'],
+      question: 'a present',
+    });
+
+    // Dad reads only people he approved, and ghost is no one: both read the same, and Mom once.
+    expect(answer.data).toEqual({
+      people: [
+        {
+          person: 'mom',
+          id: 'mom@home.example',
+          name: 'MOM',
+          shared: ['Loves gardening'],
+          how_to_answer: answeringRules('MOM'),
+        },
+        { person: 'dad', available: false },
+        { person: 'ghost', available: false },
+      ],
+    });
+    const tooMany = await call(ravi, 'ask_about_people', {
+      people: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+      question: 'a present',
+    });
+    expect(tooMany.isError).toBe(true);
+  });
+
+  it('sends only the facts the model says bear on the question, and nothing if it cannot check', async () => {
+    const momToken = await member('mom');
+    const raviToken = await member('ravi');
+    await call(await connect(momToken), 'save_memories', {
+      statements: ['Loves gardening', 'Works as a nurse', 'Hates loud restaurants', 'Has a cat'],
+    });
+    const ravi = await connect(raviToken);
+    const seen: { question: string; facts: readonly string[]; max: number }[] = [];
+    placer.selectRelevant = async (question, facts, max) => {
+      seen.push({ question, facts, max });
+      return [facts.indexOf('Loves gardening'), facts.indexOf('Has a cat')];
+    };
+
+    const answer = await call(ravi, 'ask_about_people', {
+      people: ['mom'],
+      question: 'birthday present',
+    });
+
+    expect(seen).toEqual([
+      { question: 'birthday present', facts: expect.arrayContaining(['Works as a nurse']), max: 5 },
+    ]);
+    expect((answer.data as { people: { shared: string[] }[] }).people[0]?.shared).toEqual([
+      'Loves gardening',
+      'Has a cat',
+    ]);
+
+    placer.selectRelevant = async () => undefined;
+    const failed = await call(ravi, 'ask_about_people', {
+      people: ['mom'],
+      question: 'birthday present',
+    });
+    expect(failed.data).toEqual({
+      people: [
+        {
+          person: 'mom',
+          id: 'mom@home.example',
+          name: 'MOM',
+          could_not_check:
+            'Atrium could not check what MOM shared just now. Say so; it does not mean they shared nothing.',
+        },
+      ],
+    });
+    expect(JSON.stringify(failed)).not.toContain('nurse');
   });
 
   it('rejects arguments outside the schema', async () => {

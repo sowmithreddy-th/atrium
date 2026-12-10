@@ -34,6 +34,16 @@ export interface Placer {
    * Without it, every new fact is kept beside the earlier ones.
    */
   relateMany?(statements: readonly string[], earlier: readonly string[]): Promise<Relation[]>;
+  /**
+   * Which of a person's shared facts bear on a question asked about them: their indexes, most
+   * useful first, at most `max`; `undefined` when it could not check. Without it, an answer is
+   * the facts that share the most words with the question.
+   */
+  selectRelevant?(
+    question: string,
+    facts: readonly string[],
+    max: number,
+  ): Promise<readonly number[] | undefined>;
 }
 
 export interface AtriumOptions {
@@ -78,7 +88,31 @@ export const LIMITS = {
   statementLength: 1_000,
   answerSize: 25,
   labelLength: 60,
+  /** People asked about in one question, as Clonaar's ask_people: a dinner or a trip for a group. */
+  peoplePerAsk: 6,
 } as const;
+
+/** Facts an answer about one person carries unless asked for another number. */
+export const ANSWER_FACTS = 5;
+
+/**
+ * Facts read by the model that chooses an answer's facts: those sharing the most words with the
+ * question, then the newest. Chosen to keep the request small; most people share fewer.
+ */
+export const JUDGED_FACTS = 100;
+
+/** One person in an answer about several. */
+export type AskAnswer =
+  | {
+      readonly person: string;
+      readonly status: 'answered';
+      readonly about: Member;
+      readonly memories: Memory[];
+    }
+  /** Reachable, but which of their facts bear on the question could not be checked just now. */
+  | { readonly person: string; readonly status: 'unchecked'; readonly about: Member }
+  /** Not a member, not readable by the actor, or the actor: never which. */
+  | { readonly person: string; readonly status: 'not_available' };
 
 const TOKEN_PREFIX = 'atr_';
 
@@ -239,7 +273,7 @@ export function createAtrium(options: AtriumOptions) {
     return memory;
   }
 
-  return {
+  const service = {
     serverName,
 
     /** Adds a member. Only the server's administrator should be able to call this. */
@@ -895,8 +929,8 @@ export function createAtrium(options: AtriumOptions) {
     async ask(
       actor: PersonId,
       input: { about: string; question?: string | undefined; limit?: number | undefined },
-    ): Promise<{ about: Member; memories: Memory[] }> {
-      const limit = input.limit ?? 10;
+    ): Promise<{ about: Member; memories: Memory[]; unchecked?: true }> {
+      const limit = input.limit ?? ANSWER_FACTS;
       if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.answerSize) {
         throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
       }
@@ -906,7 +940,29 @@ export function createAtrium(options: AtriumOptions) {
       }
 
       const shared = await store.listMemories(subject, { placement: 'shared' });
-      const memories = rankByQuestion(shared, input.question ?? '').slice(0, limit);
+      const question = (input.question ?? '').trim();
+      const ranked = rankByQuestion(shared, question);
+      let memories = ranked.slice(0, limit);
+      // With a question and a model, only the facts that bear on it are sent: a question often
+      // shares no words with what answers it, so the model reads them. If it cannot check, nothing
+      // is sent, never everything.
+      if (question && placer.selectRelevant && ranked.length > 0) {
+        const candidates = ranked.slice(0, JUDGED_FACTS);
+        const picked = await placer
+          .selectRelevant(
+            question,
+            candidates.map((memory) => memory.text),
+            limit,
+          )
+          .catch(() => undefined);
+        if (picked === undefined) {
+          return { about: await requireMember(subject), memories: [], unchecked: true };
+        }
+        memories = picked
+          .map((index) => candidates[index])
+          .filter((memory): memory is Memory => memory !== undefined)
+          .slice(0, limit);
+      }
       // Only when it happened is kept, for the count on the member's page: never who asked, what,
       // or which memories answered, so looking someone up leaves no trace anyone can read.
       if (memories.length > 0) {
@@ -915,11 +971,58 @@ export function createAtrium(options: AtriumOptions) {
       return { about: await requireMember(subject), memories };
     },
 
+    /**
+     * Asks about several people at once, each checked on their own, as one question for a group
+     * (a dinner, a trip, a gift from all of them). Anyone who cannot be asked, for any reason, is
+     * `not_available`, the same as asking about them alone.
+     */
+    async askMany(
+      actor: PersonId,
+      input: { people: readonly string[]; question: string; limit?: number | undefined },
+    ): Promise<AskAnswer[]> {
+      // Each person once, as first written: "Mom" and "mom" are one question.
+      const people: string[] = [];
+      for (const typed of input.people) {
+        const person = typed.trim();
+        if (person && !people.some((seen) => seen.toLowerCase() === person.toLowerCase())) {
+          people.push(person);
+        }
+      }
+      if (people.length === 0 || people.length > LIMITS.peoplePerAsk) {
+        throw new AtriumError('invalid', `Ask about 1 to ${LIMITS.peoplePerAsk} people at once.`);
+      }
+      return Promise.all(
+        people.map(async (person): Promise<AskAnswer> => {
+          try {
+            const answer = await service.ask(actor, {
+              about: person,
+              question: input.question,
+              limit: input.limit,
+            });
+            return answer.unchecked
+              ? { person, status: 'unchecked', about: answer.about }
+              : { person, status: 'answered', about: answer.about, memories: answer.memories };
+          } catch (error) {
+            if (
+              error instanceof AtriumError &&
+              (error.code === 'not_available' ||
+                error.code === 'not_found' ||
+                error.code === 'invalid')
+            ) {
+              return { person, status: 'not_available' };
+            }
+            throw error;
+          }
+        }),
+      );
+    },
+
     /** How many questions about the actor their shared memories answered since `since`. */
     async answersAbout(actor: PersonId, since: Date): Promise<number> {
       return store.countAnswers(actor, since);
     },
   };
+  return service;
 }
 
 export type Atrium = ReturnType<typeof createAtrium>;

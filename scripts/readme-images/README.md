@@ -6,7 +6,7 @@ memory. Nothing is staged:
 - Mom, Dad, Priya and Ravi each save their facts through the MCP connector, and Atrium's real filter
   places them.
 - Ravi asks to read the others from his page, and they approve him from theirs.
-- Ravi's assistant looks each of them up with a real `ask_about_person` call.
+- Ravi's assistant looks all of them up with one real `ask_about_people` call.
 - Its reply is written by a model from exactly what Atrium returned and the answering rules that came
   with it.
 - Mom's page is the server's own HTML, with the parts not being shown hidden.
