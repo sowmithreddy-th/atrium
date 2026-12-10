@@ -154,6 +154,7 @@ export function createAccountRoutes(options: {
         readersOf: readersOf.map((other) => other.id),
         canAsk: canAsk.map((other) => other.id),
         publicUrl,
+        origin: siteOrigin(c, publicUrl),
         keys,
         hasPassword,
         signIns,
@@ -543,8 +544,12 @@ export function createAccountRoutes(options: {
  * The page a sign-in link opens, at `/join/<link>`: the member chooses a password and is signed in.
  * Opening the link changes nothing, so a messaging app that previews it cannot use it up.
  */
-export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSessions }) {
-  const { atrium, sessions } = options;
+export function createJoinRoutes(options: {
+  atrium: Atrium;
+  sessions: WebSessions;
+  publicUrl?: string | undefined;
+}) {
+  const { atrium, sessions, publicUrl } = options;
   const app = new Hono();
   app.use(noStore);
   app.use(sameSiteForms);
@@ -556,7 +561,16 @@ export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSession
       return page(c, linkGonePage(), 404);
     }
     const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
-    return page(c, joinPage({ member, serverName: atrium.serverName, token, hasLock }));
+    return page(
+      c,
+      joinPage({
+        member,
+        serverName: atrium.serverName,
+        origin: siteOrigin(c, publicUrl),
+        token,
+        hasLock,
+      }),
+    );
   });
 
   app.post('/:token', async (c) => {
@@ -568,7 +582,18 @@ export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSession
     const form = await formFields(c);
     const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
     const again = (error: string) =>
-      page(c, joinPage({ member, serverName: atrium.serverName, token, error, hasLock }), 400);
+      page(
+        c,
+        joinPage({
+          member,
+          serverName: atrium.serverName,
+          origin: siteOrigin(c, publicUrl),
+          token,
+          error,
+          hasLock,
+        }),
+        400,
+      );
     if ((form.password ?? '') !== (form.confirm ?? '')) {
       return again(PROBLEMS['password-mismatch']);
     }

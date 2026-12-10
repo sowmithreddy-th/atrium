@@ -289,15 +289,27 @@ describe('administration', { timeout: 30_000 }, () => {
     expect((await mom.get(path)).status).toBe(200);
     const welcome = await (await mom.get(path)).text();
     expect(welcome).toContain('Welcome to Atrium, Mom');
+    // Before choosing a password, Mom is told where she will sign in afterwards.
+    expect(welcome).toContain('You sign in with this at <strong>localhost</strong>');
 
     const joined = await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
     expect(joined.headers.get('location')).toBe('/account?done=welcome');
     const own = await (await mom.get('/account?done=welcome')).text();
     expect(own).toContain('Welcome to Atrium');
     expect(own).not.toContain('Administration');
+    // The invitation works once, so her first page gives her the address to come back to.
+    expect(own).toContain('Keep this address');
+    expect(own).toContain('value="http://localhost/account"');
+    expect(own).toContain('data-copy="atrium-address"');
+    expect(await (await mom.get('/account')).text()).not.toContain('Keep this address');
 
     // The link worked once.
-    expect((await new Browser(server).get(path)).status).toBe(404);
+    const used = await new Browser(server).get(path);
+    expect(used.status).toBe(404);
+    // Opening the old link again leads her to sign-in.
+    expect(await used.text()).toContain(
+      '<a class="button primary" href="/account/sign-in">Sign in</a>',
+    );
     // Mom signs in with her username from then on.
     const again = new Browser(server);
     const signIn = await again.post('/account/sign-in', {

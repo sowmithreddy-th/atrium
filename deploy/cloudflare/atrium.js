@@ -34728,8 +34728,8 @@ var BASE_STYLE = `
   .hint { font-size: 14px; margin-top: 6px; }
   .error { color: var(--danger); font-weight: 600; }
   .warning { border-left: 3px solid var(--danger); padding-left: 10px; }
-  button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+  button, a.button { display: inline-block; text-decoration: none; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   button.danger { color: var(--danger); }
   .brand { display: flex; align-items: center; gap: 8px; max-width: 760px; margin: 0 auto 16px; font-weight: 700; font-size: 15px; letter-spacing: .01em; }
   .brand svg { width: 22px; height: 22px; color: var(--logo); flex-shrink: 0; }
@@ -35650,7 +35650,7 @@ function joinPage(input2) {
   <div>
     <label for="username">Your username</label>
     <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
-    <p class="hint">You sign in with this. Your address, which others use to find you, is ${escapeHtml(input2.member.id)}.</p>
+    <p class="hint">You sign in with this${input2.origin ? ` at <strong>${escapeHtml(input2.origin.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</strong>` : ""}. Your address, which others use to find you, is ${escapeHtml(input2.member.id)}.</p>
   </div>
   ${newPasswordFields(true)}
   ${input2.hasLock ? `<div>
@@ -35667,16 +35667,27 @@ function joinPage(input2) {
 __name(joinPage, "joinPage");
 function linkGonePage() {
   return renderPage({
-    title: "This link no longer works",
+    title: "Sign in to Atrium",
     style: STYLE,
     body: `<main class="page narrow"><section>
-<h1>This link no longer works</h1>
-<p>It was already used, or more than seven days have passed. Ask whoever runs Atrium to send you a new one.</p>
-<p><a href="/account/sign-in">Sign in</a> if you already chose a password.</p>
+<h1>Already joined?</h1>
+<p>This link works only once, so sign in with your username and the password you chose.</p>
+<p><a class="button primary" href="/account/sign-in">Sign in</a></p>
+<p class="hint">Not joined yet? Then the link has expired, as links last seven days. Ask whoever runs Atrium to send you a new one.</p>
 </section></main>`
   });
 }
 __name(linkGonePage, "linkGonePage");
+function keepAddress(origin, member) {
+  const address = `${origin.replace(/\/$/, "")}/account`;
+  return `<section class="keep-address" aria-labelledby="keep-address">
+  <h2 id="keep-address">Keep this address</h2>
+  <p>This is where you come back to your page. Bookmark it, or add it to your home screen on a phone. Your invitation link will not work again, but opening it takes you to sign-in.</p>
+  ${copyBox("atrium-address", "Your Atrium", address)}
+  <p class="hint">You sign in with the username <strong>${escapeHtml(member.id.slice(0, member.id.lastIndexOf("@")))}</strong> and your password. Let your browser save the password when it offers.</p>
+</section>`;
+}
+__name(keepAddress, "keepAddress");
 function accountPage(input2) {
   const { form, member, access } = input2;
   const names = input2.names ?? {};
@@ -35744,6 +35755,7 @@ function accountPage(input2) {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
 ${statusBanner(input2)}
+${input2.notice === "welcome" && input2.origin ? keepAddress(input2.origin, member) : ""}
 ${resetWarning(member, input2.signIns ?? [], input2.now ?? /* @__PURE__ */ new Date())}
 ${input2.lock ? lockNotice(form, member.id, input2.lock, input2.memories) : ""}
 ${overview({ form, memories: input2.memories, access, readers: mode, readerCount: (input2.readersOf ?? []).length, connections: input2.connections, keys: input2.keys, answered: input2.answered, members: member.admin ? input2.members : void 0, guideHidden: input2.guideHidden ?? false })}
@@ -35891,6 +35903,7 @@ function createAccountRoutes(options) {
       readersOf: readersOf.map((other) => other.id),
       canAsk: canAsk.map((other) => other.id),
       publicUrl,
+      origin: siteOrigin(c, publicUrl),
       keys,
       hasPassword,
       signIns,
@@ -36130,7 +36143,7 @@ function createAccountRoutes(options) {
 }
 __name(createAccountRoutes, "createAccountRoutes");
 function createJoinRoutes(options) {
-  const { atrium, sessions } = options;
+  const { atrium, sessions, publicUrl } = options;
   const app = new Hono3();
   app.use(noStore);
   app.use(sameSiteForms);
@@ -36141,7 +36154,13 @@ function createJoinRoutes(options) {
       return page(c, linkGonePage(), 404);
     }
     const hasLock = await atrium.vaults.status(member.id) !== "none";
-    return page(c, joinPage({ member, serverName: atrium.serverName, token, hasLock }));
+    return page(c, joinPage({
+      member,
+      serverName: atrium.serverName,
+      origin: siteOrigin(c, publicUrl),
+      token,
+      hasLock
+    }));
   });
   app.post("/:token", async (c) => {
     const token = c.req.param("token");
@@ -36151,7 +36170,14 @@ function createJoinRoutes(options) {
     }
     const form = await formFields(c);
     const hasLock = await atrium.vaults.status(member.id) !== "none";
-    const again = /* @__PURE__ */ __name((error62) => page(c, joinPage({ member, serverName: atrium.serverName, token, error: error62, hasLock }), 400), "again");
+    const again = /* @__PURE__ */ __name((error62) => page(c, joinPage({
+      member,
+      serverName: atrium.serverName,
+      origin: siteOrigin(c, publicUrl),
+      token,
+      error: error62,
+      hasLock
+    }), 400), "again");
     if ((form.password ?? "") !== (form.confirm ?? "")) {
       return again(PROBLEMS["password-mismatch"]);
     }
@@ -48209,7 +48235,7 @@ function createApp(options) {
   }
   app.get("/", (c) => c.redirect("/account", 302));
   app.route("/account", createAccountRoutes({ atrium, sessions, publicUrl }));
-  app.route("/join", createJoinRoutes({ atrium, sessions }));
+  app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl }));
   app.route("/admin", createAdminRoutes({ atrium, sessions, control }));
   async function isAdminKey(token) {
     const id = token ? await atrium.authenticate(token) : void 0;

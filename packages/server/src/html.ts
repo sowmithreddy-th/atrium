@@ -30,8 +30,8 @@ const BASE_STYLE = `
   .hint { font-size: 14px; margin-top: 6px; }
   .error { color: var(--danger); font-weight: 600; }
   .warning { border-left: 3px solid var(--danger); padding-left: 10px; }
-  button { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+  button, a.button { display: inline-block; text-decoration: none; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   button.danger { color: var(--danger); }
   .brand { display: flex; align-items: center; gap: 8px; max-width: 760px; margin: 0 auto 16px; font-weight: 700; font-size: 15px; letter-spacing: .01em; }
   .brand svg { width: 22px; height: 22px; color: var(--logo); flex-shrink: 0; }

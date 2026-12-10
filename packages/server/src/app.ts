@@ -174,7 +174,7 @@ export function createApp(options: AppOptions) {
 
   app.get('/', (c) => c.redirect('/account', 302));
   app.route('/account', createAccountRoutes({ atrium, sessions, publicUrl }));
-  app.route('/join', createJoinRoutes({ atrium, sessions }));
+  app.route('/join', createJoinRoutes({ atrium, sessions, publicUrl }));
   app.route('/admin', createAdminRoutes({ atrium, sessions, control }));
 
   /** True if the token is the access key of an administrator. */

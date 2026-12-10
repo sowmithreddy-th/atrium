@@ -16,6 +16,7 @@ import {
   action,
   banner,
   confirmed,
+  copyBox,
   date,
   day,
   formError,
@@ -357,6 +358,8 @@ export function signInPage(input: {
 export function joinPage(input: {
   member: Member;
   serverName: string;
+  /** This Atrium's web address, where they will sign in afterwards. */
+  origin?: string;
   error?: string;
   token: string;
   /** They already have a lock: this is a reset, and their recovery key opens it. */
@@ -375,7 +378,7 @@ export function joinPage(input: {
   <div>
     <label for="username">Your username</label>
     <input id="username" name="username" autocomplete="username" readonly value="${escapeHtml(handle)}">
-    <p class="hint">You sign in with this. Your address, which others use to find you, is ${escapeHtml(input.member.id)}.</p>
+    <p class="hint">You sign in with this${input.origin ? ` at <strong>${escapeHtml(input.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</strong>` : ''}. Your address, which others use to find you, is ${escapeHtml(input.member.id)}.</p>
   </div>
   ${newPasswordFields(true)}
   ${
@@ -396,14 +399,26 @@ export function joinPage(input: {
 
 export function linkGonePage(): Page {
   return renderPage({
-    title: 'This link no longer works',
+    title: 'Sign in to Atrium',
     style: STYLE,
     body: `<main class="page narrow"><section>
-<h1>This link no longer works</h1>
-<p>It was already used, or more than seven days have passed. Ask whoever runs Atrium to send you a new one.</p>
-<p><a href="/account/sign-in">Sign in</a> if you already chose a password.</p>
+<h1>Already joined?</h1>
+<p>This link works only once, so sign in with your username and the password you chose.</p>
+<p><a class="button primary" href="/account/sign-in">Sign in</a></p>
+<p class="hint">Not joined yet? Then the link has expired, as links last seven days. Ask whoever runs Atrium to send you a new one.</p>
 </section></main>`,
   });
+}
+
+/** Shown once, right after joining: where to come back, since the invitation link works only once. */
+function keepAddress(origin: string, member: Member): string {
+  const address = `${origin.replace(/\/$/, '')}/account`;
+  return `<section class="keep-address" aria-labelledby="keep-address">
+  <h2 id="keep-address">Keep this address</h2>
+  <p>This is where you come back to your page. Bookmark it, or add it to your home screen on a phone. Your invitation link will not work again, but opening it takes you to sign-in.</p>
+  ${copyBox('atrium-address', 'Your Atrium', address)}
+  <p class="hint">You sign in with the username <strong>${escapeHtml(member.id.slice(0, member.id.lastIndexOf('@')))}</strong> and your password. Let your browser save the password when it offers.</p>
+</section>`;
 }
 
 export function accountPage(input: {
@@ -431,6 +446,8 @@ export function accountPage(input: {
   /** The members this member may ask about, by address. */
   canAsk?: readonly string[];
   publicUrl: string | undefined;
+  /** This Atrium's web address, shown to a new member so they can come back. */
+  origin?: string;
   keys: number;
   hasPassword: boolean;
   /** Their own lock on their private memories. */
@@ -562,6 +579,7 @@ export function accountPage(input: {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${statusBanner(input)}
+${input.notice === 'welcome' && input.origin ? keepAddress(input.origin, member) : ''}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
 ${input.lock ? lockNotice(form, member.id, input.lock, input.memories) : ''}
 ${overview({ form, memories: input.memories, access, readers: mode, readerCount: (input.readersOf ?? []).length, connections: input.connections, keys: input.keys, answered: input.answered, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
