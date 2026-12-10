@@ -65,7 +65,8 @@ with nothing to request or approve, as in a family circle. Private facts are nev
 
 Anyone who wants more control chooses **Only people I approve** on their page. Others then ask
 first, and that person approves or declines; approval is one way, and either side can end it.
-Approvals given earlier are kept, so switching back and forth loses nothing.
+Switching keeps the people who could read them until then, ticked, so they untick only anyone who
+should ask first; approvals given earlier are kept, so switching back and forth loses nothing.
 
 ## Asking
 

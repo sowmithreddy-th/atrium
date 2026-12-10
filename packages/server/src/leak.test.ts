@@ -78,7 +78,7 @@ beforeEach(async () => {
   expect(privateIds).toHaveLength(2);
 
   // Mom reads as "only people I approve", so a stranger on the server is refused too.
-  await atrium.setReaders(MOM, 'approved');
+  await atrium.setReaders(MOM, 'approved', []);
   await atrium.approve(MOM, 'ravi');
   await atrium.requestAccess('sam@home.example', 'mom');
   await atrium.block(MOM, 'bo');
@@ -290,7 +290,7 @@ describe('the leak sweep', () => {
 
   it('refuses in the same words whether Mom blocked you, has not approved you, or does not exist', async () => {
     await atrium.addMember({ handle: 'kim', displayName: 'Kim' });
-    await atrium.setReaders('kim@home.example', 'approved');
+    await atrium.setReaders('kim@home.example', 'approved', []);
     const refusals = {
       pending: await request('POST', '/v1/ask', keys.sam, { about: 'mom' }),
       blocked: await request('POST', '/v1/ask', keys.bo, { about: 'mom' }),

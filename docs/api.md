@@ -82,7 +82,8 @@ An import places every memory again, keeps private ones private and skips any al
 
 Everyone on the same Atrium may read each other's shared memories. A member who sets `readers` to
 `"approved"` is read only by the members they approve; approvals given earlier are kept whichever they
-choose.
+choose. Moving from `"everyone"` to `"approved"` approves everyone who could read them until then, as
+an account going private keeps its followers, so nobody is cut off by surprise; remove anyone after.
 
 | Method and path                     | Body          | Result                                             |
 | ----------------------------------- | ------------- | -------------------------------------------------- |

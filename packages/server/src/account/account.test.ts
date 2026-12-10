@@ -223,8 +223,11 @@ describe('the page', () => {
     expect(part(before, 'You can ask about', '')).toContain('<strong>ravi</strong>');
     expect(before).not.toContain('Ask first');
 
-    // Ravi chooses to approve his readers: Mom now asks first, and Ravi chooses.
-    const chose = await ravi.submit('/account/readers', { readers: 'approved' });
+    // The switch lists who reads you now, ticked, to keep (on Mom's page, Ravi).
+    expect(before).toContain('Keep these people reading you');
+    expect(before).toMatch(/name="keep:ravi@home\.example" value="1" checked/);
+    // Ravi chooses to approve his readers, keeping nobody: Mom now asks first, and Ravi chooses.
+    const chose = await ravi.submit('/account/readers', { readers: 'approved', choosing: '1' });
     expect(chose.headers.get('location')).toBe('/account?done=readers-approved#people');
     const asking = people(await mom.page());
     expect(part(asking, 'Ask first', '')).toContain('name="person" value="ravi@home.example"');

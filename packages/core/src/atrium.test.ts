@@ -282,12 +282,37 @@ describe('everyone on the same Atrium', () => {
     await atrium.remember(MOM, ['Is getting back into gardening']);
     await atrium.approve(MOM, 'ravi');
 
-    await atrium.setReaders(MOM, 'approved');
+    await atrium.setReaders(MOM, 'approved', []);
 
     expect((await atrium.ask(RAVI, { about: 'mom' })).memories).toHaveLength(1);
     expect((await rejection(atrium.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
     expect((await atrium.peopleToAsk(UNCLE)).map((member) => member.id)).toEqual([RAVI]);
     expect((await rejection(atrium.setReaders(MOM, 'strangers'))).code).toBe('invalid');
+  });
+
+  it('keeps the people reading you when you switch to approving, as going private keeps followers', async () => {
+    const { atrium } = setup();
+    for (const handle of ['mom', 'ravi', 'uncle']) {
+      await atrium.addMember({ handle, displayName: handle });
+    }
+    await atrium.remember(MOM, ['Is getting back into gardening']);
+
+    // Nothing said about whom to keep: everyone reading her now stays.
+    await atrium.setReaders(MOM, 'approved');
+    expect((await atrium.readersOf(MOM)).map((m) => m.id).sort()).toEqual([RAVI, UNCLE].sort());
+    expect((await atrium.accessOverview(MOM)).viewers).toHaveLength(2);
+
+    // Back to everyone, then approving again keeping only Ravi: "everyone except Uncle".
+    await atrium.remove(MOM, 'ravi');
+    await atrium.remove(MOM, 'uncle');
+    await atrium.setReaders(MOM, 'everyone');
+    await atrium.setReaders(MOM, 'approved', [RAVI]);
+    expect((await atrium.ask(RAVI, { about: 'mom' })).memories).toHaveLength(1);
+    expect((await rejection(atrium.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
+
+    // Saving the same choice again approves nobody new.
+    await atrium.setReaders(MOM, 'approved');
+    expect((await atrium.readersOf(MOM)).map((m) => m.id)).toEqual([RAVI]);
   });
 
   it('is ended by a block, either way', async () => {
@@ -312,7 +337,7 @@ describe('access and asking', () => {
     // These tests are about approvals, so everyone here chose "only people I approve".
     for (const handle of ['mom', 'ravi', 'uncle']) {
       await world.atrium.addMember({ handle, displayName: handle });
-      await world.atrium.setReaders(`${handle}@home.example` as PersonId, 'approved');
+      await world.atrium.setReaders(`${handle}@home.example` as PersonId, 'approved', []);
     }
     await world.atrium.remember(MOM, [
       'Is getting back into gardening',

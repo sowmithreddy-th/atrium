@@ -377,7 +377,13 @@ export function createAccountRoutes(options: {
     '/readers',
     signedIn,
     act('people', async (c, form) => {
-      const readers = await atrium.setReaders(c.var.member.id, form.readers ?? '');
+      // The page lists who reads you now, ticked; only the ticked ones are kept.
+      const keep = form.choosing
+        ? Object.keys(form)
+            .filter((name) => name.startsWith('keep:'))
+            .map((name) => name.slice('keep:'.length))
+        : undefined;
+      const readers = await atrium.setReaders(c.var.member.id, form.readers ?? '', keep);
       return `done=readers-${readers}`;
     }),
   );

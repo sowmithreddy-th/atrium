@@ -127,6 +127,13 @@ export function createAtrium(options: AtriumOptions) {
     });
   }
 
+  /** The members who may read `subject`'s shared memories. */
+  async function readersOfMember(subject: PersonId): Promise<Member[]> {
+    const others = (await store.listMembers()).filter((member) => member.id !== subject);
+    const allowed = await Promise.all(others.map((member) => mayRead(member.id, subject)));
+    return others.filter((_, index) => allowed[index]);
+  }
+
   /** Whether `reader` may read `subject`'s shared memories. */
   async function mayRead(reader: PersonId, subject: PersonId): Promise<boolean> {
     if (reader === subject || (await store.isBlockedEitherWay(reader, subject))) {
@@ -240,8 +247,13 @@ export function createAtrium(options: AtriumOptions) {
     /** Who may read the member's shared memories. */
     readers: (member: PersonId): Promise<Readers> => store.getReaders(member),
 
-    /** Chooses who may read the actor's shared memories. Approvals given before are kept. */
-    async setReaders(actor: PersonId, readers: string): Promise<Readers> {
+    /**
+     * Chooses who may read the actor's shared memories. Approvals given before are kept. Moving from
+     * everyone to only people they approve keeps the people reading them now, as Instagram keeps
+     * followers when an account goes private, so nobody is cut off by surprise: all of them, or,
+     * given `keep`, only those of them it names (by member id).
+     */
+    async setReaders(actor: PersonId, readers: string, keep?: readonly string[]): Promise<Readers> {
       if (!READERS.includes(readers as Readers)) {
         throw new AtriumError(
           'invalid',
@@ -249,6 +261,23 @@ export function createAtrium(options: AtriumOptions) {
         );
       }
       await requireMember(actor);
+      if (readers === 'approved' && (await store.getReaders(actor)) === 'everyone') {
+        const now_ = now();
+        // Approved first, then the switch, so nobody kept loses access in between.
+        for (const reader of await readersOfMember(actor)) {
+          if (keep && !keep.includes(reader.id)) {
+            continue;
+          }
+          const existing = await store.getAccess(actor, reader.id);
+          await store.putAccess({
+            owner: actor,
+            viewer: reader.id,
+            state: 'approved',
+            createdAt: existing?.createdAt ?? now_,
+            updatedAt: now_,
+          });
+        }
+      }
       await store.setReaders(actor, readers as Readers);
       return readers as Readers;
     },
@@ -261,11 +290,7 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /** The members who may read the actor's shared memories. */
-    async readersOf(actor: PersonId): Promise<Member[]> {
-      const others = (await store.listMembers()).filter((member) => member.id !== actor);
-      const allowed = await Promise.all(others.map((member) => mayRead(member.id, actor)));
-      return others.filter((_, index) => allowed[index]);
-    },
+    readersOf: (actor: PersonId): Promise<Member[]> => readersOfMember(actor),
 
     /** Turns a username, or a full address, into a member id on this server. */
     personId: toPersonId,

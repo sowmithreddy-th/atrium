@@ -11342,6 +11342,12 @@ function createAtrium(options) {
     });
   }
   __name(place, "place");
+  async function readersOfMember(subject) {
+    const others = (await store.listMembers()).filter((member) => member.id !== subject);
+    const allowed = await Promise.all(others.map((member) => mayRead(member.id, subject)));
+    return others.filter((_, index) => allowed[index]);
+  }
+  __name(readersOfMember, "readersOfMember");
   async function mayRead(reader, subject) {
     if (reader === subject || await store.isBlockedEitherWay(reader, subject)) {
       return false;
@@ -11436,12 +11442,33 @@ function createAtrium(options) {
     guideHidden: /* @__PURE__ */ __name((member) => store.guideHidden(member), "guideHidden"),
     /** Who may read the member's shared memories. */
     readers: /* @__PURE__ */ __name((member) => store.getReaders(member), "readers"),
-    /** Chooses who may read the actor's shared memories. Approvals given before are kept. */
-    async setReaders(actor, readers) {
+    /**
+     * Chooses who may read the actor's shared memories. Approvals given before are kept. Moving from
+     * everyone to only people they approve keeps the people reading them now, as Instagram keeps
+     * followers when an account goes private, so nobody is cut off by surprise: all of them, or,
+     * given `keep`, only those of them it names (by member id).
+     */
+    async setReaders(actor, readers, keep) {
       if (!READERS.includes(readers)) {
         throw new AtriumError("invalid", "Choose everyone on this Atrium, or only people you approve.");
       }
       await requireMember(actor);
+      if (readers === "approved" && await store.getReaders(actor) === "everyone") {
+        const now_ = now();
+        for (const reader of await readersOfMember(actor)) {
+          if (keep && !keep.includes(reader.id)) {
+            continue;
+          }
+          const existing = await store.getAccess(actor, reader.id);
+          await store.putAccess({
+            owner: actor,
+            viewer: reader.id,
+            state: "approved",
+            createdAt: existing?.createdAt ?? now_,
+            updatedAt: now_
+          });
+        }
+      }
       await store.setReaders(actor, readers);
       return readers;
     },
@@ -11452,11 +11479,7 @@ function createAtrium(options) {
       return others.filter((_, index) => allowed[index]);
     },
     /** The members who may read the actor's shared memories. */
-    async readersOf(actor) {
-      const others = (await store.listMembers()).filter((member) => member.id !== actor);
-      const allowed = await Promise.all(others.map((member) => mayRead(member.id, actor)));
-      return others.filter((_, index) => allowed[index]);
-    },
+    readersOf: /* @__PURE__ */ __name((actor) => readersOfMember(actor), "readersOf"),
     /** Turns a username, or a full address, into a member id on this server. */
     personId: toPersonId,
     /** Makes a member an administrator, or no longer one. Someone must stay one. */
@@ -35675,6 +35698,10 @@ var CHOICE_STYLE = `
   label.choice { padding: 6px 0; }
   label.choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
   label.choice > span { display: grid; }
+  /* Shown only while "Only people I approve" is chosen; hidden, its ticks still go with the form. */
+  fieldset.keep { display: none; border: 0; padding: 0 0 0 30px; margin: 0; min-width: 0; }
+  fieldset.keep legend { font-weight: 600; padding: 0; }
+  form:has(input[name="readers"][value="approved"]:checked) fieldset.keep { display: block; }
 `;
 var MEMORIES_SHOWN = 5;
 var MEMORIES_PER_PAGE = 100;
@@ -35946,10 +35973,17 @@ function accountPage(input2) {
     id,
     actions: pending.has(id) ? action(form, `/account/people/${person(id)}/leave`, "Withdraw request") : askTo(id, "Ask to read")
   })), "", names);
+  const current = input2.readersOf ?? [];
+  const keepList = mode === "everyone" && current.length > 0 ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
+      <p class="meta">They can read you now. Untick anyone who should ask first.</p>
+      <input type="hidden" name="choosing" value="1">
+      ${current.map((id) => `<label class="choice"><input type="checkbox" name="keep:${escapeHtml(id)}" value="1" checked><span>${personName(id, names)}</span></label>`).join("")}
+    </fieldset>` : "";
   const readersForm = `<form method="post" action="/account/readers" class="stack">
     ${formToken(form)}
     <label class="choice"><input type="radio" name="readers" value="everyone"${mode === "everyone" ? " checked" : ""}><span><strong>Everyone on this Atrium</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
     <label class="choice"><input type="radio" name="readers" value="approved"${mode === "approved" ? " checked" : ""}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
+    ${keepList}
     <div><button type="submit">Save</button></div>
   </form>`;
   const blocks = personList(input2.blocks.map((item) => ({
@@ -36030,7 +36064,7 @@ ${questionsSection(form, input2.memories)}
   ${mode === "approved" ? `<h3>Asking to read what you share</h3>${requests}` : ""}
   <h3>Can read what you share</h3>
   ${viewers}
-  ${mode === "everyone" ? '<p class="hint">To stop someone, block them below, or choose \u201COnly people I approve\u201D.</p>' : ""}
+  ${mode === "everyone" ? '<p class="hint">To stop someone without blocking them, choose \u201COnly people I approve\u201D and untick them.</p>' : ""}
   <h3>You can ask about</h3>
   <p class="hint">Your assistant can read what these people share.</p>
   ${askable}
@@ -36274,7 +36308,8 @@ function createAccountRoutes(options) {
     return "done=memory-deleted";
   }));
   app.post("/readers", signedIn, act("people", async (c, form) => {
-    const readers = await atrium.setReaders(c.var.member.id, form.readers ?? "");
+    const keep = form.choosing ? Object.keys(form).filter((name) => name.startsWith("keep:")).map((name) => name.slice("keep:".length)) : void 0;
+    const readers = await atrium.setReaders(c.var.member.id, form.readers ?? "", keep);
     return `done=readers-${readers}`;
   }));
   app.post("/people/request", signedIn, act("people", async (c, form) => {

@@ -103,6 +103,10 @@ const CHOICE_STYLE = `
   label.choice { padding: 6px 0; }
   label.choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
   label.choice > span { display: grid; }
+  /* Shown only while "Only people I approve" is chosen; hidden, its ticks still go with the form. */
+  fieldset.keep { display: none; border: 0; padding: 0 0 0 30px; margin: 0; min-width: 0; }
+  fieldset.keep legend { font-weight: 600; padding: 0; }
+  form:has(input[name="readers"][value="approved"]:checked) fieldset.keep { display: block; }
 `;
 
 /** How many of each kind the main page shows; the rest are on the kind's own page. */
@@ -525,10 +529,26 @@ export function accountPage(input: {
     '',
     names,
   );
+  // Moving to approval keeps the people reading you now; untick anyone who should ask first.
+  const current = input.readersOf ?? [];
+  const keepList =
+    mode === 'everyone' && current.length > 0
+      ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
+      <p class="meta">They can read you now. Untick anyone who should ask first.</p>
+      <input type="hidden" name="choosing" value="1">
+      ${current
+        .map(
+          (id) =>
+            `<label class="choice"><input type="checkbox" name="keep:${escapeHtml(id)}" value="1" checked><span>${personName(id, names)}</span></label>`,
+        )
+        .join('')}
+    </fieldset>`
+      : '';
   const readersForm = `<form method="post" action="/account/readers" class="stack">
     ${formToken(form)}
     <label class="choice"><input type="radio" name="readers" value="everyone"${mode === 'everyone' ? ' checked' : ''}><span><strong>Everyone on this Atrium</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
     <label class="choice"><input type="radio" name="readers" value="approved"${mode === 'approved' ? ' checked' : ''}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
+    ${keepList}
     <div><button type="submit">Save</button></div>
   </form>`;
   const blocks = personList(
@@ -623,7 +643,7 @@ ${questionsSection(form, input.memories)}
   ${mode === 'approved' ? `<h3>Asking to read what you share</h3>${requests}` : ''}
   <h3>Can read what you share</h3>
   ${viewers}
-  ${mode === 'everyone' ? '<p class="hint">To stop someone, block them below, or choose “Only people I approve”.</p>' : ''}
+  ${mode === 'everyone' ? '<p class="hint">To stop someone without blocking them, choose “Only people I approve” and untick them.</p>' : ''}
   <h3>You can ask about</h3>
   <p class="hint">Your assistant can read what these people share.</p>
   ${askable}
