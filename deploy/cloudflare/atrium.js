@@ -10598,58 +10598,130 @@ function unreadable(message) {
 __name(unreadable, "unreadable");
 
 // ../core/dist/questions.js
-var DECISION_QUESTIONS = [
+var LIKES = [
+  {
+    id: "food_love_avoid",
+    group: "likes",
+    text: "What food do you love \u2014 and what won't you eat?",
+    example: "Spicy Thai and anything with paneer. I don't eat mushrooms, and I'm not big on desserts."
+  },
+  {
+    id: "never_gift",
+    group: "likes",
+    text: "What would you rather not be given \u2014 or already have too much of?",
+    example: "Scented candles and mugs. I have a whole cupboard of mugs."
+  },
+  {
+    id: "wanting_lately",
+    group: "likes",
+    text: "Something you've been wanting to buy, try or learn lately.",
+    example: "A proper film camera \u2014 and I want to learn to develop my own photos."
+  },
+  {
+    id: "trip_to_recommend",
+    group: "likes",
+    text: "A place you'd tell a friend to go \u2014 a trip, or a spot near you \u2014 and what should they do there?",
+    example: "Lisbon in May. Stay in Alfama and take the early tram to Bel\xE9m."
+  },
+  {
+    id: "stuck_with_you",
+    group: "likes",
+    text: "A book, show, film or album you'd recommend \u2014 and what about it?",
+    example: "Interstellar. I rewatch it every year; the father-daughter story gets me."
+  },
+  {
+    id: "come_to_you_for",
+    group: "likes",
+    text: "What do people usually come to you for?",
+    example: "Laptop advice and where to eat \u2014 I keep a list of every good taco place in town."
+  },
+  {
+    id: "style",
+    group: "likes",
+    text: "How would you describe your style \u2014 what you like to wear, and colours you love or avoid?",
+    example: "Comfy and plain \u2014 linen shirts, white sneakers. Lots of navy, never bright orange."
+  },
+  {
+    id: "tech_pick",
+    group: "likes",
+    text: "A phone, laptop or gadget you swear by \u2014 or one you'd never buy again?",
+    example: "My Kindle Paperwhite goes everywhere. Never buying a smartwatch again \u2014 I stopped wearing it in a week."
+  },
+  {
+    id: "sport",
+    group: "likes",
+    text: "A sport you play or a team you follow \u2014 or is sport not your thing?",
+    example: "I follow Arsenal through every heartbreak, and play five-a-side on Thursdays."
+  },
+  {
+    id: "pets",
+    group: "likes",
+    text: "Any pets \u2014 or one you'd love to have?",
+    example: "A grumpy grey cat called Biscuit. I want a dog once I have a garden."
+  }
+];
+var DECIDES = [
   {
     id: "decided_recently",
+    group: "decides",
     text: "A choice you made lately \u2014 what to buy, where to go, which offer to take. What were the options, and what tipped it?",
     example: "Pixel or iPhone. I went Pixel \u2014 the camera mattered more to me than the apps."
   },
   {
     id: "pick_gift_kind",
+    group: "decides",
     text: "The best gift for you \u2014 something useful, an experience, or a surprise?",
     example: "An experience \u2014 I'd rather go to a concert than own another thing.",
     options: ["Something useful", "An experience", "A surprise"]
   },
   {
     id: "tie_breaker",
+    group: "decides",
     text: "Price or quality, fun or sleep \u2014 when two things you care about pull apart, which usually wins for you?",
     example: "Quality, if I'll use it every day. And sleep \u2014 unless it's a friend's birthday."
   },
   {
     id: "pick_plan_style",
+    group: "decides",
     text: "Trips and weekends \u2014 do you plan it all, or figure it out as you go?",
     example: "Plan it all. I book the restaurants before I book the flights.",
     options: ["Plan it all", "Figure it out as I go", "Bit of both"]
   },
   {
     id: "rule_of_thumb",
+    group: "decides",
     text: "A rule of thumb you go by \u2014 for buying, planning, or picking where to eat.",
     example: "If locals are queuing, eat there. If I wouldn't buy it at full price, I don't buy it on sale."
   },
   {
     id: "pick_advice_style",
+    group: "decides",
     text: "When a friend asks for your advice \u2014 the honest truth, or the encouraging word?",
     example: "The honest truth, kindly. I'd want the same.",
     options: ["The honest truth", "The encouraging word", "Depends on the person"]
   },
   {
     id: "spend_more",
+    group: "decides",
     text: "What's worth paying more for, to you \u2014 and what do you never spend extra on?",
     example: "Good shoes and good coffee. Never on brand-name clothes."
   },
   {
     id: "pick_buy_style",
+    group: "decides",
     text: "Buying something big \u2014 do you research for weeks, or decide fast?",
     example: "Research for weeks. I read every review, then buy the one my brother has.",
     options: ["Research for weeks", "Decide fast", "Ask someone I trust"]
   },
   {
     id: "worth_it_test",
+    group: "decides",
     text: "After a trip, a meal or something you bought \u2014 what makes you say 'that was worth it'?",
     example: "When I'm still talking about it a week later. The price matters less than that."
   },
   {
     id: "big_decisions",
+    group: "decides",
     text: "When you make a big decision, what matters most to you?",
     example: "What I'll learn. I took a lower-paid job because the team was better."
   }
@@ -10657,10 +10729,11 @@ var DECISION_QUESTIONS = [
 var FOLLOW_UP_PREFIX = "Follow-up: ";
 var TIPS_IT = "What tips it for you?";
 var ANSWER_LENGTH = { answer: 600, reason: 280 };
-function decisionQuestion(id) {
-  return DECISION_QUESTIONS.find((question) => question.id === id);
+var QUESTIONS = [...LIKES, ...DECIDES];
+function findQuestion(id) {
+  return QUESTIONS.find((question) => question.id === id);
 }
-__name(decisionQuestion, "decisionQuestion");
+__name(findQuestion, "findQuestion");
 function oneLine2(text5) {
   return text5.replace(/\s+/g, " ").trim();
 }
@@ -10679,7 +10752,7 @@ ${FOLLOW_UP_PREFIX}${TIPS_IT} ${reason}`;
 }
 __name(answerText, "answerText");
 function splitAnswer(text5) {
-  const question = DECISION_QUESTIONS.find((item) => text5.startsWith(`${item.text} `));
+  const question = QUESTIONS.find((item) => text5.startsWith(`${item.text} `));
   if (!question) {
     return void 0;
   }
@@ -11451,7 +11524,7 @@ function createAtrium(options) {
      */
     async answerQuestion(actor, questionId, input2, key) {
       await requireMember(actor);
-      const question = decisionQuestion(questionId);
+      const question = findQuestion(questionId);
       if (!question) {
         throw new AtriumError("not_found", "There is no such question.");
       }
@@ -35236,6 +35309,7 @@ __name(tiles, "tiles");
 var SECTIONS = [
   ["assistants", "Assistants"],
   ["add", "Add"],
+  ["likes", "What you like"],
   ["decide", "How you decide"],
   ["memories", "Memories"],
   ["people", "People"],
@@ -35320,23 +35394,43 @@ function answerForm(form, question, current) {
 }
 __name(answerForm, "answerForm");
 var QUESTIONS_SHOWN = 3;
-function questionsSection(form, memories) {
-  const answers = currentAnswers(memories);
+var GROUPS = {
+  likes: {
+    id: "likes",
+    title: "What you like",
+    why: "What your family and friends most often ask their assistant about you: gifts, food, places, what to recommend."
+  },
+  decides: {
+    id: "decide",
+    title: "How you decide",
+    why: "When someone asks their assistant how you would choose, a real answer beats a guess."
+  }
+};
+function groupSection(form, group, answers) {
+  const { id, title, why } = GROUPS[group];
+  const questions = QUESTIONS.filter((question) => question.group === group);
+  const answered = questions.filter((question) => answers.has(question.id)).length;
   const ordered = [
-    ...DECISION_QUESTIONS.filter((question) => !answers.has(question.id)),
-    ...DECISION_QUESTIONS.filter((question) => answers.has(question.id))
+    ...questions.filter((question) => !answers.has(question.id)),
+    ...questions.filter((question) => answers.has(question.id))
   ];
   const items = ordered.map((question) => {
     const current = answers.get(question.id);
     const shown = current ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span><span class="meta">${current.memory.placement === "shared" ? "Shared" : "Private"}</span>` : '<span class="meta">Not answered yet</span>';
     return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? "Change your answer" : "Answer"}</summary>${answerForm(form, question, current)}</details></span></li>`;
   });
-  return `<section aria-labelledby="decide">
-  <h2 id="decide">How you decide</h2>
-  <p>When someone asks their assistant how you would choose, a real answer beats a guess. Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
-  <p class="meta">${answers.size === 0 ? `${DECISION_QUESTIONS.length} questions` : `${answers.size} of ${DECISION_QUESTIONS.length} answered`}</p>
+  return `<section aria-labelledby="${id}">
+  <h2 id="${id}">${title}</h2>
+  <p>${why} Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
+  <p class="meta">${answered === 0 ? `${questions.length} questions` : `${answered} of ${questions.length} answered`}</p>
   ${shortList(items, QUESTIONS_SHOWN)}
 </section>`;
+}
+__name(groupSection, "groupSection");
+function questionsSection(form, memories) {
+  const answers = currentAnswers(memories);
+  return `${groupSection(form, "likes", answers)}
+${groupSection(form, "decides", answers)}`;
 }
 __name(questionsSection, "questionsSection");
 
@@ -36003,9 +36097,10 @@ function createAccountRoutes(options) {
       ...readStatus(c.req.query())
     }));
   });
-  const act = /* @__PURE__ */ __name((section, run) => /* @__PURE__ */ __name(async function handle(c) {
+  const act = /* @__PURE__ */ __name((within, run) => /* @__PURE__ */ __name(async function handle(c) {
     const form = await formFields(c);
     const to = returnTo(form.back);
+    const section = typeof within === "function" ? within(c) : within;
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
       return back(c, "error=expired", section, to);
     }
@@ -36039,7 +36134,7 @@ function createAccountRoutes(options) {
     const kept = count3((r) => r.status === "stored" && r.memory.placement === "private");
     return `saved=${shared}.${kept}.${count3((r) => r.status === "refused")}`;
   }));
-  app.post("/questions/:id", signedIn, act("decide", async (c, form) => {
+  app.post("/questions/:id", signedIn, act((c) => findQuestion(c.req.param("id") ?? "")?.group === "likes" ? "likes" : "decide", async (c, form) => {
     const result2 = await atrium.answerQuestion(c.var.member.id, c.req.param("id") ?? "", { answer: form.answer, reason: form.reason }, c.var.key);
     if (result2.status === "refused") {
       return "saved=0.0.1";

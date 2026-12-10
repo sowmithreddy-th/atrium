@@ -1,6 +1,7 @@
 import {
   type Atrium,
   AtriumError,
+  findQuestion,
   LIMITS,
   MEMORIES_FILE_LIMIT,
   MEMORIES_FORMAT_VERSION,
@@ -40,6 +41,7 @@ import { ANSWER_DAYS } from './reads.js';
 type Section =
   | 'start'
   | 'add'
+  | 'likes'
   | 'decide'
   | 'memories'
   | 'people'
@@ -168,12 +170,14 @@ export function createAccountRoutes(options: {
 
   /** A form action: checks the form token, runs it, and returns to the page with its result. */
   const act = (
-    section: Section,
+    /** Where the page returns to, or a way to choose it from the request. */
+    within: Section | ((c: Context<WebEnv>) => Section),
     run: (c: Context<WebEnv>, form: Record<string, string>) => Promise<string>,
   ) =>
     async function handle(c: Context<WebEnv>) {
       const form = await formFields(c);
       const to = returnTo(form.back);
+      const section = typeof within === 'function' ? within(c) : within;
       if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
         return back(c, 'error=expired', section, to);
       }
@@ -231,18 +235,21 @@ export function createAccountRoutes(options: {
   app.post(
     '/questions/:id',
     signedIn,
-    act('decide', async (c, form) => {
-      const result = await atrium.answerQuestion(
-        c.var.member.id,
-        c.req.param('id') ?? '',
-        { answer: form.answer, reason: form.reason },
-        c.var.key,
-      );
-      if (result.status === 'refused') {
-        return 'saved=0.0.1';
-      }
-      return result.memory.placement === 'shared' ? 'saved=1.0.0' : 'saved=0.1.0';
-    }),
+    act(
+      (c) => (findQuestion(c.req.param('id') ?? '')?.group === 'likes' ? 'likes' : 'decide'),
+      async (c, form) => {
+        const result = await atrium.answerQuestion(
+          c.var.member.id,
+          c.req.param('id') ?? '',
+          { answer: form.answer, reason: form.reason },
+          c.var.key,
+        );
+        if (result.status === 'refused') {
+          return 'saved=0.0.1';
+        }
+        return result.memory.placement === 'shared' ? 'saved=1.0.0' : 'saved=0.1.0';
+      },
+    ),
   );
 
   // Everything the member keeps, as a file they can take with them.

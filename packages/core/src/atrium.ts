@@ -15,7 +15,7 @@ import {
 } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
 import { type ImportedMemory, readMemoriesFile } from './portable.js';
-import { ANSWER_LENGTH, answerText, decisionQuestion, splitAnswer } from './questions.js';
+import { ANSWER_LENGTH, answerText, findQuestion, splitAnswer } from './questions.js';
 import { rankByQuestion } from './rank.js';
 import { createSessions } from './sessions.js';
 import type { AtriumStore } from './store.js';
@@ -406,7 +406,7 @@ export function createAtrium(options: AtriumOptions) {
       key?: OpenKey,
     ): Promise<RememberResult> {
       await requireMember(actor);
-      const question = decisionQuestion(questionId);
+      const question = findQuestion(questionId);
       if (!question) {
         throw new AtriumError('not_found', 'There is no such question.');
       }

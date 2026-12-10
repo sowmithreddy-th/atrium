@@ -20,10 +20,10 @@ removes them for good.
 
 - **Add memories**: write facts about yourself, one per line. The page tells you how many were shared,
   kept private and refused.
-- **Answer How you decide**: ten questions about how you choose, such as the best kind of gift for
-  you or what is worth paying more for. When someone asks their assistant how you would choose, your
-  own answer beats a guess. Each answer is placed shared or private like any memory, and a new answer
-  replaces the old one.
+- **Answer a few questions**: ten about what you like, such as food you love and won't eat or a
+  gift you would rather not get, and ten about how you choose, such as what is worth paying more
+  for. When someone asks their assistant about you, your own answer beats a guess. Each answer is
+  placed shared or private like any memory, and a new answer replaces the old one.
 - **See every memory** with its placement, where it was saved from (this page, the API, or the
   assistant that saved it) and, for a private one, the reason in plain words.
 - **See what your assistants saved**: how many memories each assistant saved in each of the last 14

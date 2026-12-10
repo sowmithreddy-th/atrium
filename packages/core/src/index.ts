@@ -59,10 +59,11 @@ export {
 export {
   ANSWER_LENGTH,
   answerText,
-  DECISION_QUESTIONS,
-  type DecisionQuestion,
-  decisionQuestion,
   FOLLOW_UP_PREFIX,
+  findQuestion,
+  QUESTIONS,
+  type Question,
+  type QuestionGroup,
   splitAnswer,
   TIPS_IT,
 } from './questions.js';

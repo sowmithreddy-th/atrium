@@ -1,8 +1,9 @@
 import {
   ANSWER_LENGTH,
-  DECISION_QUESTIONS,
-  type DecisionQuestion,
   type Memory,
+  QUESTIONS,
+  type Question,
+  type QuestionGroup,
   splitAnswer,
   TIPS_IT,
 } from '@atrium-ai/core';
@@ -35,7 +36,7 @@ function currentAnswers(memories: readonly Memory[]) {
 
 function answerForm(
   form: string,
-  question: DecisionQuestion,
+  question: Question,
   current: { answer: string; reason?: string } | undefined,
 ): string {
   const id = `q-${question.id}`;
@@ -61,16 +62,35 @@ function answerForm(
 </form>`;
 }
 
-/** The "How you decide" section of the members' page. */
 /** How many questions show before "Show more". */
 const QUESTIONS_SHOWN = 3;
 
-export function questionsSection(form: string, memories: readonly Memory[]): string {
-  const answers = currentAnswers(memories);
-  // The ones still to answer come first: they are what the section asks for.
+/** Each group's heading, anchor and why it is asked. */
+const GROUPS: Readonly<Record<QuestionGroup, { id: string; title: string; why: string }>> = {
+  likes: {
+    id: 'likes',
+    title: 'What you like',
+    why: 'What your family and friends most often ask their assistant about you: gifts, food, places, what to recommend.',
+  },
+  decides: {
+    id: 'decide',
+    title: 'How you decide',
+    why: 'When someone asks their assistant how you would choose, a real answer beats a guess.',
+  },
+};
+
+/** The page section of one group of questions: the ones still to answer first, three shown. */
+function groupSection(
+  form: string,
+  group: QuestionGroup,
+  answers: ReturnType<typeof currentAnswers>,
+): string {
+  const { id, title, why } = GROUPS[group];
+  const questions = QUESTIONS.filter((question) => question.group === group);
+  const answered = questions.filter((question) => answers.has(question.id)).length;
   const ordered = [
-    ...DECISION_QUESTIONS.filter((question) => !answers.has(question.id)),
-    ...DECISION_QUESTIONS.filter((question) => answers.has(question.id)),
+    ...questions.filter((question) => !answers.has(question.id)),
+    ...questions.filter((question) => answers.has(question.id)),
   ];
   const items = ordered.map((question) => {
     const current = answers.get(question.id);
@@ -79,10 +99,17 @@ export function questionsSection(form: string, memories: readonly Memory[]): str
       : '<span class="meta">Not answered yet</span>';
     return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? 'Change your answer' : 'Answer'}</summary>${answerForm(form, question, current)}</details></span></li>`;
   });
-  return `<section aria-labelledby="decide">
-  <h2 id="decide">How you decide</h2>
-  <p>When someone asks their assistant how you would choose, a real answer beats a guess. Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
-  <p class="meta">${answers.size === 0 ? `${DECISION_QUESTIONS.length} questions` : `${answers.size} of ${DECISION_QUESTIONS.length} answered`}</p>
+  return `<section aria-labelledby="${id}">
+  <h2 id="${id}">${title}</h2>
+  <p>${why} Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
+  <p class="meta">${answered === 0 ? `${questions.length} questions` : `${answered} of ${questions.length} answered`}</p>
   ${shortList(items, QUESTIONS_SHOWN)}
 </section>`;
+}
+
+/** The two question sections of the members' page: "What you like", then "How you decide". */
+export function questionsSection(form: string, memories: readonly Memory[]): string {
+  const answers = currentAnswers(memories);
+  return `${groupSection(form, 'likes', answers)}
+${groupSection(form, 'decides', answers)}`;
 }

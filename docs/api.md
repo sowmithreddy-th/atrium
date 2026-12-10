@@ -126,15 +126,16 @@ shared, a guess about their tastes with the shared fact it follows from, and wha
 It never allows a guess about what is happening in their life, a money choice, how they would feel,
 another person, or a sensitive category. Pass it to your model along with the memories.
 
-A memory that starts with one of the [How you decide](#how-you-decide) questions is the person's
+A memory that starts with one of the [page's questions](#questions-on-the-page) is the person's
 answer to it.
 
-## How you decide
+## Questions on the page
 
-Members can answer ten questions about how they choose on their page at `/account`, such as
-"Buying something big — do you research for weeks, or decide fast?". Each answer is kept as one
-memory holding the question and the answer, placed like any memory, and a new answer replaces the
-old one. A pick can carry a reason on a second line, `Follow-up: What tips it for you? <reason>`.
+Members can answer twenty questions on their page at `/account`, in two groups. **What you like**
+asks what people most often want to know about someone, such as "What would you rather not be
+given — or already have too much of?". **How you decide** asks how they choose, such as "Buying
+something big — do you research for weeks, or decide fast?". Each answer is kept as one memory
+holding the question and the answer, placed like any memory, and a new answer replaces the old one. A pick can carry a reason on a second line, `Follow-up: What tips it for you? <reason>`.
 
 ## Connected assistants
 

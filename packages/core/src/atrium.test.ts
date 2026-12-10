@@ -3,7 +3,7 @@ import { InMemoryStore } from './__tests__/memory-store.js';
 import { createAtrium, type Placer } from './atrium.js';
 import { AtriumError } from './errors.js';
 import type { PersonId } from './person-id.js';
-import { decisionQuestion } from './questions.js';
+import { findQuestion } from './questions.js';
 
 /** Places statements containing "secret" as private and "PIN" as never_store; shares the rest. */
 const placer: Placer = {
@@ -171,8 +171,8 @@ describe('memories', () => {
 
 describe('how you decide', () => {
   let world: ReturnType<typeof setup>;
-  const question = decisionQuestion('rule_of_thumb');
-  const pick = decisionQuestion('pick_gift_kind');
+  const question = findQuestion('rule_of_thumb');
+  const pick = findQuestion('pick_gift_kind');
 
   beforeEach(async () => {
     world = setup();

@@ -324,6 +324,7 @@ describe('the page', () => {
     );
     for (const id of [
       'add',
+      'likes',
       'decide',
       'memories',
       'people',
@@ -352,6 +353,26 @@ describe('the page', () => {
     expect(html).toContain('Loves gardening');
     expect(html).toContain('It is about health, which is kept private.');
     expect(html).not.toContain('4821');
+  });
+
+  it('asks what you like, and an answer returns to that section', async () => {
+    const browser = await signedIn('mom');
+    const page = await browser.page();
+    expect(page.indexOf('<h2 id="likes">What you like</h2>')).toBeGreaterThan(0);
+    expect(page.indexOf('id="likes"')).toBeLessThan(page.indexOf('id="decide"'));
+    expect(page).toContain('href="#likes"');
+
+    const saved = await browser.submit('/account/questions/never_gift', {
+      answer: 'Scented candles, I have a cupboard full',
+    });
+    expect(saved.headers.get('location')).toBe('/account?saved=1.0.0#likes');
+    const after = await browser.page();
+    const likes = after.slice(after.indexOf('id="likes"'), after.indexOf('id="decide"'));
+    expect(likes).toContain('Scented candles, I have a cupboard full');
+    expect(likes).toContain('1 of 10 answered');
+    expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
+      'What would you rather not be given — or already have too much of? Scented candles, I have a cupboard full',
+    ]);
   });
 
   it('answers a How you decide question, then changes the answer', async () => {

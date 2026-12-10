@@ -66,7 +66,7 @@ Each memory:
 | `savedAt`   | When it was first saved.                                                                                                                                                                                                       |
 | `changedAt` | When it was last changed, such as moved between shared and private.                                                                                                                                                            |
 
-Answers to the **How you decide** questions are memories like any other: their text is the question,
+Answers to the **What you like** and **How you decide** questions are memories like any other: their text is the question,
 then the answer.
 
 ## What a file never holds

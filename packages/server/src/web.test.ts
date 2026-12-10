@@ -472,7 +472,7 @@ describe('administration', { timeout: 30_000 }, () => {
     const next = 'priya chose this one';
     await priya.post(link, { password: next, confirm: next });
     page = await (await priya.get('/account')).text();
-    expect(page).not.toContain('heart');
+    expect(page).not.toContain('heart specialist');
     expect(page).toContain('Your private memories are locked');
     expect(page).toContain('A private memory, locked with your own key');
     const guess = await priya.submit('/account', '/account/unlock', {
@@ -480,7 +480,7 @@ describe('administration', { timeout: 30_000 }, () => {
       recovery: '0000-0000-0000-0000-0000-0000-0000-0000',
     });
     expect(guess.headers.get('location')).toContain('error=recovery-wrong');
-    expect(await (await priya.get('/account')).text()).not.toContain('heart');
+    expect(await (await priya.get('/account')).text()).not.toContain('heart specialist');
 
     // Mom, with her recovery key, opens it again.
     const back = new Browser(server);
