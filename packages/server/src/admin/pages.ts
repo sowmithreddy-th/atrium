@@ -252,20 +252,23 @@ function updatesSection(
   }
   const what =
     'Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else.';
+  const label = (on: boolean, note: string, attributes = '') =>
+    `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? ' checked' : ''}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`;
   const newer = updates.newer
     ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>`
     : '';
+  // One switch that saves as it is flipped; without the page's script, its Save button does.
   const control = updates.fixed
-    ? '<p>Off. Set by <code>ATRIUM_UPDATE_CHECK</code> in the server’s environment; change it there.</p>'
-    : `<form method="post" action="/admin/settings/updates" class="stack">
+    ? `<div class="switch-row">${label(false, 'Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server’s environment; change it there.', ' disabled')}</div>`
+    : `<form method="post" action="/admin/settings/updates" class="switch-row" data-switch>
     ${formToken(form)}
-    <input type="hidden" name="on" value="${updates.on ? 'false' : 'true'}">
-    <p>${updates.on ? 'On.' : 'Off. You will not hear about new versions here.'} <button type="submit">${updates.on ? 'Turn off' : 'Turn on'}</button></p>
+    ${label(updates.on, 'Atrium checks GitHub once a day. Nothing about you or your people is sent.')}
+    <button type="submit" data-switch-save>Save</button>
   </form>`;
   return `<h3 id="updates">New versions</h3>
   ${newer}
-  <p class="hint">${what}</p>
-  ${control}`;
+  ${control}
+  <details class="more"><summary>What the check sends</summary><p class="hint">${what}</p></details>`;
 }
 
 function serverSection(

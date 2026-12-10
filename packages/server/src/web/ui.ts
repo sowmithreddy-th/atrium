@@ -57,6 +57,18 @@ export const STYLE = `
   label.choice input { width: 18px; height: 18px; margin: 3px 0 0; flex-shrink: 0; accent-color: var(--accent); }
   label.choice strong { display: block; }
   label.choice .meta { display: block; margin: 2px 0 0; }
+  .switch-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  label.switch { display: flex; align-items: flex-start; gap: 12px; margin: 0; font-weight: 400; cursor: pointer; }
+  label.switch strong { display: block; }
+  label.switch .meta { display: block; margin: 2px 0 0; }
+  .switch-row button[hidden] { display: none; }
+  label.switch input { appearance: none; flex-shrink: 0; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; }
+  label.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
+  label.switch input:checked { background: var(--accent); }
+  label.switch input:checked::before { transform: translateX(16px); }
+  label.switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label.switch input:disabled, label.switch:has(input:disabled) { cursor: default; opacity: .6; }
+  @media (prefers-reduced-motion: reduce) { label.switch input, label.switch input::before { transition: none; } }
   .stack { display: grid; gap: 12px; margin-top: 12px; }
   .stack .hint { margin: 0; }
   .grid-2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }

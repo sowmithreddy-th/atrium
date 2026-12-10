@@ -15,6 +15,8 @@
  * - Import: a form with `data-import-parts="<n>"` sends a long memories file n memories at a time,
  *   one request each, saying how far it got; each request stays within what one may do on
  *   Cloudflare's free plan. A short file, or one the server must judge whole, is sent as it is.
+ * - Switches: a form with `data-switch` is sent as soon as its switch is flipped, and its Save
+ *   button (`data-switch-save`), there for a browser without the script, is hidden.
  * Buttons it works are `hidden` in the page, so nothing is offered that would not work without it.
  */
 export const PAGE_SCRIPT = `(() => {
@@ -59,6 +61,11 @@ export const PAGE_SCRIPT = `(() => {
     time.textContent = time.dataset.local === 'day'
       ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
       : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+  for (const form of document.querySelectorAll('form[data-switch]')) {
+    const save = form.querySelector('[data-switch-save]');
+    if (save) save.hidden = true;
+    form.addEventListener('change', () => form.requestSubmit());
   }
   const notice = document.querySelector('main > .notice[data-result]');
   const section = location.hash && document.getElementById(location.hash.slice(1));

@@ -34860,6 +34860,11 @@ var PAGE_SCRIPT = `(() => {
       ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
       : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   }
+  for (const form of document.querySelectorAll('form[data-switch]')) {
+    const save = form.querySelector('[data-switch-save]');
+    if (save) save.hidden = true;
+    form.addEventListener('change', () => form.requestSubmit());
+  }
   const notice = document.querySelector('main > .notice[data-result]');
   const section = location.hash && document.getElementById(location.hash.slice(1));
   const home = section && section.closest('section');
@@ -35210,6 +35215,18 @@ var STYLE = `
   label.choice input { width: 18px; height: 18px; margin: 3px 0 0; flex-shrink: 0; accent-color: var(--accent); }
   label.choice strong { display: block; }
   label.choice .meta { display: block; margin: 2px 0 0; }
+  .switch-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  label.switch { display: flex; align-items: flex-start; gap: 12px; margin: 0; font-weight: 400; cursor: pointer; }
+  label.switch strong { display: block; }
+  label.switch .meta { display: block; margin: 2px 0 0; }
+  .switch-row button[hidden] { display: none; }
+  label.switch input { appearance: none; flex-shrink: 0; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; }
+  label.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
+  label.switch input:checked { background: var(--accent); }
+  label.switch input:checked::before { transform: translateX(16px); }
+  label.switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label.switch input:disabled, label.switch:has(input:disabled) { cursor: default; opacity: .6; }
+  @media (prefers-reduced-motion: reduce) { label.switch input, label.switch input::before { transition: none; } }
   .stack { display: grid; gap: 12px; margin-top: 12px; }
   .stack .hint { margin: 0; }
   .grid-2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
@@ -37219,16 +37236,17 @@ function updatesSection(form, updates, cloudflare) {
     return "";
   }
   const what = "Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else.";
+  const label = /* @__PURE__ */ __name((on, note, attributes = "") => `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? " checked" : ""}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`, "label");
   const newer = updates.newer ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>` : "";
-  const control = updates.fixed ? "<p>Off. Set by <code>ATRIUM_UPDATE_CHECK</code> in the server\u2019s environment; change it there.</p>" : `<form method="post" action="/admin/settings/updates" class="stack">
+  const control = updates.fixed ? `<div class="switch-row">${label(false, "Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server\u2019s environment; change it there.", " disabled")}</div>` : `<form method="post" action="/admin/settings/updates" class="switch-row" data-switch>
     ${formToken(form)}
-    <input type="hidden" name="on" value="${updates.on ? "false" : "true"}">
-    <p>${updates.on ? "On." : "Off. You will not hear about new versions here."} <button type="submit">${updates.on ? "Turn off" : "Turn on"}</button></p>
+    ${label(updates.on, "Atrium checks GitHub once a day. Nothing about you or your people is sent.")}
+    <button type="submit" data-switch-save>Save</button>
   </form>`;
   return `<h3 id="updates">New versions</h3>
   ${newer}
-  <p class="hint">${what}</p>
-  ${control}`;
+  ${control}
+  <details class="more"><summary>What the check sends</summary><p class="hint">${what}</p></details>`;
 }
 __name(updatesSection, "updatesSection");
 function serverSection(form, settings, origin, updates, cloudflare, modelTry) {

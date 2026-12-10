@@ -231,20 +231,27 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     expect(page).toContain('href="https://github.com/x/atrium/releases/tag/v9.0.0"');
     expect(page).toContain('docker compose pull');
     expect(page).toContain('It sends nothing about you or the people here');
+    // One switch, already on, that saves when it is flipped.
+    expect(page).toContain('<input type="checkbox" role="switch" name="on" value="true" checked>');
+    expect(page).toContain('data-switch');
 
     const form = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
-    const off = await send('/admin/settings/updates', { form, on: 'false' });
+    // Switched off, an unticked box sends nothing for "on".
+    const off = await send('/admin/settings/updates', { form });
     expect(off.headers.get('location')).toContain('done=updates-off');
     page = await (await send('/admin')).text();
     expect(page).not.toContain('Atrium 9.0.0 is out.');
-    expect(page).toContain('Turn on');
+    expect(page).toContain('<input type="checkbox" role="switch" name="on" value="true">');
+    const on = await send('/admin/settings/updates', { form, on: 'true' });
+    expect(on.headers.get('location')).toContain('done=updates-on');
   });
 
   it('says it is set in the environment when ATRIUM_UPDATE_CHECK=off', async () => {
     const { send, setUp } = await start(false);
     await setUp();
     const page = await (await send('/admin')).text();
-    expect(page).toContain('Set by <code>ATRIUM_UPDATE_CHECK</code>');
+    expect(page).toContain('Turned off by <code>ATRIUM_UPDATE_CHECK</code>');
+    expect(page).toContain('value="true" disabled>');
     expect(asked).toHaveLength(0);
   });
 });
