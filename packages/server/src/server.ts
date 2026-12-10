@@ -92,6 +92,10 @@ export async function createServer(options: ServerOptions) {
       }
       return placer.placeMany(texts);
     },
+    relateMany: (texts, earlier) =>
+      placer?.relateMany
+        ? placer.relateMany(texts, earlier)
+        : Promise.resolve(texts.map(() => ({ relation: 'separate' as const }))),
   };
 
   const control: ServerControl = {

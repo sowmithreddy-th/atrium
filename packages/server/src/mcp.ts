@@ -33,6 +33,7 @@ const SAVE_DESCRIPTION = [
   '- Keep every specific the user gave, exactly as they said it: names of people, places, shops and brands, product models, titles of books, shows and songs, numbers, amounts and dates. Write "Bought a bookshelf from IKEA", not "Bought furniture"; "Owns a Pixel 8", not "Has a phone". Never replace a specific with its category.',
   '- Make it stand alone: it will be read later without this conversation. Replace "it", "there" and "that one" with what they refer to, and write absolute dates ("in March 2026"), never "last week".',
   '- Keep a "no" in the fact: "No longer drinks coffee" must not become "Drinks coffee".',
+  '- When something about the user changed (they moved, stopped, bought what they wanted), save the new fact as it is now. Atrium sets the earlier fact aside itself.',
   '- A plan keeps its dates: "Is staying on Oahu from 10 to 17 October 2026."',
   '- When they give a reason for a choice, keep it in the same fact: "Plans trips in detail because they hate wasting a day off". Keep only a reason they said, never add one.',
   '- Someone in their life is named with the relation the user stated: "Their sister Maya lives in Austin."',
@@ -108,7 +109,16 @@ export function createMcpServer(atrium: Atrium, caller: McpCaller, version: stri
         return result({
           results: results.map((saved, index) =>
             saved.status === 'stored'
-              ? { statement: statements[index], saved: true, placement: saved.memory.placement }
+              ? {
+                  statement: statements[index],
+                  saved: true,
+                  placement: saved.memory.placement,
+                  ...(saved.replaces && !saved.replaces.locked
+                    ? { replaced: saved.replaces.text }
+                    : saved.replaces
+                      ? { replaced: 'an earlier fact' }
+                      : {}),
+                }
               : saved.status === 'already'
                 ? {
                     statement: statements[index],

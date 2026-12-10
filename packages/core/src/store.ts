@@ -89,11 +89,19 @@ export interface AtriumStore {
 
   addMemories(memories: readonly Memory[]): Promise<void>;
   getMemory(id: string): Promise<Memory | undefined>;
-  /** A member's memories, newest first. */
+  /**
+   * A member's memories, newest first. Replaced memories are left out unless `replaced` asks for
+   * them: `include` for all, `only` for the replaced ones alone.
+   */
   listMemories(
     owner: PersonId,
-    filter?: { placement?: StoredPlacement | undefined },
+    filter?: {
+      placement?: StoredPlacement | undefined;
+      replaced?: 'include' | 'only' | undefined;
+    },
   ): Promise<Memory[]>;
+  /** Marks a memory replaced by another, or, with `undefined`, current again. */
+  setReplaced(id: string, replaced: { by: string; at: Date } | undefined): Promise<void>;
   /** Changes where a memory lives; `text` and `reasons` replace the stored ones when given. */
   setPlacement(
     id: string,

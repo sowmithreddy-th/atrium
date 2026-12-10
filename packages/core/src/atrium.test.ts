@@ -107,6 +107,91 @@ describe('memories', () => {
     ]);
   });
 
+  describe('a fact that changes an earlier one', () => {
+    /** Answers from a script: NEW text -> [relation, EARLIER text]. */
+    function relating(script: Record<string, ['same' | 'updates', string]>, fail = false) {
+      const store = new InMemoryStore();
+      const asked: string[][] = [];
+      const atrium = createAtrium({
+        store,
+        serverName: 'home.example',
+        placer: {
+          placeMany: placer.placeMany,
+          async relateMany(statements, earlier) {
+            asked.push([...earlier]);
+            if (fail) {
+              throw new Error('model down');
+            }
+            return statements.map((text) => {
+              const line = script[text];
+              return line
+                ? { relation: line[0], earlier: earlier.indexOf(line[1]) }
+                : { relation: 'separate' as const };
+            });
+          },
+        },
+      });
+      return { store, atrium, asked };
+    }
+
+    it('replaces the earlier fact, which nobody reads any more, and can be restored', async () => {
+      const { atrium } = relating({ 'Started eating fish again': ['updates', 'Is vegetarian'] });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      const [old] = await atrium.remember(MOM, ['Is vegetarian', 'Loves gardening']);
+      const [result] = await atrium.remember(MOM, ['Started eating fish again']);
+
+      expect(result?.status === 'stored' && result.replaces?.text).toBe('Is vegetarian');
+      expect((await atrium.listMemories(MOM)).map((m) => m.text).sort()).toEqual([
+        'Loves gardening',
+        'Started eating fish again',
+      ]);
+      const recalled = await atrium.recall(MOM, { question: 'is she vegetarian' });
+      expect(recalled.map((m) => m.text)).not.toContain('Is vegetarian');
+      const aside = await atrium.listMemories(MOM, { replaced: 'only' });
+      expect(aside.map((m) => m.text)).toEqual(['Is vegetarian']);
+
+      await atrium.restoreMemory(MOM, old?.status === 'stored' ? old.memory.id : '');
+      expect(await atrium.listMemories(MOM)).toHaveLength(3);
+    });
+
+    it('brings the earlier fact back when the newer one is deleted', async () => {
+      const { atrium } = relating({ 'Moved to Delhi': ['updates', 'Lives in Pune'] });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await atrium.remember(MOM, ['Lives in Pune']);
+      const [moved] = await atrium.remember(MOM, ['Moved to Delhi']);
+      await atrium.forget(MOM, moved?.status === 'stored' ? moved.memory.id : '');
+      expect((await atrium.listMemories(MOM)).map((m) => m.text)).toEqual(['Lives in Pune']);
+    });
+
+    it('does not keep the same fact in other words, and adds nothing', async () => {
+      const { atrium } = relating({ "Doesn't eat meat": ['same', 'Is vegetarian'] });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await atrium.remember(MOM, ['Is vegetarian']);
+      const [result] = await atrium.remember(MOM, ["Doesn't eat meat"]);
+      expect(result?.status === 'already' && result.memory.text).toBe('Is vegetarian');
+      expect(await atrium.listMemories(MOM)).toHaveLength(1);
+    });
+
+    it('keeps a private fact the owner chose private, private in its new form', async () => {
+      const { atrium } = relating({ 'Moved to Delhi': ['updates', 'Lives in Pune'] });
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      const [pune] = await atrium.remember(MOM, ['Lives in Pune']);
+      await atrium.setPlacement(MOM, pune?.status === 'stored' ? pune.memory.id : '', 'private');
+      const [moved] = await atrium.remember(MOM, ['Moved to Delhi']);
+      expect(moved?.status === 'stored' && moved.memory.placement).toBe('private');
+    });
+
+    it('keeps both facts when the check fails, and asks nothing when there is nothing to compare', async () => {
+      const { atrium, asked } = relating({ 'Moved to Delhi': ['updates', 'Lives in Pune'] }, true);
+      await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+      await atrium.remember(MOM, ['Lives in Pune']);
+      expect(asked).toHaveLength(0);
+      await atrium.remember(MOM, ['Moved to Delhi']);
+      expect(asked).toEqual([['Lives in Pune']]);
+      expect(await atrium.listMemories(MOM)).toHaveLength(2);
+    });
+  });
+
   it('keeps shared and private statements and refuses never_store ones', async () => {
     const results = await world.atrium.remember(MOM, [
       'Loves gardening',

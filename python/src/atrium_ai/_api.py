@@ -66,7 +66,13 @@ def _memory(raw: Json) -> Memory:
 def _save_result(raw: Json) -> SaveResult:
     if raw["status"] in ("stored", "already"):
         memory = _memory(raw["memory"])
-        return SaveResult(status=raw["status"], memory=memory, reasons=memory.reasons)
+        replaces = raw.get("replaces")
+        return SaveResult(
+            status=raw["status"],
+            memory=memory,
+            reasons=memory.reasons,
+            replaces=_memory(replaces) if replaces else None,
+        )
     return SaveResult(status="refused", memory=None, reasons=tuple(raw["reasons"]))
 
 

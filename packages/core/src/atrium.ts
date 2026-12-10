@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { Placement, PlacementReason } from '@atrium-ai/filter';
+import type { Placement, PlacementReason, Relation } from '@atrium-ai/filter';
 import { createAccounts } from './accounts.js';
 import { createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
@@ -22,11 +22,18 @@ import type { AtriumStore } from './store.js';
 import type { OpenKey } from './vault.js';
 import { createVaults } from './vaults.js';
 
+const SEPARATE: Relation = { relation: 'separate' };
+
 /** Anything that places statements, such as a filter from `@atrium-ai/filter`. */
 export interface Placer {
   placeMany(
     statements: readonly string[],
   ): Promise<ReadonlyArray<{ placement: Placement; reasons: readonly PlacementReason[] }>>;
+  /**
+   * How each new statement relates to earlier ones, so a changed fact replaces the old one.
+   * Without it, every new fact is kept beside the earlier ones.
+   */
+  relateMany?(statements: readonly string[], earlier: readonly string[]): Promise<Relation[]>;
 }
 
 export interface AtriumOptions {
@@ -39,7 +46,8 @@ export interface AtriumOptions {
 }
 
 export type RememberResult =
-  | { readonly status: 'stored'; readonly memory: Memory }
+  /** Kept. `replaces` is an earlier memory this one changed, now marked replaced. */
+  | { readonly status: 'stored'; readonly memory: Memory; readonly replaces?: Memory | undefined }
   /** Already kept (same words, whatever the capitals, spacing or final full stop): not added again. */
   | { readonly status: 'already'; readonly memory: Memory }
   | { readonly status: 'refused'; readonly reasons: readonly PlacementReason[] };
@@ -412,11 +420,12 @@ export function createAtrium(options: AtriumOptions) {
       }
 
       // A fact already kept, or said twice in one go, is not placed or kept again.
+      const current = (await vaults.reveal(await store.listMemories(actor), key)).filter(
+        (memory) => !memory.locked,
+      );
       const kept = new Map<string, Memory>();
-      for (const memory of await vaults.reveal(await store.listMemories(actor), key)) {
-        if (!memory.locked) {
-          kept.set(sameWords(memory.text), memory);
-        }
+      for (const memory of current) {
+        kept.set(sameWords(memory.text), memory);
       }
       const fresh: string[] = [];
       const seen = new Set<string>();
@@ -427,20 +436,75 @@ export function createAtrium(options: AtriumOptions) {
           fresh.push(text);
         }
       }
-      const placed = fresh.length > 0 ? await place(actor, fresh, savedVia) : [];
+
+      // How each new fact relates to the ones kept before: the same in other words (not kept
+      // again), an update (it replaces the earlier one), or separate. One request for the batch.
+      const earlier = earlierToCompare(fresh, current);
+      const relations: Relation[] =
+        placer.relateMany && earlier.length > 0 && fresh.length > 0
+          ? await placer
+              .relateMany(
+                fresh,
+                earlier.map((memory) => memory.text),
+              )
+              .catch(() => fresh.map(() => SEPARATE))
+          : fresh.map(() => SEPARATE);
+      const sameAs = new Map<string, Memory>();
+      const updates = new Map<string, Memory>();
+      fresh.forEach((text, index) => {
+        const relation = relations[index] ?? SEPARATE;
+        const target = relation.relation === 'separate' ? undefined : earlier[relation.earlier];
+        if (target && relation.relation === 'same') {
+          sameAs.set(sameWords(text), target);
+        } else if (target && relation.relation === 'updates') {
+          updates.set(sameWords(text), target);
+        }
+      });
+      // An earlier fact is replaced by one new fact at most.
+      const claimed = new Set<string>();
+      for (const [words, target] of updates) {
+        if (claimed.has(target.id)) {
+          updates.delete(words);
+        } else {
+          claimed.add(target.id);
+        }
+      }
+
+      const toPlace = fresh.filter((text) => !sameAs.has(sameWords(text)));
+      const placed = (toPlace.length > 0 ? await place(actor, toPlace, savedVia) : []).map(
+        (result, index): RememberResult => {
+          const replaces = updates.get(sameWords(toPlace[index] ?? ''));
+          if (result.status !== 'stored' || !replaces) {
+            return result;
+          }
+          // A fact its owner chose to keep private stays private in its new form.
+          const memory: Memory =
+            replaces.placedBy === 'owner' && replaces.placement === 'private'
+              ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
+              : result.memory;
+          return { status: 'stored', memory, replaces };
+        },
+      );
       await store.addMemories(
         await vaults.protect(
           placed.flatMap((result) => (result.status === 'stored' ? [result.memory] : [])),
           key,
         ),
       );
-      const byWords = new Map(fresh.map((text, index) => [sameWords(text), placed[index]]));
+      const at = now();
+      for (const result of placed) {
+        if (result.status === 'stored' && result.replaces) {
+          await store.setReplaced(result.replaces.id, { by: result.memory.id, at });
+        }
+      }
+
+      const byWords = new Map(toPlace.map((text, index) => [sameWords(text), placed[index]]));
       const firstSeen = new Set<string>();
       return texts.map((text): RememberResult => {
         const words = sameWords(text);
-        const earlier = kept.get(words);
-        if (earlier) {
-          return { status: 'already', memory: earlier };
+        const earlierCopy = kept.get(words) ?? sameAs.get(words);
+        if (earlierCopy) {
+          return { status: 'already', memory: earlierCopy };
         }
         const result = byWords.get(words);
         if (!result) {
@@ -566,12 +630,25 @@ export function createAtrium(options: AtriumOptions) {
      * The actor's memories. Private ones open with their key; without it they come back marked
      * `locked`, with no text.
      */
+    /** The actor's memories, newest first. Replaced ones only when `replaced` asks for them. */
     async listMemories(
       actor: PersonId,
-      filter: { placement?: StoredPlacement | undefined } = {},
+      filter: {
+        placement?: StoredPlacement | undefined;
+        replaced?: 'include' | 'only' | undefined;
+      } = {},
       key?: OpenKey,
     ) {
       return vaults.reveal(await store.listMemories(actor, filter), key);
+    },
+
+    /**
+     * Puts a replaced memory back in use, beside the one that replaced it: the owner's way to undo
+     * an update they did not mean.
+     */
+    async restoreMemory(actor: PersonId, id: string): Promise<void> {
+      await ownMemory(actor, id);
+      await store.setReplaced(id, undefined);
     },
 
     /**
@@ -630,8 +707,14 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /** Deletes one of the actor's memories for good. */
+    /** Deletes a memory. Memories it replaced come back, since nothing replaces them any more. */
     async forget(actor: PersonId, id: string): Promise<void> {
       await ownMemory(actor, id);
+      for (const earlier of await store.listMemories(actor, { replaced: 'only' })) {
+        if (earlier.replaced?.by === id) {
+          await store.setReplaced(earlier.id, undefined);
+        }
+      }
       await store.deleteMemory(id);
     },
 
@@ -749,6 +832,21 @@ export function createAtrium(options: AtriumOptions) {
 }
 
 export type Atrium = ReturnType<typeof createAtrium>;
+
+/** How many earlier facts one save is compared with: chosen to keep the request small. */
+export const COMPARED_FACTS = 40;
+
+/**
+ * The earlier facts a save is compared with: all of them when there are few, else the ones sharing
+ * the most words with the new facts, then the newest. A changed fact often shares no words with
+ * the one it changes ("Is vegetarian", "Started eating fish"), so this never requires a match.
+ */
+function earlierToCompare(statements: readonly string[], memories: readonly Memory[]): Memory[] {
+  if (memories.length <= COMPARED_FACTS) {
+    return [...memories];
+  }
+  return rankByQuestion(memories, statements.join(' ')).slice(0, COMPARED_FACTS);
+}
 
 /** A memory's words compared as people read them: capitals, spacing and a final full stop aside. */
 function sameWords(text: string): string {

@@ -43,6 +43,8 @@ export const NOTICES = {
   'readers-approved': 'Now only people you approve can read what you share.',
   'memory-private': 'Made private. Only you can see it now.',
   'memory-deleted': 'Deleted for good.',
+  'memory-restored':
+    'Restored. It is used again, beside the fact that replaced it. Delete whichever one is wrong.',
   approved: 'Approved. They can now read what you share.',
   removed: 'Done. They can no longer read what you share.',
   requested: 'Request sent. You can read what they share once they approve you.',
@@ -101,6 +103,8 @@ export interface SaveSummary {
   readonly alreadyThere?: number;
   /** Typed facts already kept, so not saved again. */
   readonly alreadySaved?: number;
+  /** Saved facts that changed an earlier one, which is now under Replaced. */
+  readonly updated?: number;
 }
 
 const CHOICE_STYLE = `
@@ -177,6 +181,36 @@ function memoryGroup(form: string, memories: readonly Memory[], placement: Place
       ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>`
       : '';
   return `<ul class="items">${rows.join('')}</ul>${all}`;
+}
+
+/**
+ * Facts a newer one changed, folded: what replaced each, and a way to put it back. Nobody reads
+ * them, so they are out of the way unless the owner looks.
+ */
+function replacedGroup(form: string, replaced: readonly Memory[], current: readonly Memory[]) {
+  if (replaced.length === 0) {
+    return '';
+  }
+  const byId = new Map(current.map((memory) => [memory.id, memory]));
+  const rows = replaced.map((memory) => {
+    const base = `/account/memories/${encodeURIComponent(memory.id)}`;
+    const restore = action(form, `${base}/restore`, 'Restore');
+    const remove = confirmed(form, `${base}/delete`, 'Delete', 'Delete for good');
+    const newer = memory.replaced ? byId.get(memory.replaced.by) : undefined;
+    const by =
+      newer && !newer.locked
+        ? `Replaced by “${escapeHtml(newer.text)}”`
+        : 'Replaced by a newer fact';
+    const when = memory.replaced ? ` on ${date(memory.replaced.at)}` : '';
+    const text = memory.locked
+      ? `<span class="lock-text">${LOCKED_TEXT}</span>`
+      : escapeHtml(memory.text);
+    return `<li><span class="item-text">${text}<span class="meta">${by}${when}</span></span><span class="row-actions">${restore}${remove}</span></li>`;
+  });
+  return `<details class="more" id="replaced"><summary>Replaced (${replaced.length})</summary>
+  <p class="hint">Facts that a newer one changed. Nobody reads them, your assistants included. Restore one if the change was wrong, and it is used again beside the newer fact.</p>
+  <ul class="items">${rows.join('')}</ul>
+</details>`;
 }
 
 /** Whether a memory holds every word of a search, in any order. */
@@ -284,7 +318,7 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
     return banner({ text: PROBLEMS[input.problem], alert: true });
   }
   if (input.saved) {
-    const { shared, private: kept, refused, alreadyThere, alreadySaved } = input.saved;
+    const { shared, private: kept, refused, alreadyThere, alreadySaved, updated } = input.saved;
     const parts = [
       shared ? `${shared} shared` : '',
       kept ? `${kept} kept private` : '',
@@ -300,7 +334,10 @@ function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveS
       });
     }
     const done = alreadyThere === undefined ? 'Saved' : 'Imported';
-    return banner({ text: `${done}: ${parts.join(', ') || 'nothing'}.` });
+    const change = updated
+      ? ` ${updated === 1 ? 'One changes' : `${updated} change`} what you saved before, so the earlier ${updated === 1 ? 'fact is' : 'facts are'} now under Replaced, where you can restore ${updated === 1 ? 'it' : 'them'}.`
+      : '';
+    return banner({ text: `${done}: ${parts.join(', ') || 'nothing'}.${change}` });
   }
   return input.notice ? banner({ text: NOTICES[input.notice] }) : '';
 }
@@ -433,6 +470,8 @@ export function accountPage(input: {
   form: string;
   member: Member;
   memories: readonly Memory[];
+  /** Memories a later one replaced, newest first. */
+  replaced?: readonly Memory[];
   access: {
     viewers: readonly Access[];
     requests: readonly Access[];
@@ -656,6 +695,7 @@ ${questionsSection(form, input.memories)}
   ${memoryGroup(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
   ${memoryGroup(form, input.memories, 'private')}
+  ${replacedGroup(form, input.replaced ?? [], input.memories)}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> · <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>

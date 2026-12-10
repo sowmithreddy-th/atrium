@@ -196,11 +196,28 @@ export class InMemoryStore implements AtriumStore {
   async getMemory(id: string) {
     return this.memories.get(id);
   }
-  async listMemories(owner: PersonId, filter: { placement?: Memory['placement'] } = {}) {
+  async listMemories(
+    owner: PersonId,
+    filter: { placement?: Memory['placement']; replaced?: 'include' | 'only' | undefined } = {},
+  ) {
     return [...this.memories.values()]
       .filter((memory) => memory.owner === owner)
       .filter((memory) => !filter.placement || memory.placement === filter.placement)
+      .filter((memory) =>
+        filter.replaced === 'include'
+          ? true
+          : filter.replaced === 'only'
+            ? memory.replaced !== undefined
+            : memory.replaced === undefined,
+      )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+  async setReplaced(id: string, replaced: { by: string; at: Date } | undefined) {
+    const memory = this.memories.get(id);
+    if (memory) {
+      const { replaced: _, ...rest } = memory;
+      this.memories.set(id, replaced ? { ...rest, replaced } : rest);
+    }
   }
   async setPlacement(
     id: string,

@@ -255,7 +255,13 @@ export function createApp(options: AppOptions) {
       results: results.map((result) =>
         result.status === 'refused'
           ? { status: 'refused', reasons: result.reasons }
-          : { status: result.status, memory: memoryView(result.memory) },
+          : {
+              status: result.status,
+              memory: memoryView(result.memory),
+              ...(result.status === 'stored' && result.replaces
+                ? { replaces: memoryView(result.replaces) }
+                : {}),
+            },
       ),
     });
   });

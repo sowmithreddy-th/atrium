@@ -39,7 +39,8 @@ export type SavedVia =
 
 /** The result for one saved statement. */
 export type SaveResult =
-  | { readonly status: 'stored'; readonly memory: Memory }
+  /** `replaces`: an earlier memory this one changed, now set aside (see the account page). */
+  | { readonly status: 'stored'; readonly memory: Memory; readonly replaces?: Memory }
   /** Already kept, so not added again; `memory` is the one kept. */
   | { readonly status: 'already'; readonly memory: Memory }
   | { readonly status: 'refused'; readonly reasons: readonly PlacementReason[] };

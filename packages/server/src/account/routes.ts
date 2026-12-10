@@ -119,6 +119,7 @@ export function createAccountRoutes(options: {
       readers,
       readersOf,
       canAsk,
+      replaced,
     ] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -135,6 +136,7 @@ export function createAccountRoutes(options: {
       atrium.readers(member.id),
       atrium.readersOf(member.id),
       atrium.peopleToAsk(member.id),
+      atrium.listMemories(member.id, { replaced: 'only' }, c.var.key),
     ]);
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
     const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
@@ -146,6 +148,7 @@ export function createAccountRoutes(options: {
         form: sessions.formToken(c.var.session),
         member,
         memories,
+        replaced,
         access,
         blocks,
         connections,
@@ -228,7 +231,8 @@ export function createAccountRoutes(options: {
         results.filter(test).length;
       const shared = count((r) => r.status === 'stored' && r.memory.placement === 'shared');
       const kept = count((r) => r.status === 'stored' && r.memory.placement === 'private');
-      return `saved=${shared}.${kept}.${count((r) => r.status === 'refused')}.${count((r) => r.status === 'already')}`;
+      const updated = count((r) => r.status === 'stored' && r.replaces !== undefined);
+      return `saved=${shared}.${kept}.${count((r) => r.status === 'refused')}.${count((r) => r.status === 'already')}${updated ? `.${updated}` : ''}`;
     }),
   );
 
@@ -370,6 +374,15 @@ export function createAccountRoutes(options: {
     act('memories', async (c) => {
       await atrium.forget(c.var.member.id, c.req.param('id') ?? '');
       return 'done=memory-deleted';
+    }),
+  );
+
+  app.post(
+    '/memories/:id/restore',
+    signedIn,
+    act('memories', async (c) => {
+      await atrium.restoreMemory(c.var.member.id, c.req.param('id') ?? '');
+      return 'done=memory-restored';
     }),
   );
 
@@ -712,7 +725,7 @@ function readStatus(query: Record<string, string>): {
       },
     };
   }
-  const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?$/.exec(saved);
+  const counts = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?(?:\.(\d{1,2}))?$/.exec(saved);
   if (counts) {
     return {
       saved: {
@@ -720,6 +733,7 @@ function readStatus(query: Record<string, string>): {
         private: Number(counts[2]),
         refused: Number(counts[3]),
         alreadySaved: Number(counts[4] ?? 0),
+        updated: Number(counts[5] ?? 0),
       },
     };
   }

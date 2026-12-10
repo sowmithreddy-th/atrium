@@ -1,3 +1,4 @@
+import type { PersonId } from '@atrium-ai/core';
 import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-ai/core';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -373,6 +374,31 @@ describe('the page', () => {
     expect(await (await browser.get('/account?saved=0.0.0.1')).text()).toContain(
       'Nothing new: that is already saved.',
     );
+  });
+
+  it('sets a changed fact aside under Replaced, and restores it', async () => {
+    const browser = await signedIn('mom');
+    const [old] = await atrium.remember('mom@home.example' as PersonId, ['Lives in Pune']);
+    const [now] = await atrium.remember('mom@home.example' as PersonId, ['Moved to Delhi']);
+    const oldId = old?.status === 'stored' ? old.memory.id : '';
+    const newId = now?.status === 'stored' ? now.memory.id : '';
+    await store.setReplaced(oldId, { by: newId, at: new Date('2026-12-10T10:00:00Z') });
+
+    const page = await (await browser.get('/account?saved=1.0.0.0.1')).text();
+    expect(page).toContain(
+      'Saved: 1 shared. One changes what you saved before, so the earlier fact is now under Replaced, where you can restore it.',
+    );
+    const aside = page.slice(page.indexOf('id="replaced"'));
+    expect(page.indexOf('id="replaced"')).toBeGreaterThan(0);
+    expect(aside).toContain('<summary>Replaced (1)</summary>');
+    expect(aside).toContain('Replaced by “Moved to Delhi”');
+    expect(page.slice(0, page.indexOf('id="replaced"'))).not.toContain('Lives in Pune');
+
+    const restored = await browser.submit(`/account/memories/${oldId}/restore`);
+    expect(restored.headers.get('location')).toBe('/account?done=memory-restored#memories');
+    const after = await browser.page();
+    expect(after).not.toContain('id="replaced"');
+    expect(after).toContain('Lives in Pune');
   });
 
   it('asks what you like, and an answer returns to that section', async () => {

@@ -48,7 +48,10 @@ export function createVaults(deps: { store: AtriumStore; now: () => Date }) {
 
   /** Locks a member's private memories that are kept as before, now that they have a key. */
   async function lockKept(key: OpenKey): Promise<void> {
-    const kept = await store.listMemories(key.member, { placement: 'private' });
+    const kept = await store.listMemories(key.member, {
+      placement: 'private',
+      replaced: 'include',
+    });
     for (const memory of kept) {
       if (!isMembersOwn(memory.text)) {
         await store.setPlacement(memory.id, {
@@ -206,7 +209,10 @@ export function createVaults(deps: { store: AtriumStore; now: () => Date }) {
      * this password. Returns the new key.
      */
     async startAgain(member: PersonId, passwordKey: string): Promise<OpenKey> {
-      for (const memory of await store.listMemories(member, { placement: 'private' })) {
+      for (const memory of await store.listMemories(member, {
+        placement: 'private',
+        replaced: 'include',
+      })) {
         if (isMembersOwn(memory.text)) {
           await store.deleteMemory(memory.id);
         }

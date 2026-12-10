@@ -14,4 +14,5 @@ export {
 export { type ClassifierModel, ModelRefusalError, type ModelRequest } from './model.js';
 export { isPlacement, PLACEMENTS, type Placement, stricterPlacement } from './placement.js';
 export { PROMPT_VERSION, SENSITIVITY_PROMPT, SHARING_PROMPT } from './prompts.js';
+export { RELATION_PROMPT, type Relation } from './relation.js';
 export { findSecret, type SecretKind } from './secrets.js';

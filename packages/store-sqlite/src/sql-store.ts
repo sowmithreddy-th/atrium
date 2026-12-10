@@ -371,19 +371,39 @@ export class SqlStore implements AtriumStore {
     return row && (await this.#toMemory(row));
   }
 
-  async listMemories(owner: PersonId, filter: { placement?: StoredPlacement | undefined } = {}) {
+  async listMemories(
+    owner: PersonId,
+    filter: {
+      placement?: StoredPlacement | undefined;
+      replaced?: 'include' | 'only' | undefined;
+    } = {},
+  ) {
+    const replaced =
+      filter.replaced === 'include'
+        ? ''
+        : filter.replaced === 'only'
+          ? ' AND replaced_by IS NOT NULL'
+          : ' AND replaced_by IS NULL';
     const rows = (
       filter.placement
         ? this.#db
             .prepare(
-              'SELECT * FROM memories WHERE owner = ? AND placement = ? ORDER BY created_at DESC, rowid DESC',
+              `SELECT * FROM memories WHERE owner = ? AND placement = ?${replaced} ORDER BY created_at DESC, rowid DESC`,
             )
             .all(owner, filter.placement)
         : this.#db
-            .prepare('SELECT * FROM memories WHERE owner = ? ORDER BY created_at DESC, rowid DESC')
+            .prepare(
+              `SELECT * FROM memories WHERE owner = ?${replaced} ORDER BY created_at DESC, rowid DESC`,
+            )
             .all(owner)
     ) as Row[];
     return Promise.all(rows.map((row) => this.#toMemory(row)));
+  }
+
+  async setReplaced(id: string, replaced: { by: string; at: Date } | undefined) {
+    this.#db
+      .prepare('UPDATE memories SET replaced_by = ?, replaced_at = ? WHERE id = ?')
+      .run(replaced?.by ?? null, replaced?.at.getTime() ?? null, id);
   }
 
   async setPlacement(
@@ -832,6 +852,9 @@ async function toMemory(row: Row, locker: Locker): Promise<Memory> {
       await locker.open(row.reasons as string, memoryReasons(id)),
     ) as Memory['reasons'],
     ...savedVia(row),
+    ...(typeof row.replaced_by === 'string'
+      ? { replaced: { by: row.replaced_by, at: new Date(row.replaced_at as number) } }
+      : {}),
     createdAt: new Date(row.created_at as number),
     updatedAt: new Date(row.updated_at as number),
   };

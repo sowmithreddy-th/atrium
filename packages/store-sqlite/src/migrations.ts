@@ -158,4 +158,9 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE members ADD COLUMN readers TEXT NOT NULL DEFAULT 'everyone' CHECK (readers IN ('everyone', 'approved'));
   `,
+  // A memory a later one replaced: kept for its owner to restore or delete, read by nobody.
+  `
+  ALTER TABLE memories ADD COLUMN replaced_by TEXT;
+  ALTER TABLE memories ADD COLUMN replaced_at INTEGER;
+  `,
 ];

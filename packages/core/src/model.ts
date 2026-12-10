@@ -70,6 +70,11 @@ export interface Memory {
    * and reasons are empty. See `vault.ts`.
    */
   readonly locked?: boolean | undefined;
+  /**
+   * Set when a later memory replaced this one (it changed, or said the same more fully). A replaced
+   * memory is read by nobody, the owner's assistants included; the owner can restore or delete it.
+   */
+  readonly replaced?: { readonly by: string; readonly at: Date } | undefined;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

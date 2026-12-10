@@ -3,6 +3,7 @@ import type { SensitiveCategory } from './categories.js';
 import { type FailedVerdict, runCheck } from './check.js';
 import type { ClassifierModel } from './model.js';
 import type { Placement } from './placement.js';
+import { type Relation, relateMany } from './relation.js';
 import { findSecret } from './secrets.js';
 import { type SensitivityVerdict, sensitivityCheck } from './sensitivity.js';
 import { type SharingVerdict, sharingCheck } from './sharing.js';
@@ -43,6 +44,15 @@ export interface Filter {
     statements: readonly string[],
     options?: { signal?: AbortSignal },
   ): Promise<PlacementDecision[]>;
+  /**
+   * How each statement relates to earlier ones by the same person, in one request: `same` as one,
+   * `updates` one, or `separate`. Any failure or doubt is `separate`.
+   */
+  relateMany(
+    statements: readonly string[],
+    earlier: readonly string[],
+    options?: { signal?: AbortSignal },
+  ): Promise<Relation[]>;
 }
 
 /**
@@ -103,6 +113,11 @@ export function createFilter(options: FilterOptions): Filter {
 
   return {
     placeMany,
+    relateMany(statements, earlier, call = {}) {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const signal = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
+      return relateMany(options.model, statements, earlier, signal);
+    },
     async place(statement, call) {
       const [decision] = await placeMany([statement], call);
       return decision as PlacementDecision;

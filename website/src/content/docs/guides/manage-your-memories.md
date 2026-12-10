@@ -19,7 +19,11 @@ who starts by inviting people) that tick themselves off as they are done. **Hide
 removes them for good.
 
 - **Add memories**: write facts about yourself, one per line. The page tells you how many were shared,
-  kept private and refused.
+  kept private and refused. A fact you already have is not saved twice, even in other words.
+- **Keep facts up to date**: when a new fact changes an old one ("Moved to Delhi" after "Lives in
+  Pune"), the old one is set aside under **Replaced**, so nobody reads it any more, your assistants
+  included. Restore it there if the change was wrong. Delete the newer fact and the old one comes
+  back. When Atrium is not sure two facts clash, it keeps both.
 - **Answer a few questions**: ten about what you like, such as food you love and won't eat or a
   gift you would rather not get, and ten about how you choose, such as what is worth paying more
   for. When someone asks their assistant about you, your own answer beats a guess. Each answer is

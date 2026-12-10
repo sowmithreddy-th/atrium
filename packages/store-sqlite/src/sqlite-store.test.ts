@@ -82,6 +82,28 @@ describe('SqliteStore', () => {
     await expect(store.listMemories(MOM, { placement: 'shared' })).resolves.toHaveLength(1);
   });
 
+  it('sets a replaced memory aside and puts it back', async () => {
+    const { store, atrium } = await withFamily();
+    const [old] = await atrium.remember(MOM, ['Lives in Pune']);
+    const [now] = await atrium.remember(MOM, ['Moved to Delhi']);
+    const oldId = old?.status === 'stored' ? old.memory.id : '';
+    const newId = now?.status === 'stored' ? now.memory.id : '';
+    const at = new Date('2026-12-10T10:00:00Z');
+
+    await store.setReplaced(oldId, { by: newId, at });
+
+    expect((await store.listMemories(MOM)).map((m) => m.text)).toEqual(['Moved to Delhi']);
+    await expect(store.listMemories(MOM, { placement: 'shared' })).resolves.toHaveLength(1);
+    const [aside] = await store.listMemories(MOM, { replaced: 'only' });
+    expect(aside).toMatchObject({ text: 'Lives in Pune', replaced: { by: newId, at } });
+    await expect(store.listMemories(MOM, { replaced: 'include' })).resolves.toHaveLength(2);
+
+    await store.setReplaced(oldId, undefined);
+    const back = await store.getMemory(oldId);
+    expect(back?.replaced).toBeUndefined();
+    await expect(store.listMemories(MOM)).resolves.toHaveLength(2);
+  });
+
   it('keeps where each memory was saved from, and what each key was made for', async () => {
     const { store, atrium } = await withFamily();
     await atrium.remember(MOM, ['Old fact']);

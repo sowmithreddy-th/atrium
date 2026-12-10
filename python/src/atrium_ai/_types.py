@@ -45,6 +45,8 @@ class SaveResult:
     """The stored memory (for ``already``, the one kept before), or ``None`` when refused."""
     reasons: tuple[PlacementReason, ...]
     """Why the statement was refused or kept private. Empty for a shared memory."""
+    replaces: Memory | None = None
+    """For stored: an earlier memory this one changed, now set aside, or None."""
 
 
 @dataclass(frozen=True, slots=True)

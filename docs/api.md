@@ -69,7 +69,11 @@ Up to 50 statements of up to 1,000 characters each per request. Each result is
 `{ status: "stored", memory }`, `{ status: "already", memory }` for a fact the member already keeps
 (the same words, whatever the capitals, spacing or final full stop; `memory` is the one kept, and
 nothing is added), or `{ status: "refused", reasons }` for a statement that must never be stored. A
-stored memory carries the filter's `reasons` when it was kept private.
+stored memory carries the filter's `reasons` when it was kept private. `already` also covers a fact
+that says what a kept one says in other words. When a new fact changes a kept one ("Moved to Delhi"
+after "Lives in Pune"), the result carries `replaces`, the earlier memory, which is set aside: no
+list, search or reader sees it, and the owner can restore it from the account page. Deleting the
+newer memory brings it back.
 
 Each memory also carries `savedVia`, where it was saved from: `{ "kind": "api" }` for this route,
 `{ "kind": "page" }` for the member's page, `{ "kind": "assistant", "name": "Claude" }` for an
