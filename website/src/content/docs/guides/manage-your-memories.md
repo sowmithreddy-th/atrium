@@ -33,6 +33,8 @@ removes them for good.
   plain text to paste into any assistant's memory. Import a file from another Atrium on the same
   page: each memory is checked again, private ones stay private, and none is added twice. See
   [the memories file](../../reference/memories-file/).
+- **Find a memory.** Your page shows the five newest shared and private ones. **See all** opens every
+  one of that kind, newest first, with a search box that matches every word you type, in any order.
 - **Move a memory** between shared and private. Your choice is final: the filter will not change it.
 - **Delete a memory.** It is gone for good.
 - **Approve people**: see who asked to read your shared memories, approve or decline them, or remove

@@ -98,8 +98,26 @@ export function action(
 }
 
 /** A destructive action behind a second, explicit press. Needs no script. */
-export function confirmed(form: string, path: string, label: string, confirm: string): string {
-  return `<details><summary>${escapeHtml(label)}</summary>${action(form, path, confirm, { danger: true })}</details>`;
+export function confirmed(
+  form: string,
+  path: string,
+  label: string,
+  confirm: string,
+  options: { fields?: Record<string, string> } = {},
+): string {
+  return `<details><summary>${escapeHtml(label)}</summary>${action(form, path, confirm, { danger: true, ...options })}</details>`;
+}
+
+/**
+ * A list that can grow without end, shown short: the first `shown` rows, and the rest one press
+ * away, so the sections after it stay within reach. Needs no script.
+ */
+export function shortList(items: readonly string[], shown: number): string {
+  if (items.length <= shown) {
+    return `<ul class="items">${items.join('')}</ul>`;
+  }
+  const rest = items.length - shown;
+  return `<ul class="items">${items.slice(0, shown).join('')}</ul><details class="more"><summary>Show ${rest} more</summary><ul class="items">${items.slice(shown).join('')}</ul></details>`;
 }
 
 /** A one-line message at the top of a page. */

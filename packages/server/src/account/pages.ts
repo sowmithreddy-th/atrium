@@ -11,7 +11,17 @@ import {
   splitAnswer,
 } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
-import { action, banner, confirmed, date, day, formError, formToken, STYLE } from '../web/ui.js';
+import {
+  action,
+  banner,
+  confirmed,
+  date,
+  day,
+  formError,
+  formToken,
+  STYLE,
+  shortList,
+} from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
 import { LOCK_STYLE, LOCKED_TEXT, type LockState, lockNotice, recoverySection } from './lock.js';
 import { OVERVIEW_STYLE, overview } from './overview.js';
@@ -101,30 +111,136 @@ function reasonText(memory: Memory): string {
   return [...new Set(reasons)].join(' ') || 'The filter kept it private.';
 }
 
-function memoryList(form: string, memories: readonly Memory[], placement: 'shared' | 'private') {
-  const list = memories.filter((memory) => memory.placement === placement);
-  if (list.length === 0) {
-    return `<p class="empty">${placement === 'shared' ? 'Nothing shared yet.' : 'Nothing private.'}</p>`;
-  }
-  const items = list.map((memory) => {
+/** How many of each kind the main page shows; the rest are on the kind's own page. */
+export const MEMORIES_SHOWN = 5;
+/** How many a page of the full list holds. */
+export const MEMORIES_PER_PAGE = 100;
+/** How many people a list on the page shows before "Show more". */
+export const PEOPLE_SHOWN = 5;
+
+export type Placement = 'shared' | 'private';
+
+/** Rows for memories of one placement. `returnTo` is where their buttons come back to. */
+function memoryItems(form: string, list: readonly Memory[], returnTo?: string): string[] {
+  const back: Record<string, string> = returnTo ? { back: returnTo } : {};
+  return list.map((memory) => {
+    const placement = memory.placement;
     const base = `/account/memories/${encodeURIComponent(memory.id)}`;
+    const remove = confirmed(form, `${base}/delete`, 'Delete', 'Delete for good', { fields: back });
     const move =
       placement === 'shared'
-        ? action(form, `${base}/placement`, 'Make private', { fields: { placement: 'private' } })
-        : action(form, `${base}/placement`, 'Share', { fields: { placement: 'shared' } });
+        ? action(form, `${base}/placement`, 'Make private', {
+            fields: { placement: 'private', ...back },
+          })
+        : action(form, `${base}/placement`, 'Share', { fields: { placement: 'shared', ...back } });
     const why =
       placement === 'private' ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : '';
     const via = savedViaText(memory.savedVia);
     if (memory.locked) {
-      return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
+      return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${remove}</span></li>`;
     }
     const answer = splitAnswer(memory.text);
     const text = answer
       ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>`
       : escapeHtml(memory.text);
-    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span></span><span class="row-actions">${move}${confirmed(form, `${base}/delete`, 'Delete', 'Delete for good')}</span></li>`;
+    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span></span><span class="row-actions">${move}${remove}</span></li>`;
   });
-  return `<ul class="items">${items.join('')}</ul>`;
+}
+
+const EMPTY: Record<Placement, string> = {
+  shared: 'Nothing shared yet.',
+  private: 'Nothing private.',
+};
+
+/** The newest few of one placement on the main page, and a way to all of them. */
+function memoryGroup(form: string, memories: readonly Memory[], placement: Placement) {
+  const list = memories.filter((memory) => memory.placement === placement);
+  if (list.length === 0) {
+    return `<p class="empty">${EMPTY[placement]}</p>`;
+  }
+  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN));
+  const all =
+    list.length > MEMORIES_SHOWN
+      ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>`
+      : '';
+  return `<ul class="items">${rows.join('')}</ul>${all}`;
+}
+
+/** Whether a memory holds every word of a search, in any order. */
+function matches(memory: Memory, words: readonly string[]): boolean {
+  if (memory.locked) {
+    return false;
+  }
+  const text = memory.text.toLocaleLowerCase();
+  return words.every((word) => text.includes(word));
+}
+
+/** All of one placement, newest first, searched and in pages: its own page. */
+export function memoriesPage(input: {
+  form: string;
+  member: Member;
+  memories: readonly Memory[];
+  placement: Placement;
+  query: string;
+  page: number;
+  notice?: Notice;
+  problem?: Problem;
+}): Page {
+  const { form, placement } = input;
+  const all = input.memories.filter((memory) => memory.placement === placement);
+  const words = input.query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length > 0 ? all.filter((memory) => matches(memory, words)) : all;
+  const pages = Math.max(1, Math.ceil(found.length / MEMORIES_PER_PAGE));
+  const page = Math.min(Math.max(1, input.page), pages);
+  const shown = found.slice((page - 1) * MEMORIES_PER_PAGE, page * MEMORIES_PER_PAGE);
+  const address = (n: number) => {
+    const query = new URLSearchParams();
+    if (input.query) query.set('q', input.query);
+    if (n > 1) query.set('page', String(n));
+    const text = query.toString();
+    return `/account/memories/${placement}${text ? `?${text}` : ''}`;
+  };
+  const here = address(page);
+  const title = placement === 'shared' ? 'Shared memories' : 'Private memories';
+  const locked = words.length > 0 && all.some((memory) => memory.locked);
+  const summary =
+    words.length > 0
+      ? `<p>${found.length} of ${all.length} match “${escapeHtml(input.query)}”. <a href="${address(1).split('?')[0]}">Show all</a></p>`
+      : `<p>${all.length} in all, newest first.</p>`;
+  const list =
+    shown.length > 0
+      ? `<ul class="items">${memoryItems(form, shown, here).join('')}</ul>`
+      : `<p class="empty">${words.length > 0 ? 'Nothing matches.' : EMPTY[placement]}</p>`;
+  const paging =
+    pages > 1
+      ? `<nav class="paging">${page > 1 ? `<a href="${address(page - 1)}">Newer</a>` : ''}<span class="meta">Page ${page} of ${pages}</span>${page < pages ? `<a href="${address(page + 1)}">Older</a>` : ''}</nav>`
+      : '';
+  const other = placement === 'shared' ? 'private' : 'shared';
+  return renderPage({
+    title,
+    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}
+  .search { display: flex; gap: 8px; } .search input { flex: 1; }
+  nav.paging { display: flex; gap: 16px; align-items: baseline; margin-top: 16px; }`,
+    formsStayHere: true,
+    body: `<main class="page">
+<header>
+  <div><h1>${title}</h1><p><a href="/account#memories">Back to your page</a> · <a href="/account/memories/${other}">${other === 'shared' ? 'Shared' : 'Private'} memories</a></p></div>
+</header>
+${banner(input.notice ? { text: NOTICES[input.notice] } : input.problem ? { text: PROBLEMS[input.problem], alert: true } : undefined)}
+<section aria-labelledby="list">
+  <h2 id="list" class="visually-hidden">${title}</h2>
+  <form method="get" action="/account/memories/${placement}" class="search" role="search">
+    <label for="q" class="visually-hidden">Search ${placement} memories</label>
+    <input id="q" name="q" type="search" value="${escapeHtml(input.query)}" maxlength="200" placeholder="Search ${placement} memories">
+    <button type="submit">Search</button>
+  </form>
+  ${summary}
+  ${locked ? '<p class="hint">Your private memories are locked, so their words cannot be searched. Open them on your page first.</p>' : ''}
+  ${list}
+  ${paging}
+</section>
+</main>`,
+  });
 }
 
 /** A person as people know them: their name, with their address under it. */
@@ -147,7 +263,7 @@ function personList(
     (person) =>
       `<li><span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date(person.at)}</span>` : ''}</span><span class="row-actions">${person.actions}</span></li>`,
   );
-  return `<ul class="items">${items.join('')}</ul>`;
+  return shortList(items, PEOPLE_SHOWN);
 }
 
 function statusBanner(input: { notice?: Notice; problem?: Problem; saved?: SaveSummary }) {
@@ -440,9 +556,9 @@ ${questionsSection(form, input.memories)}
   <h2 id="memories">Your memories</h2>
   <p>People you approve can read what is shared. Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
-  ${memoryList(form, input.memories, 'shared')}
+  ${memoryGroup(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
-  ${memoryList(form, input.memories, 'private')}
+  ${memoryGroup(form, input.memories, 'private')}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> · <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>

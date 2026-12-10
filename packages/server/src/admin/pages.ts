@@ -2,7 +2,7 @@ import type { Member, MemberAccount } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings, type ServerSettings } from '../settings.js';
 import type { UpdateStatus } from '../updates.js';
-import { action, banner, confirmed, copyBox, day, formToken, STYLE } from '../web/ui.js';
+import { action, banner, confirmed, copyBox, day, formToken, STYLE, shortList } from '../web/ui.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown. */
 export const NOTICES = {
@@ -121,8 +121,11 @@ function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]
       : `<details><summary class="plain">More</summary><div class="stack">${role}${confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now')}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`)}</div></details>`;
     return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
   });
-  return `<ul class="items">${items.join('')}</ul>`;
+  return shortList(items, PEOPLE_SHOWN);
 }
+
+/** How many people the list shows before "Show more". */
+const PEOPLE_SHOWN = 20;
 
 function providerChoice(model: ModelSettings | undefined): 'openai' | 'anthropic' | 'own' {
   if (!model) {

@@ -26,6 +26,7 @@ import {
   accountPage,
   joinPage,
   linkGonePage,
+  memoriesPage,
   NOTICES,
   type Notice,
   PROBLEMS,
@@ -162,13 +163,14 @@ export function createAccountRoutes(options: {
   ) =>
     async function handle(c: Context<WebEnv>) {
       const form = await formFields(c);
+      const to = returnTo(form.back);
       if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
-        return back(c, 'error=expired', section);
+        return back(c, 'error=expired', section, to);
       }
       try {
-        return back(c, await run(c, form), section);
+        return back(c, await run(c, form), section, to);
       } catch (error) {
-        return back(c, `error=${problemFor(error)}`, section);
+        return back(c, `error=${problemFor(error)}`, section, to);
       }
     };
 
@@ -236,6 +238,31 @@ export function createAccountRoutes(options: {
   // Everything the member keeps, as a file they can take with them.
   // Everything the member keeps, as a file they can take with them: the memories file, or the
   // same as plain text for pasting into another assistant.
+  /** All memories of one placement, searched and in pages. */
+  app.get('/memories/:placement', signedIn, async (c) => {
+    const placement = c.req.param('placement');
+    if (placement !== 'shared' && placement !== 'private') {
+      return c.redirect('/account#memories', 303);
+    }
+    sessions.keep(c, c.var.session);
+    const query = c.req.query();
+    const memories = await atrium.listMemories(c.var.member.id, { placement }, c.var.key);
+    const { notice, problem } = readStatus(query);
+    return page(
+      c,
+      memoriesPage({
+        form: sessions.formToken(c.var.session),
+        member: c.var.member,
+        memories,
+        placement,
+        query: (query.q ?? '').slice(0, 200),
+        page: Number.parseInt(query.page ?? '1', 10) || 1,
+        ...(notice ? { notice } : {}),
+        ...(problem ? { problem } : {}),
+      }),
+    );
+  });
+
   app.get('/export', signedIn, async (c) => {
     const member = c.var.member;
     // A private memory this browser cannot open is left out; it stays kept here.
@@ -546,8 +573,30 @@ export function createJoinRoutes(options: { atrium: Atrium; sessions: WebSession
   return app;
 }
 
-function back(c: Context, query: string, section: Section) {
+function back(c: Context, query: string, section: Section, to?: string) {
+  if (to) {
+    return c.redirect(`${to}${to.includes('?') ? '&' : '?'}${query}`, 303);
+  }
   return c.redirect(`/account?${query}#${section}`, 303);
+}
+
+/**
+ * Where a button on a memories page returns to: that page, with its search and page number. Only
+ * those pages, and only their own fields, so a form cannot send anyone elsewhere.
+ */
+function returnTo(value: string | undefined): string | undefined {
+  const match = /^\/account\/memories\/(shared|private)(?:\?(.*))?$/.exec(value ?? '');
+  if (!match) {
+    return undefined;
+  }
+  const given = new URLSearchParams(match[2] ?? '');
+  const kept = new URLSearchParams();
+  const q = given.get('q');
+  const n = given.get('page');
+  if (q) kept.set('q', q.slice(0, 200));
+  if (n && /^\d{1,6}$/.test(n)) kept.set('page', n);
+  const text = kept.toString();
+  return `/account/memories/${match[1]}${text ? `?${text}` : ''}`;
 }
 
 function problemFor(error: unknown): Problem {

@@ -480,6 +480,118 @@ describe('the page', () => {
     });
   });
 
+  it('shows the newest few of each kind, and all of them on their own page', async () => {
+    const mom = await signedIn('mom');
+    const facts = Array.from({ length: 7 }, (_, i) => `Fact number ${i + 1}`);
+    await atrium.remember('mom@home.example', facts);
+
+    const page = await mom.page();
+    const section = page.slice(page.indexOf('id="memories"'), page.indexOf('id="people"'));
+    expect(section).toContain('Fact number 7');
+    expect(section).toContain('Fact number 3');
+    expect(section).not.toContain('Fact number 2');
+    expect(section).toContain('href="/account/memories/shared">See all 7 shared memories');
+    expect(section).not.toContain('/account/memories/private');
+
+    const all = await (await mom.get('/account/memories/shared')).text();
+    for (const fact of facts) {
+      expect(all).toContain(fact);
+    }
+    expect(all).toContain('7 in all, newest first.');
+  });
+
+  it('searches every word, in any order, and its buttons come back to the search', async () => {
+    const mom = await signedIn('mom');
+    await atrium.remember('mom@home.example', [
+      'Loves Agatha Christie novels',
+      'Reads novels by the sea',
+      'Grows tomatoes',
+    ]);
+
+    const found = await (await mom.get('/account/memories/shared?q=novels%20christie')).text();
+    expect(found).toContain('1 of 3 match “novels christie”');
+    expect(found).toContain('Loves Agatha Christie novels');
+    expect(found).not.toContain('Grows tomatoes');
+    expect(found).not.toContain('Reads novels by the sea');
+
+    const id = (await atrium.listMemories('mom@home.example')).find((m) =>
+      m.text.startsWith('Loves Agatha'),
+    )?.id;
+    const moved = await mom.submit(`/account/memories/${encodeURIComponent(id ?? '')}/placement`, {
+      placement: 'private',
+      back: '/account/memories/shared?q=novels+christie',
+    });
+    expect(moved.headers.get('location')).toBe(
+      '/account/memories/shared?q=novels+christie&done=memory-private',
+    );
+    const after = await (await mom.get(moved.headers.get('location') ?? '')).text();
+    expect(after).toContain('Made private');
+    expect(after).toContain('Nothing matches.');
+  });
+
+  it('sends a button back only to a memories page, whatever the form says', async () => {
+    const mom = await signedIn('mom');
+    await atrium.remember('mom@home.example', ['Grows tomatoes']);
+    const id = (await atrium.listMemories('mom@home.example'))[0]?.id ?? '';
+    const path = `/account/memories/${encodeURIComponent(id)}/placement`;
+
+    for (const back of [
+      'https://elsewhere.example/',
+      '//elsewhere.example',
+      '/admin',
+      '/account/memories/other',
+    ]) {
+      const response = await mom.submit(path, { placement: 'shared', back });
+      expect(response.headers.get('location')).toBe('/account?done=memory-shared#memories');
+    }
+    const odd = await mom.submit(path, {
+      placement: 'shared',
+      back: '/account/memories/shared?page=2&next=https://x',
+    });
+    expect(odd.headers.get('location')).toBe('/account/memories/shared?page=2&done=memory-shared');
+    expect((await mom.get('/account/memories/everything')).headers.get('location')).toBe(
+      '/account#memories',
+    );
+  });
+
+  it('shows a long list a page at a time', async () => {
+    const mom = await signedIn('mom');
+    await atrium.remember(
+      'mom@home.example',
+      Array.from({ length: 50 }, (_, i) => `Older fact ${i}`),
+    );
+    await atrium.remember(
+      'mom@home.example',
+      Array.from({ length: 50 }, (_, i) => `Middle fact ${i}`),
+    );
+    await atrium.remember(
+      'mom@home.example',
+      Array.from({ length: 20 }, (_, i) => `Newest fact ${i}`),
+    );
+
+    const first = await (await mom.get('/account/memories/shared')).text();
+    expect(first).toContain('Page 1 of 2');
+    expect(first).toContain('href="/account/memories/shared?page=2">Older');
+    const second = await (await mom.get('/account/memories/shared?page=2')).text();
+    expect(second.match(/<li>/g)?.length).toBe(20);
+    expect(second).toContain('href="/account/memories/shared">Newer');
+    expect(await (await mom.get('/account/memories/shared?page=99')).text()).toContain(
+      'Page 2 of 2',
+    );
+  });
+
+  it('shows the first people of a long list, and the rest one press away', async () => {
+    const mom = await signedIn('mom');
+    for (const handle of ['ann', 'ben', 'cal', 'dee', 'eve', 'fay', 'gus']) {
+      await atrium.addMember({ handle, displayName: handle });
+    }
+
+    const page = await mom.page();
+    const people = page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
+    expect(people).toContain('<summary>Show 2 more</summary>');
+    expect(people).toContain('gus');
+  });
+
   it('moves memories between two servers through the page', async () => {
     const mom = await signedIn('mom');
     await mom.submit('/account/memories', {

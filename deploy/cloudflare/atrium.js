@@ -3047,11 +3047,11 @@ var require_validate = __commonJS({
         jsonPointer = $data;
         data = names_1.default.rootData;
       } else {
-        const matches = RELATIVE_JSON_POINTER.exec($data);
-        if (!matches)
+        const matches2 = RELATIVE_JSON_POINTER.exec($data);
+        if (!matches2)
           throw new Error(`Invalid JSON-pointer: ${$data}`);
-        const up = +matches[1];
-        jsonPointer = matches[2];
+        const up = +matches2[1];
+        jsonPointer = matches2[2];
         if (jsonPointer === "#") {
           if (up >= dataLevel)
             throw new Error(errorMsg("property/index", up));
@@ -4016,11 +4016,11 @@ var require_schemes = __commonJS({
         urnComponent.error = "URN can not be parsed";
         return urnComponent;
       }
-      const matches = urnComponent.path.match(URN_REG);
-      if (matches && matches[0] === urnComponent.path) {
+      const matches2 = urnComponent.path.match(URN_REG);
+      if (matches2 && matches2[0] === urnComponent.path) {
         const scheme = options.scheme || urnComponent.scheme || "urn";
-        urnComponent.nid = matches[1].toLowerCase();
-        urnComponent.nss = matches[2];
+        urnComponent.nid = matches2[1].toLowerCase();
+        urnComponent.nss = matches2[2];
         const urnScheme = `${scheme}:${options.nid || urnComponent.nid}`;
         const schemeHandler = getSchemeHandler(urnScheme);
         urnComponent.path = void 0;
@@ -4352,8 +4352,8 @@ var require_fast_uri = __commonJS({
     var URI_PARSE = /^(?:([^#/:?]+):)?(?:\/\/((?:([^#/?@]*)@)?(\[[^#/?\]]+\]|[^#/:?]*)(?::(\d*))?))?([^#?]*)(?:\?([^#]*))?(?:#((?:.|[\n\r])*))?/u;
     var AUTHORITY_PREFIX = /^(?:[^#/:?]+:)?\/\/([^/?#]*)/;
     var AUTHORITY_INTRODUCER_REGION = /^(?:[^#/:?]+:)?([/\\\t\n\r]*)/;
-    function getParseError(parsed, matches) {
-      if (matches[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
+    function getParseError(parsed, matches2) {
+      if (matches2[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
         return 'URI path must start with "/" when authority is present.';
       }
       if (typeof parsed.port === "number" && (parsed.port < 0 || parsed.port > 65535)) {
@@ -4378,9 +4378,9 @@ var require_fast_uri = __commonJS({
       return host[0] === "[" && host[host.length - 1] === "]";
     }
     __name(isIPLiteral, "isIPLiteral");
-    function hasMalformedComponentPercentEncoding(matches) {
-      const host = matches[4];
-      return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
+    function hasMalformedComponentPercentEncoding(matches2) {
+      const host = matches2[4];
+      return hasMalformedPercentEncoding(matches2[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches2[6]) || hasMalformedPercentEncoding(matches2[7]) || hasMalformedPercentEncoding(matches2[8]);
     }
     __name(hasMalformedComponentPercentEncoding, "hasMalformedComponentPercentEncoding");
     function canonicalizeHost(parsed, options, schemeHandler, isIP) {
@@ -4459,15 +4459,15 @@ var require_fast_uri = __commonJS({
           }
         }
       }
-      const matches = uri.match(URI_PARSE);
-      if (matches) {
-        parsed.scheme = matches[1];
-        parsed.userinfo = matches[3];
-        parsed.host = matches[4];
-        parsed.port = parseInt(matches[5], 10);
-        parsed.path = matches[6] || "";
-        parsed.query = matches[7];
-        parsed.fragment = matches[8];
+      const matches2 = uri.match(URI_PARSE);
+      if (matches2) {
+        parsed.scheme = matches2[1];
+        parsed.userinfo = matches2[3];
+        parsed.host = matches2[4];
+        parsed.port = parseInt(matches2[5], 10);
+        parsed.path = matches2[6] || "";
+        parsed.query = matches2[7];
+        parsed.fragment = matches2[8];
         if (parsed.scheme !== void 0) {
           if (VALID_SCHEME.test(parsed.scheme)) {
             parsed.scheme = parsed.scheme.toLowerCase();
@@ -4476,14 +4476,14 @@ var require_fast_uri = __commonJS({
             malformedScheme = true;
           }
         }
-        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches);
+        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches2);
         if (malformedPercentEncoding) {
           parsed.error = parsed.error || "URI contains malformed percent-encoding.";
         }
         if (isNaN(parsed.port)) {
-          parsed.port = matches[5];
+          parsed.port = matches2[5];
         }
-        const parseError = getParseError(parsed, matches);
+        const parseError = getParseError(parsed, matches2);
         if (parseError !== void 0) {
           parsed.error = parsed.error || parseError;
           malformedAuthorityOrPort = true;
@@ -7424,12 +7424,12 @@ var require_formats = __commonJS({
     var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
     var DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     function date6(str) {
-      const matches = DATE.exec(str);
-      if (!matches)
+      const matches2 = DATE.exec(str);
+      if (!matches2)
         return false;
-      const year = +matches[1];
-      const month = +matches[2];
-      const day2 = +matches[3];
+      const year = +matches2[1];
+      const month = +matches2[2];
+      const day2 = +matches2[3];
       return month >= 1 && month <= 12 && day2 >= 1 && day2 <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
     }
     __name(date6, "date");
@@ -7446,16 +7446,16 @@ var require_formats = __commonJS({
     var TIME = /^(\d\d):(\d\d):(\d\d(?:\.\d+)?)(z|([+-])(\d\d)(?::?(\d\d))?)?$/i;
     function getTime(strictTimeZone) {
       return /* @__PURE__ */ __name(function time3(str) {
-        const matches = TIME.exec(str);
-        if (!matches)
+        const matches2 = TIME.exec(str);
+        if (!matches2)
           return false;
-        const hr = +matches[1];
-        const min = +matches[2];
-        const sec = +matches[3];
-        const tz = matches[4];
-        const tzSign = matches[5] === "-" ? -1 : 1;
-        const tzH = +(matches[6] || 0);
-        const tzM = +(matches[7] || 0);
+        const hr = +matches2[1];
+        const min = +matches2[2];
+        const sec = +matches2[3];
+        const tz = matches2[4];
+        const tzSign = matches2[5] === "-" ? -1 : 1;
+        const tzH = +(matches2[6] || 0);
+        const tzM = +(matches2[7] || 0);
         if (tzH > 23 || tzM > 59 || strictTimeZone && !tz)
           return false;
         if (hr <= 23 && min <= 59 && sec < 60)
@@ -9530,8 +9530,8 @@ function createAccounts(deps) {
     checkLock(username);
     const stored = id && await store.getPasswordHash(id);
     decoy ??= hashPasswordKey(secret());
-    const matches = await verifyPassword(proof.password, id ?? username, stored || await decoy);
-    if (!id || !stored || !matches) {
+    const matches2 = await verifyPassword(proof.password, id ?? username, stored || await decoy);
+    if (!id || !stored || !matches2) {
       recordFailure(username);
       throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password) ? older() : wrong();
     }
@@ -17741,16 +17741,16 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
   };
 });
 function handleExclusiveUnionResults(results, final, inst, ctx) {
-  const matches = [];
+  const matches2 = [];
   for (let i = 0; i < results.length; i++) {
     if (results[i].issues.length === 0)
-      matches.push(i);
+      matches2.push(i);
   }
-  if (matches.length === 1) {
-    final.value = results[matches[0]].value;
+  if (matches2.length === 1) {
+    final.value = results[matches2[0]].value;
     return final;
   }
-  if (matches.length === 0) {
+  if (matches2.length === 0) {
     final.issues.push({
       code: "invalid_union",
       input: final.value,
@@ -17764,7 +17764,7 @@ function handleExclusiveUnionResults(results, final, inst, ctx) {
       inst,
       errors: [],
       inclusive: false,
-      matches
+      matches: matches2
     });
   }
   return final;
@@ -33472,20 +33472,20 @@ function checkArrayGuards(arraySchema, guards) {
     if (guards.containsSchema) {
       const minContains = guards.minContains ?? 1;
       const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
-      let matches = 0;
+      let matches2 = 0;
       for (const item of items) {
-        if (guards.containsSchema.safeParse(item).success && ++matches >= ceiling)
+        if (guards.containsSchema.safeParse(item).success && ++matches2 >= ceiling)
           break;
       }
-      if (matches < minContains) {
+      if (matches2 < minContains) {
         payload2.issues.push({
           code: "custom",
-          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches}`,
+          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches2}`,
           input: items,
           continue: true
         });
       }
-      if (guards.maxContains !== void 0 && matches > guards.maxContains) {
+      if (guards.maxContains !== void 0 && matches2 > guards.maxContains) {
         payload2.issues.push({
           code: "custom",
           message: `Array must contain at most ${guards.maxContains} matching ${plural(guards.maxContains)}`,
@@ -34814,10 +34814,18 @@ function action(form, path4, label, options = {}) {
   return `<form method="post" action="${escapeHtml(path4)}">${formToken(form)}${fields}<button type="submit"${style}>${escapeHtml(label)}</button></form>`;
 }
 __name(action, "action");
-function confirmed(form, path4, label, confirm) {
-  return `<details><summary>${escapeHtml(label)}</summary>${action(form, path4, confirm, { danger: true })}</details>`;
+function confirmed(form, path4, label, confirm, options = {}) {
+  return `<details><summary>${escapeHtml(label)}</summary>${action(form, path4, confirm, { danger: true, ...options })}</details>`;
 }
 __name(confirmed, "confirmed");
+function shortList(items, shown) {
+  if (items.length <= shown) {
+    return `<ul class="items">${items.join("")}</ul>`;
+  }
+  const rest = items.length - shown;
+  return `<ul class="items">${items.slice(0, shown).join("")}</ul><details class="more"><summary>Show ${rest} more</summary><ul class="items">${items.slice(shown).join("")}</ul></details>`;
+}
+__name(shortList, "shortList");
 function banner(message) {
   if (!message) {
     return "";
@@ -35418,26 +35426,102 @@ function reasonText(memory) {
   return [...new Set(reasons)].join(" ") || "The filter kept it private.";
 }
 __name(reasonText, "reasonText");
-function memoryList(form, memories, placement) {
-  const list = memories.filter((memory) => memory.placement === placement);
-  if (list.length === 0) {
-    return `<p class="empty">${placement === "shared" ? "Nothing shared yet." : "Nothing private."}</p>`;
-  }
-  const items = list.map((memory) => {
+var MEMORIES_SHOWN = 5;
+var MEMORIES_PER_PAGE = 100;
+var PEOPLE_SHOWN = 5;
+function memoryItems(form, list, returnTo2) {
+  const back3 = returnTo2 ? { back: returnTo2 } : {};
+  return list.map((memory) => {
+    const placement = memory.placement;
     const base = `/account/memories/${encodeURIComponent(memory.id)}`;
-    const move = placement === "shared" ? action(form, `${base}/placement`, "Make private", { fields: { placement: "private" } }) : action(form, `${base}/placement`, "Share", { fields: { placement: "shared" } });
+    const remove = confirmed(form, `${base}/delete`, "Delete", "Delete for good", { fields: back3 });
+    const move = placement === "shared" ? action(form, `${base}/placement`, "Make private", {
+      fields: { placement: "private", ...back3 }
+    }) : action(form, `${base}/placement`, "Share", { fields: { placement: "shared", ...back3 } });
     const why = placement === "private" ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : "";
     const via = savedViaText(memory.savedVia);
     if (memory.locked) {
-      return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date5(memory.createdAt)}</span></span><span class="row-actions">${confirmed(form, `${base}/delete`, "Delete", "Delete for good")}</span></li>`;
+      return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date5(memory.createdAt)}</span></span><span class="row-actions">${remove}</span></li>`;
     }
     const answer = splitAnswer(memory.text);
     const text5 = answer ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>` : escapeHtml(memory.text);
-    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span></span><span class="row-actions">${move}${confirmed(form, `${base}/delete`, "Delete", "Delete for good")}</span></li>`;
+    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span></span><span class="row-actions">${move}${remove}</span></li>`;
   });
-  return `<ul class="items">${items.join("")}</ul>`;
 }
-__name(memoryList, "memoryList");
+__name(memoryItems, "memoryItems");
+var EMPTY = {
+  shared: "Nothing shared yet.",
+  private: "Nothing private."
+};
+function memoryGroup(form, memories, placement) {
+  const list = memories.filter((memory) => memory.placement === placement);
+  if (list.length === 0) {
+    return `<p class="empty">${EMPTY[placement]}</p>`;
+  }
+  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN));
+  const all = list.length > MEMORIES_SHOWN ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>` : "";
+  return `<ul class="items">${rows.join("")}</ul>${all}`;
+}
+__name(memoryGroup, "memoryGroup");
+function matches(memory, words3) {
+  if (memory.locked) {
+    return false;
+  }
+  const text5 = memory.text.toLocaleLowerCase();
+  return words3.every((word) => text5.includes(word));
+}
+__name(matches, "matches");
+function memoriesPage(input2) {
+  const { form, placement } = input2;
+  const all = input2.memories.filter((memory) => memory.placement === placement);
+  const words3 = input2.query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const found = words3.length > 0 ? all.filter((memory) => matches(memory, words3)) : all;
+  const pages = Math.max(1, Math.ceil(found.length / MEMORIES_PER_PAGE));
+  const page3 = Math.min(Math.max(1, input2.page), pages);
+  const shown = found.slice((page3 - 1) * MEMORIES_PER_PAGE, page3 * MEMORIES_PER_PAGE);
+  const address = /* @__PURE__ */ __name((n) => {
+    const query = new URLSearchParams();
+    if (input2.query)
+      query.set("q", input2.query);
+    if (n > 1)
+      query.set("page", String(n));
+    const text5 = query.toString();
+    return `/account/memories/${placement}${text5 ? `?${text5}` : ""}`;
+  }, "address");
+  const here = address(page3);
+  const title = placement === "shared" ? "Shared memories" : "Private memories";
+  const locked = words3.length > 0 && all.some((memory) => memory.locked);
+  const summary = words3.length > 0 ? `<p>${found.length} of ${all.length} match \u201C${escapeHtml(input2.query)}\u201D. <a href="${address(1).split("?")[0]}">Show all</a></p>` : `<p>${all.length} in all, newest first.</p>`;
+  const list = shown.length > 0 ? `<ul class="items">${memoryItems(form, shown, here).join("")}</ul>` : `<p class="empty">${words3.length > 0 ? "Nothing matches." : EMPTY[placement]}</p>`;
+  const paging = pages > 1 ? `<nav class="paging">${page3 > 1 ? `<a href="${address(page3 - 1)}">Newer</a>` : ""}<span class="meta">Page ${page3} of ${pages}</span>${page3 < pages ? `<a href="${address(page3 + 1)}">Older</a>` : ""}</nav>` : "";
+  const other = placement === "shared" ? "private" : "shared";
+  return renderPage({
+    title,
+    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}
+  .search { display: flex; gap: 8px; } .search input { flex: 1; }
+  nav.paging { display: flex; gap: 16px; align-items: baseline; margin-top: 16px; }`,
+    formsStayHere: true,
+    body: `<main class="page">
+<header>
+  <div><h1>${title}</h1><p><a href="/account#memories">Back to your page</a> \xB7 <a href="/account/memories/${other}">${other === "shared" ? "Shared" : "Private"} memories</a></p></div>
+</header>
+${banner(input2.notice ? { text: NOTICES[input2.notice] } : input2.problem ? { text: PROBLEMS[input2.problem], alert: true } : void 0)}
+<section aria-labelledby="list">
+  <h2 id="list" class="visually-hidden">${title}</h2>
+  <form method="get" action="/account/memories/${placement}" class="search" role="search">
+    <label for="q" class="visually-hidden">Search ${placement} memories</label>
+    <input id="q" name="q" type="search" value="${escapeHtml(input2.query)}" maxlength="200" placeholder="Search ${placement} memories">
+    <button type="submit">Search</button>
+  </form>
+  ${summary}
+  ${locked ? '<p class="hint">Your private memories are locked, so their words cannot be searched. Open them on your page first.</p>' : ""}
+  ${list}
+  ${paging}
+</section>
+</main>`
+  });
+}
+__name(memoriesPage, "memoriesPage");
 function personName(id, names) {
   const name = names[id];
   return name ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id);
@@ -35448,7 +35532,7 @@ function personList(people, empty, names) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
   const items = people.map((person) => `<li><span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span><span class="row-actions">${person.actions}</span></li>`);
-  return `<ul class="items">${items.join("")}</ul>`;
+  return shortList(items, PEOPLE_SHOWN);
 }
 __name(personList, "personList");
 function statusBanner(input2) {
@@ -35639,9 +35723,9 @@ ${questionsSection(form, input2.memories)}
   <h2 id="memories">Your memories</h2>
   <p>People you approve can read what is shared. Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
-  ${memoryList(form, input2.memories, "shared")}
+  ${memoryGroup(form, input2.memories, "shared")}
   <h3>Private (${input2.memories.length - shared})</h3>
-  ${memoryList(form, input2.memories, "private")}
+  ${memoryGroup(form, input2.memories, "private")}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> \xB7 <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
@@ -35776,13 +35860,14 @@ function createAccountRoutes(options) {
   });
   const act = /* @__PURE__ */ __name((section, run) => /* @__PURE__ */ __name(async function handle(c) {
     const form = await formFields(c);
+    const to = returnTo(form.back);
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
-      return back(c, "error=expired", section);
+      return back(c, "error=expired", section, to);
     }
     try {
-      return back(c, await run(c, form), section);
+      return back(c, await run(c, form), section, to);
     } catch (error62) {
-      return back(c, `error=${problemFor(error62)}`, section);
+      return back(c, `error=${problemFor(error62)}`, section, to);
     }
   }, "handle"), "act");
   app.post("/guide/hide", signedIn, act("start", async (c) => {
@@ -35816,6 +35901,26 @@ function createAccountRoutes(options) {
     }
     return result2.memory.placement === "shared" ? "saved=1.0.0" : "saved=0.1.0";
   }));
+  app.get("/memories/:placement", signedIn, async (c) => {
+    const placement = c.req.param("placement");
+    if (placement !== "shared" && placement !== "private") {
+      return c.redirect("/account#memories", 303);
+    }
+    sessions.keep(c, c.var.session);
+    const query = c.req.query();
+    const memories = await atrium.listMemories(c.var.member.id, { placement }, c.var.key);
+    const { notice, problem: problem2 } = readStatus(query);
+    return page(c, memoriesPage({
+      form: sessions.formToken(c.var.session),
+      member: c.var.member,
+      memories,
+      placement,
+      query: (query.q ?? "").slice(0, 200),
+      page: Number.parseInt(query.page ?? "1", 10) || 1,
+      ...notice ? { notice } : {},
+      ...problem2 ? { problem: problem2 } : {}
+    }));
+  });
   app.get("/export", signedIn, async (c) => {
     const member = c.var.member;
     const memories = (await atrium.listMemories(member.id, {}, c.var.key)).filter((memory) => !memory.locked);
@@ -36022,10 +36127,30 @@ function createJoinRoutes(options) {
   return app;
 }
 __name(createJoinRoutes, "createJoinRoutes");
-function back(c, query, section) {
+function back(c, query, section, to) {
+  if (to) {
+    return c.redirect(`${to}${to.includes("?") ? "&" : "?"}${query}`, 303);
+  }
   return c.redirect(`/account?${query}#${section}`, 303);
 }
 __name(back, "back");
+function returnTo(value) {
+  const match2 = /^\/account\/memories\/(shared|private)(?:\?(.*))?$/.exec(value ?? "");
+  if (!match2) {
+    return void 0;
+  }
+  const given = new URLSearchParams(match2[2] ?? "");
+  const kept = new URLSearchParams();
+  const q = given.get("q");
+  const n = given.get("page");
+  if (q)
+    kept.set("q", q.slice(0, 200));
+  if (n && /^\d{1,6}$/.test(n))
+    kept.set("page", n);
+  const text5 = kept.toString();
+  return `/account/memories/${match2[1]}${text5 ? `?${text5}` : ""}`;
+}
+__name(returnTo, "returnTo");
 function problemFor(error62) {
   if (error62 instanceof AtriumError) {
     return Object.hasOwn(PROBLEMS, error62.code) ? error62.code : "invalid";
@@ -36279,9 +36404,10 @@ function peopleList(form, me, accounts) {
     const more = self2 ? "" : `<details><summary class="plain">More</summary><div class="stack">${role}${confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now")}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`)}</div></details>`;
     return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
   });
-  return `<ul class="items">${items.join("")}</ul>`;
+  return shortList(items, PEOPLE_SHOWN2);
 }
 __name(peopleList, "peopleList");
+var PEOPLE_SHOWN2 = 20;
 function providerChoice(model) {
   if (!model) {
     return "openai";
@@ -52314,7 +52440,7 @@ function encodeURIPath(str) {
   return str.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]+/g, encodeURIComponent);
 }
 __name(encodeURIPath, "encodeURIPath");
-var EMPTY = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
+var EMPTY2 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
 var createPathTagFunction = /* @__PURE__ */ __name((pathEncoder = encodeURIPath) => /* @__PURE__ */ __name(function path4(statics, ...params) {
   if (statics.length === 1)
     return statics[0];
@@ -52327,7 +52453,7 @@ var createPathTagFunction = /* @__PURE__ */ __name((pathEncoder = encodeURIPath)
     const value = params[index];
     let encoded = (postPath ? encodeURIComponent : pathEncoder)("" + value);
     if (index !== params.length && (value == null || typeof value === "object" && // handle values from other realms
-    value.toString === Object.getPrototypeOf(Object.getPrototypeOf(value.hasOwnProperty ?? EMPTY) ?? EMPTY)?.toString)) {
+    value.toString === Object.getPrototypeOf(Object.getPrototypeOf(value.hasOwnProperty ?? EMPTY2) ?? EMPTY2)?.toString)) {
       encoded = value + "";
       invalidSegments.push({
         start: previousValue.length + currentValue.length,
@@ -81379,7 +81505,7 @@ function encodeURIPath2(str) {
   return str.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]+/g, encodeURIComponent);
 }
 __name(encodeURIPath2, "encodeURIPath");
-var EMPTY2 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
+var EMPTY3 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
 var createPathTagFunction2 = /* @__PURE__ */ __name((pathEncoder = encodeURIPath2) => /* @__PURE__ */ __name(function path4(statics, ...params) {
   if (statics.length === 1) {
     return statics[0];
@@ -81397,7 +81523,7 @@ var createPathTagFunction2 = /* @__PURE__ */ __name((pathEncoder = encodeURIPath
       let encoded = (postPath ? encodeURIComponent : pathEncoder)("" + value);
       if (index !== params.length && (value == null || // oxlint-disable-next-line anti-slop/no-runtime-typeof -- Path parameters may arrive from JavaScript callers and require runtime validation before URL encoding.
       typeof value === "object" && // handle values from other realms
-      value.toString === Object.getPrototypeOf(Object.getPrototypeOf(value.hasOwnProperty ?? EMPTY2) ?? EMPTY2)?.toString)) {
+      value.toString === Object.getPrototypeOf(Object.getPrototypeOf(value.hasOwnProperty ?? EMPTY3) ?? EMPTY3)?.toString)) {
         encoded = value + "";
         invalidSegments.push({
           start: path5.length + currentValue.length,
