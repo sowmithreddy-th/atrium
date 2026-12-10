@@ -35443,7 +35443,7 @@ function recoveryKeyPage(recoveryKey) {
 ${copyButton("recovery-key", "Copy")}
 <p>If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.</p>
 <p>Keep it to yourself. With your password reset, anyone who has it could read your private memories.</p>
-<form method="get" action="/account" class="spaced"><button type="submit" class="primary">I have saved it</button></form>
+<form method="get" action="/account" class="spaced"><input type="hidden" name="done" value="recovery-key-saved"><button type="submit" class="primary">I have saved it</button></form>
 </section></main>`
   });
 }
@@ -35498,7 +35498,7 @@ function steps2(input2) {
 }
 __name(steps2, "steps");
 function guideShowing(input2) {
-  return !input2.guideHidden && steps2(input2).some((step) => !step.done);
+  return !input2.guideHidden;
 }
 __name(guideShowing, "guideShowing");
 function guide(input2) {
@@ -35506,6 +35506,13 @@ function guide(input2) {
     return "";
   }
   const list = steps2(input2);
+  if (list.every((step) => step.done)) {
+    return `<section class="guide" aria-labelledby="start">
+  <div class="guide-head"><h2 id="start">You are set up</h2><span class="meta">${list.length} of ${list.length} done</span></div>
+  <p>Now try it: ask your assistant about someone here, such as \u201CWhat could I get my sister for her birthday?\u201D It answers from what they chose to share. And keep telling it about yourself, so the people who ask about you get a real answer.</p>
+  <div class="guide-hide">${action(input2.form, "/account/guide/hide", "Hide this")}</div>
+</section>`;
+  }
   const done = list.filter((step) => step.done).length;
   const go = /* @__PURE__ */ __name((step) => step.post ? `<form method="post" action="${step.post}" class="step-post">${formToken(input2.form)}<button type="submit" class="step-go">${step.cta}</button></form>` : `<a class="step-go" href="${step.href}">${step.cta}</a>`, "go");
   const items = list.map((step, index) => `<li class="${step.done ? "done" : ""}"><span class="step-mark" aria-hidden="true">${step.done ? "\u2713" : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? "Done." : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : go(step)}</li>`).join("");
@@ -35838,6 +35845,7 @@ __name(signInHistory, "signInHistory");
 var NOTICES = {
   welcome: "Welcome to Atrium. Start by connecting the assistant you already use.",
   "guide-hidden": "The getting-started steps are hidden.",
+  "recovery-key-saved": "Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.",
   "memory-shared": "Shared. The people who can read what you share can now read it.",
   "readers-everyone": "Everyone on this Atrium can now read what you share. Your private memories stay private.",
   "readers-approved": "Now only people you approve can read what you share.",
@@ -35866,7 +35874,7 @@ var PROBLEMS = {
   internal: "Something went wrong on the server. Please try again.",
   "wrong-password": "Your current password is not right.",
   rate_limited: "Too many wrong passwords. Wait a few minutes, then try again.",
-  "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
+  "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   "password-mismatch": "The two new passwords are not the same.",
   "block-self": "You cannot block yourself.",
   "block-unknown": "There is no one with that username on this Atrium. Check the spelling, or pick a name as you type.",
@@ -104588,7 +104596,7 @@ ${input2.error ? `<p class="notice alert" role="alert">${escapeHtml(input2.error
   <div>
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required data-hash="new">
-    <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember.</p>
+    <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words with spaces between them is easiest to remember, such as \u201Ctomatoes grow in june\u201D. No space at the start or end.</p>
   </div>
   <div>
     <label for="confirm">Type it again</label>

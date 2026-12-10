@@ -90,9 +90,12 @@ function steps(input: OverviewInput): Step[] {
   ];
 }
 
-/** Whether the getting-started steps are on the page. */
+/**
+ * Whether the getting-started steps are on the page: until the member hides them. Once every step
+ * is done they become one line about what to try next, so they never vanish without a word.
+ */
 export function guideShowing(input: OverviewInput): boolean {
-  return !input.guideHidden && steps(input).some((step) => !step.done);
+  return !input.guideHidden;
 }
 
 function guide(input: OverviewInput): string {
@@ -100,6 +103,13 @@ function guide(input: OverviewInput): string {
     return '';
   }
   const list = steps(input);
+  if (list.every((step) => step.done)) {
+    return `<section class="guide" aria-labelledby="start">
+  <div class="guide-head"><h2 id="start">You are set up</h2><span class="meta">${list.length} of ${list.length} done</span></div>
+  <p>Now try it: ask your assistant about someone here, such as “What could I get my sister for her birthday?” It answers from what they chose to share. And keep telling it about yourself, so the people who ask about you get a real answer.</p>
+  <div class="guide-hide">${action(input.form, '/account/guide/hide', 'Hide this')}</div>
+</section>`;
+  }
   const done = list.filter((step) => step.done).length;
   const go = (step: Step) =>
     step.post

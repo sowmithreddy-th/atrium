@@ -44,6 +44,8 @@ import { resetWarning, signInHistory } from './sign-in-history.js';
 export const NOTICES = {
   welcome: 'Welcome to Atrium. Start by connecting the assistant you already use.',
   'guide-hidden': 'The getting-started steps are hidden.',
+  'recovery-key-saved':
+    'Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.',
   'memory-shared': 'Shared. The people who can read what you share can now read it.',
   'readers-everyone':
     'Everyone on this Atrium can now read what you share. Your private memories stay private.',
@@ -86,7 +88,7 @@ export const PROBLEMS = {
   internal: 'Something went wrong on the server. Please try again.',
   'wrong-password': 'Your current password is not right.',
   rate_limited: 'Too many wrong passwords. Wait a few minutes, then try again.',
-  'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
+  'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
   'block-self': 'You cannot block yourself.',
   'block-unknown':

@@ -11,7 +11,7 @@ import { createServer } from './server.js';
 import type { EnvironmentSettings, ModelSettings } from './settings.js';
 
 const BASE = 'http://localhost';
-const PASSWORD = 'tomatoes grow in june';
+const PASSWORD = 'apricots ripen in july';
 const MODEL_KEY = 'sk-secret-model-key';
 
 const placer: Placer = {
@@ -453,6 +453,11 @@ describe('administration', { timeout: 30_000 }, () => {
     const shown = await (await mom.submit('/account', '/account/recovery-key')).text();
     const recoveryKey = /<p id="recovery-key" class="recovery">([^<]+)</.exec(shown)?.[1] ?? '';
     expect(recoveryKey).toMatch(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/);
+    // 'I have saved it' returns to the page, which says the key is made.
+    expect(shown).toContain('<input type="hidden" name="done" value="recovery-key-saved">');
+    expect(await (await mom.get('/account?done=recovery-key-saved')).text()).toContain(
+      'Your recovery key is made.',
+    );
     expect(await (await mom.get('/account')).text()).not.toMatch(/make your recovery key/i);
 
     await mom.submit('/account', '/account/memories', { statements: 'Sees a heart specialist' });

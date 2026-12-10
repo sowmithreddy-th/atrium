@@ -307,6 +307,19 @@ describe('the page', () => {
     expect(after).toContain('The getting-started steps are hidden.');
   });
 
+  it('says what to try next once every step is done, until it is hidden', async () => {
+    const mom = await signedIn('mom');
+    await mom.submit('/account/memories', { statements: 'Loves gardening' });
+    const done = await mom.page();
+    expect(done).toContain('<h2 id="start">You are set up</h2>');
+    expect(done).toContain('2 of 2 done');
+    expect(done).toContain('ask your assistant about someone here');
+    expect(done).not.toContain('class="guide-steps"');
+
+    await mom.submit('/account/guide/hide');
+    expect(await mom.page()).not.toContain('id="start"');
+  });
+
   it('asks an administrator to invite people first', async () => {
     await atrium.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
     const boss = new Browser();

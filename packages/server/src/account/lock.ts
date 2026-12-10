@@ -107,7 +107,7 @@ export function recoveryKeyPage(recoveryKey: string): Page {
 ${copyButton('recovery-key', 'Copy')}
 <p>If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.</p>
 <p>Keep it to yourself. With your password reset, anyone who has it could read your private memories.</p>
-<form method="get" action="/account" class="spaced"><button type="submit" class="primary">I have saved it</button></form>
+<form method="get" action="/account" class="spaced"><input type="hidden" name="done" value="recovery-key-saved"><button type="submit" class="primary">I have saved it</button></form>
 </section></main>`,
   });
 }

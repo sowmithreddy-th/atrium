@@ -99,7 +99,7 @@ ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}
   <div>
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="${PASSWORD_LENGTH.min}" maxlength="${PASSWORD_LENGTH.max}" required data-hash="new">
-    <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words together is easiest to remember.</p>
+    <p class="hint">At least ${PASSWORD_LENGTH.min} characters. A few words with spaces between them is easiest to remember, such as “tomatoes grow in june”. No space at the start or end.</p>
   </div>
   <div>
     <label for="confirm">Type it again</label>
