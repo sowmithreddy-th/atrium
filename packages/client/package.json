@@ -1,6 +1,6 @@
 {
   "name": "@atrium-ai/client",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A typed client for the Atrium server: save memories, approve people and ask about them.",
   "license": "Apache-2.0",
   "homepage": "https://sowmithreddy-th.github.io/atrium/reference/typescript-client/",

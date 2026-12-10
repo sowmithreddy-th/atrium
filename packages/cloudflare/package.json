@@ -1,6 +1,6 @@
 {
   "name": "@atrium-ai/cloudflare",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Atrium on Cloudflare Workers: the whole server in one Durable Object, on the free plan.",
   "license": "AGPL-3.0-only",
