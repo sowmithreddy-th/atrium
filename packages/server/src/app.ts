@@ -29,7 +29,6 @@ import { createOAuthRoutes, resourceMetadataUrl, resourceUrl } from './oauth/rou
 import { problem, problemFromError } from './problems.js';
 import {
   accessView,
-  auditView,
   blockView,
   connectionView,
   memberView,
@@ -98,10 +97,6 @@ const schemas = {
   }),
   person: z.object({ person: z.string().min(1).max(320) }),
   memoryQuery: z.object({ placement: placementSchema.optional() }),
-  auditQuery: z.object({
-    limit: z.coerce.number().int().min(1).max(LIMITS.auditPage).optional(),
-    before: z.iso.datetime().optional(),
-  }),
 };
 
 /**
@@ -337,15 +332,6 @@ export function createApp(options: AppOptions) {
   v1.delete('/connections/:id', async (c) => {
     await atrium.connections.remove(c.var.member, c.req.param('id'));
     return c.body(null, 204);
-  });
-
-  v1.get('/audit', async (c) => {
-    const query = parse(schemas.auditQuery, c.req.query());
-    const entries = await atrium.auditLog(c.var.member, {
-      limit: query.limit,
-      before: query.before === undefined ? undefined : new Date(query.before),
-    });
-    return c.json({ entries: entries.map(auditView) });
   });
 
   app.route('/v1', v1);

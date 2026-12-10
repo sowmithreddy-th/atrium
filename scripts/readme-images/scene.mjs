@@ -184,7 +184,7 @@ ${JSON.stringify(lookups, null, 2)}`,
 }
 
 export async function buildScene() {
-  const store = SqliteStore.open(':memory:');
+  const store = await SqliteStore.open(':memory:');
   const placer = realFilter();
   // A fixed clock, a minute on at each reading, so the pictures come out the same every time.
   let minute = 0;

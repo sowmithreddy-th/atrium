@@ -38,7 +38,6 @@ async with AsyncAtrium() as atrium:
 | Approvals  | `access.overview`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
 | Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                           |
 | Asking     | `ask(person, question=..., limit=...)`                                                 |
-| Audit log  | `audit_log(limit=..., before=...)`                                                     |
 | Assistants | `connections.list`, `connections.remove`                                               |
 
 Results are frozen dataclasses, and dates are timezone-aware `datetime` objects. People are named by

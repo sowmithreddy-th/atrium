@@ -591,7 +591,7 @@ describe('the page', () => {
     await mom.submit('/account/people/ravi%40home.example/approve');
     expect(await ravi.page()).toContain('Stop reading');
     await atrium.ask('ravi@home.example', { about: 'mom' });
-    expect(await mom.page()).toContain('<strong>ravi</strong>’s assistant asked about you');
+    expect(await mom.page()).toContain('<strong>1</strong> question answered from what you share');
 
     await ravi.submit('/account/people/mom%40home.example/leave');
     await expect(atrium.accessOverview('ravi@home.example')).resolves.toMatchObject({
@@ -605,7 +605,7 @@ describe('the page', () => {
     });
   });
 
-  it('shows a member what each assistant saw, and that it never saw the private side', async () => {
+  it('shows how many questions what a member shares answered, never who asked or what', async () => {
     const mom = await signedIn('mom');
     const ravi = await signedIn('ravi');
     await mom.submit('/account/memories', {
@@ -621,17 +621,16 @@ describe('the page', () => {
 
     const page = await mom.page();
     const reads = page.slice(page.indexOf('id="reads"'), page.indexOf('id="password"'));
-    expect(reads).toContain('<strong>ravi</strong>’s assistant asked about you');
-    expect(reads).toContain('<li>Loves gardening</li>');
-    expect(reads).toContain('1 memory you have since deleted');
-    expect(reads).toContain('Your 1 private memory');
-    expect(reads).not.toContain('health');
+    expect(reads).toContain('Your private memories are never sent.');
+    expect(reads).toContain('<strong>1</strong> question answered from what you share');
+    expect(reads).not.toContain('ravi');
+    expect(reads).not.toContain('gardening');
     expect(reads).not.toContain('birthday');
 
     const theirs = await ravi.page();
-    expect(theirs).not.toContain('private memory');
+    const ravisCount = theirs.slice(theirs.indexOf('id="reads"'), theirs.indexOf('id="password"'));
+    expect(ravisCount).toContain('No one’s assistant has asked about you');
     expect(theirs).not.toContain('Never saw');
-    expect(theirs).toContain('No one’s assistant has asked about you yet.');
   });
 
   it('blocks and unblocks, and says when a person cannot be reached', async () => {

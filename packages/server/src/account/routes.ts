@@ -1,7 +1,6 @@
 import {
   type Atrium,
   AtriumError,
-  type AuditEntry,
   LIMITS,
   MEMORIES_FILE_LIMIT,
   MEMORIES_FORMAT_VERSION,
@@ -34,25 +33,7 @@ import {
   type SaveSummary,
   signInPage,
 } from './pages.js';
-
-/** The display names of the people who read a member's memories; anyone removed since keeps their address. */
-async function readerNames(
-  atrium: Atrium,
-  reads: readonly AuditEntry[],
-): Promise<Record<string, string>> {
-  const readers = [...new Set(reads.map((entry) => entry.reader))];
-  const found = await Promise.all(
-    readers.map((reader) =>
-      atrium.getMember(reader).then(
-        (member) => member.displayName,
-        () => undefined,
-      ),
-    ),
-  );
-  return Object.fromEntries(
-    readers.flatMap((reader, index) => (found[index] ? [[reader, found[index]]] : [])),
-  );
-}
+import { ANSWER_DAYS } from './reads.js';
 
 /** Where each kind of action returns to on the page. */
 type Section =
@@ -124,7 +105,7 @@ export function createAccountRoutes(options: {
       access,
       blocks,
       connections,
-      reads,
+      answered,
       keys,
       hasPassword,
       guideHidden,
@@ -137,7 +118,7 @@ export function createAccountRoutes(options: {
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
       atrium.connections.list(member.id),
-      atrium.auditLog(member.id, { limit: 20 }),
+      atrium.answersAbout(member.id, new Date(Date.now() - ANSWER_DAYS * 86_400_000)),
       atrium.countKeys(member.id),
       atrium.accounts.hasPassword(member.id),
       atrium.guideHidden(member.id),
@@ -147,10 +128,7 @@ export function createAccountRoutes(options: {
       atrium.vaults.hasRecoveryKey(member.id),
     ]);
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
-    const names = {
-      ...(await readerNames(atrium, reads)),
-      ...Object.fromEntries(everyone.map((other) => [other.id, other.displayName])),
-    };
+    const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
     const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
     const members = member.admin ? everyone.length : undefined;
     return page(
@@ -162,7 +140,7 @@ export function createAccountRoutes(options: {
         access,
         blocks,
         connections,
-        reads,
+        answered,
         names,
         others,
         publicUrl,

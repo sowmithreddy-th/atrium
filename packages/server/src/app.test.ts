@@ -183,8 +183,8 @@ describe('member routes', () => {
     ]);
     expect(answer.body?.memories[0]).not.toHaveProperty('reasons');
 
-    const audit = await call('GET', '/v1/audit?limit=10', mom);
-    expect(audit.body?.entries).toEqual([expect.objectContaining({ reader: 'ravi@home.example' })]);
+    // No one can list who asked about them: the API keeps no such record.
+    expect((await call('GET', '/v1/audit', mom)).status).toBe(404);
   });
 
   it('end access on block, removal or leaving', async () => {
@@ -241,7 +241,6 @@ describe('member routes', () => {
 
     expect((await call('POST', '/v1/memories', mom, '{not json')).status).toBe(400);
     expect((await call('POST', '/v1/ask', ravi, { about: 'mom', limit: 99 })).status).toBe(400);
-    expect((await call('GET', '/v1/audit?limit=abc', mom)).status).toBe(400);
     expect((await call('PUT', '/v1/blocks/Not%20Valid', mom)).status).toBe(400);
   });
 

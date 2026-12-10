@@ -114,8 +114,9 @@ that member's shared memories, best match to the question first:
 }
 ```
 
-Private memories are never returned. Every answer that returns memories is recorded in the audit log
-of the person asked about. The question is not stored.
+Private memories are never returned. Nothing records who asked, what, or which memories answered: the
+person asked about sees only how many questions their shared memories answered in the last 30 days, on
+their page.
 
 `guidance` is for the model that writes the answer. It keeps three things apart: what the person
 shared, a guess about their tastes with the shared fact it follows from, and what they never shared.
@@ -140,9 +141,3 @@ Assistants that signed in through the [MCP connector](mcp.md).
 | ---------------------------- | -------------------------------------------------------------------- |
 | `GET /v1/connections`        | `{ connections: [{ id, client, clientId, createdAt, lastUsedAt }] }` |
 | `DELETE /v1/connections/:id` | `204`; the assistant's tokens stop working at once                   |
-
-## Audit log
-
-`GET /v1/audit?limit=&before=` returns who read your shared memories, newest first:
-`{ entries: [{ id, reader, memoryIds, at }] }`. Pass the oldest entry's `at` as `before` for the next
-page.

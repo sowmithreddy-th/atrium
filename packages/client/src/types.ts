@@ -81,13 +81,6 @@ export interface Block {
   readonly createdAt: Date;
 }
 
-export interface AuditEntry {
-  readonly id: string;
-  readonly reader: PersonId;
-  readonly memoryIds: readonly string[];
-  readonly at: Date;
-}
-
 /** An AI assistant the member connected by signing in. */
 export interface Connection {
   readonly id: string;

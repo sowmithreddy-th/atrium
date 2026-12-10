@@ -1,4 +1,4 @@
-import type { Access, AuditEntry, Connection, Memory } from '@atrium-ai/core';
+import type { Access, Connection, Memory } from '@atrium-ai/core';
 import { action } from '../web/ui.js';
 
 /**
@@ -18,7 +18,8 @@ export interface OverviewInput {
   };
   readonly connections: readonly Connection[];
   readonly keys: number;
-  readonly reads: readonly AuditEntry[];
+  /** Questions about the member answered from what they share, lately. */
+  readonly answered: number;
   /** For an administrator: how many people the server has, counting them. */
   readonly members?: number | undefined;
   readonly guideHidden: boolean;
@@ -111,7 +112,7 @@ function tiles(input: OverviewInput): string {
   const asking = input.access.requests.length;
   const readers = input.access.viewers.length;
   const assistants = input.connections.length;
-  const readsCount = input.reads.length;
+  const answered = input.answered;
   return `<div class="tiles">
   ${tile('#memories', String(input.memories.length), input.memories.length === 1 ? 'Memory' : 'Memories', `${shared} shared · ${kept} private`)}
   ${
@@ -131,7 +132,7 @@ function tiles(input: OverviewInput): string {
         )
   }
   ${tile('#assistants', String(assistants), assistants === 1 ? 'Assistant' : 'Assistants', assistants > 0 ? 'connected by signing in' : input.keys > 0 ? count(input.keys, 'access key made', 'access keys made') : 'none connected yet')}
-  ${tile('#reads', String(readsCount), readsCount === 1 ? 'Look-up' : 'Look-ups', 'by people’s assistants, lately')}
+  ${tile('#reads', String(answered), answered === 1 ? 'Question answered' : 'Questions answered', 'from what you share, last 30 days')}
 </div>`;
 }
 
@@ -141,7 +142,7 @@ const SECTIONS: readonly (readonly [string, string])[] = [
   ['decide', 'How you decide'],
   ['memories', 'Memories'],
   ['people', 'People'],
-  ['reads', 'What assistants saw'],
+  ['reads', 'Questions answered'],
   ['password', 'Password'],
   ['blocked', 'Blocked'],
 ];

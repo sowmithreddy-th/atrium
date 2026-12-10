@@ -2,7 +2,6 @@ import type {
   Access,
   AccountEvent,
   AtriumStore,
-  AuditEntry,
   Block,
   Connection,
   Credential,
@@ -125,8 +124,7 @@ export class SqlStore implements AtriumStore {
   }
 
   async removeMember(id: PersonId) {
-    // Every table that names a member cascades from it, except other people's audit entries,
-    // which keep the record of what this member read.
+    // Every table that names a member cascades from it.
     return this.#db.prepare('DELETE FROM members WHERE id = ?').run(id).changes === 1;
   }
 
@@ -513,36 +511,15 @@ export class SqlStore implements AtriumStore {
     );
   }
 
-  async addAuditEntry(entry: AuditEntry) {
-    this.#db
-      .prepare(
-        'INSERT INTO audit_entries (id, subject, reader, memory_ids, at) VALUES (?, ?, ?, ?, ?)',
-      )
-      .run(
-        entry.id,
-        entry.subject,
-        entry.reader,
-        JSON.stringify(entry.memoryIds),
-        entry.at.getTime(),
-      );
+  async addAnswer(subject: PersonId, at: Date) {
+    this.#db.prepare('INSERT INTO answers (subject, at) VALUES (?, ?)').run(subject, at.getTime());
   }
 
-  async listAuditEntries(subject: PersonId, page: { limit: number; before?: Date }) {
-    const rows = this.#db
-      .prepare(
-        `SELECT * FROM audit_entries WHERE subject = ? AND at < ?
-         ORDER BY at DESC, rowid DESC LIMIT ?`,
-      )
-      .all(subject, page.before?.getTime() ?? Number.MAX_SAFE_INTEGER, page.limit) as Row[];
-    return rows.map(
-      (row): AuditEntry => ({
-        id: row.id as string,
-        subject: row.subject as PersonId,
-        reader: row.reader as PersonId,
-        memoryIds: JSON.parse(row.memory_ids as string) as string[],
-        at: new Date(row.at as number),
-      }),
-    );
+  async countAnswers(subject: PersonId, since: Date) {
+    const row = this.#db
+      .prepare('SELECT COUNT(*) AS count FROM answers WHERE subject = ? AND at >= ?')
+      .get(subject, since.getTime()) as { count: number };
+    return row.count;
   }
   async addClient(client: RegisteredClient) {
     this.#db

@@ -1,7 +1,6 @@
 import type {
   Access,
   AccountEvent,
-  AuditEntry,
   Block,
   Connection,
   Credential,
@@ -27,7 +26,7 @@ export class InMemoryStore implements AtriumStore {
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
-  readonly audit: AuditEntry[] = [];
+  readonly answers: { subject: PersonId; at: Date }[] = [];
   readonly accountEvents: AccountEvent[] = [];
   readonly clients = new Map<string, RegisteredClient>();
   readonly connections = new Map<string, Connection>();
@@ -77,7 +76,11 @@ export class InMemoryStore implements AtriumStore {
     for (const [key, block] of this.blocks) {
       if (mine(block.blocker) || mine(block.blocked)) this.blocks.delete(key);
     }
-    this.audit.splice(0, this.audit.length, ...this.audit.filter((entry) => !mine(entry.subject)));
+    this.answers.splice(
+      0,
+      this.answers.length,
+      ...this.answers.filter((answer) => !mine(answer.subject)),
+    );
     this.accountEvents.splice(
       0,
       this.accountEvents.length,
@@ -254,15 +257,11 @@ export class InMemoryStore implements AtriumStore {
       .slice(0, limit);
   }
 
-  async addAuditEntry(entry: AuditEntry) {
-    this.audit.push(entry);
+  async addAnswer(subject: PersonId, at: Date) {
+    this.answers.push({ subject, at });
   }
-  async listAuditEntries(subject: PersonId, page: { limit: number; before?: Date }) {
-    return this.audit
-      .filter((entry) => entry.subject === subject)
-      .filter((entry) => !page.before || entry.at < page.before)
-      .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, page.limit);
+  async countAnswers(subject: PersonId, since: Date) {
+    return this.answers.filter((answer) => answer.subject === subject && answer.at >= since).length;
   }
 
   async addClient(client: RegisteredClient) {

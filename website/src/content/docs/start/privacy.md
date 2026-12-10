@@ -25,7 +25,8 @@ This page says, in plain words, what happens to what you tell Atrium. The
 
 - **See every fact and where it was placed.** Each private one says why.
 - **Move any fact** between shared and private, or **delete** it.
-- **See every read** of your shared facts: who and when.
+- **See how many questions** what you share answered. Atrium never keeps who asked or what, so
+  looking someone up leaves no trace.
 - **Disconnect any assistant** and **revoke any key**, at once.
 
 ## Where your words go

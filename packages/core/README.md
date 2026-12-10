@@ -29,14 +29,14 @@ const atrium = createAtrium({ store, placer, serverName: 'sharma-home.example' }
 await atrium.remember(mom, ['Is getting back into gardening', 'Is worried about a loan']);
 await atrium.approve(mom, 'ravi');
 const answer = await atrium.ask(ravi, { about: 'mom', question: 'birthday ideas' });
-// answer.memories holds Mom's shared memories only; Mom's audit log records the read.
+// answer.memories holds Mom's shared memories only.
 ```
 
 The rules it enforces:
 
 - A member reads another member's shared memories only after that member approves them.
 - Private memories are never returned to anyone else, and `never_store` statements are not kept.
-- Every ask that returns memories is recorded in the audit log of the person asked about.
+- Who asked about someone, and what, is never kept: only a count of answers, for that person.
 - A block removes all access between two members in both directions; unblocking restores none of
   it.
 - Every reason someone cannot be asked (not a member, not approved, blocked) gives the same

@@ -142,4 +142,15 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE tokens ADD COLUMN vault TEXT;
   ALTER TABLE web_sessions ADD COLUMN vault TEXT;
   `,
+  // Who looked someone up, and which of their memories answered, is no longer kept: only when, for
+  // the count on their page. The older record is deleted, not hidden.
+  `
+  CREATE TABLE answers (
+    subject TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX answers_by_subject ON answers (subject, at);
+  INSERT INTO answers (subject, at) SELECT subject, at FROM audit_entries;
+  DROP TABLE audit_entries;
+  `,
 ];

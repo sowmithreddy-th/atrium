@@ -1,7 +1,7 @@
 ---
 
 title: Manage your memories
-description: See what Atrium keeps about you, change where it is placed, approve people and read your audit log.
+description: See what Atrium keeps about you, change where it is placed, approve people and connect assistants.
 ---
 
 Every member has a web page at `/account` on their server, such as
@@ -39,8 +39,8 @@ removes them for good.
   someone you approved.
 - **Ask for access** to someone else's shared memories, or stop reading someone.
 - **Block someone**: removes all access between you in both directions.
-- **See what people's assistants saw**: each time someone's assistant asked about you, the shared
-  memories it received and when. Your private ones are never among them.
+- **See how many questions** what you share answered in the last 30 days. Atrium never keeps who
+  asked or what, and your private memories are never sent.
 - **Connect an assistant**: choose yours, such as ChatGPT or Claude, and follow its own
   steps, with your server's address already filled in. See
   [connect an assistant](../connect-an-assistant/).

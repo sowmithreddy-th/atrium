@@ -1,7 +1,7 @@
 ---
 
 title: How it works
-description: Placements, approvals, asking, blocks and the audit log.
+description: Placements, approvals, asking and blocks.
 ---
 
 Atrium has two parts with two different jobs. A **filter** decides where each fact belongs. The
@@ -20,7 +20,8 @@ asks his assistant what Mom might like for her birthday.
 4. Ravi's assistant asks Atrium about Mom, with the question "birthday gift ideas".
 5. Atrium checks that Mom approved Ravi, and returns her shared facts, best match first: "Is getting
    back into gardening". The loan is never returned.
-6. Atrium records in Mom's audit log that Ravi read that fact.
+6. Mom's page counts one more question answered. Nothing records that it was Ravi, or what he asked,
+   so the gift stays a surprise.
 
 ## Placements
 
@@ -77,10 +78,11 @@ blocked.
 Blocking a member removes all access between the two of you in both directions, and stops either of
 you from asking for access again. Unblocking restores nothing; access must be approved again.
 
-## The audit log
+## Questions answered
 
-Every answer that returns your facts is recorded: who read them, which facts, and when. You can read
-your log through the API, the web page or your assistant.
+Your page shows how many questions what you share answered in the last 30 days. Atrium keeps only
+when each answer happened: never who asked, what they asked, or which facts answered. People should
+feel free to ask, and a surprise should stay a surprise.
 
 ## Where it runs
 

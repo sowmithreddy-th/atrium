@@ -94,8 +94,6 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 .dots span { width: 6px; height: 6px; border-radius: 50%; background: ${t.muted}; opacity: .35; }
 .dots span.on { opacity: 1; }
 .answer { max-width: 88%; font-size: 16px; line-height: 1.55; }
-.shot { overflow: hidden; height: 400px; }
-.shot img { width: 100%; display: block; }
 .end { height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; box-sizing: border-box; margin: -28px -36px; height: ${STAGE.height}px; }
 .end h1 { white-space: nowrap; font-size: 38px; line-height: 1.1; letter-spacing: -.025em; margin: 18px 0 14px; }
 .end p { font-size: 19px; color: ${t.muted}; margin: 0 0 22px; max-width: 520px; }
@@ -107,7 +105,7 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 }
 
 const top = (n, label) =>
-  `<div class="top"><div class="brand">${logo(22)}<span>Atrium</span></div><div class="step"><b>${n} / 3</b>${esc(label)}</div></div>`;
+  `<div class="top"><div class="brand">${logo(22)}<span>Atrium</span></div><div class="step"><b>${n} / 2</b>${esc(label)}</div></div>`;
 
 const PILL = {
   shared: ['shared', 'Shared'],
@@ -180,14 +178,6 @@ function asking(theme, scene, stage) {
   );
 }
 
-/** Scene 3: Mom's own page, as the server draws it, showing what Ravi's assistant read. */
-function seeing(theme, shot) {
-  return page(
-    theme,
-    `${top(3, 'Everyone sees what was read')}<h2>Mom’s page shows exactly what Ravi’s assistant saw</h2><div class="shot"><img src="${pathToFileURL(shot).href}"></div>`,
-  );
-}
-
 function ending(theme) {
   return page(
     theme,
@@ -195,11 +185,8 @@ function ending(theme) {
   );
 }
 
-/**
- * Every frame of the demo, in order, with how long each is held, in milliseconds.
- * `shots` names the real page screenshots: { light, dark } for Mom's "what assistants saw".
- */
-export function demoFrames(theme, scene, shot) {
+/** Every frame of the demo, in order, with how long each is held, in milliseconds. */
+export function demoFrames(theme, scene) {
   const frames = [];
   const hold = (html, ms) => frames.push({ html, ms });
   const facts = ['mom', 'dad', 'priya'].reduce((n, h) => n + scene.people[h].facts.length, 0);
@@ -220,7 +207,6 @@ export function demoFrames(theme, scene, shot) {
     hold(asking(theme, scene, { lookup: 'done', answerWords: n }), 90);
   hold(asking(theme, scene, { lookup: 'done', answerWords: words }), 4200);
 
-  hold(seeing(theme, shot), 4200);
   hold(ending(theme), 3200);
   return frames;
 }

@@ -1,4 +1,4 @@
-import type { Access, AuditEntry, Block, Connection, Member, Memory } from '@atrium-ai/core';
+import type { Access, Block, Connection, Member, Memory } from '@atrium-ai/core';
 
 /** How each record appears in API responses. Dates are ISO 8601 strings. */
 
@@ -38,13 +38,6 @@ export const accessView = (access: Access) => ({
 export const blockView = (block: Block) => ({
   blocked: block.blocked,
   createdAt: block.createdAt.toISOString(),
-});
-
-export const auditView = (entry: AuditEntry) => ({
-  id: entry.id,
-  reader: entry.reader,
-  memoryIds: entry.memoryIds,
-  at: entry.at.toISOString(),
 });
 
 export const connectionView = (connection: Connection) => ({

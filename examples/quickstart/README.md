@@ -6,7 +6,6 @@
 2. Mom saves four facts about herself, and the filter places each one.
 3. Ravi tries to read about Mom and is refused, because she has not approved him.
 4. Ravi asks for access, Mom approves, and he asks for birthday gift ideas.
-5. Mom reads her audit log and sees that Ravi read her shared memories.
 
 With a model configured, the filter is meant to share the gardening and the novels, keep the doctor
 appointment private, and refuse to store the PIN at all. Ravi then sees only the first two.

@@ -62,9 +62,3 @@ for (const memory of answer.memories) {
 if (answer.memories.length === 0) {
   console.log('  (nothing shared yet)');
 }
-
-// 5. Mom can see who read what she shares.
-const [read] = await mom.auditLog({ limit: 1 });
-if (read) {
-  console.log(`\nMom's audit log: ${read.reader} read ${read.memoryIds.length} memories.`);
-}

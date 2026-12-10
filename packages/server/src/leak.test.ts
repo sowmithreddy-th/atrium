@@ -119,7 +119,6 @@ async function sweepApi(token: string | undefined) {
     '/v1/memories?placement=private',
     '/v1/access',
     '/v1/blocks',
-    '/v1/audit?limit=100',
     '/v1/connections',
   ]) {
     await request('GET', path, token);

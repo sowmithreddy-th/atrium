@@ -30,7 +30,7 @@ behind it. Every fact is placed when it is learned:
 
 A filter decides each placement with a language model, and when it is unsure it chooses the more
 private side. You can see every placement and change any of them. The server, not the model, decides
-who may read what: only people you approved, and every read is recorded where you can see it.
+who may read what: only people you approved, and looking someone up leaves no trace.
 
 ## Who it is for
 
@@ -52,5 +52,5 @@ assistants to it.
 ## Next
 
 - [Quick start](../quick-start/): run a server and ask your first question.
-- [How it works](../how-it-works/): placements, approvals, asking and the audit log in detail.
+- [How it works](../how-it-works/): placements, approvals, asking and blocks in detail.
 - [Your privacy](../privacy/): what happens to what you tell Atrium, in plain words.

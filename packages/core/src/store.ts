@@ -1,7 +1,6 @@
 import type {
   Access,
   AccountEvent,
-  AuditEntry,
   Block,
   Connection,
   Credential,
@@ -34,7 +33,7 @@ export interface AtriumStore {
   guideHidden(id: PersonId): Promise<boolean>;
   /**
    * Deletes a member and everything that is theirs: memories, keys, approvals both ways, blocks,
-   * connections, sessions, sign-in links and their audit log. Returns false if there was none.
+   * connections, sessions, sign-in links and the count of answers about them. Returns false if there was none.
    */
   removeMember(id: PersonId): Promise<boolean>;
   /** Every member, with whether they can sign in yet; a link counts only if unused at `now`. */
@@ -123,12 +122,10 @@ export interface AtriumStore {
   /** A member's account events, newest first. */
   listAccountEvents(member: PersonId, limit: number): Promise<AccountEvent[]>;
 
-  addAuditEntry(entry: AuditEntry): Promise<void>;
-  /** A member's audit entries, newest first. */
-  listAuditEntries(
-    subject: PersonId,
-    page: { limit: number; before?: Date },
-  ): Promise<AuditEntry[]>;
+  /** Notes that the subject's shared memories answered a question: the time only, never who asked. */
+  addAnswer(subject: PersonId, at: Date): Promise<void>;
+  /** How many questions the subject's shared memories answered since `since`. */
+  countAnswers(subject: PersonId, since: Date): Promise<number>;
 
   addClient(client: RegisteredClient): Promise<void>;
   getClient(id: string): Promise<RegisteredClient | undefined>;

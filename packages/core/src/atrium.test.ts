@@ -162,7 +162,7 @@ describe('memories', () => {
     expect((await atrium.recall(RAVI, { question: 'knee walks' })).map((m) => m.text)).toEqual([
       'Loves long walks in the hills',
     ]);
-    await expect(world.atrium.auditLog(MOM)).resolves.toEqual([]);
+    await expect(world.atrium.answersAbout(MOM, new Date(0))).resolves.toBe(0);
     expect((await rejection(atrium.recall(MOM, { question: 'x', limit: 26 }))).code).toBe(
       'invalid',
     );
@@ -299,31 +299,28 @@ describe('access and asking', () => {
     expect(reasons[0]?.code).toBe('not_available');
   });
 
-  it('records every answer in the subject’s audit log, visible only to them', async () => {
-    const { atrium } = world;
+  it('counts each answer for the person asked about, and keeps nothing of who asked', async () => {
+    const { atrium, store } = world;
     await atrium.approve(MOM, 'ravi');
-
     const answer = await atrium.ask(RAVI, { about: 'mom', limit: 1 });
-    const log = await atrium.auditLog(MOM);
 
     expect(answer.memories).toHaveLength(1);
-    expect(log).toHaveLength(1);
-    expect(log[0]).toMatchObject({
-      subject: MOM,
-      reader: RAVI,
-      memoryIds: [answer.memories[0]?.id],
-    });
-    await expect(atrium.auditLog(RAVI)).resolves.toEqual([]);
+    await expect(atrium.answersAbout(MOM, new Date(0))).resolves.toBe(1);
+    await expect(atrium.answersAbout(MOM, new Date('2030-01-01'))).resolves.toBe(0);
+    await expect(atrium.answersAbout(RAVI, new Date(0))).resolves.toBe(0);
+    // Only when: nothing names the reader or the memories that answered.
+    expect(JSON.stringify(store.answers)).not.toContain(RAVI);
+    expect(JSON.stringify(store.answers)).not.toContain(answer.memories[0]?.id ?? 'none');
   });
 
-  it('does not log an ask that returned nothing', async () => {
+  it('does not count an ask that returned nothing', async () => {
     const { atrium } = world;
     await atrium.approve(RAVI, 'mom');
 
     const answer = await atrium.ask(MOM, { about: 'ravi' });
 
     expect(answer.memories).toEqual([]);
-    await expect(atrium.auditLog(RAVI)).resolves.toEqual([]);
+    await expect(atrium.answersAbout(RAVI, new Date(0))).resolves.toBe(0);
   });
 
   it('ends access when the owner removes it or the reader leaves', async () => {
@@ -377,6 +374,5 @@ describe('access and asking', () => {
     expect((await rejection(atrium.approve(MOM, 'mom'))).code).toBe('invalid');
     expect((await rejection(atrium.block(MOM, 'mom'))).code).toBe('invalid');
     expect((await rejection(atrium.ask(RAVI, { about: 'mom', limit: 26 }))).code).toBe('invalid');
-    expect((await rejection(atrium.auditLog(MOM, { limit: 0 }))).code).toBe('invalid');
   });
 });

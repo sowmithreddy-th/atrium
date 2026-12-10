@@ -10,7 +10,8 @@ whom, what it does not cover, and how each claim is checked.
 ## What is protected
 
 - A member's **private** facts reach no one but that member.
-- A member's **shared** facts reach only people they approved, and every read is recorded.
+- A member's **shared** facts reach only people they approved.
+- **Who asked** about a member, and what, is not kept anywhere: they see only a count.
 - A **never-store** statement is not written anywhere, not even in the database file.
 
 ## Against whom

@@ -3,7 +3,6 @@ import type {
   Access,
   AccessOverview,
   Answer,
-  AuditEntry,
   Block,
   Connection,
   Member,
@@ -37,8 +36,6 @@ const access = (raw: Wire<Access>): Access => ({
 });
 
 const block = (raw: Wire<Block>): Block => ({ ...raw, createdAt: new Date(raw.createdAt) });
-
-const auditEntry = (raw: Wire<AuditEntry>): AuditEntry => ({ ...raw, at: new Date(raw.at) });
 
 const connection = (raw: Wire<Connection>): Connection => ({
   ...raw,
@@ -167,23 +164,6 @@ export class AtriumClient {
       memories: raw.memories.map(sharedMemory),
       guidance: raw.guidance,
     };
-  }
-
-  /** Who read the member's shared memories, newest first. */
-  async auditLog(page: { limit?: number; before?: Date } = {}): Promise<AuditEntry[]> {
-    const query = new URLSearchParams();
-    if (page.limit !== undefined) {
-      query.set('limit', String(page.limit));
-    }
-    if (page.before) {
-      query.set('before', page.before.toISOString());
-    }
-    const suffix = query.size ? `?${query}` : '';
-    const { entries } = await this.#http.request<{ entries: Wire<AuditEntry>[] }>(
-      'GET',
-      `/v1/audit${suffix}`,
-    );
-    return entries.map(auditEntry);
   }
 
   readonly connections = {

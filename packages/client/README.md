@@ -33,7 +33,6 @@ for (const memory of answer.memories) {
 | Approvals  | `access.overview`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
 | Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                           |
 | Asking     | `ask(person, { question, limit })`                                                     |
-| Audit log  | `auditLog({ limit, before })`                                                          |
 | Assistants | `connections.list`, `connections.remove`                                               |
 
 Dates are `Date` objects. People are named by handle (`mom`) or address (`mom@atrium.example`).

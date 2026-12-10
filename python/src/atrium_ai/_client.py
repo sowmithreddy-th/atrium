@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Sequence
-from datetime import datetime
 from types import TracebackType
 
 import httpx
@@ -15,7 +14,6 @@ from ._types import (
     Access,
     AccessOverview,
     Answer,
-    AuditEntry,
     Block,
     Connection,
     Member,
@@ -140,13 +138,6 @@ class Atrium:
         Raises ``AtriumApiError`` with code ``not_available`` for anyone else,
         whatever the reason."""
         return self._transport.send(_api.ask(about, question, limit))
-
-    def audit_log(
-        self, *, limit: int | None = None, before: datetime | None = None
-    ) -> list[AuditEntry]:
-        """Who read the member's shared memories, newest first. Pass the oldest entry's ``at``
-        as ``before`` for the next page."""
-        return self._transport.send(_api.audit_log(limit, before))
 
     def close(self) -> None:
         self._transport.close()

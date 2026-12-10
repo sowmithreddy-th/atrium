@@ -19,8 +19,7 @@ export const SOURCES = [
     from: 'docs/api.md',
     to: 'reference/http-api',
     title: 'HTTP API',
-    description:
-      'Every route of the Atrium server: memories, approvals, blocks, asking and the audit log.',
+    description: 'Every route of the Atrium server: memories, approvals, blocks and asking.',
   },
   {
     from: 'docs/memories-format.md',

@@ -87,14 +87,6 @@ class Block:
 
 
 @dataclass(frozen=True, slots=True)
-class AuditEntry:
-    id: str
-    reader: PersonId
-    memory_ids: tuple[str, ...]
-    at: datetime
-
-
-@dataclass(frozen=True, slots=True)
 class Connection:
     """An AI assistant the member connected by signing in."""
 

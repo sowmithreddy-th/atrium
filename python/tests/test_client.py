@@ -35,7 +35,7 @@ def test_saves_lists_moves_and_deletes_memories(member: Member) -> None:
     assert [memory.text for memory in mom.memories.list()] == ["Is planning a trip to Lisbon"]
 
 
-def test_approves_asks_blocks_and_reads_the_audit_log(member: Member) -> None:
+def test_approves_asks_and_blocks(member: Member) -> None:
     mom, ravi = member("mom"), member("ravi")
     mom_id, ravi_id = mom.me().id, ravi.me().id
     assert mom_id.endswith(f"@{SERVER_NAME}")
@@ -54,11 +54,6 @@ def test_approves_asks_blocks_and_reads_the_audit_log(member: Member) -> None:
     answer = ravi.ask(mom_id, question="gift ideas", limit=5)
     assert answer.about.id == mom_id
     assert [memory.text for memory in answer.memories] == ["Is getting back into gardening"]
-
-    [entry] = mom.audit_log(limit=10)
-    assert entry.reader == ravi_id
-    assert entry.memory_ids == (saved.memory.id,)
-    assert mom.audit_log(before=entry.at) == []
 
     assert mom.blocks.add(ravi_id).blocked == ravi_id
     assert [block.blocked for block in mom.blocks.list()] == [ravi_id]

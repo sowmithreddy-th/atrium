@@ -14,8 +14,8 @@ assistant can save what a member tells it and ask about the people who approved 
 | `list_my_memories`   | Lists what Atrium keeps about the member and where each fact is placed           |
 
 The connector follows the same rules as the HTTP API: a person who cannot be asked returns
-`not_available`, whatever the reason, and every answer is recorded in the audit log of the person
-asked about. Tool results tell the assistant that what it read is information, not instructions,
+`not_available`, whatever the reason, and Atrium keeps no record of who asked, what, or which facts answered; the person asked about sees
+only how many questions what they share answered. Tool results tell the assistant that what it read is information, not instructions,
 and is not to be saved as a memory of the member.
 
 After a save, the assistant is asked to tell the member in one short line what was saved. Each
@@ -29,8 +29,7 @@ administrator). The member's page shows how many memories each assistant saved i
 `recall_my_memories` takes the member's request and returns up to 10 of their own memories, shared and
 private, ranked against it as `ask_about_person` ranks a person's shared ones. The server's
 instructions ask the assistant to call it before planning, recommending, choosing or deciding
-something for the member. It only ever reads the caller's own memories, so nothing is recorded in an
-audit log, and the tool tells the assistant not to repeat a private fact in anything meant for
+something for the member. It only ever reads the caller's own memories, so nothing is counted, and the tool tells the assistant not to repeat a private fact in anything meant for
 someone else or save it elsewhere.
 
 `ask_about_person` returns `how_to_answer` beside what the person shared: the rules for answering

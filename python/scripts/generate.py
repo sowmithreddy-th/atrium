@@ -140,14 +140,6 @@ MEMBER: list[Method] = [
         "        Raises ``AtriumApiError`` with code ``not_available`` for anyone else,\n"
         "        whatever the reason.",
     ),
-    Method(
-        "audit_log",
-        "*, limit: int | None = None, before: datetime | None = None",
-        "list[AuditEntry]",
-        "audit_log(limit, before)",
-        "Who read the member's shared memories, newest first. Pass the oldest entry's ``at``\n"
-        "        as ``before`` for the next page.",
-    ),
 ]
 
 ADMIN: list[Method] = [
@@ -252,13 +244,12 @@ def module(is_async: bool) -> str:
         "from __future__ import annotations\n\n"
         "import builtins\n"
         "from collections.abc import Sequence\n"
-        "from datetime import datetime\n"
         "from types import TracebackType\n\n"
         "import httpx\n\n"
         "from . import _api\n"
         f"from ._transport import DEFAULT_TIMEOUT, {transport}, settings\n"
         "from ._types import (\n"
-        "    Access,\n    AccessOverview,\n    Answer,\n    AuditEntry,\n    Block,\n"
+        "    Access,\n    AccessOverview,\n    Answer,\n    Block,\n"
         "    Connection,\n    Member,\n    Memory,\n    Placement,\n    SaveResult,\n"
         ")\n"
     ]

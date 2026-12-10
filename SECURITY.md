@@ -17,7 +17,7 @@ Of particular interest:
 
 - A person's `private` or `never_store` facts reaching anyone else
 - Shared facts reaching someone without an approval, after a block, or after an approval is removed
-- Reads of another person's facts that are missing from the audit log
+- Anything that lets one member learn who asked about them, or what
 - Authentication or authorization bypasses in the server or the MCP connector
 - Prompt injection that changes where a fact is placed or who may read it
 

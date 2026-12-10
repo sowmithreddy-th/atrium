@@ -1,7 +1,6 @@
 import {
   type Access,
   type AccountEvent,
-  type AuditEntry,
   type Block,
   type Connection,
   LIMITS,
@@ -17,7 +16,7 @@ import { assistantsSection, KEY_STYLE } from './assistants.js';
 import { LOCK_STYLE, LOCKED_TEXT, type LockState, lockNotice, recoverySection } from './lock.js';
 import { OVERVIEW_STYLE, overview } from './overview.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
-import { READS_STYLE, readsSection } from './reads.js';
+import { readsSection } from './reads.js';
 import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
 import { resetWarning, signInHistory } from './sign-in-history.js';
 
@@ -293,7 +292,8 @@ export function accountPage(input: {
   };
   blocks: readonly Block[];
   connections: readonly Connection[];
-  reads: readonly AuditEntry[];
+  /** Questions about this member answered from what they share, lately. */
+  answered: number;
   /** Display names of the people on this page, by address. */
   names?: Readonly<Record<string, string>>;
   /** The other members of this Atrium, by address, offered to ask without typing a username. */
@@ -388,11 +388,7 @@ export function accountPage(input: {
     'You have not blocked anyone.',
     names,
   );
-  const reads = readsSection({
-    reads: input.reads,
-    memories: input.memories,
-    names: input.names ?? {},
-  });
+  const reads = readsSection({ answered: input.answered });
   const password = input.hasPassword
     ? `<p>Changing it signs you out everywhere else.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
@@ -416,8 +412,7 @@ export function accountPage(input: {
   return renderPage({
     title: 'Your Atrium',
     sendsRequests: true,
-    style:
-      STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
+    style: STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -428,7 +423,7 @@ export function accountPage(input: {
 ${statusBanner(input)}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
 ${input.lock ? lockNotice(form, member.id, input.lock, input.memories) : ''}
-${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, reads: input.reads, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
+${overview({ form, memories: input.memories, access, connections: input.connections, keys: input.keys, answered: input.answered, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
@@ -480,7 +475,7 @@ ${questionsSection(form, input.memories)}
   </details>
 </section>
 <section aria-labelledby="reads">
-  <h2 id="reads">What people’s assistants saw</h2>
+  <h2 id="reads">When people’s assistants ask about you</h2>
   ${reads}
 </section>
 <section aria-labelledby="password">

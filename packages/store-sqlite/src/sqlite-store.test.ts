@@ -54,18 +54,16 @@ async function withFamily() {
 }
 
 describe('SqliteStore', () => {
-  it('runs the full flow: remember, approve, ask, audit', async () => {
+  it('runs the full flow: remember, approve, ask, count', async () => {
     const { atrium } = await withFamily();
     await atrium.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
     await atrium.requestAccess(RAVI, 'mom');
     await atrium.approve(MOM, 'ravi');
 
     const answer = await atrium.ask(RAVI, { about: 'mom', question: 'garden gifts' });
-    const log = await atrium.auditLog(MOM);
 
     expect(answer.memories.map((memory) => memory.text)).toEqual(['Loves gardening']);
-    expect(log).toHaveLength(1);
-    expect(log[0]?.memoryIds).toEqual([answer.memories[0]?.id]);
+    await expect(atrium.answersAbout(MOM, new Date(0))).resolves.toBe(1);
   });
 
   it('round-trips memories with their reasons, newest first', async () => {
@@ -142,23 +140,47 @@ describe('SqliteStore', () => {
     expect(access).toMatchObject({ state: 'approved', createdAt: requested.createdAt });
   });
 
-  it('pages the audit log', async () => {
+  it('counts answers from a given moment', async () => {
     const { store } = await withFamily();
     for (let minute = 1; minute <= 3; minute += 1) {
-      await store.addAuditEntry({
-        id: `entry-${minute}`,
-        subject: MOM,
-        reader: RAVI,
-        memoryIds: [],
-        at: new Date(Date.UTC(2026, 11, 1, 0, minute)),
-      });
+      await store.addAnswer(MOM, new Date(Date.UTC(2026, 11, 1, 0, minute)));
     }
 
-    const first = await store.listAuditEntries(MOM, { limit: 2 });
-    const rest = await store.listAuditEntries(MOM, { limit: 2, before: first[1]?.at as Date });
+    expect(await store.countAnswers(MOM, new Date(Date.UTC(2026, 11, 1, 0, 2)))).toBe(2);
+    expect(await store.countAnswers(RAVI, new Date(0))).toBe(0);
+  });
 
-    expect(first.map((entry) => entry.id)).toEqual(['entry-3', 'entry-2']);
-    expect(rest.map((entry) => entry.id)).toEqual(['entry-1']);
+  it('keeps only when each old read happened, and deletes who read what', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'atrium-answers-'));
+    folders.push(folder);
+    const file = join(folder, 'atrium.db');
+    {
+      const old = new Database(file);
+      for (const [index, sql] of MIGRATIONS.entries()) {
+        if (sql.includes('CREATE TABLE answers')) {
+          old.pragma(`user_version = ${index}`);
+          break;
+        }
+        old.exec(sql);
+      }
+      old
+        .prepare("INSERT INTO members (id, display_name, created_at) VALUES (?, 'Mom', 0)")
+        .run(MOM);
+      old
+        .prepare(
+          'INSERT INTO audit_entries (id, subject, reader, memory_ids, at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run('e1', MOM, RAVI, '["m1"]', 5);
+      old.close();
+
+      const store = await SqliteStore.open(file);
+      expect(await store.countAnswers(MOM, new Date(0))).toBe(1);
+      store.close();
+      const after = new Database(file);
+      const tables = after.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+      after.close();
+      expect(JSON.stringify(tables)).not.toContain('audit_entries');
+    }
   });
 
   it('keeps data in a file across reopening and applies the schema once', async () => {

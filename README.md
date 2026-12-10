@@ -16,7 +16,7 @@ is sorted as it is saved, so health, money and passwords never reach anyone else
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
-  <img alt="A family weekend in 30 seconds. Mom, Dad and Priya tell their own assistants about themselves, and Atrium shares the walks, the hiking and the vegetarian diet but keeps Mom's knee surgery and Priya's money worries private and never keeps Mom's bank PIN. Ravi asks his assistant to plan a weekend away; it reads only the shared facts and plans around them. Mom's page then shows exactly what Ravi's assistant read." src="docs/images/demo-light.gif" width="720">
+  <img alt="A family weekend in 30 seconds. Mom, Dad and Priya tell their own assistants about themselves, and Atrium shares the walks, the hiking and the vegetarian diet but keeps Mom's knee surgery and Priya's money worries private and never keeps Mom's bank PIN. Ravi asks his assistant to plan a weekend away; it reads only the shared facts and plans around them." src="docs/images/demo-light.gif" width="720">
 </picture>
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
@@ -87,7 +87,7 @@ read.
   between people: each person's own assistant saves to it, and the assistants of people they approved
   ask it.
 - **An AI version of yourself** (Second Me) is built to act and speak as you. Atrium speaks for
-  nobody: it hands over only what a person chose to share, and that person can see every read.
+  nobody: it hands over only what a person chose to share.
 - **Sharing by hand**, in a note or a group chat, means deciding fact by fact what others may know.
   Atrium sorts each fact as it is saved, and when it is unsure, it keeps the fact private.
 
@@ -105,17 +105,12 @@ sequenceDiagram
     Ravi->>A: what would Mom like for her birthday?
     A->>A: has Mom approved Ravi? yes
     A-->>Ravi: shared facts only: "getting back into gardening"
-    A->>A: record that Ravi asked
+    A->>A: count one more answer for Mom (never who asked)
 ```
 
-- **Permission first.** A person's shared facts are read only by people they approved, and every read is
-  recorded where they can see it: which facts each person's assistant received, and that the private
-  ones were never among them.
-
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/assistants-saw-dark.png">
-    <img alt="Mom's page: which of her shared facts Ravi's assistant read, and that her private ones were never among them." src="docs/images/assistants-saw-light.png" width="560">
-  </picture>
+- **Permission first.** A person's shared facts are read only by people they approved, and private ones
+  are never sent. Looking someone up leaves no trace: they see only how many questions what they share
+  answered, never who asked or what, so a surprise stays a surprise.
 
 - **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as
   ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.

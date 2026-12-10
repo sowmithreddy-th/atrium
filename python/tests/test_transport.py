@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -48,19 +48,6 @@ def test_reads_a_refused_statement() -> None:
     assert result.status == "refused"
     assert result.memory is None
     assert result.reasons == ({"kind": "never_store"},)
-
-
-def test_sends_audit_dates_in_utc_to_the_millisecond() -> None:
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(200, json={"entries": []})
-
-    before = datetime(2026, 12, 6, 9, 30, 0, 123456, tzinfo=timezone(timedelta(hours=-6)))
-    client(handler).audit_log(limit=5, before=before)
-
-    assert dict(seen[0].url.params) == {"limit": "5", "before": "2026-12-06T15:30:00.123Z"}
 
 
 def test_reads_dates_as_aware_datetimes() -> None:

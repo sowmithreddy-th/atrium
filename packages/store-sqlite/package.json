@@ -2,7 +2,7 @@
   "name": "@atrium-ai/store-sqlite",
   "version": "0.0.0",
   "private": true,
-  "description": "Keeps Atrium's members, memories, approvals and audit log in a SQLite file.",
+  "description": "Keeps Atrium's members, memories, approvals and blocks in a SQLite file.",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

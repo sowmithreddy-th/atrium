@@ -85,13 +85,6 @@ export interface Block {
 }
 
 /** A record that `reader` was given some of `subject`'s shared memories. */
-export interface AuditEntry {
-  readonly id: string;
-  readonly subject: PersonId;
-  readonly reader: PersonId;
-  readonly memoryIds: readonly string[];
-  readonly at: Date;
-}
 
 /**
  * Something that happened to a member's way of signing in, shown on their own page. Nothing lets an

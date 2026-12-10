@@ -75,7 +75,7 @@ describe('AtriumClient', () => {
     expect(await mom.memories.list()).toHaveLength(1);
   });
 
-  it('approves, asks, blocks and reads the audit log', async () => {
+  it('approves, asks and blocks', async () => {
     const mom = await memberClient('mom');
     const ravi = await memberClient('ravi');
     await mom.memories.save(['Is getting back into gardening']);
@@ -91,10 +91,6 @@ describe('AtriumClient', () => {
     expect(answer.memories.map((memory) => memory.text)).toEqual([
       'Is getting back into gardening',
     ]);
-
-    const [entry] = await mom.auditLog({ limit: 10 });
-    expect(entry?.reader).toBe('ravi@home.example');
-    expect(await mom.auditLog({ before: entry?.at ?? new Date() })).toEqual([]);
 
     await mom.blocks.add('ravi');
     expect(await mom.blocks.list()).toHaveLength(1);

@@ -61,8 +61,3 @@ with (
         print(f"  {memory.text}")
     if not answer.memories:
         print("  (nothing shared yet)")
-
-    # 5. Mom can see who read what she shares.
-    reads = mom.audit_log(limit=1)
-    if reads:
-        print(f"\nMom's audit log: {reads[0].reader} read {len(reads[0].memory_ids)} memories.")

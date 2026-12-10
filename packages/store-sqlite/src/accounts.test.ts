@@ -63,9 +63,8 @@ describe('members and administrators', () => {
     expect(await store.listAccess({ viewer: RAVI })).toEqual([]);
     expect(await store.listAccess({ owner: RAVI })).toEqual([]);
     expect(await store.countTokens(RAVI)).toBe(0);
-    expect(await store.listAuditEntries(RAVI, { limit: 10 })).toEqual([]);
+    expect(await store.countAnswers(RAVI, new Date(0))).toBe(0);
     expect(await store.listAccountEvents(RAVI, 10)).toEqual([]);
-    expect((await store.listAuditEntries(MOM, { limit: 10 })).map((e) => e.reader)).toEqual([RAVI]);
     expect((await store.listMemberAccounts(new Date())).map((a) => a.member.id)).toEqual([MOM]);
   });
 });

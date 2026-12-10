@@ -58,14 +58,13 @@ export const LIMITS = {
   statementsPerCall: 50,
   statementLength: 1_000,
   answerSize: 25,
-  auditPage: 100,
   labelLength: 60,
 } as const;
 
 const TOKEN_PREFIX = 'atr_';
 
 /**
- * Creates the Atrium service: memories, approvals, blocking, asking and the audit log. Every
+ * Creates the Atrium service: memories, approvals, blocking and asking. Every
  * method takes the acting member first; the caller is responsible for authenticating them.
  */
 export function createAtrium(options: AtriumOptions) {
@@ -232,8 +231,7 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /**
-     * Removes a member and everything that is theirs. Entries in other people's audit logs that
-     * record what they read are kept. The last administrator cannot be removed.
+     * Removes a member and everything that is theirs. The last administrator cannot be removed.
      */
     async removeMember(member: PersonId): Promise<void> {
       const current = await requireMember(member);
@@ -467,7 +465,7 @@ export function createAtrium(options: AtriumOptions) {
 
     /**
      * The actor's own memories, shared and private, most relevant to the question first: what
-     * their own assistant reads before helping them. Never anyone else's, so nothing is audited.
+     * their own assistant reads before helping them. Never anyone else's, so nothing is counted.
      */
     async recall(
       actor: PersonId,
@@ -606,7 +604,7 @@ export function createAtrium(options: AtriumOptions) {
 
     /**
      * Returns another member's shared memories, most relevant to the question first, if they
-     * approved the actor. Every answer is recorded in their audit log. Any reason the person
+     * approved the actor. Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
      */
     async ask(
@@ -625,31 +623,17 @@ export function createAtrium(options: AtriumOptions) {
 
       const shared = await store.listMemories(subject, { placement: 'shared' });
       const memories = rankByQuestion(shared, input.question ?? '').slice(0, limit);
+      // Only when it happened is kept, for the count on the member's page: never who asked, what,
+      // or which memories answered, so looking someone up leaves no trace anyone can read.
       if (memories.length > 0) {
-        await store.addAuditEntry({
-          id: randomUUID(),
-          subject,
-          reader: actor,
-          memoryIds: memories.map((memory) => memory.id),
-          at: now(),
-        });
+        await store.addAnswer(subject, now());
       }
       return { about: await requireMember(subject), memories };
     },
 
-    /** Who read the actor's shared memories, newest first. */
-    async auditLog(
-      actor: PersonId,
-      page: { limit?: number | undefined; before?: Date | undefined } = {},
-    ) {
-      const limit = page.limit ?? 50;
-      if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.auditPage) {
-        throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.auditPage}.`);
-      }
-      return store.listAuditEntries(
-        actor,
-        page.before ? { limit, before: page.before } : { limit },
-      );
+    /** How many questions about the actor their shared memories answered since `since`. */
+    async answersAbout(actor: PersonId, since: Date): Promise<number> {
+      return store.countAnswers(actor, since);
     },
   };
 }

@@ -11196,7 +11196,6 @@ var LIMITS = {
   statementsPerCall: 50,
   statementLength: 1e3,
   answerSize: 25,
-  auditPage: 100,
   labelLength: 60
 };
 var TOKEN_PREFIX = "atr_";
@@ -11339,8 +11338,7 @@ function createAtrium(options) {
       return { ...current, admin };
     },
     /**
-     * Removes a member and everything that is theirs. Entries in other people's audit logs that
-     * record what they read are kept. The last administrator cannot be removed.
+     * Removes a member and everything that is theirs. The last administrator cannot be removed.
      */
     async removeMember(member) {
       const current = await requireMember(member);
@@ -11499,7 +11497,7 @@ function createAtrium(options) {
     },
     /**
      * The actor's own memories, shared and private, most relevant to the question first: what
-     * their own assistant reads before helping them. Never anyone else's, so nothing is audited.
+     * their own assistant reads before helping them. Never anyone else's, so nothing is counted.
      */
     async recall(actor, input2, key) {
       const limit3 = input2.limit ?? 10;
@@ -11612,7 +11610,7 @@ function createAtrium(options) {
     listBlocks: /* @__PURE__ */ __name((actor) => store.listBlocks(actor), "listBlocks"),
     /**
      * Returns another member's shared memories, most relevant to the question first, if they
-     * approved the actor. Every answer is recorded in their audit log. Any reason the person
+     * approved the actor. Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
      */
     async ask(actor, input2) {
@@ -11628,23 +11626,13 @@ function createAtrium(options) {
       const shared = await store.listMemories(subject, { placement: "shared" });
       const memories = rankByQuestion(shared, input2.question ?? "").slice(0, limit3);
       if (memories.length > 0) {
-        await store.addAuditEntry({
-          id: randomUUID2(),
-          subject,
-          reader: actor,
-          memoryIds: memories.map((memory) => memory.id),
-          at: now()
-        });
+        await store.addAnswer(subject, now());
       }
       return { about: await requireMember(subject), memories };
     },
-    /** Who read the actor's shared memories, newest first. */
-    async auditLog(actor, page3 = {}) {
-      const limit3 = page3.limit ?? 50;
-      if (!Number.isInteger(limit3) || limit3 < 1 || limit3 > LIMITS.auditPage) {
-        throw new AtriumError("invalid", `limit must be between 1 and ${LIMITS.auditPage}.`);
-      }
-      return store.listAuditEntries(actor, page3.before ? { limit: limit3, before: page3.before } : { limit: limit3 });
+    /** How many questions about the actor their shared memories answered since `since`. */
+    async answersAbout(actor, since) {
+      return store.countAnswers(actor, since);
     }
   };
 }
@@ -35135,12 +35123,12 @@ function tiles(input2) {
   const asking = input2.access.requests.length;
   const readers = input2.access.viewers.length;
   const assistants = input2.connections.length;
-  const readsCount = input2.reads.length;
+  const answered = input2.answered;
   return `<div class="tiles">
   ${tile("#memories", String(input2.memories.length), input2.memories.length === 1 ? "Memory" : "Memories", `${shared} shared \xB7 ${kept} private`)}
   ${asking > 0 ? tile("#people", String(asking), asking === 1 ? "Person asking" : "People asking", "to read what you share", true) : tile("#people", String(readers), readers === 1 ? "Reader" : "Readers", "can read what you share")}
   ${tile("#assistants", String(assistants), assistants === 1 ? "Assistant" : "Assistants", assistants > 0 ? "connected by signing in" : input2.keys > 0 ? count(input2.keys, "access key made", "access keys made") : "none connected yet")}
-  ${tile("#reads", String(readsCount), readsCount === 1 ? "Look-up" : "Look-ups", "by people\u2019s assistants, lately")}
+  ${tile("#reads", String(answered), answered === 1 ? "Question answered" : "Questions answered", "from what you share, last 30 days")}
 </div>`;
 }
 __name(tiles, "tiles");
@@ -35150,7 +35138,7 @@ var SECTIONS = [
   ["decide", "How you decide"],
   ["memories", "Memories"],
   ["people", "People"],
-  ["reads", "What assistants saw"],
+  ["reads", "Questions answered"],
   ["password", "Password"],
   ["blocked", "Blocked"]
 ];
@@ -35244,46 +35232,13 @@ function questionsSection(form, memories) {
 __name(questionsSection, "questionsSection");
 
 // ../server/dist/account/reads.js
+var ANSWER_DAYS = 30;
 function readsSection(input2) {
-  const byId = new Map(input2.memories.map((memory) => [memory.id, memory]));
-  const privateCount = input2.memories.filter((memory) => memory.placement === "private").length;
-  const intro = "<p>Each time someone\u2019s assistant asks about you, it receives only what you share. Atrium does not keep what they asked, so a surprise stays a surprise.</p>";
-  if (input2.reads.length === 0) {
-    return `${intro}<p class="empty">No one\u2019s assistant has asked about you yet.</p>`;
-  }
-  const items = input2.reads.map((entry) => {
-    const name = input2.names[entry.reader];
-    const who2 = escapeHtml(name ?? entry.reader);
-    const address = name ? `${escapeHtml(entry.reader)} \xB7 ` : "";
-    const seen = entry.memoryIds.flatMap((id) => byId.get(id) ?? []);
-    const gone = entry.memoryIds.length - seen.length;
-    const facts = [
-      ...seen.map((memory) => `<li>${escapeHtml(memory.text)}</li>`),
-      ...gone > 0 ? [
-        `<li class="gone">${gone} ${gone === 1 ? "memory" : "memories"} you have since deleted</li>`
-      ] : []
-    ];
-    const saw = facts.length === 0 ? '<div class="read-row"><span class="tag">Saw</span><span>No memories</span></div>' : `<div class="read-row"><span class="tag shared">Saw</span><ul class="facts">${facts.join("")}</ul></div>`;
-    const kept = privateCount === 0 ? "" : `<div class="read-row"><span class="tag private">Never saw</span><span>Your ${privateCount} private ${privateCount === 1 ? "memory" : "memories"}</span></div>`;
-    return `<li class="read"><div class="read-head"><span><strong>${who2}</strong>\u2019s assistant asked about you</span><span class="meta">${address}${date5(entry.at)}</span></div>${saw}${kept}</li>`;
-  });
-  return `${intro}<ul class="reads">${items.join("")}</ul>`;
+  const n = input2.answered;
+  const count3 = n === 0 ? `<p class="empty">No one\u2019s assistant has asked about you in the last ${ANSWER_DAYS} days.</p>` : `<p><strong>${n}</strong> ${n === 1 ? "question" : "questions"} answered from what you share, in the last ${ANSWER_DAYS} days.</p>`;
+  return `<p>Assistants of people you approved receive only what you share. Your private memories are never sent.</p>${count3}`;
 }
 __name(readsSection, "readsSection");
-var READS_STYLE = `
-  ul.reads { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
-  li.read { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  .read-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-  .read-head .meta { display: inline; }
-  .read-row { display: flex; gap: 10px; align-items: baseline; margin-top: 6px; font-size: 15px; }
-  .tag { flex-shrink: 0; min-width: 76px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-  .tag.shared { color: var(--shared); }
-  .tag.private { color: var(--private); }
-  ul.facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  ul.facts .gone { color: var(--muted); font-style: italic; }
-  :root { --shared: #237a47; --private: #b24a2f; }
-  @media (prefers-color-scheme: dark) { :root { --shared: #6fbf8e; --private: #e0785a; } }
-`;
 
 // ../server/dist/account/saves.js
 var SAVES_WINDOW_DAYS = 14;
@@ -35635,11 +35590,7 @@ function accountPage(input2) {
     at: item.createdAt,
     actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, "Unblock")
   })), "You have not blocked anyone.", names);
-  const reads = readsSection({
-    reads: input2.reads,
-    memories: input2.memories,
-    names: input2.names ?? {}
-  });
+  const reads = readsSection({ answered: input2.answered });
   const password = input2.hasPassword ? `<p>Changing it signs you out everywhere else.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
@@ -35660,7 +35611,7 @@ function accountPage(input2) {
   return renderPage({
     title: "Your Atrium",
     sendsRequests: true,
-    style: STYLE + OVERVIEW_STYLE + KEY_STYLE + READS_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
+    style: STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -35671,7 +35622,7 @@ function accountPage(input2) {
 ${statusBanner(input2)}
 ${resetWarning(member, input2.signIns ?? [], input2.now ?? /* @__PURE__ */ new Date())}
 ${input2.lock ? lockNotice(form, member.id, input2.lock, input2.memories) : ""}
-${overview({ form, memories: input2.memories, access, connections: input2.connections, keys: input2.keys, reads: input2.reads, members: member.admin ? input2.members : void 0, guideHidden: input2.guideHidden ?? false })}
+${overview({ form, memories: input2.memories, access, connections: input2.connections, keys: input2.keys, answered: input2.answered, members: member.admin ? input2.members : void 0, guideHidden: input2.guideHidden ?? false })}
 ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.publicUrl, keys: input2.keys, admin: member.admin, saves: savesSection(summarizeSaves(input2.memories, input2.now ?? /* @__PURE__ */ new Date()), input2.connections.length > 0 || input2.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
@@ -35723,7 +35674,7 @@ ${questionsSection(form, input2.memories)}
   </details>
 </section>
 <section aria-labelledby="reads">
-  <h2 id="reads">What people\u2019s assistants saw</h2>
+  <h2 id="reads">When people\u2019s assistants ask about you</h2>
   ${reads}
 </section>
 <section aria-labelledby="password">
@@ -35749,12 +35700,6 @@ ${questionsSection(form, input2.memories)}
 __name(accountPage, "accountPage");
 
 // ../server/dist/account/routes.js
-async function readerNames(atrium, reads) {
-  const readers = [...new Set(reads.map((entry) => entry.reader))];
-  const found = await Promise.all(readers.map((reader) => atrium.getMember(reader).then((member) => member.displayName, () => void 0)));
-  return Object.fromEntries(readers.flatMap((reader, index) => found[index] ? [[reader, found[index]]] : []));
-}
-__name(readerNames, "readerNames");
 function createAccountRoutes(options) {
   const { atrium, sessions, publicUrl } = options;
   const app = new Hono3();
@@ -35792,12 +35737,12 @@ function createAccountRoutes(options) {
   app.get("/", signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, reads, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey] = await Promise.all([
+    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
       atrium.connections.list(member.id),
-      atrium.auditLog(member.id, { limit: 20 }),
+      atrium.answersAbout(member.id, new Date(Date.now() - ANSWER_DAYS * 864e5)),
       atrium.countKeys(member.id),
       atrium.accounts.hasPassword(member.id),
       atrium.guideHidden(member.id),
@@ -35806,10 +35751,7 @@ function createAccountRoutes(options) {
       atrium.vaults.status(member.id),
       atrium.vaults.hasRecoveryKey(member.id)
     ]);
-    const names = {
-      ...await readerNames(atrium, reads),
-      ...Object.fromEntries(everyone.map((other) => [other.id, other.displayName]))
-    };
+    const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
     const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
     const members2 = member.admin ? everyone.length : void 0;
     return page(c, accountPage({
@@ -35819,7 +35761,7 @@ function createAccountRoutes(options) {
       access,
       blocks,
       connections,
-      reads,
+      answered,
       names,
       others,
       publicUrl,
@@ -47999,12 +47941,6 @@ var blockView = /* @__PURE__ */ __name((block) => ({
   blocked: block.blocked,
   createdAt: block.createdAt.toISOString()
 }), "blockView");
-var auditView = /* @__PURE__ */ __name((entry) => ({
-  id: entry.id,
-  reader: entry.reader,
-  memoryIds: entry.memoryIds,
-  at: entry.at.toISOString()
-}), "auditView");
 var connectionView = /* @__PURE__ */ __name((connection) => ({
   id: connection.id,
   client: connection.clientName,
@@ -48037,11 +47973,7 @@ var schemas = {
     limit: external_exports.number().int().min(1).max(LIMITS.answerSize).optional()
   }),
   person: external_exports.object({ person: external_exports.string().min(1).max(320) }),
-  memoryQuery: external_exports.object({ placement: placementSchema.optional() }),
-  auditQuery: external_exports.object({
-    limit: external_exports.coerce.number().int().min(1).max(LIMITS.auditPage).optional(),
-    before: external_exports.iso.datetime().optional()
-  })
+  memoryQuery: external_exports.object({ placement: placementSchema.optional() })
 };
 function createApp(options) {
   const { atrium, adminToken, publicUrl, version: version2 = "0.0.0" } = options;
@@ -48223,14 +48155,6 @@ function createApp(options) {
   v1.delete("/connections/:id", async (c) => {
     await atrium.connections.remove(c.var.member, c.req.param("id"));
     return c.body(null, 204);
-  });
-  v1.get("/audit", async (c) => {
-    const query = parse5(schemas.auditQuery, c.req.query());
-    const entries = await atrium.auditLog(c.var.member, {
-      limit: query.limit,
-      before: query.before === void 0 ? void 0 : new Date(query.before)
-    });
-    return c.json({ entries: entries.map(auditView) });
   });
   app.route("/v1", v1);
   return app;
@@ -104582,6 +104506,17 @@ var MIGRATIONS = [
   ) STRICT;
   ALTER TABLE tokens ADD COLUMN vault TEXT;
   ALTER TABLE web_sessions ADD COLUMN vault TEXT;
+  `,
+  // Who looked someone up, and which of their memories answered, is no longer kept: only when, for
+  // the count on their page. The older record is deleted, not hidden.
+  `
+  CREATE TABLE answers (
+    subject TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX answers_by_subject ON answers (subject, at);
+  INSERT INTO answers (subject, at) SELECT subject, at FROM audit_entries;
+  DROP TABLE audit_entries;
   `
 ];
 
@@ -104827,19 +104762,12 @@ var SqlStore = class _SqlStore {
       at: new Date(row.at)
     }));
   }
-  async addAuditEntry(entry) {
-    this.#db.prepare("INSERT INTO audit_entries (id, subject, reader, memory_ids, at) VALUES (?, ?, ?, ?, ?)").run(entry.id, entry.subject, entry.reader, JSON.stringify(entry.memoryIds), entry.at.getTime());
+  async addAnswer(subject, at) {
+    this.#db.prepare("INSERT INTO answers (subject, at) VALUES (?, ?)").run(subject, at.getTime());
   }
-  async listAuditEntries(subject, page3) {
-    const rows = this.#db.prepare(`SELECT * FROM audit_entries WHERE subject = ? AND at < ?
-         ORDER BY at DESC, rowid DESC LIMIT ?`).all(subject, page3.before?.getTime() ?? Number.MAX_SAFE_INTEGER, page3.limit);
-    return rows.map((row) => ({
-      id: row.id,
-      subject: row.subject,
-      reader: row.reader,
-      memoryIds: JSON.parse(row.memory_ids),
-      at: new Date(row.at)
-    }));
+  async countAnswers(subject, since) {
+    const row = this.#db.prepare("SELECT COUNT(*) AS count FROM answers WHERE subject = ? AND at >= ?").get(subject, since.getTime());
+    return row.count;
   }
   async addClient(client) {
     this.#db.prepare("INSERT INTO clients (id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)").run(client.id, client.name, JSON.stringify(client.redirectUris), client.createdAt.getTime());

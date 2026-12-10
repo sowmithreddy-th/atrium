@@ -4,7 +4,6 @@ export type {
   Access,
   AccessOverview,
   Answer,
-  AuditEntry,
   Block,
   Connection,
   Member,

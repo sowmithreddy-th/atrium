@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Generic, TypeVar
 from urllib.parse import quote
 
@@ -12,7 +12,6 @@ from ._types import (
     Access,
     AccessOverview,
     Answer,
-    AuditEntry,
     Block,
     Connection,
     Member,
@@ -41,10 +40,6 @@ def _segment(value: str) -> str:
 
 def _date(value: str) -> datetime:
     return datetime.fromisoformat(value)
-
-
-def _wire_date(value: datetime) -> str:
-    return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _nothing(_: Json) -> None:
@@ -90,15 +85,6 @@ def _access(raw: Json) -> Access:
 
 def _block(raw: Json) -> Block:
     return Block(blocked=raw["blocked"], created_at=_date(raw["createdAt"]))
-
-
-def _audit_entry(raw: Json) -> AuditEntry:
-    return AuditEntry(
-        id=raw["id"],
-        reader=raw["reader"],
-        memory_ids=tuple(raw["memoryIds"]),
-        at=_date(raw["at"]),
-    )
 
 
 def _connection(raw: Json) -> Connection:
@@ -202,20 +188,6 @@ def ask(about: str, question: str | None, limit: int | None) -> Call[Answer]:
             memories=tuple(_shared_memory(memory) for memory in raw["memories"]),
         ),
         body=body,
-    )
-
-
-def audit_log(limit: int | None, before: datetime | None) -> Call[list[AuditEntry]]:
-    params: dict[str, str] = {}
-    if limit is not None:
-        params["limit"] = str(limit)
-    if before is not None:
-        params["before"] = _wire_date(before)
-    return Call(
-        "GET",
-        "/v1/audit",
-        lambda raw: [_audit_entry(entry) for entry in raw["entries"]],
-        params=params,
     )
 
 
