@@ -114,7 +114,7 @@ export function createApp(options: AppOptions) {
       publicUrl,
       fixed: { serverName: true, publicUrl: true, model: true },
     }),
-    changeModel: async () => 'This server’s settings cannot be changed here.',
+    changeModel: async () => ({ problem: 'This server’s settings cannot be changed here.' }),
     changePublicUrl: async () => 'This server’s settings cannot be changed here.',
     encryption: () => undefined,
     encryptionKey: () => undefined,

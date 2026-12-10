@@ -1,6 +1,7 @@
 import { type Atrium, AtriumError, type Member } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import type { ModelCheck } from '../model.js';
 import type { ModelSettings, ServerSettings } from '../settings.js';
 import { readModelForm } from '../settings.js';
 import type { UpdateStatus } from '../updates.js';
@@ -19,6 +20,7 @@ import {
   keyFile,
   keyPage,
   linkPage,
+  type ModelTry,
   NOTICES,
   type Notice,
   notAdminPage,
@@ -36,7 +38,7 @@ export interface ServerControl {
   /** Records that an administrator saved a copy of the key. */
   keySaved(): Promise<void>;
   /** Checks that the model answers, then saves it and uses it. Returns a problem, if any. */
-  changeModel(model: ModelSettings): Promise<string | undefined>;
+  changeModel(model: ModelSettings): Promise<ModelCheck>;
   /** The daily check for a newer version, or undefined when this server has none. */
   updates(): UpdateStatus | undefined;
   /** Turns the daily check on or off. Returns a problem, if any. */
@@ -74,7 +76,12 @@ export function createAdminRoutes(options: {
 
   async function render(
     c: Context<WebEnv>,
-    status: { notice?: Notice; problem?: Problem; message?: string },
+    status: {
+      notice?: Notice;
+      problem?: Problem;
+      message?: string;
+      modelTry?: ModelTry;
+    },
     code: 200 | 400 = 200,
   ) {
     return page(
@@ -270,15 +277,21 @@ export function createAdminRoutes(options: {
   app.post(
     '/settings/model',
     act('server', async (c, form) => {
+      // What was typed comes back with the problem, beside the form; the key is never sent back.
+      const { apiKey: _key, form: _token, ...values } = form;
       const read = readModelForm(form, control.settings().model);
       if ('problem' in read) {
-        return render(c, { message: read.problem }, 400);
+        return render(c, { modelTry: { values, problem: read.problem } }, 400);
       }
-      const problem = await control.changeModel(read.model);
-      if (problem) {
-        return render(c, { message: problem }, 400);
+      const checked = await control.changeModel(read.model);
+      if ('problem' in checked) {
+        return render(
+          c,
+          { modelTry: { values, problem: checked.problem, choices: checked.choices } },
+          400,
+        );
       }
-      return 'done=model-saved';
+      return 'slow' in checked ? 'done=model-saved-slow' : 'done=model-saved';
     }),
   );
 

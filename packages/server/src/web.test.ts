@@ -83,7 +83,7 @@ async function start(
     createPlacer: () => placer,
     checkModel: async (model) => {
       checked.push(model);
-      return modelProblem;
+      return modelProblem ? { problem: modelProblem } : { model };
     },
     log: (line) => lines.push(line),
   });
@@ -562,7 +562,13 @@ describe('administration', { timeout: 30_000 }, () => {
       model: 'claude-x',
       apiKey: 'sk-ant',
     });
-    expect(await refused.text()).toContain('does not know that model');
+    const page = await refused.text();
+    expect(page).toContain('does not know that model');
+    // The problem sits beside the open form, with what was typed, but never the key.
+    expect(page).toContain('<details class="more" open><summary>Change the model</summary>');
+    expect(page).toContain('value="anthropic" checked');
+    expect(page).toContain('value="claude-x"');
+    expect(page).not.toContain('sk-ant');
     expect((await store.getSettings()).model).toBe('gpt-5.4');
   });
 
@@ -697,12 +703,14 @@ describe('pieces', () => {
   });
 
   it('says plainly when the model’s server cannot be reached', async () => {
-    const problem = await checkModel({
+    const checked = await checkModel({
       provider: 'openai',
       id: 'llama3.1',
       baseURL: 'http://127.0.0.1:1/v1',
     });
-    expect(problem).toContain('could not reach the model’s server');
+    expect('problem' in checked && checked.problem).toContain('could not reach the model’s server');
+    // On the same computer, the usual reason is Docker.
+    expect('problem' in checked && checked.problem).toContain('host.docker.internal');
   });
 
   it('never repeats a provider’s error text, which can hold the key', () => {

@@ -44,12 +44,19 @@ export const STYLE = `
   .copy-under { margin-top: 8px; }
   @supports selector(:has(a)) {
     .model-fields .for-anthropic, .model-fields .for-own, .model-fields .only-own { display: none; }
-    .model-fields:has(option[value="anthropic"]:checked) .for-anthropic,
-    .model-fields:has(option[value="own"]:checked) .for-own,
-    .model-fields:has(option[value="own"]:checked) .only-own { display: block; }
-    .model-fields:has(option[value="anthropic"]:checked) .for-openai,
-    .model-fields:has(option[value="own"]:checked) .for-openai { display: none; }
+    .model-fields:has(input[value="anthropic"]:checked) .for-anthropic,
+    .model-fields:has(input[value="own"]:checked) .for-own,
+    .model-fields:has(input[value="own"]:checked) .only-own { display: block; }
+    .model-fields:has(input[value="anthropic"]:checked) .for-openai,
+    .model-fields:has(input[value="own"]:checked) .for-openai { display: none; }
   }
+  fieldset.choices { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+  fieldset.choices legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+  label.choice { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 400; cursor: pointer; }
+  label.choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  label.choice input { width: 18px; height: 18px; margin: 3px 0 0; flex-shrink: 0; accent-color: var(--accent); }
+  label.choice strong { display: block; }
+  label.choice .meta { display: block; margin: 2px 0 0; }
   .stack { display: grid; gap: 12px; margin-top: 12px; }
   .stack .hint { margin: 0; }
   .grid-2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }

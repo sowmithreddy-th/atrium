@@ -13,6 +13,7 @@ import type { ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
 import type { Encryption } from './encryption.js';
+import type { ModelCheck } from './model.js';
 import { problem } from './problems.js';
 import {
   type ModelSettings,
@@ -37,7 +38,7 @@ export interface ServerOptions {
   /** Builds the filter for a model. */
   readonly createPlacer: (model: ModelSettings) => Placer;
   /** Sends a model one tiny request; returns a problem in words, or undefined. */
-  readonly checkModel: (model: ModelSettings) => Promise<string | undefined>;
+  readonly checkModel: (model: ModelSettings) => Promise<ModelCheck>;
   readonly fetch?: typeof fetch | undefined;
   /** Where the setup code and other notices go. */
   readonly log?: (line: string) => void;
@@ -113,16 +114,16 @@ export async function createServer(options: ServerOptions) {
     },
     async changeModel(model) {
       if (settings.fixed.model) {
-        return 'The model is set in the server’s environment; change it there.';
+        return { problem: 'The model is set in the server’s environment; change it there.' };
       }
-      const problem = await options.checkModel(model);
-      if (problem) {
-        return problem;
+      const checked = await options.checkModel(model);
+      if ('problem' in checked) {
+        return checked;
       }
-      await saveSettings(store, { model });
-      settings = { ...settings, model };
-      placer = options.createPlacer(model);
-      return undefined;
+      await saveSettings(store, { model: checked.model });
+      settings = { ...settings, model: checked.model };
+      placer = options.createPlacer(checked.model);
+      return checked;
     },
     updates: () => updates?.status(),
     async turnUpdates(on) {

@@ -1,0 +1,92 @@
+import type { ClassifierModel } from '@atrium-ai/filter';
+import { describe, expect, it } from 'vitest';
+import { checkModel } from './model.js';
+import { readModelForm } from './settings.js';
+
+const OWN = { provider: 'openai', id: '', baseURL: 'http://localhost:11434/v1' } as const;
+
+/** A model that answers after `ms`, or fails with an HTTP status. */
+function answering(ms = 0, status?: number) {
+  const used: string[] = [];
+  const create = (model: { id: string }): ClassifierModel => ({
+    name: 'test',
+    async complete() {
+      used.push(model.id);
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      if (status) {
+        throw Object.assign(new Error('no'), { status });
+      }
+      return '{"ok": true}';
+    },
+  });
+  return { used, create };
+}
+
+describe('checking a model of your own', () => {
+  it('uses the one model the server has when none is named', async () => {
+    const { used, create } = answering();
+    const checked = await checkModel(OWN, { create, listModels: async () => ['qwen3:4b'] });
+    expect(checked).toEqual({ model: { ...OWN, id: 'qwen3:4b' } });
+    expect(used).toEqual(['qwen3:4b']);
+  });
+
+  it('lists the models to choose from, or says there are none', async () => {
+    const { create } = answering();
+    const several = await checkModel(OWN, {
+      create,
+      listModels: async () => ['qwen3:4b', 'gemma4:e4b'],
+    });
+    expect(several).toEqual({
+      problem: 'Your model server has several models. Choose one under Model.',
+      choices: ['qwen3:4b', 'gemma4:e4b'],
+    });
+    const none = await checkModel(OWN, { create, listModels: async () => [] });
+    expect('problem' in none && none.problem).toContain('ollama pull');
+  });
+
+  it('names the models it has when the one typed is not among them', async () => {
+    const { create } = answering(0, 404);
+    const checked = await checkModel(
+      { ...OWN, id: 'llama9' },
+      { create, listModels: async () => ['qwen3:4b'] },
+    );
+    expect(checked).toEqual({
+      problem:
+        'Your model server has no model called llama9. Choose one of the models it has under Model.',
+      choices: ['qwen3:4b'],
+    });
+  });
+
+  it('says when it answered too slowly for the wait it has', async () => {
+    const { create } = answering(30);
+    const named = { ...OWN, id: 'qwen3:4b' };
+    expect(await checkModel(named, { create, slowMs: 10 })).toEqual({ model: named, slow: true });
+    // With a long wait set, a slow model has time enough.
+    expect(await checkModel(named, { create, slowMs: 10, timeoutMs: 900_000 })).toEqual({
+      model: named,
+    });
+  });
+
+  it('lets a server of your own be left without a model name, but not a provider', () => {
+    expect(readModelForm({ provider: 'own', baseUrl: OWN.baseURL })).toMatchObject({
+      model: { id: '', baseURL: OWN.baseURL },
+    });
+    expect(readModelForm({ provider: 'anthropic', apiKey: 'k' })).toHaveProperty('problem');
+  });
+});
+
+describe('the model fields', () => {
+  it('offer the server’s models as a list, the tested one picked first', async () => {
+    const { modelFields } = await import('./admin/pages.js');
+    const html = modelFields({
+      values: { provider: 'own' },
+      choices: ['gemma3:4b', 'qwen3:4b-instruct-2507-q4_K_M'],
+      focus: true,
+    });
+    expect(html).toContain('<select id="model" name="model" required autofocus>');
+    expect(html).toContain(
+      '<option value="qwen3:4b-instruct-2507-q4_K_M" selected>qwen3:4b-instruct-2507-q4_K_M — tested</option>',
+    );
+    expect(html).toContain('value="own" checked');
+  });
+});

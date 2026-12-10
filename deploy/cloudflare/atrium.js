@@ -35149,12 +35149,19 @@ var STYLE = `
   .copy-under { margin-top: 8px; }
   @supports selector(:has(a)) {
     .model-fields .for-anthropic, .model-fields .for-own, .model-fields .only-own { display: none; }
-    .model-fields:has(option[value="anthropic"]:checked) .for-anthropic,
-    .model-fields:has(option[value="own"]:checked) .for-own,
-    .model-fields:has(option[value="own"]:checked) .only-own { display: block; }
-    .model-fields:has(option[value="anthropic"]:checked) .for-openai,
-    .model-fields:has(option[value="own"]:checked) .for-openai { display: none; }
+    .model-fields:has(input[value="anthropic"]:checked) .for-anthropic,
+    .model-fields:has(input[value="own"]:checked) .for-own,
+    .model-fields:has(input[value="own"]:checked) .only-own { display: block; }
+    .model-fields:has(input[value="anthropic"]:checked) .for-openai,
+    .model-fields:has(input[value="own"]:checked) .for-openai { display: none; }
   }
+  fieldset.choices { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+  fieldset.choices legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+  label.choice { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-weight: 400; cursor: pointer; }
+  label.choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  label.choice input { width: 18px; height: 18px; margin: 3px 0 0; flex-shrink: 0; accent-color: var(--accent); }
+  label.choice strong { display: block; }
+  label.choice .meta { display: block; margin: 2px 0 0; }
   .stack { display: grid; gap: 12px; margin-top: 12px; }
   .stack .hint { margin: 0; }
   .grid-2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
@@ -36916,9 +36923,9 @@ function readModelForm(form, previous) {
   if (!id && choice2 === "openai") {
     id = RECOMMENDED_MODEL.id;
   }
-  if (!id || id.length > 200) {
+  if (!id && choice2 !== "own" || id.length > 200) {
     return {
-      problem: choice2 === "anthropic" ? "Give the name of the Anthropic model, such as claude-haiku-5-5." : "Give the name of the model, such as llama3.1."
+      problem: choice2 === "anthropic" ? "Give the name of the Anthropic model, such as claude-haiku-5-5." : "That model name is too long."
     };
   }
   let apiKey = (form.apiKey ?? "").trim() || void 0;
@@ -36945,6 +36952,7 @@ function describeModel(model) {
 __name(describeModel, "describeModel");
 
 // ../server/dist/admin/pages.js
+var SLOW = "It answered slowly, as a model without a graphics card does, so Atrium may stop waiting before a few facts saved together are sorted, and keep those private. To give it longer, set ATRIUM_MODEL_TIMEOUT=900 in the server\u2019s environment.";
 var NOTICES2 = {
   welcome: "Atrium is ready. Invite the people who will use it.",
   "made-admin": "Done. They can now open this page.",
@@ -36954,6 +36962,8 @@ var NOTICES2 = {
   "address-saved": "Saved. Links and assistant sign-in now use this address.",
   "address-removed": "Removed. Assistants such as ChatGPT can no longer sign in.",
   "model-saved": "Saved. New facts are sorted with this model from now on.",
+  "model-saved-slow": `Saved. New facts are sorted with this model from now on. ${SLOW}`,
+  "welcome-slow-model": `Atrium is ready. Invite the people who will use it. ${SLOW}`,
   "no-key": "This server keeps its database only in memory, so there is no key to save.",
   "key-saved": "Thank you. Keep that copy apart from your backups: together they open everything.",
   "updates-on": "Done. Atrium checks once a day for a new version.",
@@ -37041,41 +37051,49 @@ function providerChoice(model) {
   return model.baseURL ? "own" : model.provider;
 }
 __name(providerChoice, "providerChoice");
+var TESTED_LOCAL_MODEL = "qwen3:4b-instruct-2507-q4_K_M";
+var CHOOSE_A_MODEL = "https://sowmithreddy-th.github.io/atrium/guides/choose-a-model/";
 function modelFields(input2) {
+  const focus = input2.focus ? " autofocus" : "";
   const values = input2.values ?? {};
   const chosen = values.provider ?? providerChoice(input2.model);
-  const option = /* @__PURE__ */ __name((value, label) => `<option value="${value}"${chosen === value ? " selected" : ""}>${label}</option>`, "option");
   const model = values.model ?? input2.model?.id ?? "";
   const baseUrl = values.baseUrl ?? input2.model?.baseURL ?? "";
+  const card = /* @__PURE__ */ __name((value, title, detail) => `<label class="choice"><input type="radio" name="provider" value="${value}"${chosen === value ? " checked" : ""} required><span><strong>${title}</strong><span class="meta">${detail}</span></span></label>`, "card");
   return `<div class="model-fields stack">
-  <div>
-    <label for="provider">Who provides the model</label>
-    <select id="provider" name="provider">
-      ${option("openai", "OpenAI")}
-      ${option("anthropic", "Anthropic")}
-      ${option("own", "A server of your own, such as Ollama")}
-    </select>
+  <fieldset class="choices">
+    <legend>Who runs the model</legend>
+    ${card("openai", "OpenAI", "Recommended: Atrium is tested with its gpt-5.4-mini. Each fact you save is sent to OpenAI to be sorted, for a small fraction of a cent.")}
+    ${card("anthropic", "Anthropic", "Each fact you save is sent to Anthropic to be sorted, for a small fraction of a cent.")}
+    ${card("own", "Your own computer, such as with Ollama", "Nothing leaves your server and it costs nothing. Without a graphics card it is slow.")}
+  </fieldset>
+  <div class="only-own">
+    <label for="baseUrl">Your model server\u2019s address</label>
+    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off" autocapitalize="none">
+    <p class="hint">Ollama\u2019s is http://localhost:11434/v1 on the same computer. In Docker, use http://host.docker.internal:11434/v1.</p>
   </div>
+  ${input2.problem ? `<p class="notice alert in-section" role="alert">${escapeHtml(input2.problem)}</p>` : ""}
   <div class="grid-2">
     <div>
       <label for="model">Model</label>
-      <input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" maxlength="200">
-      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+      ${input2.choices?.length ? `<select id="model" name="model" required${focus}>${input2.choices.map((name) => {
+    const tested = name === TESTED_LOCAL_MODEL ? " \u2014 tested" : "";
+    const picked = name === (input2.choices?.includes(model) ? model : TESTED_LOCAL_MODEL) ? " selected" : "";
+    return `<option value="${escapeHtml(name)}"${picked}>${escapeHtml(name)}${tested}</option>`;
+  }).join("")}</select>` : `<input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="200"${focus}>`}
+      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini.</p>
       <p class="hint for-anthropic">The name of an Anthropic model, such as claude-haiku-5-5.</p>
-      <p class="hint for-own">The name your server gives the model, such as llama3.1.</p>
+      ${input2.choices?.length ? "" : `<p class="hint for-own">Left empty, Atrium uses the model your server has, or lists them for you to choose. In Atrium\u2019s tests, ${TESTED_LOCAL_MODEL} shared nothing it should not have.</p>`}
     </div>
     <div>
       <label for="apiKey">API key</label>
-      <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${input2.keyOptional ? "Leave empty to keep the saved key" : "sk-\u2026"}">
+      <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false"${input2.keyOptional && input2.model?.apiKey ? ` placeholder="Leave empty to keep the saved ${input2.model.baseURL ? "one" : input2.model.provider === "openai" ? "OpenAI key" : "Anthropic key"}"` : ""}>
       <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Atrium\u2019s database and used only to sort facts.</p>
       <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Atrium\u2019s database and used only to sort facts.</p>
-      <p class="hint for-own">Only if your server asks for one.</p>
+      <p class="hint for-own">Only if your model server asks for one. Ollama does not.</p>
     </div>
   </div>
-  <div class="only-own">
-    <label for="baseUrl">Your model server\u2019s address</label>
-    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off">
-  </div>
+  <p class="hint"><a href="${CHOOSE_A_MODEL}" rel="noreferrer" target="_blank">How to choose a model</a>, with what each one got right in Atrium\u2019s tests.</p>
   </div>`;
 }
 __name(modelFields, "modelFields");
@@ -37107,7 +37125,7 @@ function updatesSection(form, updates, cloudflare) {
   ${control}`;
 }
 __name(updatesSection, "updatesSection");
-function serverSection(form, settings, origin, updates, cloudflare) {
+function serverSection(form, settings, origin, updates, cloudflare, modelTry) {
   const address = settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address" class="stack">
     ${formToken(form)}
     <div>
@@ -37117,11 +37135,11 @@ function serverSection(form, settings, origin, updates, cloudflare) {
     </div>
     <div><button type="submit">Save address</button></div>
   </form>`;
-  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>.</p>` : "";
-  const modelForm = settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"><summary>Change the model</summary>
-  <form method="post" action="/admin/settings/model" class="stack" data-busy-text="Checking the model\u2026 this can take a minute">
+  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${settings.model.baseURL ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
+  const modelForm = settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"${modelTry ? " open" : ""}><summary>Change the model</summary>
+  <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model\u2026 this can take a minute">
     ${formToken(form)}
-    ${modelFields({ model: settings.model, keyOptional: true })}
+    ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== void 0, problem: modelTry?.problem })}
     <p class="hint">Atrium checks the model answers before saving it. The check is one tiny request.</p>
     <div><button type="submit">Check and save</button></div>
   </form>
@@ -37132,7 +37150,7 @@ function serverSection(form, settings, origin, updates, cloudflare) {
   <p><strong>${escapeHtml(settings.serverName ?? "")}</strong>. It is part of every member\u2019s address, so it cannot change.</p>
   <h3>Web address</h3>
   ${address}
-  <h3>The model that sorts facts</h3>
+  <h3 id="sorting">The model that sorts facts</h3>
   ${model}
   ${modelForm}
   ${updatesSection(form, updates, cloudflare)}
@@ -37179,7 +37197,7 @@ ${newerNotice(input2.updates)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input2.me, input2.accounts)}
 </section>
-${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare")}
+${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry)}
 ${keySection(form, input2.encryption)}
 </main>`
   });
@@ -37390,15 +37408,16 @@ function createAdminRoutes(options) {
     return on ? "done=updates-on" : "done=updates-off";
   }));
   app.post("/settings/model", act("server", async (c, form) => {
+    const { apiKey: _key, form: _token, ...values } = form;
     const read = readModelForm(form, control.settings().model);
     if ("problem" in read) {
-      return render(c, { message: read.problem }, 400);
+      return render(c, { modelTry: { values, problem: read.problem } }, 400);
     }
-    const problem2 = await control.changeModel(read.model);
-    if (problem2) {
-      return render(c, { message: problem2 }, 400);
+    const checked = await control.changeModel(read.model);
+    if ("problem" in checked) {
+      return render(c, { modelTry: { values, problem: checked.problem, choices: checked.choices } }, 400);
     }
-    return "done=model-saved";
+    return "slow" in checked ? "done=model-saved-slow" : "done=model-saved";
   }));
   return app;
 }
@@ -48789,7 +48808,7 @@ function createApp(options) {
       publicUrl,
       fixed: { serverName: true, publicUrl: true, model: true }
     }), "settings"),
-    changeModel: /* @__PURE__ */ __name(async () => "This server\u2019s settings cannot be changed here.", "changeModel"),
+    changeModel: /* @__PURE__ */ __name(async () => ({ problem: "This server\u2019s settings cannot be changed here." }), "changeModel"),
     changePublicUrl: /* @__PURE__ */ __name(async () => "This server\u2019s settings cannot be changed here.", "changePublicUrl"),
     encryption: /* @__PURE__ */ __name(() => void 0, "encryption"),
     encryptionKey: /* @__PURE__ */ __name(() => void 0, "encryptionKey"),
@@ -104528,22 +104547,84 @@ function createPlacer(model, timeoutMs = DEFAULT_MODEL_TIMEOUT) {
   return createFilter({ model: createModel(model), cache: new MemoryVerdictCache(), timeoutMs });
 }
 __name(createPlacer, "createPlacer");
+var SLOW_CHECK_MS = 5e3;
+var LONG_WAIT_MS = 6e5;
 async function checkModel(model, options = {}) {
-  const { timeoutMs = DEFAULT_MODEL_TIMEOUT, create = createOnce } = options;
+  const { timeoutMs = DEFAULT_MODEL_TIMEOUT, create = createOnce, listModels = modelsOn, slowMs = SLOW_CHECK_MS } = options;
+  let chosen = model;
+  if (model.baseURL && !model.id) {
+    let names;
+    try {
+      names = await listModels(model);
+    } catch (error62) {
+      return {
+        problem: statusOf2(error62) === 404 ? "Your model server does not list its models. Type the name of the one to use under Model." : withDockerTip(describeModelError(error62, timeoutMs), model)
+      };
+    }
+    const [only] = names;
+    if (!only) {
+      return { problem: NO_MODELS };
+    }
+    if (names.length > 1) {
+      return {
+        problem: "Your model server has several models. Choose one under Model.",
+        choices: names
+      };
+    }
+    chosen = { ...model, id: only };
+  }
+  const started = Date.now();
   try {
-    await create(model).complete({
+    await create(chosen).complete({
       system: 'Reply with the JSON object {"ok": true} and nothing else.',
       user: "Check.",
       signal: AbortSignal.timeout(timeoutMs)
     });
-    return void 0;
   } catch (error62) {
-    return describeModelError(error62, timeoutMs);
+    const problem2 = withDockerTip(describeModelError(error62, timeoutMs), chosen);
+    if (chosen.baseURL && statusOf2(error62) === 404) {
+      const names = await listModels(chosen).catch(() => void 0);
+      if (names) {
+        return names.length ? {
+          problem: `Your model server has no model called ${chosen.id}. Choose one of the models it has under Model.`,
+          choices: names
+        } : { problem: NO_MODELS };
+      }
+    }
+    return { problem: problem2 };
   }
+  const slow = Date.now() - started >= slowMs && timeoutMs < LONG_WAIT_MS;
+  return slow ? { model: chosen, slow: true } : { model: chosen };
 }
 __name(checkModel, "checkModel");
+function withDockerTip(problem2, model) {
+  const host = model.baseURL ? new URL(model.baseURL).hostname : "";
+  const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  return local && problem2.startsWith("Atrium could not reach") ? `${problem2} If Atrium runs in Docker, localhost is Atrium\u2019s own container: use http://host.docker.internal:11434/v1 instead.` : problem2;
+}
+__name(withDockerTip, "withDockerTip");
+var NO_MODELS = "Your model server has no models yet. Download one first, such as with: ollama pull qwen3:4b-instruct-2507-q4_K_M";
+async function modelsOn(model) {
+  const url2 = `${(model.baseURL ?? "").replace(/\/+$/, "")}/models`;
+  const response = await fetch(url2, {
+    headers: model.apiKey ? { authorization: `Bearer ${model.apiKey}` } : {},
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (!response.ok) {
+    throw Object.assign(new Error("The model server refused the list of models."), {
+      status: response.status
+    });
+  }
+  const body = await response.json();
+  return (body.data ?? []).flatMap((item) => typeof item.id === "string" ? [item.id] : []);
+}
+__name(modelsOn, "modelsOn");
+function statusOf2(error62) {
+  return typeof error62 === "object" && error62 !== null && "status" in error62 ? error62.status : void 0;
+}
+__name(statusOf2, "statusOf");
 function describeModelError(error62, timeoutMs = DEFAULT_MODEL_TIMEOUT) {
-  const status = typeof error62 === "object" && error62 !== null && "status" in error62 ? error62.status : void 0;
+  const status = statusOf2(error62);
   if (status === 401 || status === 403) {
     return "The provider did not accept the API key. Check that it is copied whole and still active.";
   }
@@ -104598,7 +104679,7 @@ function setupPage(input2) {
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
   </div>`;
   const model = input2.fixedModel ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input2.fixedModel))}</strong>, set in the server\u2019s environment.</p>` : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
-  ${modelFields({ model: input2.savedModel, values: input2.values, keyOptional: input2.savedModel?.apiKey !== void 0 })}`;
+  ${modelFields({ model: input2.savedModel, values: input2.values, keyOptional: input2.savedModel?.apiKey !== void 0, choices: input2.modelProblem?.choices, focus: input2.modelProblem !== void 0, problem: input2.modelProblem && `${input2.modelProblem.text} Then enter your password again below: it is never sent back to the page.` })}`;
   return renderPage({
     title: "Set up Atrium",
     style: STYLE,
@@ -104681,9 +104762,10 @@ function createSetupRoutes(host) {
   app.post("/", async (c) => {
     const form = await formFields(c);
     const view = { ...await host.view(), suggestedPublicUrl: suggestedAddress(c.req.url) };
-    const again = /* @__PURE__ */ __name((error62) => {
+    const again = /* @__PURE__ */ __name((error62, model2) => {
       const { password: _p, confirm: _c, apiKey: _k, ...kept } = form;
-      return page(c, setupPage({ ...view, values: kept, error: error62 }), 400);
+      const shown = model2 ? { modelProblem: { text: error62, choices: model2.choices } } : { error: error62 };
+      return page(c, setupPage({ ...view, values: kept, ...shown }), 400);
     }, "again");
     if (wrongCodes >= MAX_WRONG_CODES) {
       return again(view.codeChosen ? "Too many wrong codes. Wait a few minutes, then try again." : "Too many wrong codes. Restart Atrium and use the new code it prints.");
@@ -104731,7 +104813,7 @@ function createSetupRoutes(host) {
     if (!view.fixedModel) {
       const read = readModelForm(form, view.savedModel);
       if ("problem" in read) {
-        return again(read.problem);
+        return again(read.problem, {});
       }
       model = read.model;
     }
@@ -104740,11 +104822,14 @@ function createSetupRoutes(host) {
     }
     busy = true;
     try {
+      let slow = false;
       if (model) {
-        const problem2 = await host.checkModel(model);
-        if (problem2) {
-          return again(problem2);
+        const checked = await host.checkModel(model);
+        if ("problem" in checked) {
+          return again(checked.problem, { choices: checked.choices });
         }
+        model = checked.model;
+        slow = "slow" in checked;
       }
       const result2 = await host.finish({
         handle,
@@ -104758,7 +104843,7 @@ function createSetupRoutes(host) {
         return again(result2.problem);
       }
       await host.signIn(c, result2.member);
-      return c.redirect("/admin?done=welcome", 303);
+      return c.redirect(`/admin?done=${slow ? "welcome-slow-model" : "welcome"}`, 303);
     } finally {
       busy = false;
     }
@@ -104930,16 +105015,16 @@ async function createServer(options) {
     },
     async changeModel(model) {
       if (settings.fixed.model) {
-        return "The model is set in the server\u2019s environment; change it there.";
+        return { problem: "The model is set in the server\u2019s environment; change it there." };
       }
-      const problem2 = await options.checkModel(model);
-      if (problem2) {
-        return problem2;
+      const checked = await options.checkModel(model);
+      if ("problem" in checked) {
+        return checked;
       }
-      await saveSettings(store, { model });
-      settings = { ...settings, model };
-      placer = options.createPlacer(model);
-      return void 0;
+      await saveSettings(store, { model: checked.model });
+      settings = { ...settings, model: checked.model };
+      placer = options.createPlacer(checked.model);
+      return checked;
     },
     updates: /* @__PURE__ */ __name(() => updates?.status(), "updates"),
     async turnUpdates(on) {

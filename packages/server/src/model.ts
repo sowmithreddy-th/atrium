@@ -29,29 +29,137 @@ export function createPlacer(model: ModelSettings, timeoutMs = DEFAULT_MODEL_TIM
   return createFilter({ model: createModel(model), cache: new MemoryVerdictCache(), timeoutMs });
 }
 
+/** What checking a model found: a problem to show, or the model to save. */
+export type ModelCheck =
+  | {
+      readonly problem: string;
+      /** The models a server of your own has, offered to choose from. */
+      readonly choices?: readonly string[];
+    }
+  | {
+      readonly model: ModelSettings;
+      /**
+       * It answered, but too slowly for the wait Atrium gives it: facts saved at once would run out
+       * of time and be kept private. Set when a one-word check took 5 seconds or more and the wait is
+       * under 10 minutes; a laptop processor takes 10 to 20 seconds a fact.
+       */
+      readonly slow?: true;
+    };
+
+/** A one-word check this slow means facts will be much slower. */
+const SLOW_CHECK_MS = 5_000;
+/** A wait this long is the one the guide gives for a model without a graphics card. */
+const LONG_WAIT_MS = 600_000;
+
 /**
  * Sends the model one tiny request, so a wrong key or model name is caught when it is entered
- * rather than by every fact staying private. Returns a sentence for the person, or undefined.
+ * rather than by every fact staying private. For a server of your own with no model named, it asks
+ * the server which models it has: one is used, several are listed to choose from.
  */
 export async function checkModel(
   model: ModelSettings,
   options: {
     timeoutMs?: number;
     create?: (model: ModelSettings) => ClassifierModel;
+    listModels?: (model: ModelSettings) => Promise<string[]>;
+    /** How long a one-word check may take before the model counts as slow. */
+    slowMs?: number;
   } = {},
-): Promise<string | undefined> {
+): Promise<ModelCheck> {
   // The same wait as the filter's: a local model may first have to be loaded from disk.
-  const { timeoutMs = DEFAULT_MODEL_TIMEOUT, create = createOnce } = options;
+  const {
+    timeoutMs = DEFAULT_MODEL_TIMEOUT,
+    create = createOnce,
+    listModels = modelsOn,
+    slowMs = SLOW_CHECK_MS,
+  } = options;
+  let chosen = model;
+  if (model.baseURL && !model.id) {
+    let names: string[];
+    try {
+      names = await listModels(model);
+    } catch (error) {
+      return {
+        problem:
+          statusOf(error) === 404
+            ? 'Your model server does not list its models. Type the name of the one to use under Model.'
+            : withDockerTip(describeModelError(error, timeoutMs), model),
+      };
+    }
+    const [only] = names;
+    if (!only) {
+      return { problem: NO_MODELS };
+    }
+    if (names.length > 1) {
+      return {
+        problem: 'Your model server has several models. Choose one under Model.',
+        choices: names,
+      };
+    }
+    chosen = { ...model, id: only };
+  }
+  const started = Date.now();
   try {
-    await create(model).complete({
+    await create(chosen).complete({
       system: 'Reply with the JSON object {"ok": true} and nothing else.',
       user: 'Check.',
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return undefined;
   } catch (error) {
-    return describeModelError(error, timeoutMs);
+    const problem = withDockerTip(describeModelError(error, timeoutMs), chosen);
+    // A name the server does not know: say which names it does know.
+    if (chosen.baseURL && statusOf(error) === 404) {
+      const names = await listModels(chosen).catch(() => undefined);
+      if (names) {
+        return names.length
+          ? {
+              problem: `Your model server has no model called ${chosen.id}. Choose one of the models it has under Model.`,
+              choices: names,
+            }
+          : { problem: NO_MODELS };
+      }
+    }
+    return { problem };
   }
+  const slow = Date.now() - started >= slowMs && timeoutMs < LONG_WAIT_MS;
+  return slow ? { model: chosen, slow: true } : { model: chosen };
+}
+
+/**
+ * Inside Docker, localhost is the container itself, not the computer running the model: the most
+ * common reason a model on the same computer cannot be reached.
+ */
+function withDockerTip(problem: string, model: ModelSettings): string {
+  const host = model.baseURL ? new URL(model.baseURL).hostname : '';
+  const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  return local && problem.startsWith('Atrium could not reach')
+    ? `${problem} If Atrium runs in Docker, localhost is Atrium’s own container: use http://host.docker.internal:11434/v1 instead.`
+    : problem;
+}
+
+const NO_MODELS =
+  'Your model server has no models yet. Download one first, such as with: ollama pull qwen3:4b-instruct-2507-q4_K_M';
+
+/** The models an OpenAI-compatible server offers, such as Ollama's, from its /models list. */
+async function modelsOn(model: ModelSettings): Promise<string[]> {
+  const url = `${(model.baseURL ?? '').replace(/\/+$/, '')}/models`;
+  const response = await fetch(url, {
+    headers: model.apiKey ? { authorization: `Bearer ${model.apiKey}` } : {},
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    throw Object.assign(new Error('The model server refused the list of models.'), {
+      status: response.status,
+    });
+  }
+  const body = (await response.json()) as { data?: { id?: unknown }[] };
+  return (body.data ?? []).flatMap((item) => (typeof item.id === 'string' ? [item.id] : []));
+}
+
+function statusOf(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'status' in error
+    ? (error as { status: unknown }).status
+    : undefined;
 }
 
 /**
@@ -59,10 +167,7 @@ export async function checkModel(
  * is never shown: some repeat part of the key.
  */
 export function describeModelError(error: unknown, timeoutMs = DEFAULT_MODEL_TIMEOUT): string {
-  const status =
-    typeof error === 'object' && error !== null && 'status' in error
-      ? (error as { status: unknown }).status
-      : undefined;
+  const status = statusOf(error);
   if (status === 401 || status === 403) {
     return 'The provider did not accept the API key. Check that it is copied whole and still active.';
   }

@@ -157,7 +157,7 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
       config: { environment: {}, clientPolicy: DEFAULT_CLIENT_POLICY },
       version: '1.0.0',
       createPlacer: () => placer,
-      checkModel: async () => undefined,
+      checkModel: async (model) => ({ model }),
       fetch: fakeFetch,
       log: (line) => lines.push(line),
       updates: { allowed },

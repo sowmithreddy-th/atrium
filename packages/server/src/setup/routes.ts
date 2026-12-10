@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { parsePersonId, passwordProblem } from '@atrium-ai/core';
 import { Hono } from 'hono';
+import type { ModelCheck } from '../model.js';
 import { checkServerName, type ModelSettings, publicOrigin, readModelForm } from '../settings.js';
 import { formFields, noStore, page, sameSiteForms } from '../web/session.js';
 import { type SetupView, setupPage } from './pages.js';
@@ -13,7 +14,7 @@ export interface SetupHost {
   view(): Promise<SetupView>;
   /** True once an administrator exists: setup is over. */
   done(): Promise<boolean>;
-  checkModel(model: ModelSettings): Promise<string | undefined>;
+  checkModel(model: ModelSettings): Promise<ModelCheck>;
   /**
    * Saves what was entered, creates the administrator and returns their id. Returns a problem in
    * words instead when the username cannot be used.
@@ -61,9 +62,10 @@ export function createSetupRoutes(host: SetupHost) {
   app.post('/', async (c) => {
     const form = await formFields(c);
     const view = { ...(await host.view()), suggestedPublicUrl: suggestedAddress(c.req.url) };
-    const again = (error: string) => {
+    const again = (error: string, model?: { choices?: readonly string[] | undefined }) => {
       const { password: _p, confirm: _c, apiKey: _k, ...kept } = form;
-      return page(c, setupPage({ ...view, values: kept, error }), 400);
+      const shown = model ? { modelProblem: { text: error, choices: model.choices } } : { error };
+      return page(c, setupPage({ ...view, values: kept, ...shown }), 400);
     };
 
     if (wrongCodes >= MAX_WRONG_CODES) {
@@ -128,7 +130,7 @@ export function createSetupRoutes(host: SetupHost) {
     if (!view.fixedModel) {
       const read = readModelForm(form, view.savedModel);
       if ('problem' in read) {
-        return again(read.problem);
+        return again(read.problem, {});
       }
       model = read.model;
     }
@@ -140,11 +142,15 @@ export function createSetupRoutes(host: SetupHost) {
     }
     busy = true;
     try {
+      let slow = false;
       if (model) {
-        const problem = await host.checkModel(model);
-        if (problem) {
-          return again(problem);
+        // The check may name the model: a server of your own left without one says which it has.
+        const checked = await host.checkModel(model);
+        if ('problem' in checked) {
+          return again(checked.problem, { choices: checked.choices });
         }
+        model = checked.model;
+        slow = 'slow' in checked;
       }
       const result = await host.finish({
         handle,
@@ -158,7 +164,7 @@ export function createSetupRoutes(host: SetupHost) {
         return again(result.problem);
       }
       await host.signIn(c, result.member);
-      return c.redirect('/admin?done=welcome', 303);
+      return c.redirect(`/admin?done=${slow ? 'welcome-slow-model' : 'welcome'}`, 303);
     } finally {
       busy = false;
     }

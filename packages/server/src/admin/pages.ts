@@ -4,6 +4,10 @@ import { describeModel, type ModelSettings, type ServerSettings } from '../setti
 import type { UpdateStatus } from '../updates.js';
 import { action, banner, confirmed, copyBox, day, formToken, STYLE, shortList } from '../web/ui.js';
 
+/** Said when the model answered its check slowly, as one without a graphics card does. */
+const SLOW =
+  'It answered slowly, as a model without a graphics card does, so Atrium may stop waiting before a few facts saved together are sorted, and keep those private. To give it longer, set ATRIUM_MODEL_TIMEOUT=900 in the server’s environment.';
+
 /** Messages shown after an action. Only these fixed sentences are ever shown. */
 export const NOTICES = {
   welcome: 'Atrium is ready. Invite the people who will use it.',
@@ -14,6 +18,8 @@ export const NOTICES = {
   'address-saved': 'Saved. Links and assistant sign-in now use this address.',
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
   'model-saved': 'Saved. New facts are sorted with this model from now on.',
+  'model-saved-slow': `Saved. New facts are sorted with this model from now on. ${SLOW}`,
+  'welcome-slow-model': `Atrium is ready. Invite the people who will use it. ${SLOW}`,
   'no-key': 'This server keeps its database only in memory, so there is no key to save.',
   'key-saved': 'Thank you. Keep that copy apart from your backups: together they open everything.',
   'updates-on': 'Done. Atrium checks once a day for a new version.',
@@ -135,47 +141,89 @@ function providerChoice(model: ModelSettings | undefined): 'openai' | 'anthropic
   return model.baseURL ? 'own' : model.provider;
 }
 
-/** The model fields, shared by the setup page and the administration page. */
+/** A model that did not pass its check: what was typed (never the key), why, and what to pick. */
+export interface ModelTry {
+  values: Record<string, string>;
+  problem: string;
+  choices?: readonly string[] | undefined;
+}
+
+/** The local model that shared nothing it should not have in Atrium's placement benchmark. */
+const TESTED_LOCAL_MODEL = 'qwen3:4b-instruct-2507-q4_K_M';
+
+/** Where to read about choosing a model. */
+const CHOOSE_A_MODEL = 'https://sowmithreddy-th.github.io/atrium/guides/choose-a-model/';
+
+/**
+ * The model fields, shared by the setup page and the administration page. The three choices are
+ * cards that say what each means for the facts: who sees them, what they cost, how fast they are.
+ * The page's style shows each choice's own fields and hints, with no script.
+ */
 export function modelFields(input: {
   model?: ModelSettings | undefined;
   values?: Record<string, string> | undefined;
   keyOptional?: boolean;
+  /** The models a server of your own has, when it was left without one named. */
+  choices?: readonly string[] | undefined;
+  /** Puts the cursor in the model field, so a page shown again opens where the problem is. */
+  focus?: boolean;
+  /** Why the model last entered did not pass its check, shown just above the model's name. */
+  problem?: string | undefined;
 }): string {
+  const focus = input.focus ? ' autofocus' : '';
   const values = input.values ?? {};
   const chosen = values.provider ?? providerChoice(input.model);
-  const option = (value: string, label: string) =>
-    `<option value="${value}"${chosen === value ? ' selected' : ''}>${label}</option>`;
   const model = values.model ?? input.model?.id ?? '';
   const baseUrl = values.baseUrl ?? input.model?.baseURL ?? '';
+  const card = (value: string, title: string, detail: string) =>
+    `<label class="choice"><input type="radio" name="provider" value="${value}"${chosen === value ? ' checked' : ''} required><span><strong>${title}</strong><span class="meta">${detail}</span></span></label>`;
   return `<div class="model-fields stack">
-  <div>
-    <label for="provider">Who provides the model</label>
-    <select id="provider" name="provider">
-      ${option('openai', 'OpenAI')}
-      ${option('anthropic', 'Anthropic')}
-      ${option('own', 'A server of your own, such as Ollama')}
-    </select>
+  <fieldset class="choices">
+    <legend>Who runs the model</legend>
+    ${card('openai', 'OpenAI', 'Recommended: Atrium is tested with its gpt-5.4-mini. Each fact you save is sent to OpenAI to be sorted, for a small fraction of a cent.')}
+    ${card('anthropic', 'Anthropic', 'Each fact you save is sent to Anthropic to be sorted, for a small fraction of a cent.')}
+    ${card('own', 'Your own computer, such as with Ollama', 'Nothing leaves your server and it costs nothing. Without a graphics card it is slow.')}
+  </fieldset>
+  <div class="only-own">
+    <label for="baseUrl">Your model server’s address</label>
+    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off" autocapitalize="none">
+    <p class="hint">Ollama’s is http://localhost:11434/v1 on the same computer. In Docker, use http://host.docker.internal:11434/v1.</p>
   </div>
+  ${input.problem ? `<p class="notice alert in-section" role="alert">${escapeHtml(input.problem)}</p>` : ''}
   <div class="grid-2">
     <div>
       <label for="model">Model</label>
-      <input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" maxlength="200">
-      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini, the model it was tested with.</p>
+      ${
+        input.choices?.length
+          ? `<select id="model" name="model" required${focus}>${input.choices
+              .map((name) => {
+                const tested = name === TESTED_LOCAL_MODEL ? ' — tested' : '';
+                const picked =
+                  name === (input.choices?.includes(model) ? model : TESTED_LOCAL_MODEL)
+                    ? ' selected'
+                    : '';
+                return `<option value="${escapeHtml(name)}"${picked}>${escapeHtml(name)}${tested}</option>`;
+              })
+              .join('')}</select>`
+          : `<input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="200"${focus}>`
+      }
+      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini.</p>
       <p class="hint for-anthropic">The name of an Anthropic model, such as claude-haiku-5-5.</p>
-      <p class="hint for-own">The name your server gives the model, such as llama3.1.</p>
+      ${input.choices?.length ? '' : `<p class="hint for-own">Left empty, Atrium uses the model your server has, or lists them for you to choose. In Atrium’s tests, ${TESTED_LOCAL_MODEL} shared nothing it should not have.</p>`}
     </div>
     <div>
       <label for="apiKey">API key</label>
-      <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${input.keyOptional ? 'Leave empty to keep the saved key' : 'sk-…'}">
+      <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false"${
+        input.keyOptional && input.model?.apiKey
+          ? ` placeholder="Leave empty to keep the saved ${input.model.baseURL ? 'one' : input.model.provider === 'openai' ? 'OpenAI key' : 'Anthropic key'}"`
+          : ''
+      }>
       <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Atrium’s database and used only to sort facts.</p>
       <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Atrium’s database and used only to sort facts.</p>
-      <p class="hint for-own">Only if your server asks for one.</p>
+      <p class="hint for-own">Only if your model server asks for one. Ollama does not.</p>
     </div>
   </div>
-  <div class="only-own">
-    <label for="baseUrl">Your model server’s address</label>
-    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" placeholder="http://localhost:11434/v1" spellcheck="false" autocomplete="off">
-  </div>
+  <p class="hint"><a href="${CHOOSE_A_MODEL}" rel="noreferrer" target="_blank">How to choose a model</a>, with what each one got right in Atrium’s tests.</p>
   </div>`;
 }
 
@@ -226,6 +274,7 @@ function serverSection(
   origin: string,
   updates: UpdateStatus | undefined,
   cloudflare: boolean,
+  modelTry?: ModelTry,
 ): string {
   const address = settings.fixed.publicUrl
     ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
@@ -239,14 +288,18 @@ function serverSection(
     <div><button type="submit">Save address</button></div>
   </form>`;
   const model = settings.model
-    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>.</p>`
+    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${
+        settings.model.baseURL
+          ? 'Nothing leaves your server to be sorted.'
+          : `Each fact saved is sent to ${settings.model.provider === 'openai' ? 'OpenAI' : 'Anthropic'} to be sorted.`
+      }</p>`
     : '';
   const modelForm = settings.fixed.model
     ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
-    : `<details class="more"><summary>Change the model</summary>
-  <form method="post" action="/admin/settings/model" class="stack" data-busy-text="Checking the model… this can take a minute">
+    : `<details class="more"${modelTry ? ' open' : ''}><summary>Change the model</summary>
+  <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model… this can take a minute">
     ${formToken(form)}
-    ${modelFields({ model: settings.model, keyOptional: true })}
+    ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== undefined, problem: modelTry?.problem })}
     <p class="hint">Atrium checks the model answers before saving it. The check is one tiny request.</p>
     <div><button type="submit">Check and save</button></div>
   </form>
@@ -257,7 +310,7 @@ function serverSection(
   <p><strong>${escapeHtml(settings.serverName ?? '')}</strong>. It is part of every member’s address, so it cannot change.</p>
   <h3>Web address</h3>
   ${address}
-  <h3>The model that sorts facts</h3>
+  <h3 id="sorting">The model that sorts facts</h3>
   ${model}
   ${modelForm}
   ${updatesSection(form, updates, cloudflare)}
@@ -272,6 +325,8 @@ export function adminPage(input: {
   encryption?: KeyStatus | undefined;
   updates?: UpdateStatus | undefined;
   origin: string;
+  /** A model that did not pass its check: what was typed (never the key), and why. */
+  modelTry?: ModelTry | undefined;
   notice?: Notice;
   problem?: Problem;
   message?: string;
@@ -321,7 +376,7 @@ ${newerNotice(input.updates)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input.me, input.accounts)}
 </section>
-${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare')}
+${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry)}
 ${keySection(form, input.encryption)}
 </main>`,
   });

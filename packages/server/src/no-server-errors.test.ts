@@ -379,7 +379,7 @@ describe('no ordinary request makes a server error', { timeout: 600_000 }, () =>
       config: { environment: {}, clientPolicy: { hosts: [], redirectDomains: [] } as never },
       version: '0.0.0-test',
       createPlacer: () => placer,
-      checkModel: async () => undefined,
+      checkModel: async (model) => ({ model }),
       log: (line) => lines.push(line),
     });
     await server.announce(BASE);

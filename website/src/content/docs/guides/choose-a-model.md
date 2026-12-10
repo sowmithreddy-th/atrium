@@ -7,6 +7,22 @@ description: Which language model the filter should use, how to run it locally, 
 The filter places each fact using a language model you choose. The model decides how well facts are
 placed; it never decides who may read them, which the server enforces in code.
 
+## On the setup page
+
+The setup page, and **Change the model** under **Server** on the administration page, offer three
+choices: OpenAI, Anthropic, or a model on your own computer. Each says where the facts go: with
+OpenAI or Anthropic each fact saved is sent to them to be sorted; with your own, nothing leaves your
+server. Atrium sends the model one tiny request before saving the choice, and says in plain words
+what is wrong if it does not answer: the key, the model's name, the credit, or the address.
+
+For a model on your own computer, the model's name can be left empty. Atrium asks the model server
+which models it has: if it has one, Atrium uses it; if it has several, it shows them as a list to
+choose from, with `qwen3:4b-instruct-2507-q4_K_M` picked when it is there. If the model answers the check
+slowly, as one without a graphics card does, Atrium says so and how to give it longer.
+
+The same settings can be set in the server's environment instead, and then the pages show them
+without letting them be changed.
+
 ## Settings
 
 | Variable                | Meaning                                             |

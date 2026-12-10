@@ -20,7 +20,12 @@ export interface SetupView {
 }
 
 export function setupPage(
-  input: SetupView & { values?: Record<string, string>; error?: string },
+  input: SetupView & {
+    values?: Record<string, string>;
+    error?: string;
+    /** A model that did not pass its check, shown beside the model fields. */
+    modelProblem?: { text: string; choices?: readonly string[] | undefined };
+  },
 ): Page {
   const values = input.values ?? {};
   const value = (name: string, fallback = '') => escapeHtml(values[name] ?? fallback);
@@ -53,7 +58,7 @@ export function setupPage(
   const model = input.fixedModel
     ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, set in the server’s environment.</p>`
     : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
-  ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined })}`;
+  ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined, choices: input.modelProblem?.choices, focus: input.modelProblem !== undefined, problem: input.modelProblem && `${input.modelProblem.text} Then enter your password again below: it is never sent back to the page.` })}`;
 
   return renderPage({
     title: 'Set up Atrium',

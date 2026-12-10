@@ -157,12 +157,13 @@ export function readModelForm(
   if (!id && choice === 'openai') {
     id = RECOMMENDED_MODEL.id;
   }
-  if (!id || id.length > 200) {
+  // A server of your own may be left without a name: the check asks it which models it has.
+  if ((!id && choice !== 'own') || id.length > 200) {
     return {
       problem:
         choice === 'anthropic'
           ? 'Give the name of the Anthropic model, such as claude-haiku-5-5.'
-          : 'Give the name of the model, such as llama3.1.',
+          : 'That model name is too long.',
     };
   }
   let apiKey = (form.apiKey ?? '').trim() || undefined;
