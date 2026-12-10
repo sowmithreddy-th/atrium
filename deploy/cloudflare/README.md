@@ -4,7 +4,7 @@ Shared memory for your family and friends. Each person tells their own AI assist
 Claude) about themselves; Atrium keeps it, and when someone asks their assistant about another
 person, it hears only what that person chose to share.
 
-This is Atrium 0.0.0, running on your own Cloudflare account. Your memories are kept there,
+This is Atrium 0.1.0, running on your own Cloudflare account. Your memories are kept there,
 locked with a key Cloudflare keeps for you apart from them. Nobody else hosts anything.
 
 ## Finish setting up

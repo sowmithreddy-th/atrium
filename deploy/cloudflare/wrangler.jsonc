@@ -1,5 +1,5 @@
 {
-  // Atrium 0.0.0, built from sowmithreddy-th/atrium.
+  // Atrium 0.1.0, built from sowmithreddy-th/atrium.
   // Atrium on Cloudflare Workers. Every request goes to one Durable Object that runs the whole
   // server, with the family's memories in its own SQLite database.
   "$schema": "./node_modules/wrangler/config-schema.json",

@@ -1,6 +1,6 @@
 {
   "name": "atrium",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Atrium: shared memory for families and friends, on your own Cloudflare account.",
   "license": "AGPL-3.0-only",

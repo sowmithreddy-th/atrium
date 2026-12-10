@@ -1,6 +1,6 @@
 {
   "name": "@atrium-ai/server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "The Atrium server: lets people's AI assistants ask about each other, hearing only what each person shared.",
   "license": "AGPL-3.0-only",
