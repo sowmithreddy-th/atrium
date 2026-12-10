@@ -35702,6 +35702,9 @@ var CHOICE_STYLE = `
   fieldset.keep { display: none; border: 0; padding: 0 0 0 30px; margin: 0; min-width: 0; }
   fieldset.keep legend { font-weight: 600; padding: 0; }
   form:has(input[name="readers"][value="approved"]:checked) fieldset.keep { display: block; }
+  p.change { display: none; margin: 0 0 0 30px; }
+  form:has(input[name="readers"][value="everyone"]:checked) p.to-everyone,
+  form:has(input[name="readers"][value="approved"]:checked) p.to-approved { display: block; }
 `;
 var MEMORIES_SHOWN = 5;
 var MEMORIES_PER_PAGE = 100;
@@ -35975,13 +35978,15 @@ function accountPage(input2) {
   })), "", names);
   const current = input2.readersOf ?? [];
   const keepList = mode === "everyone" && current.length > 0 ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
-      <p class="meta">They can read you now. Untick anyone who should ask first.</p>
+      <p class="meta">They can read you now. Untick anyone who should ask first, then press Save.</p>
       <input type="hidden" name="choosing" value="1">
       ${current.map((id) => `<label class="choice"><input type="checkbox" name="keep:${escapeHtml(id)}" value="1" checked><span>${personName(id, names)}</span></label>`).join("")}
-    </fieldset>` : "";
+    </fieldset>` : mode === "everyone" ? '<p class="change to-approved">From now on, people ask before they can read what you share, and you choose. Press Save to change.</p>' : "";
+  const toEveryone = mode === "approved" ? `<p class="change to-everyone">Everyone on this Atrium will be able to read what you share, without asking${access.requests.length > 0 ? `, including ${access.requests.length === 1 ? "the person" : `the ${access.requests.length} people`} asking now` : ""}. The people you approved stay approved if you switch back. Press Save to change.</p>` : "";
   const readersForm = `<form method="post" action="/account/readers" class="stack">
     ${formToken(form)}
     <label class="choice"><input type="radio" name="readers" value="everyone"${mode === "everyone" ? " checked" : ""}><span><strong>Everyone on this Atrium</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
+    ${toEveryone}
     <label class="choice"><input type="radio" name="readers" value="approved"${mode === "approved" ? " checked" : ""}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
     ${keepList}
     <div><button type="submit">Save</button></div>

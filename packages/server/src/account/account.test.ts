@@ -229,6 +229,10 @@ describe('the page', () => {
     // Ravi chooses to approve his readers, keeping nobody: Mom now asks first, and Ravi chooses.
     const chose = await ravi.submit('/account/readers', { readers: 'approved', choosing: '1' });
     expect(chose.headers.get('location')).toBe('/account?done=readers-approved#people');
+    // Picking Everyone again says what will change before Save, so the choice visibly does something.
+    const ravisPage = await ravi.page();
+    expect(ravisPage).toContain('class="change to-everyone"');
+    expect(ravisPage).not.toContain('fieldset class="keep"');
     const asking = people(await mom.page());
     expect(part(asking, 'Ask first', '')).toContain('name="person" value="ravi@home.example"');
     expect(part(asking, 'You can ask about', 'Ask first')).not.toContain('<strong>ravi</strong>');
