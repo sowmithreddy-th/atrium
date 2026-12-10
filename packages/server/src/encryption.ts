@@ -37,7 +37,7 @@ export async function openDatabase(
     return { store: await SqliteStore.open(config.database), created: false };
   }
   if (existsSync(path)) {
-    const key = readFileSync(path, 'utf8').trim();
+    const key = keyIn(readFileSync(path, 'utf8'));
     const store = await SqliteStore.open(config.database, { key });
     return { store, encryption: { source: 'file', path, key }, created: false };
   }
@@ -56,4 +56,16 @@ export async function openDatabase(
   // Readable by the server's own user only; never replaces a file that appeared meanwhile.
   writeFileSync(path, `${key}\n`, { mode: 0o600, flag: 'wx' });
   return { store, encryption: { source: 'file', path, key }, created: true };
+}
+
+/**
+ * The key in a key file: its last line that is not empty or a note. A copy downloaded from the
+ * administration page starts with notes (lines starting with #), so it can be put back as it is.
+ */
+export function keyIn(text: string): string {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+  return lines.at(-1) ?? '';
 }

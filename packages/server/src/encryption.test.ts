@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openDatabase } from './encryption.js';
+import { keyIn, openDatabase } from './encryption.js';
 
 const folders: string[] = [];
 
@@ -37,6 +37,23 @@ describe('openDatabase', () => {
     expect(second.created).toBe(false);
     await expect(second.store.getSettings()).resolves.toEqual({ server_name: 'family.example' });
     second.store.close();
+  });
+
+  it('opens with a copy downloaded from the administration page put back as the key file', async () => {
+    const config = paths();
+    const first = await openDatabase(config);
+    await first.store.putSettings({ server_name: 'family.example' });
+    first.store.close();
+    const key = readFileSync(config.keyFile, 'utf8').trim();
+    writeFileSync(
+      config.keyFile,
+      `# The encryption key of the Atrium "family".\r\n# It opens every memory.\r\n${key}\r\n`,
+    );
+
+    const again = await openDatabase(config);
+    await expect(again.store.getSettings()).resolves.toEqual({ server_name: 'family.example' });
+    again.store.close();
+    expect(keyIn('\n  abc  \n\n')).toBe('abc');
   });
 
   it('never makes a new key for a locked database whose key file went missing', async () => {

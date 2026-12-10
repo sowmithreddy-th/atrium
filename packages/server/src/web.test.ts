@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { keyReminder } from './admin/pages.js';
 import { handleFromName } from './admin/routes.js';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
-import type { Encryption } from './encryption.js';
+import { type Encryption, keyIn } from './encryption.js';
 import { checkModel, describeModelError } from './model.js';
 import { PAGE_SCRIPT } from './page-script.js';
 import { createServer } from './server.js';
@@ -575,20 +575,35 @@ describe('administration', { timeout: 30_000 }, () => {
     const before = await (await admin.get('/admin')).text();
     expect(before).toContain('Save a copy of the encryption key');
     expect(before).toContain('<code>/data/atrium.key</code>');
-    expect(before).toContain('Nobody has downloaded a copy yet');
+    expect(before).toContain('Nobody has saved a copy yet');
     expect(before).not.toContain(key);
 
-    const download = await admin.submit('/admin', '/admin/key');
-    expect(download.status).toBe(200);
+    // Showing the key is not saving it: the reminder stays until a copy is saved.
+    const shown = await admin.submit('/admin', '/admin/key');
+    expect(shown.headers.get('cache-control')).toContain('no-store');
+    const page = await shown.text();
+    expect(page).toContain(key);
+    expect(page).toContain('action="/admin/key/file"');
+    expect(await (await admin.get('/admin')).text()).toContain('Nobody has saved a copy yet');
+
+    // The file says what it is and how to put it back; the server reads it back as its key.
+    const download = await admin.submit('/admin', '/admin/key/file');
     expect(download.headers.get('content-disposition')).toBe(
       'attachment; filename="smith-family.key"',
     );
     expect(download.headers.get('cache-control')).toContain('no-store');
-    expect(await download.text()).toBe(`${key}\n`);
+    const file = await download.text();
+    expect(file).toMatch(/^# The encryption key of the Atrium "smith-family"/);
+    expect(file).toContain('atrium.key');
+    expect(keyIn(file)).toBe(key);
 
     const after = await (await admin.get('/admin')).text();
     expect(after).not.toContain('Save a copy of the encryption key');
-    expect(after).toContain('A copy was last downloaded on');
+    expect(after).toContain('A copy was last saved on');
+
+    // Or "I have saved it", for a copy kept in a password manager.
+    const saved = await admin.submit('/admin', '/admin/key/saved');
+    expect(saved.headers.get('location')).toBe('/admin?done=key-saved#key');
 
     const { path } = await invite(admin, { name: 'Mom', handle: '' });
     const mom = new Browser(server);

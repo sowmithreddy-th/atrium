@@ -16,6 +16,8 @@ import {
 import {
   adminPage,
   type KeyStatus,
+  keyFile,
+  keyPage,
   linkPage,
   NOTICES,
   type Notice,
@@ -29,8 +31,10 @@ export interface ServerControl {
   settings(): ServerSettings;
   /** How the database is locked, or undefined when it is not (a database kept only in memory). */
   encryption(): KeyStatus | undefined;
-  /** The key, for an administrator to keep a copy; records that one was taken. */
-  downloadKey(): Promise<string | undefined>;
+  /** The key, for an administrator to keep a copy. */
+  encryptionKey(): string | undefined;
+  /** Records that an administrator saved a copy of the key. */
+  keySaved(): Promise<void>;
   /** Checks that the model answers, then saves it and uses it. Returns a problem, if any. */
   changeModel(model: ModelSettings): Promise<string | undefined>;
   /** The daily check for a newer version, or undefined when this server has none. */
@@ -204,20 +208,38 @@ export function createAdminRoutes(options: {
   app.post(
     '/key',
     act('key', async (c) => {
-      const key = await control.downloadKey();
-      if (!key) {
+      const key = control.encryptionKey();
+      const source = control.encryption()?.source;
+      return key && source
+        ? page(c, keyPage(sessions.formToken(c.var.session), key, source))
+        : 'done=no-key';
+    }),
+  );
+
+  app.post(
+    '/key/saved',
+    act('key', async () => {
+      await control.keySaved();
+      return 'done=key-saved';
+    }),
+  );
+
+  // The key as a file. Downloading it counts as saving a copy.
+  app.post(
+    '/key/file',
+    act('key', async (c) => {
+      const key = control.encryptionKey();
+      const source = control.encryption()?.source;
+      if (!key || !source) {
         return 'done=no-key';
       }
-      const name = (control.settings().serverName ?? 'atrium').replace(/[^a-z0-9.-]/gi, '-');
-      return c.body(
-        `${key}
-`,
-        200,
-        {
-          'content-type': 'text/plain; charset=utf-8',
-          'content-disposition': `attachment; filename="${name}.key"`,
-        },
-      );
+      await control.keySaved();
+      const serverName = control.settings().serverName ?? 'atrium';
+      const name = serverName.replace(/[^a-z0-9.-]/gi, '-');
+      return c.body(keyFile(key, serverName, new Date(), source), 200, {
+        'content-type': 'text/plain; charset=utf-8',
+        'content-disposition': `attachment; filename="${name}.key"`,
+      });
     }),
   );
 

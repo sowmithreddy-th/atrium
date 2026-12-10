@@ -36955,6 +36955,7 @@ var NOTICES2 = {
   "address-removed": "Removed. Assistants such as ChatGPT can no longer sign in.",
   "model-saved": "Saved. New facts are sorted with this model from now on.",
   "no-key": "This server keeps its database only in memory, so there is no key to save.",
+  "key-saved": "Thank you. Keep that copy apart from your backups: together they open everything.",
   "updates-on": "Done. Atrium checks once a day for a new version.",
   "updates-off": "Done. Atrium no longer checks for new versions."
 };
@@ -36969,15 +36970,15 @@ function keyReminder(key) {
   if (key?.source !== "file" || key.savedAt) {
     return "";
   }
-  return '<p class="notice alert" role="alert">Save a copy of the encryption key. Without it, nobody can open a backup of this server\u2019s memories. <a href="#key">Download it below</a>.</p>';
+  return '<p class="notice alert" role="alert">Save a copy of the encryption key. Without it, nobody can open a backup of this server\u2019s memories. <a href="#key">Save it below</a>.</p>';
 }
 __name(keyReminder, "keyReminder");
 function keySection(form, key) {
   if (!key) {
     return "";
   }
-  const download = `${action(form, "/admin/key", "Download the key")}
-  <p class="hint">${key.savedAt ? `A copy was last downloaded on ${day(key.savedAt)}.` : "Nobody has downloaded a copy yet."}</p>`;
+  const download = `${action(form, "/admin/key", "Show the key to save it")}
+  <p class="hint">${key.savedAt ? `A copy was last saved on ${day(key.savedAt)}.` : "Nobody has saved a copy yet."}</p>`;
   if (key.source === "cloudflare") {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
@@ -37204,6 +37205,37 @@ ${onlyThisComputer(input2.url) ? '<p class="notice alert">This link opens only o
   });
 }
 __name(linkPage, "linkPage");
+function keyPage2(form, key, source) {
+  return renderPage({
+    title: "The encryption key",
+    style: STYLE,
+    formsStayHere: true,
+    body: `<main class="page narrow"><section>
+<h1>Save a copy of the encryption key</h1>
+<p class="warning">Keep it somewhere other than this server, such as a password manager. Anyone who has it and a copy of the database can read every memory, so keep it to yourself.</p>
+${copyBox("key", "Encryption key", key)}
+<form method="post" action="/admin/key/file" class="spaced">${formToken(form)}<button type="submit">Download it as a file</button></form>
+<p class="hint">To restore a backup, you need the backup and this key. ${escapeHtml(RESTORE[source])}</p>
+<form method="post" action="/admin/key/saved" class="spaced">${formToken(form)}<button type="submit" class="primary">I have saved it</button></form>
+</section></main>`
+  });
+}
+__name(keyPage2, "keyPage");
+var RESTORE = {
+  file: "Put the file back as the server\u2019s key file (atrium.key, beside the database), or give the key in ATRIUM_ENCRYPTION_KEY.",
+  environment: "Give the key in ATRIUM_ENCRYPTION_KEY, as now.",
+  cloudflare: "Put the key back in the Workers KV store bound as KEYS, under the name encryption-key."
+};
+function keyFile(key, serverName, at, source) {
+  return [
+    `# The encryption key of the Atrium "${serverName}", saved on ${at.toISOString().slice(0, 10)}.`,
+    "# It opens every memory on that server, and its backups. Keep it apart from them.",
+    `# To restore a backup: ${RESTORE[source]} The key is the last line.`,
+    key,
+    ""
+  ].join("\n");
+}
+__name(keyFile, "keyFile");
 function notAdminPage() {
   return renderPage({
     title: "Administrators only",
@@ -37319,13 +37351,24 @@ function createAdminRoutes(options) {
     return "done=member-removed";
   }));
   app.post("/key", act("key", async (c) => {
-    const key = await control.downloadKey();
-    if (!key) {
+    const key = control.encryptionKey();
+    const source = control.encryption()?.source;
+    return key && source ? page(c, keyPage2(sessions.formToken(c.var.session), key, source)) : "done=no-key";
+  }));
+  app.post("/key/saved", act("key", async () => {
+    await control.keySaved();
+    return "done=key-saved";
+  }));
+  app.post("/key/file", act("key", async (c) => {
+    const key = control.encryptionKey();
+    const source = control.encryption()?.source;
+    if (!key || !source) {
       return "done=no-key";
     }
-    const name = (control.settings().serverName ?? "atrium").replace(/[^a-z0-9.-]/gi, "-");
-    return c.body(`${key}
-`, 200, {
+    await control.keySaved();
+    const serverName = control.settings().serverName ?? "atrium";
+    const name = serverName.replace(/[^a-z0-9.-]/gi, "-");
+    return c.body(keyFile(key, serverName, /* @__PURE__ */ new Date(), source), 200, {
       "content-type": "text/plain; charset=utf-8",
       "content-disposition": `attachment; filename="${name}.key"`
     });
@@ -48749,7 +48792,9 @@ function createApp(options) {
     changeModel: /* @__PURE__ */ __name(async () => "This server\u2019s settings cannot be changed here.", "changeModel"),
     changePublicUrl: /* @__PURE__ */ __name(async () => "This server\u2019s settings cannot be changed here.", "changePublicUrl"),
     encryption: /* @__PURE__ */ __name(() => void 0, "encryption"),
-    downloadKey: /* @__PURE__ */ __name(async () => void 0, "downloadKey"),
+    encryptionKey: /* @__PURE__ */ __name(() => void 0, "encryptionKey"),
+    keySaved: /* @__PURE__ */ __name(async () => {
+    }, "keySaved"),
     updates: /* @__PURE__ */ __name(() => void 0, "updates"),
     turnUpdates: /* @__PURE__ */ __name(async () => "This server does not check for new versions.", "turnUpdates")
   };
@@ -104878,13 +104923,10 @@ async function createServer(options) {
       path: options.encryption.path,
       savedAt: keySavedAt
     }, "encryption"),
-    async downloadKey() {
-      if (!options.encryption) {
-        return void 0;
-      }
+    encryptionKey: /* @__PURE__ */ __name(() => options.encryption?.key, "encryptionKey"),
+    async keySaved() {
       keySavedAt = /* @__PURE__ */ new Date();
       await store.putSettings({ [KEY_SAVED]: keySavedAt.toISOString() });
-      return options.encryption.key;
     },
     async changeModel(model) {
       if (settings.fixed.model) {

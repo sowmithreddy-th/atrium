@@ -117,7 +117,8 @@ export function createApp(options: AppOptions) {
     changeModel: async () => 'This server’s settings cannot be changed here.',
     changePublicUrl: async () => 'This server’s settings cannot be changed here.',
     encryption: () => undefined,
-    downloadKey: async () => undefined,
+    encryptionKey: () => undefined,
+    keySaved: async () => {},
     updates: () => undefined,
     turnUpdates: async () => 'This server does not check for new versions.',
   };

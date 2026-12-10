@@ -106,13 +106,10 @@ export async function createServer(options: ServerOptions) {
         path: options.encryption.path,
         savedAt: keySavedAt,
       },
-    async downloadKey() {
-      if (!options.encryption) {
-        return undefined;
-      }
+    encryptionKey: () => options.encryption?.key,
+    async keySaved() {
       keySavedAt = new Date();
       await store.putSettings({ [KEY_SAVED]: keySavedAt.toISOString() });
-      return options.encryption.key;
     },
     async changeModel(model) {
       if (settings.fixed.model) {

@@ -15,6 +15,7 @@ export const NOTICES = {
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
   'model-saved': 'Saved. New facts are sorted with this model from now on.',
   'no-key': 'This server keeps its database only in memory, so there is no key to save.',
+  'key-saved': 'Thank you. Keep that copy apart from your backups: together they open everything.',
   'updates-on': 'Done. Atrium checks once a day for a new version.',
   'updates-off': 'Done. Atrium no longer checks for new versions.',
 } as const;
@@ -35,7 +36,7 @@ export type Problem = keyof typeof PROBLEMS;
 export interface KeyStatus {
   readonly source: 'environment' | 'file' | 'cloudflare';
   readonly path?: string | undefined;
-  /** When an administrator last downloaded a copy. */
+  /** When an administrator last saved a copy. */
   readonly savedAt?: Date | undefined;
 }
 
@@ -44,15 +45,15 @@ export function keyReminder(key: KeyStatus | undefined): string {
   if (key?.source !== 'file' || key.savedAt) {
     return '';
   }
-  return '<p class="notice alert" role="alert">Save a copy of the encryption key. Without it, nobody can open a backup of this server’s memories. <a href="#key">Download it below</a>.</p>';
+  return '<p class="notice alert" role="alert">Save a copy of the encryption key. Without it, nobody can open a backup of this server’s memories. <a href="#key">Save it below</a>.</p>';
 }
 
 function keySection(form: string, key: KeyStatus | undefined): string {
   if (!key) {
     return '';
   }
-  const download = `${action(form, '/admin/key', 'Download the key')}
-  <p class="hint">${key.savedAt ? `A copy was last downloaded on ${day(key.savedAt)}.` : 'Nobody has downloaded a copy yet.'}</p>`;
+  const download = `${action(form, '/admin/key', 'Show the key to save it')}
+  <p class="hint">${key.savedAt ? `A copy was last saved on ${day(key.savedAt)}.` : 'Nobody has saved a copy yet.'}</p>`;
   if (key.source === 'cloudflare') {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
@@ -355,6 +356,50 @@ ${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`,
   });
+}
+
+/**
+ * The encryption key, shown so the administrator can save a copy: as text for a password manager, or
+ * as a file that explains itself and that the server reads back as its key file.
+ */
+export function keyPage(form: string, key: string, source: KeyStatus['source']): Page {
+  return renderPage({
+    title: 'The encryption key',
+    style: STYLE,
+    formsStayHere: true,
+    body: `<main class="page narrow"><section>
+<h1>Save a copy of the encryption key</h1>
+<p class="warning">Keep it somewhere other than this server, such as a password manager. Anyone who has it and a copy of the database can read every memory, so keep it to yourself.</p>
+${copyBox('key', 'Encryption key', key)}
+<form method="post" action="/admin/key/file" class="spaced">${formToken(form)}<button type="submit">Download it as a file</button></form>
+<p class="hint">To restore a backup, you need the backup and this key. ${escapeHtml(RESTORE[source])}</p>
+<form method="post" action="/admin/key/saved" class="spaced">${formToken(form)}<button type="submit" class="primary">I have saved it</button></form>
+</section></main>`,
+  });
+}
+
+/** How the key goes back, for each place a server keeps it. */
+const RESTORE: Readonly<Record<KeyStatus['source'], string>> = {
+  file: 'Put the file back as the server’s key file (atrium.key, beside the database), or give the key in ATRIUM_ENCRYPTION_KEY.',
+  environment: 'Give the key in ATRIUM_ENCRYPTION_KEY, as now.',
+  cloudflare:
+    'Put the key back in the Workers KV store bound as KEYS, under the name encryption-key.',
+};
+
+/** The key as a file: a few lines saying what it is and how to put it back, then the key. */
+export function keyFile(
+  key: string,
+  serverName: string,
+  at: Date,
+  source: KeyStatus['source'],
+): string {
+  return [
+    `# The encryption key of the Atrium "${serverName}", saved on ${at.toISOString().slice(0, 10)}.`,
+    '# It opens every memory on that server, and its backups. Keep it apart from them.',
+    `# To restore a backup: ${RESTORE[source]} The key is the last line.`,
+    key,
+    '',
+  ].join('\n');
 }
 
 export function notAdminPage(): Page {
