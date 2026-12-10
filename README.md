@@ -152,9 +152,8 @@ You need free [Cloudflare](https://dash.cloudflare.com/sign-up) and
    of your Atrium. Leave **Cloudflare Access** off: it would stop ChatGPT and Claude reaching it.
 4. **Press Deploy** and wait a minute or two, until it says **Success**.
 5. **Open your Atrium.** Its address ends in `.workers.dev`, such as
-   `https://atrium.your-name.workers.dev`. When the deploy finishes, Cloudflare opens your project:
-   the address is on the right, under **Domains**. (Later, find it in the
-   [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**, then your project.)
+   `https://atrium.your-name.workers.dev`. It is in the last lines on the screen, and always in the
+   [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**, then your project.
    Open it in a new browser tab, so the Cloudflare page stays open behind it.
 6. **Set it up.** Type your setup code, give your Atrium a name, choose the model that sorts facts
    and paste its key, and create your own account. Then invite your family from the administration
