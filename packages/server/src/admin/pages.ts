@@ -40,7 +40,7 @@ export interface KeyStatus {
 }
 
 /** Until someone has a copy of the key, a reminder at the top of the page. */
-function keyReminder(key: KeyStatus | undefined): string {
+export function keyReminder(key: KeyStatus | undefined): string {
   if (key?.source !== 'file' || key.savedAt) {
     return '';
   }
@@ -243,7 +243,7 @@ function serverSection(
   const modelForm = settings.fixed.model
     ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
     : `<details class="more"><summary>Change the model</summary>
-  <form method="post" action="/admin/settings/model" class="stack">
+  <form method="post" action="/admin/settings/model" class="stack" data-busy-text="Checking the model… this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, keyOptional: true })}
     <p class="hint">Atrium checks the model answers before saving it. The check is one tiny request.</p>

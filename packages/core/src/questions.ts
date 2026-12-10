@@ -1,5 +1,5 @@
 /**
- * "How you decide": questions a member answers so the assistants of the people they approved can
+ * "How you decide": questions a member answers so the assistants of the people who may read them can
  * reason about how they choose, not only what they like.
  *
  * An answer is kept as one line: the question, a space, the answer, and for a one-tap pick an

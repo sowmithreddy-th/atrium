@@ -1,10 +1,12 @@
 import type { Placer } from '@atrium-ai/core';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { keyReminder } from './admin/pages.js';
 import { handleFromName } from './admin/routes.js';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import type { Encryption } from './encryption.js';
 import { checkModel, describeModelError } from './model.js';
+import { PAGE_SCRIPT } from './page-script.js';
 import { createServer } from './server.js';
 import type { EnvironmentSettings, ModelSettings } from './settings.js';
 
@@ -389,21 +391,65 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(page).toContain('Nobody, not even an administrator, can remove these lines.');
   });
 
+  it('puts only an action’s own message where the person acted, never a standing warning', async () => {
+    const { admin } = await setUp();
+    // A standing warning, such as the encryption key's, is drawn without the mark, so it stays put.
+    expect(keyReminder({ source: 'file' })).toContain('<p class="notice alert" role="alert">');
+    expect(keyReminder({ source: 'file' })).not.toContain('data-result');
+    const { response } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    expect(response.status).toBe(200);
+    const done = await admin.submit('/admin', '/admin/members/mom/sign-out');
+    const after = await (await admin.get(done.headers.get('location') ?? '')).text();
+    expect(after).toMatch(/<p class="notice" role="status" data-result>Signed out everywhere\./);
+    expect(PAGE_SCRIPT).toContain('main > .notice[data-result]');
+  });
+
+  it('shows a person a page for an address that does not exist, and an app a problem', async () => {
+    const { server } = await setUp();
+    const person = await server.fetch(
+      new Request(`${BASE}/acount`, { headers: { accept: 'text/html,application/xhtml+xml' } }),
+    );
+    expect(person.status).toBe(404);
+    const html = await person.text();
+    expect(html).toContain('There is no page here');
+    expect(html).toContain('href="/account"');
+    const app = await server.fetch(new Request(`${BASE}/acount`));
+    expect(app.status).toBe(404);
+    expect(await app.json()).toMatchObject({ code: 'not_found' });
+  });
+
+  it('gives every page a tab icon drawn in the page, and says when a slow step is working', async () => {
+    const { admin } = await setUp();
+    const response = await admin.get('/account');
+    const html = await response.text();
+    expect(html).toContain('<link rel="icon" href="data:image/svg+xml,');
+    expect(response.headers.get('content-security-policy')).toContain('img-src data:');
+    expect(html).toContain('data-busy-text="Sorting your facts…"');
+    expect(html).toContain('data-busy-text="Saving your answer…"');
+    expect(PAGE_SCRIPT).toContain("button.setAttribute('aria-busy', 'true')");
+  });
+
   it('locks private memories with the person’s own key, which a reset link cannot open', async () => {
     const { server, admin } = await setUp();
     // The administrator's own page, right after setup: their lock is open, and asks for a recovery key.
-    expect(await (await admin.get('/account')).text()).toContain('make your recovery key');
+    expect(await (await admin.get('/account')).text()).toContain('Make your recovery key');
 
     const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
     const mom = new Browser(server);
     await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
     let page = await (await mom.get('/account')).text();
+    // It is the first getting-started step, and its own reminder waits until the steps are hidden.
+    expect(page).toContain('<strong>Make your recovery key</strong>');
+    expect(page).toContain('action="/account/recovery-key" class="step-post"');
+    expect(page).not.toContain('One more step: make your recovery key');
+    await mom.submit('/account', '/account/guide/hide');
+    page = await (await mom.get('/account')).text();
     expect(page).toContain('One more step: make your recovery key');
 
     const shown = await (await mom.submit('/account', '/account/recovery-key')).text();
     const recoveryKey = /<p id="recovery-key" class="recovery">([^<]+)</.exec(shown)?.[1] ?? '';
     expect(recoveryKey).toMatch(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/);
-    expect(await (await mom.get('/account')).text()).not.toContain('make your recovery key');
+    expect(await (await mom.get('/account')).text()).not.toMatch(/make your recovery key/i);
 
     await mom.submit('/account', '/account/memories', { statements: 'Sees a heart specialist' });
     const momId = (await store.listMembers()).find((member) => member.displayName === 'Mom')?.id;

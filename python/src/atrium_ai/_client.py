@@ -138,11 +138,10 @@ class Atrium:
         return self._transport.send(_api.me())
 
     def ask(self, about: str, *, question: str | None = None, limit: int | None = None) -> Answer:
-        """Reads what a member who approved this one has shared, best match to the question
-        first.
+        """Reads what another member has shared, best match to the question first.
 
-        Raises ``AtriumApiError`` with code ``not_available`` for anyone else,
-        whatever the reason."""
+        Raises ``AtriumApiError`` with code ``not_available`` when this member
+        may not read them, whatever the reason."""
         return self._transport.send(_api.ask(about, question, limit))
 
     def close(self) -> None:

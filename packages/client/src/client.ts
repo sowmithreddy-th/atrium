@@ -156,8 +156,9 @@ export class AtriumClient {
   };
 
   /**
-   * Reads what a member who approved this one has shared, best match to the question first.
-   * Fails with `not_available` for anyone else, whatever the reason.
+   * Reads what another member has shared, best match to the question first. Fails with
+   * `not_available` when this member may not read them (they approve their readers and have not
+   * approved this one, a block, or no such member), whatever the reason.
    */
   async ask(about: PersonId, options: { question?: string; limit?: number } = {}): Promise<Answer> {
     const raw = await this.#http.request<{

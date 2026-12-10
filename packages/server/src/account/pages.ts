@@ -26,7 +26,7 @@ import {
 } from '../web/ui.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
 import { LOCK_STYLE, LOCKED_TEXT, type LockState, lockNotice, recoverySection } from './lock.js';
-import { OVERVIEW_STYLE, overview } from './overview.js';
+import { guideShowing, OVERVIEW_STYLE, type OverviewInput, overview } from './overview.js';
 import { QUESTIONS_STYLE, questionsSection } from './questions.js';
 import { readsSection } from './reads.js';
 import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
@@ -118,7 +118,8 @@ function reasonText(memory: Memory): string {
 
 const CHOICE_STYLE = `
   label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
-  label.choice input { width: auto; margin-top: 5px; }
+  label.choice { padding: 6px 0; }
+  label.choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
   label.choice > span { display: grid; }
 `;
 
@@ -414,8 +415,8 @@ export function linkGonePage(): Page {
 function keepAddress(origin: string, member: Member): string {
   const address = `${origin.replace(/\/$/, '')}/account`;
   return `<section class="keep-address" aria-labelledby="keep-address">
-  <h2 id="keep-address">Keep this address</h2>
-  <p>This is where you come back to your page. Bookmark it, or add it to your home screen on a phone. Your invitation link will not work again, but opening it takes you to sign-in.</p>
+  <h2 id="keep-address">Welcome to Atrium, ${escapeHtml(member.displayName)}</h2>
+  <p>Keep this address: it is where you come back to your page. Bookmark it, or add it to your home screen on a phone, because your invitation link works only once.</p>
   ${copyBox('atrium-address', 'Your Atrium', address)}
   <p class="hint">You sign in with the username <strong>${escapeHtml(member.id.slice(0, member.id.lastIndexOf('@')))}</strong> and your password. Let your browser save the password when it offers.</p>
 </section>`;
@@ -471,6 +472,24 @@ export function accountPage(input: {
   const askTo = (id: string, label: string) =>
     action(form, '/account/people/request', label, { fields: { person: id } });
   const mode = input.readers ?? 'everyone';
+  const welcome = input.notice === 'welcome' && input.origin !== undefined;
+  const lock = input.lock;
+  /** The recovery key is a step while this browser can make it. */
+  const recoveryKey =
+    lock && lock.status === 'open' && lock.opened ? { made: lock.hasRecoveryKey } : undefined;
+  const start: OverviewInput = {
+    form,
+    memories: input.memories,
+    access,
+    readers: mode,
+    readerCount: (input.readersOf ?? []).length,
+    connections: input.connections,
+    keys: input.keys,
+    answered: input.answered,
+    members: member.admin ? input.members : undefined,
+    guideHidden: input.guideHidden ?? false,
+    recoveryKey,
+  };
   const canAsk = input.canAsk ?? [];
   const blocked = new Set<string>(input.blocks.map((item) => item.blocked));
   const pending = new Set<string>(access.pending.map((item) => item.owner));
@@ -578,16 +597,15 @@ export function accountPage(input: {
   <div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div>
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
-${statusBanner(input)}
-${input.notice === 'welcome' && input.origin ? keepAddress(input.origin, member) : ''}
+${welcome ? keepAddress(input.origin ?? '', member) : statusBanner(input)}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
-${input.lock ? lockNotice(form, member.id, input.lock, input.memories) : ''}
-${overview({ form, memories: input.memories, access, readers: mode, readerCount: (input.readersOf ?? []).length, connections: input.connections, keys: input.keys, answered: input.answered, members: member.admin ? input.members : undefined, guideHidden: input.guideHidden ?? false })}
+${input.lock && !(recoveryKey && guideShowing(start)) ? lockNotice(form, member.id, input.lock, input.memories) : ''}
+${overview(start)}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
   <p>Write facts about yourself, one per line. Atrium decides which are safe to share and keeps the rest private.</p>
-  <form method="post" action="/account/memories" class="stack">
+  <form method="post" action="/account/memories" class="stack" data-busy-text="Sorting your facts…">
     ${formToken(form)}
     <label for="statements" class="visually-hidden">Facts about you</label>
     <textarea id="statements" name="statements" maxlength="51000" required placeholder="Is training for the Chicago marathon in October"></textarea>
@@ -605,7 +623,7 @@ ${questionsSection(form, input.memories)}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> · <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
-  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
+  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-busy-text="Importing…" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
     ${formToken(form)}
     <div>
       <label for="memories-file">Import a memories file</label>

@@ -52,7 +52,7 @@ export function setupPage(
   </div>`;
   const model = input.fixedModel
     ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, set in the server’s environment.</p>`
-    : `<p>Atrium asks a language model whether each fact is safe to share. Saving a fact costs a small fraction of a cent.</p>
+    : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
   ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined })}`;
 
   return renderPage({
@@ -63,10 +63,10 @@ export function setupPage(
     body: `<main class="page">
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
-<form method="post" action="/setup" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
+<form method="post" action="/setup" data-busy-text="Checking the model… this can take a minute" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
 <section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>${input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>.'}</p>
+  <p>${input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : values.code ? 'Filled in from the setup link Atrium printed when it started, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. Find it in Atrium’s log; with Docker, run <code>docker compose logs atrium</code>.'}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
   <input id="setupCode" name="code" required value="${value('code')}" placeholder="${input.codeChosen ? '' : 'ABCD-EFGH-JKLM'}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>

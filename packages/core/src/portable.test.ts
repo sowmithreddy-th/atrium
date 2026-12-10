@@ -201,7 +201,7 @@ describe('the memories file', () => {
     expect(memoriesText(mom, await atrium.listMemories(MOM), new Date(NOW))).toBe(
       `What Mom keeps about themselves, 2026-12-01
 
-Shared with people they approved:
+Shared with the people who may read them:
 - Loves gardening
 
 Private:

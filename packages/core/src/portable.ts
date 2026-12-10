@@ -27,7 +27,7 @@ export interface PortableMemory {
   /** The id on the server that made the file. Another server gives the memory its own. */
   readonly id?: string;
   readonly text: string;
-  /** `shared`: people the member approved may read it. `private`: only the member. */
+  /** `shared`: the people who may read the member may read it. `private`: only the member. */
   readonly placement: StoredPlacement;
   /** `owner` when the member chose the placement themselves, `filter` when the filter did. */
   readonly placedBy: PlacedBy;
@@ -80,7 +80,7 @@ export function memoriesText(member: Member, memories: readonly Memory[], at: Da
     list.length ? list.map((memory) => `- ${oneLine(memory.text)}`).join('\n') : '(none)';
   return `What ${oneLine(member.displayName)} keeps about themselves, ${at.toISOString().slice(0, 10)}
 
-Shared with people they approved:
+Shared with the people who may read them:
 ${lines(shared)}
 
 Private:

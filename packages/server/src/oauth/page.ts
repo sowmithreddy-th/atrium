@@ -45,7 +45,7 @@ export function consentPage(input: {
 <ul>
   <li>Save what you tell it about yourself</li>
   <li>See your own memories</li>
-  <li>Ask about people who approved you, and read what they chose to share</li>
+  <li>Ask about the people on your Atrium, and read what they chose to share</li>
 </ul>
 ${warning}
 <form method="post" action="/oauth/authorize" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">

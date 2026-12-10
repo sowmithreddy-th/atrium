@@ -143,10 +143,9 @@ MEMBER: list[Method] = [
         "about: str, *, question: str | None = None, limit: int | None = None",
         "Answer",
         "ask(about, question, limit)",
-        "Reads what a member who approved this one has shared, best match to the question\n"
-        "        first.\n\n"
-        "        Raises ``AtriumApiError`` with code ``not_available`` for anyone else,\n"
-        "        whatever the reason.",
+        "Reads what another member has shared, best match to the question first.\n\n"
+        "        Raises ``AtriumApiError`` with code ``not_available`` when this member\n"
+        "        may not read them, whatever the reason.",
     ),
 ]
 

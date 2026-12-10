@@ -364,6 +364,17 @@ describe('the page', () => {
     });
     expect(first.headers.get('location')).toBe('/account?saved=1.0.0#decide');
     expect(await browser.page()).toContain('An experience, because I have enough things');
+    // Three questions show; the rest wait behind "Show more", the answered one last.
+    const decide = (page: string) =>
+      page.slice(page.indexOf('id="decide"'), page.indexOf('id="memories"'));
+    const section = decide(await browser.page());
+    expect(section).toContain('1 of 10 answered');
+    expect(section).toContain('<summary>Show 7 more</summary>');
+    const shown = section.slice(0, section.indexOf('Show 7 more'));
+    expect(shown).not.toContain('The best gift for you');
+    expect(section.indexOf('The best gift for you')).toBeGreaterThan(
+      section.lastIndexOf('Not answered yet'),
+    );
 
     await browser.submit('/account/questions/pick_gift_kind', { answer: 'A surprise' });
     const memories = await atrium.listMemories('mom@home.example');
@@ -419,7 +430,7 @@ describe('the page', () => {
     expect(response.headers.get('content-type')).toContain('text/plain');
     expect(response.headers.get('content-disposition')).toMatch(/\.txt"$/);
     const text = await response.text();
-    expect(text).toContain('Shared with people they approved:\n- Loves gardening\n');
+    expect(text).toContain('Shared with the people who may read them:\n- Loves gardening\n');
     expect(text).toContain('Private:\n- Sees a doctor about her health\n');
   });
 

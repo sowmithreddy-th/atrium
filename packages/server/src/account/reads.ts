@@ -11,5 +11,5 @@ export function readsSection(input: { answered: number }): string {
     n === 0
       ? `<p class="empty">No one’s assistant has asked about you in the last ${ANSWER_DAYS} days.</p>`
       : `<p><strong>${n}</strong> ${n === 1 ? 'question' : 'questions'} answered from what you share, in the last ${ANSWER_DAYS} days.</p>`;
-  return `<p>Assistants of people you approved receive only what you share. Your private memories are never sent.</p>${count}`;
+  return `<p>When someone’s assistant asks about you, it receives only what you share. Your private memories are never sent.</p>${count}`;
 }

@@ -1,4 +1,4 @@
-import { escapeHtml } from '../html.js';
+import { escapeHtml, type Page, renderPage } from '../html.js';
 
 /** Layout and controls shared by the members', administrator's and setup pages. */
 export const STYLE = `
@@ -25,8 +25,9 @@ export const STYLE = `
   summary.plain { color: inherit; }
   summary::-webkit-details-marker { display: none; }
   details[open] summary { margin-bottom: 8px; }
-  details.more { margin-top: 12px; }
-  details.more summary { display: inline-block; color: var(--accent); border: 0; padding: 0; }
+  details.more { margin-top: 2px; }
+  /* Drawn as a link, with a finger-sized place to press. */
+  details.more summary { display: inline-block; color: var(--accent); border: 0; padding: 10px 0; }
   .empty { margin: 8px 0 0; }
   .inline { display: flex; gap: 8px; margin-top: 12px; }
   .inline input { flex: 1; }
@@ -126,8 +127,8 @@ export function banner(message: { text: string; alert?: boolean } | undefined): 
     return '';
   }
   return message.alert
-    ? `<p class="notice alert" role="alert">${escapeHtml(message.text)}</p>`
-    : `<p class="notice" role="status">${escapeHtml(message.text)}</p>`;
+    ? `<p class="notice alert" role="alert" data-result>${escapeHtml(message.text)}</p>`
+    : `<p class="notice" role="status" data-result>${escapeHtml(message.text)}</p>`;
 }
 
 /** An error under a form, or nothing. */
@@ -155,4 +156,17 @@ export function copyBox(
 /** A Copy button under a longer read-only text, such as words to paste into an assistant. */
 export function copyButton(id: string, label = 'Copy'): string {
   return `<div class="copy-under"><button type="button" class="primary" data-copy="${id}" hidden>${escapeHtml(label)}</button></div>`;
+}
+
+/** What a person sees at an address Atrium does not have, such as a mistyped one. */
+export function notFoundPage(): Page {
+  return renderPage({
+    title: 'Page not found',
+    style: STYLE,
+    body: `<main class="page narrow"><section>
+<h1>There is no page here</h1>
+<p>The address may be mistyped, or the page may have moved.</p>
+<p><a class="button primary" href="/account">Go to your page</a></p>
+</section></main>`,
+  });
 }

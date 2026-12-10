@@ -64,7 +64,7 @@ export function signInHistory(
   const items = events.map((event) =>
     event.kind === 'link-made'
       ? `<li>${date(event.at)}: ${who(event.by, member, names)} made a link for you to choose a password.</li>`
-      : `<li>${date(event.at)}: Your password was set with that link, and you were signed out everywhere else.</li>`,
+      : `<li>${date(event.at)}: Your password was set with that link. Any other browser signed in as you was signed out.</li>`,
   );
   return `<h3 id="sign-ins">Sign-in history</h3>
   <p class="hint">Every link made for you to choose a password, and every time one was used. Nobody, not even an administrator, can remove these lines. If a link was used that you did not use, someone else signed in as you: tell someone you trust.</p>

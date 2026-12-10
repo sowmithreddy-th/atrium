@@ -37,12 +37,16 @@ const BASE_STYLE = `
   .brand svg { width: 22px; height: 22px; color: var(--logo); flex-shrink: 0; }
   .brand:has(+ .narrow) { max-width: 480px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: no-preference) { button { transition: opacity .15s; } button:hover { opacity: .85; } }
 `;
 
 /** The mark from the website and the social image, drawn in the page so no image is loaded. */
 const LOGO =
   '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="27" height="27" rx="5" stroke="currentColor" stroke-width="3"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="currentColor"/><path d="M2.5 16H11M21 16h8.5M16 2.5V11M16 21v8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+/** The same mark for the browser tab, in the page itself, so no icon file is fetched. */
+const TAB_ICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg" color="#c4553a"'))}`;
 
 export interface Page {
   readonly html: string;
@@ -73,6 +77,7 @@ export function renderPage(input: {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(input.title)}</title>
+<link rel="icon" href="${TAB_ICON}">
 <style nonce="${nonce}">${BASE_STYLE}${input.style}</style>
 </head>
 <body>
@@ -83,6 +88,7 @@ ${input.body}
 </html>`;
   const csp = [
     "default-src 'none'",
+    'img-src data:',
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...(input.formsStayHere ? ["form-action 'self'"] : []),

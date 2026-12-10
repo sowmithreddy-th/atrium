@@ -10519,7 +10519,7 @@ function memoriesText(member, memories, at) {
   const lines = /* @__PURE__ */ __name((list) => list.length ? list.map((memory) => `- ${oneLine(memory.text)}`).join("\n") : "(none)", "lines");
   return `What ${oneLine(member.displayName)} keeps about themselves, ${at.toISOString().slice(0, 10)}
 
-Shared with people they approved:
+Shared with the people who may read them:
 ${lines(shared)}
 
 Private:
@@ -34520,7 +34520,7 @@ var PAGE_SCRIPT = `(() => {
       ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
       : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   }
-  const notice = document.querySelector('main > .notice');
+  const notice = document.querySelector('main > .notice[data-result]');
   const section = location.hash && document.getElementById(location.hash.slice(1));
   const home = section && section.closest('section');
   if (notice && home) {
@@ -34528,6 +34528,34 @@ var PAGE_SCRIPT = `(() => {
     (heading || home.firstChild).after(notice);
     notice.classList.add('in-section');
   }
+  // Listens last, so a form's own script (passwords, imports) has already had its say.
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.dataset.busy === 'sent') { event.preventDefault(); return; }
+    if (event.defaultPrevented || (form.method || '').toLowerCase() !== 'post') return;
+    const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    setTimeout(() => {
+      if (!button) return;
+      button.dataset.label = button.textContent;
+      button.textContent = form.dataset.busyText || 'One moment\u2026';
+      button.setAttribute('aria-busy', 'true');
+      button.disabled = true;
+      form.dataset.busy = 'sent';
+    });
+  });
+  // Going back to a page the browser kept shows it as it was left: buttons pressed, not usable.
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    for (const form of document.querySelectorAll('form[data-busy="sent"]')) {
+      delete form.dataset.busy;
+      for (const button of form.querySelectorAll('button[aria-busy]')) {
+        button.textContent = button.dataset.label || button.textContent;
+        button.removeAttribute('aria-busy');
+        button.disabled = false;
+      }
+    }
+  });
   for (const form of document.querySelectorAll('form[data-import-parts]')) {
     if (!window.fetch || !window.FormData || !window.Blob) continue;
     const size = Number(form.dataset.importParts) || 50;
@@ -34543,6 +34571,14 @@ var PAGE_SCRIPT = `(() => {
       // Anything the server should judge whole (not a memories file, too many, few enough) is sent as it is.
       if (!file || typeof file !== 'object' || !Array.isArray(file.memories) ||
           file.memories.length <= size || file.memories.length > limit) {
+        const whole = form.querySelector('button[type="submit"]');
+        if (whole) {
+          whole.dataset.label = whole.textContent;
+          whole.textContent = form.dataset.busyText || 'One moment\u2026';
+          whole.setAttribute('aria-busy', 'true');
+          whole.disabled = true;
+          form.dataset.busy = 'sent';
+        }
         form.submit();
         return;
       }
@@ -34735,9 +34771,11 @@ var BASE_STYLE = `
   .brand svg { width: 22px; height: 22px; color: var(--logo); flex-shrink: 0; }
   .brand:has(+ .narrow) { max-width: 480px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: no-preference) { button { transition: opacity .15s; } button:hover { opacity: .85; } }
 `;
 var LOGO = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="27" height="27" rx="5" stroke="currentColor" stroke-width="3"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="currentColor"/><path d="M2.5 16H11M21 16h8.5M16 2.5V11M16 21v8.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+var TAB_ICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg" color="#c4553a"'))}`;
 function renderPage(input2) {
   const nonce = randomBytes3(16).toString("base64");
   const html = `<!doctype html>
@@ -34747,6 +34785,7 @@ function renderPage(input2) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(input2.title)}</title>
+<link rel="icon" href="${TAB_ICON}">
 <style nonce="${nonce}">${BASE_STYLE}${input2.style}</style>
 </head>
 <body>
@@ -34757,6 +34796,7 @@ ${input2.body}
 </html>`;
   const csp = [
     "default-src 'none'",
+    "img-src data:",
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...input2.formsStayHere ? ["form-action 'self'"] : [],
@@ -34793,8 +34833,9 @@ var STYLE = `
   summary.plain { color: inherit; }
   summary::-webkit-details-marker { display: none; }
   details[open] summary { margin-bottom: 8px; }
-  details.more { margin-top: 12px; }
-  details.more summary { display: inline-block; color: var(--accent); border: 0; padding: 0; }
+  details.more { margin-top: 2px; }
+  /* Drawn as a link, with a finger-sized place to press. */
+  details.more summary { display: inline-block; color: var(--accent); border: 0; padding: 10px 0; }
   .empty { margin: 8px 0 0; }
   .inline { display: flex; gap: 8px; margin-top: 12px; }
   .inline input { flex: 1; }
@@ -34865,7 +34906,7 @@ function banner(message) {
   if (!message) {
     return "";
   }
-  return message.alert ? `<p class="notice alert" role="alert">${escapeHtml(message.text)}</p>` : `<p class="notice" role="status">${escapeHtml(message.text)}</p>`;
+  return message.alert ? `<p class="notice alert" role="alert" data-result>${escapeHtml(message.text)}</p>` : `<p class="notice" role="status" data-result>${escapeHtml(message.text)}</p>`;
 }
 __name(banner, "banner");
 function formError(message) {
@@ -34881,6 +34922,18 @@ function copyButton(id, label = "Copy") {
   return `<div class="copy-under"><button type="button" class="primary" data-copy="${id}" hidden>${escapeHtml(label)}</button></div>`;
 }
 __name(copyButton, "copyButton");
+function notFoundPage() {
+  return renderPage({
+    title: "Page not found",
+    style: STYLE,
+    body: `<main class="page narrow"><section>
+<h1>There is no page here</h1>
+<p>The address may be mistyped, or the page may have moved.</p>
+<p><a class="button primary" href="/account">Go to your page</a></p>
+</section></main>`
+  });
+}
+__name(notFoundPage, "notFoundPage");
 
 // ../server/dist/account/assistants.js
 var TRY_IT = '<p class="hint">To check it works, ask it: \u201CRemember that I\u2019m vegetarian.\u201D The fact appears under <strong>Your memories</strong> on your page.</p>';
@@ -35111,7 +35164,18 @@ function steps2(input2) {
       cta: "Invite someone"
     }
   ];
+  const recovery = input2.recoveryKey ? [
+    {
+      done: input2.recoveryKey.made,
+      title: "Make your recovery key",
+      detail: "Your private memories are locked with your password. If you ever forget it, this key is the only way to open them again.",
+      href: "#recovery-key",
+      cta: "Make my recovery key",
+      post: "/account/recovery-key"
+    }
+  ] : [];
   return [
+    ...recovery,
     ...invite,
     {
       done: input2.connections.length > 0 || input2.keys > 0,
@@ -35130,16 +35194,18 @@ function steps2(input2) {
   ];
 }
 __name(steps2, "steps");
+function guideShowing(input2) {
+  return !input2.guideHidden && steps2(input2).some((step) => !step.done);
+}
+__name(guideShowing, "guideShowing");
 function guide(input2) {
-  if (input2.guideHidden) {
+  if (!guideShowing(input2)) {
     return "";
   }
   const list = steps2(input2);
   const done = list.filter((step) => step.done).length;
-  if (done === list.length) {
-    return "";
-  }
-  const items = list.map((step, index) => `<li class="${step.done ? "done" : ""}"><span class="step-mark" aria-hidden="true">${step.done ? "\u2713" : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? "Done." : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : `<a class="step-go" href="${step.href}">${step.cta}</a>`}</li>`).join("");
+  const go = /* @__PURE__ */ __name((step) => step.post ? `<form method="post" action="${step.post}" class="step-post">${formToken(input2.form)}<button type="submit" class="step-go">${step.cta}</button></form>` : `<a class="step-go" href="${step.href}">${step.cta}</a>`, "go");
+  const items = list.map((step, index) => `<li class="${step.done ? "done" : ""}"><span class="step-mark" aria-hidden="true">${step.done ? "\u2713" : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? "Done." : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : go(step)}</li>`).join("");
   return `<section class="guide" aria-labelledby="start">
   <div class="guide-head"><h2 id="start">Get started</h2><span class="meta">${done} of ${list.length} done</span></div>
   <ol class="guide-steps">${items}</ol>
@@ -35196,8 +35262,10 @@ var OVERVIEW_STYLE = `
   li.done .step-text strong { color: var(--muted); font-weight: 600; }
   .step-text { flex: 1; min-width: 0; }
   .step-go { flex-shrink: 0; font-weight: 600; font-size: 14px; text-decoration: none; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; }
-  .guide-hide { margin-top: 12px; }
-  .guide-hide button { padding: 0; border: 0; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: underline; }
+  .step-post { flex-shrink: 0; }
+  button.step-go { color: var(--accent); background: transparent; line-height: inherit; }
+  .guide-hide { margin-top: 2px; }
+  .guide-hide button { padding: 10px 0; border: 0; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: underline; }
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
   .tile { display: grid; align-content: start; gap: 2px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
   .tile:hover { border-color: var(--accent); }
@@ -35209,14 +35277,14 @@ var OVERVIEW_STYLE = `
   nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
   nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
   nav.jump a:hover { color: var(--ink); background: var(--panel); }
-  @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go { margin-left: 40px; } }
+  @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go, .step-post { margin-left: 40px; } .step-post .step-go { margin-left: 0; } }
 `;
 
 // ../server/dist/account/questions.js
 var QUESTIONS_STYLE = `
   .picks { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
-  .picks label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-weight: 500; cursor: pointer; }
-  .picks input { width: auto; margin: 0; }
+  .picks label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; font-weight: 500; cursor: pointer; }
+  .picks input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
   .answer { display: block; margin-top: 4px; }
 `;
 function currentAnswers(memories) {
@@ -35244,16 +35312,21 @@ function answerForm(form, question, current) {
     <label for="${id}-answer" class="visually-hidden">Your answer</label>
     <textarea id="${id}-answer" name="answer" maxlength="${ANSWER_LENGTH.answer}" required placeholder="${escapeHtml(question.example)}">${escapeHtml(current?.answer ?? "")}</textarea>
   </div>`;
-  return `<form method="post" action="/account/questions/${escapeHtml(question.id)}" class="stack">
+  return `<form method="post" action="/account/questions/${escapeHtml(question.id)}" class="stack" data-busy-text="Saving your answer\u2026">
   ${formToken(form)}
   ${fields}
   <div><button type="submit" class="primary">Save answer</button></div>
 </form>`;
 }
 __name(answerForm, "answerForm");
+var QUESTIONS_SHOWN = 3;
 function questionsSection(form, memories) {
   const answers = currentAnswers(memories);
-  const items = DECISION_QUESTIONS.map((question) => {
+  const ordered = [
+    ...DECISION_QUESTIONS.filter((question) => !answers.has(question.id)),
+    ...DECISION_QUESTIONS.filter((question) => answers.has(question.id))
+  ];
+  const items = ordered.map((question) => {
     const current = answers.get(question.id);
     const shown = current ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span><span class="meta">${current.memory.placement === "shared" ? "Shared" : "Private"}</span>` : '<span class="meta">Not answered yet</span>';
     return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? "Change your answer" : "Answer"}</summary>${answerForm(form, question, current)}</details></span></li>`;
@@ -35261,7 +35334,8 @@ function questionsSection(form, memories) {
   return `<section aria-labelledby="decide">
   <h2 id="decide">How you decide</h2>
   <p>When someone asks their assistant how you would choose, a real answer beats a guess. Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
-  <ul class="items">${items.join("")}</ul>
+  <p class="meta">${answers.size === 0 ? `${DECISION_QUESTIONS.length} questions` : `${answers.size} of ${DECISION_QUESTIONS.length} answered`}</p>
+  ${shortList(items, QUESTIONS_SHOWN)}
 </section>`;
 }
 __name(questionsSection, "questionsSection");
@@ -35271,7 +35345,7 @@ var ANSWER_DAYS = 30;
 function readsSection(input2) {
   const n = input2.answered;
   const count3 = n === 0 ? `<p class="empty">No one\u2019s assistant has asked about you in the last ${ANSWER_DAYS} days.</p>` : `<p><strong>${n}</strong> ${n === 1 ? "question" : "questions"} answered from what you share, in the last ${ANSWER_DAYS} days.</p>`;
-  return `<p>Assistants of people you approved receive only what you share. Your private memories are never sent.</p>${count3}`;
+  return `<p>When someone\u2019s assistant asks about you, it receives only what you share. Your private memories are never sent.</p>${count3}`;
 }
 __name(readsSection, "readsSection");
 
@@ -35389,7 +35463,7 @@ function signInHistory(member, events, names) {
   if (events.length === 0) {
     return "";
   }
-  const items = events.map((event) => event.kind === "link-made" ? `<li>${date5(event.at)}: ${who(event.by, member, names)} made a link for you to choose a password.</li>` : `<li>${date5(event.at)}: Your password was set with that link, and you were signed out everywhere else.</li>`);
+  const items = events.map((event) => event.kind === "link-made" ? `<li>${date5(event.at)}: ${who(event.by, member, names)} made a link for you to choose a password.</li>` : `<li>${date5(event.at)}: Your password was set with that link. Any other browser signed in as you was signed out.</li>`);
   return `<h3 id="sign-ins">Sign-in history</h3>
   <p class="hint">Every link made for you to choose a password, and every time one was used. Nobody, not even an administrator, can remove these lines. If a link was used that you did not use, someone else signed in as you: tell someone you trust.</p>
   <ul class="history">${items.join("")}</ul>`;
@@ -35457,7 +35531,8 @@ function reasonText(memory) {
 __name(reasonText, "reasonText");
 var CHOICE_STYLE = `
   label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
-  label.choice input { width: auto; margin-top: 5px; }
+  label.choice { padding: 6px 0; }
+  label.choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
   label.choice > span { display: grid; }
 `;
 var MEMORIES_SHOWN = 5;
@@ -35681,8 +35756,8 @@ __name(linkGonePage, "linkGonePage");
 function keepAddress(origin, member) {
   const address = `${origin.replace(/\/$/, "")}/account`;
   return `<section class="keep-address" aria-labelledby="keep-address">
-  <h2 id="keep-address">Keep this address</h2>
-  <p>This is where you come back to your page. Bookmark it, or add it to your home screen on a phone. Your invitation link will not work again, but opening it takes you to sign-in.</p>
+  <h2 id="keep-address">Welcome to Atrium, ${escapeHtml(member.displayName)}</h2>
+  <p>Keep this address: it is where you come back to your page. Bookmark it, or add it to your home screen on a phone, because your invitation link works only once.</p>
   ${copyBox("atrium-address", "Your Atrium", address)}
   <p class="hint">You sign in with the username <strong>${escapeHtml(member.id.slice(0, member.id.lastIndexOf("@")))}</strong> and your password. Let your browser save the password when it offers.</p>
 </section>`;
@@ -35695,6 +35770,22 @@ function accountPage(input2) {
   const shared = input2.memories.filter((memory) => memory.placement === "shared").length;
   const askTo = /* @__PURE__ */ __name((id, label) => action(form, "/account/people/request", label, { fields: { person: id } }), "askTo");
   const mode = input2.readers ?? "everyone";
+  const welcome = input2.notice === "welcome" && input2.origin !== void 0;
+  const lock2 = input2.lock;
+  const recoveryKey = lock2 && lock2.status === "open" && lock2.opened ? { made: lock2.hasRecoveryKey } : void 0;
+  const start2 = {
+    form,
+    memories: input2.memories,
+    access,
+    readers: mode,
+    readerCount: (input2.readersOf ?? []).length,
+    connections: input2.connections,
+    keys: input2.keys,
+    answered: input2.answered,
+    members: member.admin ? input2.members : void 0,
+    guideHidden: input2.guideHidden ?? false,
+    recoveryKey
+  };
   const canAsk = input2.canAsk ?? [];
   const blocked = new Set(input2.blocks.map((item) => item.blocked));
   const pending = new Set(access.pending.map((item) => item.owner));
@@ -35754,16 +35845,15 @@ function accountPage(input2) {
   <div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div>
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
-${statusBanner(input2)}
-${input2.notice === "welcome" && input2.origin ? keepAddress(input2.origin, member) : ""}
+${welcome ? keepAddress(input2.origin ?? "", member) : statusBanner(input2)}
 ${resetWarning(member, input2.signIns ?? [], input2.now ?? /* @__PURE__ */ new Date())}
-${input2.lock ? lockNotice(form, member.id, input2.lock, input2.memories) : ""}
-${overview({ form, memories: input2.memories, access, readers: mode, readerCount: (input2.readersOf ?? []).length, connections: input2.connections, keys: input2.keys, answered: input2.answered, members: member.admin ? input2.members : void 0, guideHidden: input2.guideHidden ?? false })}
+${input2.lock && !(recoveryKey && guideShowing(start2)) ? lockNotice(form, member.id, input2.lock, input2.memories) : ""}
+${overview(start2)}
 ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.publicUrl, keys: input2.keys, admin: member.admin, saves: savesSection(summarizeSaves(input2.memories, input2.now ?? /* @__PURE__ */ new Date()), input2.connections.length > 0 || input2.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
   <p>Write facts about yourself, one per line. Atrium decides which are safe to share and keeps the rest private.</p>
-  <form method="post" action="/account/memories" class="stack">
+  <form method="post" action="/account/memories" class="stack" data-busy-text="Sorting your facts\u2026">
     ${formToken(form)}
     <label for="statements" class="visually-hidden">Facts about you</label>
     <textarea id="statements" name="statements" maxlength="51000" required placeholder="Is training for the Chicago marathon in October"></textarea>
@@ -35781,7 +35871,7 @@ ${questionsSection(form, input2.memories)}
   <h3>Take them with you</h3>
   <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> \xB7 <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
-  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
+  <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-busy-text="Importing\u2026" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
     ${formToken(form)}
     <div>
       <label for="memories-file">Import a memories file</label>
@@ -36565,7 +36655,7 @@ function serverSection(form, settings, origin, updates, cloudflare) {
   </form>`;
   const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>.</p>` : "";
   const modelForm = settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"><summary>Change the model</summary>
-  <form method="post" action="/admin/settings/model" class="stack">
+  <form method="post" action="/admin/settings/model" class="stack" data-busy-text="Checking the model\u2026 this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, keyOptional: true })}
     <p class="hint">Atrium checks the model answers before saving it. The check is one tiny request.</p>
@@ -47830,7 +47920,7 @@ function consentPage(input2) {
 <ul>
   <li>Save what you tell it about yourself</li>
   <li>See your own memories</li>
-  <li>Ask about people who approved you, and read what they chose to share</li>
+  <li>Ask about the people on your Atrium, and read what they chose to share</li>
 </ul>
 ${warning}
 <form method="post" action="/oauth/authorize" data-password data-username="username" data-server="${escapeHtml(input2.serverName)}">
@@ -48196,7 +48286,7 @@ function createApp(options) {
   const memoriesFileBody = bodyLimit({ maxSize: MEMORIES_FILE_BYTES, onError: tooLarge });
   app.use((c, next) => IMPORT_PATHS.has(c.req.path) ? memoriesFileBody(c, next) : ordinaryBody(c, next));
   app.onError((error62, c) => problemFromError(c, error62));
-  app.notFound((c) => problem(c, "not_found", "No such route."));
+  app.notFound((c) => c.req.method === "GET" && (c.req.header("accept") ?? "").includes("text/html") ? page(c, notFoundPage(), 404) : problem(c, "not_found", "No such route."));
   app.get("/healthz", (c) => c.json({ status: "ok" }));
   const admin = new Hono3();
   admin.use(async (c, next) => {
@@ -103984,7 +104074,7 @@ function setupPage(input2) {
     <input id="publicUrl" name="publicUrl" value="${value("publicUrl", input2.suggestedPublicUrl)}" placeholder="https://atrium.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
   </div>`;
-  const model = input2.fixedModel ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input2.fixedModel))}</strong>, set in the server\u2019s environment.</p>` : `<p>Atrium asks a language model whether each fact is safe to share. Saving a fact costs a small fraction of a cent.</p>
+  const model = input2.fixedModel ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input2.fixedModel))}</strong>, set in the server\u2019s environment.</p>` : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
   ${modelFields({ model: input2.savedModel, values: input2.values, keyOptional: input2.savedModel?.apiKey !== void 0 })}`;
   return renderPage({
     title: "Set up Atrium",
@@ -103994,10 +104084,10 @@ function setupPage(input2) {
     body: `<main class="page">
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input2.error ? `<p class="notice alert" role="alert">${escapeHtml(input2.error)}</p>` : ""}
-<form method="post" action="/setup" data-password data-username="handle" ${input2.fixedServerName ? `data-server="${escapeHtml(input2.fixedServerName)}"` : 'data-server-field="serverName"'}>
+<form method="post" action="/setup" data-busy-text="Checking the model\u2026 this can take a minute" data-password data-username="handle" ${input2.fixedServerName ? `data-server="${escapeHtml(input2.fixedServerName)}"` : 'data-server-field="serverName"'}>
 <section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>${input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. See it with <code>docker compose logs atrium</code>."}</p>
+  <p>${input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : values.code ? "Filled in from the setup link Atrium printed when it started, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. Find it in Atrium\u2019s log; with Docker, run <code>docker compose logs atrium</code>."}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
   <input id="setupCode" name="code" required value="${value("code")}" placeholder="${input2.codeChosen ? "" : "ABCD-EFGH-JKLM"}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>

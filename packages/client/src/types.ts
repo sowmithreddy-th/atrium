@@ -75,7 +75,7 @@ export interface AccessOverview {
   readonly viewers: readonly Access[];
   /** People asking to read my shared memories. */
   readonly requests: readonly Access[];
-  /** People who approved me. Everyone else on the Atrium who lets everyone read may be asked too. */
+  /** People who approved me. Everyone on the Atrium who lets everyone read may be asked too. */
   readonly reading: readonly Access[];
   /** My requests still waiting for an answer. */
   readonly pending: readonly Access[];

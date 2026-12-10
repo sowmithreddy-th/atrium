@@ -1,5 +1,5 @@
 import type { Access, Connection, Memory, Readers } from '@atrium-ai/core';
-import { action } from '../web/ui.js';
+import { action, formToken } from '../web/ui.js';
 
 /**
  * The top of the member's page: the getting-started steps while they matter, a row of numbers
@@ -27,6 +27,11 @@ export interface OverviewInput {
   /** For an administrator: how many people the server has, counting them. */
   readonly members?: number | undefined;
   readonly guideHidden: boolean;
+  /**
+   * Whether this browser can make the member's recovery key, and whether they have one. Absent
+   * when it does not apply (no lock yet, or a browser that cannot open it).
+   */
+  readonly recoveryKey?: { readonly made: boolean } | undefined;
 }
 
 interface Step {
@@ -35,6 +40,8 @@ interface Step {
   readonly detail: string;
   readonly href: string;
   readonly cta: string;
+  /** The step is a press that does something here, sent to this path, not a link. */
+  readonly post?: string;
 }
 
 function steps(input: OverviewInput): Step[] {
@@ -50,7 +57,21 @@ function steps(input: OverviewInput): Step[] {
             cta: 'Invite someone',
           },
         ];
+  const recovery: Step[] = input.recoveryKey
+    ? [
+        {
+          done: input.recoveryKey.made,
+          title: 'Make your recovery key',
+          detail:
+            'Your private memories are locked with your password. If you ever forget it, this key is the only way to open them again.',
+          href: '#recovery-key',
+          cta: 'Make my recovery key',
+          post: '/account/recovery-key',
+        },
+      ]
+    : [];
   return [
+    ...recovery,
     ...invite,
     {
       done: input.connections.length > 0 || input.keys > 0,
@@ -69,19 +90,25 @@ function steps(input: OverviewInput): Step[] {
   ];
 }
 
+/** Whether the getting-started steps are on the page. */
+export function guideShowing(input: OverviewInput): boolean {
+  return !input.guideHidden && steps(input).some((step) => !step.done);
+}
+
 function guide(input: OverviewInput): string {
-  if (input.guideHidden) {
+  if (!guideShowing(input)) {
     return '';
   }
   const list = steps(input);
   const done = list.filter((step) => step.done).length;
-  if (done === list.length) {
-    return '';
-  }
+  const go = (step: Step) =>
+    step.post
+      ? `<form method="post" action="${step.post}" class="step-post">${formToken(input.form)}<button type="submit" class="step-go">${step.cta}</button></form>`
+      : `<a class="step-go" href="${step.href}">${step.cta}</a>`;
   const items = list
     .map(
       (step, index) =>
-        `<li class="${step.done ? 'done' : ''}"><span class="step-mark" aria-hidden="true">${step.done ? '✓' : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? 'Done.' : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : `<a class="step-go" href="${step.href}">${step.cta}</a>`}</li>`,
+        `<li class="${step.done ? 'done' : ''}"><span class="step-mark" aria-hidden="true">${step.done ? '✓' : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? 'Done.' : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : go(step)}</li>`,
     )
     .join('');
   return `<section class="guide" aria-labelledby="start">
@@ -157,8 +184,10 @@ export const OVERVIEW_STYLE = `
   li.done .step-text strong { color: var(--muted); font-weight: 600; }
   .step-text { flex: 1; min-width: 0; }
   .step-go { flex-shrink: 0; font-weight: 600; font-size: 14px; text-decoration: none; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; }
-  .guide-hide { margin-top: 12px; }
-  .guide-hide button { padding: 0; border: 0; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: underline; }
+  .step-post { flex-shrink: 0; }
+  button.step-go { color: var(--accent); background: transparent; line-height: inherit; }
+  .guide-hide { margin-top: 2px; }
+  .guide-hide button { padding: 10px 0; border: 0; font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: underline; }
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
   .tile { display: grid; align-content: start; gap: 2px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
   .tile:hover { border-color: var(--accent); }
@@ -170,5 +199,5 @@ export const OVERVIEW_STYLE = `
   nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
   nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
   nav.jump a:hover { color: var(--ink); background: var(--panel); }
-  @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go { margin-left: 40px; } }
+  @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go, .step-post { margin-left: 40px; } .step-post .step-go { margin-left: 0; } }
 `;

@@ -35,7 +35,8 @@ import {
   memoryView,
   sharedMemoryView,
 } from './views.js';
-import { createWebSessions } from './web/session.js';
+import { createWebSessions, page } from './web/session.js';
+import { notFoundPage } from './web/ui.js';
 
 /** The largest memories file a member may import: room for the most memories a file may hold. */
 export const MEMORIES_FILE_BYTES = 8 * 1024 * 1024;
@@ -131,7 +132,12 @@ export function createApp(options: AppOptions) {
     IMPORT_PATHS.has(c.req.path) ? memoriesFileBody(c, next) : ordinaryBody(c, next),
   );
   app.onError((error, c) => problemFromError(c, error));
-  app.notFound((c) => problem(c, 'not_found', 'No such route.'));
+  // A person who mistyped an address gets a page; an app gets the problem it can read.
+  app.notFound((c) =>
+    c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html')
+      ? page(c, notFoundPage(), 404)
+      : problem(c, 'not_found', 'No such route.'),
+  );
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
 

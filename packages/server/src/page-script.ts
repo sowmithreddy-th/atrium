@@ -8,7 +8,10 @@
  *   server writes UTC because it does not know where the reader is.
  * - Messages: after an action the server sends the page back to the section it came from
  *   (`#people`), with its message at the top of the page, out of sight. The message is moved into
- *   that section, so it is read where the person acted.
+ *   that section, so it is read where the person acted. Only an action's own message
+ *   (`data-result`) moves; a standing warning stays where it is.
+ * - Busy: once a form is sent, its button says what is happening (`data-busy` on the form, or
+ *   "One moment…") and cannot be pressed again, so a slow step is never mistaken for a broken one.
  * - Import: a form with `data-import-parts="<n>"` sends a long memories file n memories at a time,
  *   one request each, saying how far it got; each request stays within what one may do on
  *   Cloudflare's free plan. A short file, or one the server must judge whole, is sent as it is.
@@ -57,7 +60,7 @@ export const PAGE_SCRIPT = `(() => {
       ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
       : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   }
-  const notice = document.querySelector('main > .notice');
+  const notice = document.querySelector('main > .notice[data-result]');
   const section = location.hash && document.getElementById(location.hash.slice(1));
   const home = section && section.closest('section');
   if (notice && home) {
@@ -65,6 +68,34 @@ export const PAGE_SCRIPT = `(() => {
     (heading || home.firstChild).after(notice);
     notice.classList.add('in-section');
   }
+  // Listens last, so a form's own script (passwords, imports) has already had its say.
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.dataset.busy === 'sent') { event.preventDefault(); return; }
+    if (event.defaultPrevented || (form.method || '').toLowerCase() !== 'post') return;
+    const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    setTimeout(() => {
+      if (!button) return;
+      button.dataset.label = button.textContent;
+      button.textContent = form.dataset.busyText || 'One moment…';
+      button.setAttribute('aria-busy', 'true');
+      button.disabled = true;
+      form.dataset.busy = 'sent';
+    });
+  });
+  // Going back to a page the browser kept shows it as it was left: buttons pressed, not usable.
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    for (const form of document.querySelectorAll('form[data-busy="sent"]')) {
+      delete form.dataset.busy;
+      for (const button of form.querySelectorAll('button[aria-busy]')) {
+        button.textContent = button.dataset.label || button.textContent;
+        button.removeAttribute('aria-busy');
+        button.disabled = false;
+      }
+    }
+  });
   for (const form of document.querySelectorAll('form[data-import-parts]')) {
     if (!window.fetch || !window.FormData || !window.Blob) continue;
     const size = Number(form.dataset.importParts) || 50;
@@ -80,6 +111,14 @@ export const PAGE_SCRIPT = `(() => {
       // Anything the server should judge whole (not a memories file, too many, few enough) is sent as it is.
       if (!file || typeof file !== 'object' || !Array.isArray(file.memories) ||
           file.memories.length <= size || file.memories.length > limit) {
+        const whole = form.querySelector('button[type="submit"]');
+        if (whole) {
+          whole.dataset.label = whole.textContent;
+          whole.textContent = form.dataset.busyText || 'One moment…';
+          whole.setAttribute('aria-busy', 'true');
+          whole.disabled = true;
+          form.dataset.busy = 'sent';
+        }
         form.submit();
         return;
       }
