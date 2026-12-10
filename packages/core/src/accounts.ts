@@ -89,12 +89,18 @@ export function createAccounts(deps: {
   }
 
   /** Sets the password and returns its key, which opens the member's own lock. */
-  async function setPassword(member: Member, password: string): Promise<string> {
+  /** The key for a new password, or `invalid` with why it cannot be used. Saves nothing. */
+  async function newPasswordKey(member: Member, password: string): Promise<string> {
     const problem = passwordProblem(password, member.id);
     const key = problem ? undefined : await passwordKeyFor(password, member.id);
     if (problem || key === undefined) {
       throw new AtriumError('invalid', problem ?? 'That password could not be used.');
     }
+    return key;
+  }
+
+  async function setPassword(member: Member, password: string): Promise<string> {
+    const key = await newPasswordKey(member, password);
     await store.setPasswordHash(member.id, await hashPasswordKey(key));
     return key;
   }
@@ -164,12 +170,19 @@ export function createAccounts(deps: {
   }
 
   /** The key of the member's password, once it is checked; `forbidden` if it is wrong. */
+  /**
+   * Checks a signed-in member's password before something that needs it. Wrong answers count
+   * towards the same lock as signing in, so a browser left signed in cannot be used to guess it.
+   */
   async function checkedPasswordKey(member: PersonId, password: string): Promise<string> {
+    checkLock(member);
     const stored = await store.getPasswordHash(member);
     const passwordKey = await passwordKeyFor(password, member);
     if (!stored || !passwordKey || !(await verifyPassword(password, member, stored))) {
+      recordFailure(member);
       throw new AtriumError('forbidden', 'Your password is not right.');
     }
+    failures.delete(member);
     return passwordKey;
   }
 
@@ -219,17 +232,29 @@ export function createAccounts(deps: {
       key?: OpenKey,
     ): Promise<{ key?: OpenKey | undefined }> {
       const stored = await store.getPasswordHash(member);
-      if (stored && !(current && (await verifyPassword(current, member, stored)))) {
-        throw new AtriumError('forbidden', 'Your current password is not right.');
+      let currentKey: string | undefined;
+      if (stored) {
+        try {
+          currentKey = await checkedPasswordKey(member, current ?? '');
+        } catch (error) {
+          throw error instanceof AtriumError && error.code === 'forbidden'
+            ? new AtriumError('forbidden', 'Your current password is not right.')
+            : error;
+        }
       }
-      const currentKey = current ? await passwordKeyFor(current, member) : undefined;
       const opened =
         key ?? (currentKey ? await vaults.withPasswordIfMade(member, currentKey) : undefined);
-      const passwordKey = await setPassword(await requireMember(member), next);
+      const passwordKey = await newPasswordKey(await requireMember(member), next);
       if (opened) {
-        await vaults.setPassword(opened, passwordKey);
+        // The new password and the copy of the key it opens are saved together.
+        await store.setPasswordHash(
+          member,
+          await hashPasswordKey(passwordKey),
+          await vaults.withPasswordCopy(opened, passwordKey),
+        );
         return { key: opened };
       }
+      await store.setPasswordHash(member, await hashPasswordKey(passwordKey));
       return (await vaults.status(member)) === 'none'
         ? { key: await vaults.withPassword(member, passwordKey) }
         : {};

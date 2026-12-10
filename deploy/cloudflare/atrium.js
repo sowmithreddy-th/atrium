@@ -9483,12 +9483,17 @@ function createAccounts(deps) {
     }
   }
   __name(recordFailure, "recordFailure");
-  async function setPassword(member, password) {
+  async function newPasswordKey(member, password) {
     const problem2 = passwordProblem(password, member.id);
     const key = problem2 ? void 0 : await passwordKeyFor(password, member.id);
     if (problem2 || key === void 0) {
       throw new AtriumError("invalid", problem2 ?? "That password could not be used.");
     }
+    return key;
+  }
+  __name(newPasswordKey, "newPasswordKey");
+  async function setPassword(member, password) {
+    const key = await newPasswordKey(member, password);
     await store.setPasswordHash(member.id, await hashPasswordKey(key));
     return key;
   }
@@ -9546,11 +9551,14 @@ function createAccounts(deps) {
   }
   __name(signIn, "signIn");
   async function checkedPasswordKey(member, password) {
+    checkLock(member);
     const stored = await store.getPasswordHash(member);
     const passwordKey = await passwordKeyFor(password, member);
     if (!stored || !passwordKey || !await verifyPassword(password, member, stored)) {
+      recordFailure(member);
       throw new AtriumError("forbidden", "Your password is not right.");
     }
+    failures.delete(member);
     return passwordKey;
   }
   __name(checkedPasswordKey, "checkedPasswordKey");
@@ -9592,16 +9600,21 @@ function createAccounts(deps) {
      */
     async changePassword(member, current, next, key) {
       const stored = await store.getPasswordHash(member);
-      if (stored && !(current && await verifyPassword(current, member, stored))) {
-        throw new AtriumError("forbidden", "Your current password is not right.");
+      let currentKey;
+      if (stored) {
+        try {
+          currentKey = await checkedPasswordKey(member, current ?? "");
+        } catch (error62) {
+          throw error62 instanceof AtriumError && error62.code === "forbidden" ? new AtriumError("forbidden", "Your current password is not right.") : error62;
+        }
       }
-      const currentKey = current ? await passwordKeyFor(current, member) : void 0;
       const opened = key ?? (currentKey ? await vaults.withPasswordIfMade(member, currentKey) : void 0);
-      const passwordKey = await setPassword(await requireMember(member), next);
+      const passwordKey = await newPasswordKey(await requireMember(member), next);
       if (opened) {
-        await vaults.setPassword(opened, passwordKey);
+        await store.setPasswordHash(member, await hashPasswordKey(passwordKey), await vaults.withPasswordCopy(opened, passwordKey));
         return { key: opened };
       }
+      await store.setPasswordHash(member, await hashPasswordKey(passwordKey));
       return await vaults.status(member) === "none" ? { key: await vaults.withPassword(member, passwordKey) } : {};
     },
     /**
@@ -11194,6 +11207,11 @@ function createVaults(deps) {
     async setPassword(key, passwordKey) {
       const found = await record3(key.member);
       await store.putVault({ ...found, passwordCopy: await key.copyFor("password", passwordKey) });
+    },
+    /** The member's lock with a copy of the key for this password, not yet saved. */
+    async withPasswordCopy(key, passwordKey) {
+      const found = await record3(key.member);
+      return { ...found, passwordCopy: await key.copyFor("password", passwordKey) };
     },
     /**
      * After a password reset without the recovery key: the new password does not open the key.
@@ -35617,7 +35635,7 @@ var NOTICES = {
   unblocked: "Unblocked. Approvals between you are not restored.",
   disconnected: "Disconnected. That assistant can no longer act for you.",
   "keys-revoked": "Your keys no longer work. Programs that used them are disconnected.",
-  "password-changed": "Password saved. You were signed out everywhere else.",
+  "password-changed": "Password saved. Every other browser was signed out; your assistants stay connected.",
   unlocked: "Your private memories are open.",
   "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again."
 };
@@ -35630,6 +35648,7 @@ var PROBLEMS = {
   expired: "This page was open too long, or came from somewhere else. Please try again.",
   internal: "Something went wrong on the server. Please try again.",
   "wrong-password": "Your current password is not right.",
+  rate_limited: "Too many wrong passwords. Wait a few minutes, then try again.",
   "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
   "password-mismatch": "The two new passwords are not the same.",
   "recovery-wrong": "That recovery key does not match. Check it and try again.",
@@ -35926,7 +35945,7 @@ function accountPage(input2) {
     actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, "Unblock")
   })), "You have not blocked anyone.", names);
   const reads = readsSection({ answered: input2.answered });
-  const password = input2.hasPassword ? `<p>Changing it signs you out everywhere else.</p>
+  const password = input2.hasPassword ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
@@ -105019,8 +105038,13 @@ var SqlStore = class _SqlStore {
     const row = this.#db.prepare("SELECT password_hash FROM members WHERE id = ?").get(member);
     return row?.password_hash ?? void 0;
   }
-  async setPasswordHash(member, hash3) {
-    this.#db.prepare("UPDATE members SET password_hash = ? WHERE id = ?").run(hash3, member);
+  async setPasswordHash(member, hash3, vault) {
+    this.#db.transaction(() => {
+      this.#db.prepare("UPDATE members SET password_hash = ? WHERE id = ?").run(hash3, member);
+      if (vault) {
+        this.#writeVault(vault);
+      }
+    });
   }
   async replaceSignInLink(link) {
     this.#db.transaction(() => {
@@ -105087,6 +105111,9 @@ var SqlStore = class _SqlStore {
     };
   }
   async putVault(record3) {
+    this.#writeVault(record3);
+  }
+  #writeVault(record3) {
     this.#db.prepare(`INSERT OR REPLACE INTO vaults (member, key_id, public_key, password_copy, recovery_copy, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`).run(record3.member, record3.keyId, record3.publicKey, record3.passwordCopy ?? null, record3.recoveryCopy ?? null, record3.createdAt.getTime());
   }

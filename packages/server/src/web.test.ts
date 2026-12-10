@@ -643,6 +643,26 @@ describe('administration', { timeout: 30_000 }, () => {
     expect((await admin.get('/account')).status).toBe(200);
     expect((await other.get('/account')).status).toBe(303);
   });
+
+  it('stops guessing the current password from a browser left signed in', async () => {
+    const { admin } = await setUp();
+    const guess = (current: string) =>
+      admin.submit('/account', '/account/password', {
+        current,
+        password: 'a new long password',
+        confirm: 'a new long password',
+      });
+    for (let i = 0; i < 5; i++) {
+      expect((await guess(`guess number ${i}`)).headers.get('location')).toBe(
+        '/account?error=wrong-password#password',
+      );
+    }
+    // Locked now, even for the right password, as signing in is.
+    const locked = await guess(PASSWORD);
+    expect(locked.headers.get('location')).toBe('/account?error=rate_limited#password');
+    const page = await (await admin.get('/account?error=rate_limited')).text();
+    expect(page).toContain('Too many wrong passwords.');
+  });
 });
 
 describe('pieces', () => {

@@ -113,8 +113,11 @@ export class InMemoryStore implements AtriumStore {
   async getPasswordHash(member: PersonId) {
     return this.passwords.get(member);
   }
-  async setPasswordHash(member: PersonId, hash: string) {
+  async setPasswordHash(member: PersonId, hash: string, vault?: VaultRecord) {
     this.passwords.set(member, hash);
+    if (vault) {
+      this.vaults.set(vault.member, vault);
+    }
   }
 
   async replaceSignInLink(link: SignInLink) {

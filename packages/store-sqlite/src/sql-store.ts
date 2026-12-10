@@ -167,8 +167,13 @@ export class SqlStore implements AtriumStore {
     return row?.password_hash ?? undefined;
   }
 
-  async setPasswordHash(member: PersonId, hash: string) {
-    this.#db.prepare('UPDATE members SET password_hash = ? WHERE id = ?').run(hash, member);
+  async setPasswordHash(member: PersonId, hash: string, vault?: VaultRecord) {
+    this.#db.transaction(() => {
+      this.#db.prepare('UPDATE members SET password_hash = ? WHERE id = ?').run(hash, member);
+      if (vault) {
+        this.#writeVault(vault);
+      }
+    });
   }
 
   async replaceSignInLink(link: SignInLink) {
@@ -299,6 +304,10 @@ export class SqlStore implements AtriumStore {
   }
 
   async putVault(record: VaultRecord) {
+    this.#writeVault(record);
+  }
+
+  #writeVault(record: VaultRecord) {
     this.#db
       .prepare(
         `INSERT OR REPLACE INTO vaults (member, key_id, public_key, password_copy, recovery_copy, created_at)

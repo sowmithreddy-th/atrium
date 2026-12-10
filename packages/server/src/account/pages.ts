@@ -51,7 +51,8 @@ export const NOTICES = {
   unblocked: 'Unblocked. Approvals between you are not restored.',
   disconnected: 'Disconnected. That assistant can no longer act for you.',
   'keys-revoked': 'Your keys no longer work. Programs that used them are disconnected.',
-  'password-changed': 'Password saved. You were signed out everywhere else.',
+  'password-changed':
+    'Password saved. Every other browser was signed out; your assistants stay connected.',
   unlocked: 'Your private memories are open.',
   'started-again':
     'Done. You have a new lock. Make your recovery key below, then connect your assistants again.',
@@ -75,6 +76,7 @@ export const PROBLEMS = {
   expired: 'This page was open too long, or came from somewhere else. Please try again.',
   internal: 'Something went wrong on the server. Please try again.',
   'wrong-password': 'Your current password is not right.',
+  rate_limited: 'Too many wrong passwords. Wait a few minutes, then try again.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words together is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
   'recovery-wrong': 'That recovery key does not match. Check it and try again.',
@@ -540,7 +542,7 @@ export function accountPage(input: {
   );
   const reads = readsSection({ answered: input.answered });
   const password = input.hasPassword
-    ? `<p>Changing it signs you out everywhere else.</p>
+    ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">

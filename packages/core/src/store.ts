@@ -45,7 +45,11 @@ export interface AtriumStore {
 
   /** The stored hash of a member's password, if they chose one. */
   getPasswordHash(member: PersonId): Promise<string | undefined>;
-  setPasswordHash(member: PersonId, hash: string): Promise<void>;
+  /**
+   * Saves the hash of a member's password. Given `vault`, saves that lock too, in the same
+   * transaction, so a new password and the copy of the key it opens are never saved apart.
+   */
+  setPasswordHash(member: PersonId, hash: string, vault?: VaultRecord): Promise<void>;
 
   /** Stores a sign-in link and deletes the member's earlier ones, atomically. */
   replaceSignInLink(link: SignInLink): Promise<void>;

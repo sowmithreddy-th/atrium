@@ -47,7 +47,10 @@ describe('FieldCipher', () => {
     const locked = await cipher.lock(value, place);
     await expect(cipher.open(locked, 'memory:m2:text')).rejects.toThrow();
     await expect((await FieldCipher.create(newKey())).open(locked, place)).rejects.toThrow();
-    const changed = `${locked.slice(0, -2)}${locked.endsWith('A') ? 'B' : 'A'}${locked.slice(-1)}`;
+    // One letter in the middle swapped for a different one (checking the letter it replaces).
+    const at = Math.floor(locked.length / 2);
+    const changed = `${locked.slice(0, at)}${locked[at] === 'A' ? 'B' : 'A'}${locked.slice(at + 1)}`;
+    expect(changed).not.toBe(locked);
     await expect(cipher.open(changed, place)).rejects.toThrow();
     await expect(cipher.open('atr1:abc', place)).rejects.toThrow(/damaged/);
   });

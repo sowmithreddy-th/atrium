@@ -12,6 +12,7 @@ import {
   type OpenKey,
   openCopy,
   sealFor,
+  type VaultRecord,
 } from './vault.js';
 
 /**
@@ -179,6 +180,12 @@ export function createVaults(deps: { store: AtriumStore; now: () => Date }) {
     async setPassword(key: OpenKey, passwordKey: string): Promise<void> {
       const found = await record(key.member);
       await store.putVault({ ...found, passwordCopy: await key.copyFor('password', passwordKey) });
+    },
+
+    /** The member's lock with a copy of the key for this password, not yet saved. */
+    async withPasswordCopy(key: OpenKey, passwordKey: string): Promise<VaultRecord> {
+      const found = await record(key.member);
+      return { ...found, passwordCopy: await key.copyFor('password', passwordKey) };
     },
 
     /**
