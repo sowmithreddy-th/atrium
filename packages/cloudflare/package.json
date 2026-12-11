@@ -14,7 +14,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "bundle": "wrangler deploy --dry-run --outdir dist",
-    "hosted:dev": "wrangler dev -c wrangler.hosted.jsonc",
+    "hosted:dev": "wrangler dev -c wrangler.hosted.jsonc --var HOSTED_SIGNUPS_PER_DAY:100",
     "hosted:deploy": "wrangler deploy -c wrangler.hosted.jsonc"
   },
   "dependencies": {

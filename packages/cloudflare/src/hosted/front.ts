@@ -18,7 +18,7 @@ export async function front(request: Request, env: HostedEnv): Promise<Response>
     return new Response('Not found\n', { status: 404 });
   }
   // A form from another site cannot start an Atrium in a visitor's name.
-  if (request.headers.get('origin') !== url.origin) {
+  if (!fromThisPage(request, url)) {
     return new Response('This form can only be sent from its own page.\n', { status: 403 });
   }
   let form: FormData;
@@ -82,4 +82,18 @@ async function passedRobotCheck(secret: string, token: string, address: string):
 async function hashOf(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * True when the form was sent from this site. Browsers say so in Sec-Fetch-Site, as the rest of
+ * Atrium checks; the page sends no referrer, so a browser's Origin on its own form reads "null".
+ * Without that header (an old browser), Origin must be this site when it names one.
+ */
+export function fromThisPage(request: Request, url: URL): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  if (site) {
+    return site === 'same-origin';
+  }
+  const origin = request.headers.get('origin');
+  return !origin || origin === 'null' || origin === url.origin;
 }

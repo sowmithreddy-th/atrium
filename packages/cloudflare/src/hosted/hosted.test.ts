@@ -134,6 +134,35 @@ describe('starting an Atrium', () => {
     expect(html).toContain('value="smith"');
   });
 
+  it('takes the form a browser sends from the page itself', async () => {
+    const { env, claimed } = hostedEnv();
+    const request = new Request('https://families.example/signup', {
+      method: 'POST',
+      headers: {
+        origin: 'null',
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ name: 'smith' }),
+    });
+    expect((await front(request, env)).status).toBe(303);
+    expect(claimed).toEqual(['smith']);
+  });
+
+  it('refuses a form a browser sends from another site', async () => {
+    const { env, claimed } = hostedEnv();
+    const request = new Request('https://families.example/signup', {
+      method: 'POST',
+      headers: {
+        'sec-fetch-site': 'cross-site',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ name: 'smith' }),
+    });
+    expect((await front(request, env)).status).toBe(403);
+    expect(claimed).toEqual([]);
+  });
+
   it('refuses a form sent from another site', async () => {
     const { env, claimed } = hostedEnv();
     const response = await front(signup('smith', 'https://elsewhere.example'), env);
