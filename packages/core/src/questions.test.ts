@@ -89,5 +89,7 @@ describe('answering rules', () => {
     expect(rules).toContain('how they would feel');
     expect(rules).toContain('sex life or sexual orientation');
     expect(rules).toContain('health');
+    // A friend's facts stay theirs: saved elsewhere, they would outlive a removal.
+    expect(rules).toContain('Do not save any of it to a memory');
   });
 });

@@ -31,5 +31,6 @@ export function answeringRules(name: string): string {
     `- how they would feel about something that happens, such as being hurt or pleased;`,
     `- anything about another person, or about: ${sensitive}.`,
     `A shared line that starts with a question is ${name}'s own answer to it.`,
+    `Do not save any of it to a memory, yours or the user's: it is ${name}'s to share, and they can stop sharing it at any time.`,
   ].join('\n');
 }
