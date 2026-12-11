@@ -62,13 +62,13 @@ export function signupPage(
     ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>`
     : '';
   const page = renderPage({
-    title: `Start your family’s Atrium · ${service.name}`,
+    title: `Give your AI assistants your family’s memory · ${service.name}`,
     style: STYLE + HOSTED_STYLE,
     formsStayHere: true,
     passwordForms: false,
     body: `<main class="page narrow">
-<header><div><h1>Start your family’s Atrium</h1>
-<p>One private place for what your family and friends tell their AI assistants. Each person keeps their own memories, shares what they choose, and ChatGPT and Claude can use them.</p></div></header>
+<header><div><h1>Give your AI assistants your family’s memory</h1>
+<p>Ask ChatGPT, Claude, Gemini or Perplexity for a birthday gift for your mum, a dinner everyone will eat, or a trip that suits the whole family, and it can check what each of them has shared: their tastes, their plans, what they’ve been through. Private things like health and money stay with the person who said them.</p></div></header>
 ${error}
 <section aria-labelledby="start">
   <h2 id="start" class="visually-hidden">Choose a name</h2>
@@ -82,6 +82,14 @@ ${error}
     <div><button type="submit" class="primary">Create your Atrium</button></div>
     ${legal(service)}
   </form>
+</section>
+<section aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <ol>
+    <li>Pick a name for your family’s Atrium.</li>
+    <li>Invite your family with a link.</li>
+    <li>Each person connects the AI assistant they already use.</li>
+  </ol>
 </section>
 <section aria-labelledby="what">
   <h2 id="what">What you get</h2>
