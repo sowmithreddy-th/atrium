@@ -253,6 +253,9 @@ importers:
 
   packages/cloudflare:
     dependencies:
+      '@atrium-ai/core':
+        specifier: workspace:*
+        version: link:../core
       '@atrium-ai/server':
         specifier: workspace:*
         version: link:../server
@@ -260,9 +263,6 @@ importers:
         specifier: workspace:*
         version: link:../store-sqlite
     devDependencies:
-      '@atrium-ai/core':
-        specifier: workspace:*
-        version: link:../core
       '@cloudflare/workers-types':
         specifier: 5.20261202.1
         version: 5.20261202.1

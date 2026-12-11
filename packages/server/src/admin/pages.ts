@@ -40,7 +40,7 @@ export type Problem = keyof typeof PROBLEMS;
 
 /** How the database is locked, as this page shows it. */
 export interface KeyStatus {
-  readonly source: 'environment' | 'file' | 'cloudflare';
+  readonly source: 'environment' | 'file' | 'cloudflare' | 'hosted';
   readonly path?: string | undefined;
   /** When an administrator last saved a copy. */
   readonly savedAt?: Date | undefined;
@@ -60,6 +60,14 @@ function keySection(form: string, key: KeyStatus | undefined): string {
   }
   const download = `${action(form, '/admin/key', 'Show the key to save it')}
   <p class="hint">${key.savedAt ? `A copy was last saved on ${day(key.savedAt)}.` : 'Nobody has saved a copy yet.'}</p>`;
+  if (key.source === 'hosted') {
+    return `<section aria-labelledby="key">
+  <h2 id="key">Encryption key</h2>
+  <p>Every memory is locked in the database with a key kept in a separate store, apart from the database. Both are kept by the service that runs this Atrium for you.</p>
+  <p>To take your family’s memories elsewhere, each person downloads theirs from their own page; you do not need the key for that.</p>
+  ${download}
+</section>`;
+  }
   if (key.source === 'cloudflare') {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
@@ -289,10 +297,13 @@ function serverSection(
   cloudflare: boolean,
   modelTry?: ModelTry,
   typedAddress?: string,
+  hosted?: string,
 ): string {
-  const address = settings.fixed.publicUrl
-    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
-    : `<form method="post" action="/admin/settings/address#server" class="stack">
+  const address = hosted
+    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Your Atrium’s address on ${escapeHtml(hosted)}; it stays the same, so connected assistants keep working.</p>`
+    : settings.fixed.publicUrl
+      ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
+      : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
@@ -302,15 +313,17 @@ function serverSection(
     <div><button type="submit">Save address</button></div>
   </form>`;
   const model = settings.model
-    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${
+    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>${hosted ? `, included with ${escapeHtml(hosted)}` : ''}. ${
         settings.model.baseURL
           ? 'Nothing leaves your server to be sorted.'
           : `Each fact saved is sent to ${settings.model.provider === 'openai' ? 'OpenAI' : 'Anthropic'} to be sorted.`
       }</p>`
     : '';
-  const modelForm = settings.fixed.model
-    ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
-    : `<details class="more"${modelTry ? ' open' : ''}><summary>Change the model</summary>
+  const modelForm = hosted
+    ? ''
+    : settings.fixed.model
+      ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
+      : `<details class="more"${modelTry ? ' open' : ''}><summary>Change the model</summary>
   <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model… this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== undefined, problem: modelTry?.problem })}
@@ -328,7 +341,33 @@ function serverSection(
   ${model}
   ${modelForm}
   ${updatesSection(form, updates, cloudflare)}
+  ${hosted ? deleteSection(form, settings.serverName ?? '', hosted) : ''}
 </section>`;
+}
+
+/** Ending a hosted Atrium: everything, for everyone, after typing its name. */
+function deleteSection(form: string, name: string, hosted: string): string {
+  return `<h3 id="delete">Delete this Atrium</h3>
+  <p>Deletes everyone’s accounts and memories here, and the key that locks them, from ${escapeHtml(hosted)} for good. Connected assistants stop working. Nobody can undo it, so ask everyone to download their memories from their own page first.</p>
+  <details class="more"><summary>Delete this Atrium…</summary>
+  <form method="post" action="/admin/delete-atrium" class="stack">
+    ${formToken(form)}
+    <div>
+      <label for="confirmDelete">Type <strong>${escapeHtml(name)}</strong> to confirm</label>
+      <input id="confirmDelete" name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div><button type="submit" class="danger">Delete this Atrium for good</button></div>
+  </form>
+  </details>`;
+}
+
+/** What is left once a hosted Atrium is deleted. */
+export function deletedPage(hosted: string): Page {
+  return renderPage({
+    title: 'Atrium deleted',
+    style: STYLE,
+    body: `<main class="page"><header><div><h1>Your Atrium is deleted</h1><p>Everyone’s accounts and memories, and the key that locked them, are gone from ${escapeHtml(hosted)}.</p></div></header></main>`,
+  });
 }
 
 export function adminPage(input: {
@@ -339,6 +378,8 @@ export function adminPage(input: {
   encryption?: KeyStatus | undefined;
   updates?: UpdateStatus | undefined;
   origin: string;
+  /** The service that runs this Atrium, when it is hosted. */
+  hosted?: string | undefined;
   /** A model that did not pass its check: what was typed (never the key), and why. */
   modelTry?: ModelTry | undefined;
   /** What was typed into a form that was refused, shown again with its message. */
@@ -392,7 +433,7 @@ ${newerNotice(input.updates)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input.me, input.accounts)}
 </section>
-${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry, typed?.publicUrl)}
+${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry, typed?.publicUrl, input.hosted)}
 ${keySection(form, input.encryption)}
 </main>`,
   });
@@ -459,6 +500,7 @@ const RESTORE: Readonly<Record<KeyStatus['source'], string>> = {
   environment: 'Give the key in ATRIUM_ENCRYPTION_KEY, as now.',
   cloudflare:
     'Put the key back in the Workers KV store bound as KEYS, under the name encryption-key.',
+  hosted: 'The service that runs this Atrium keeps the key; this copy is yours to keep.',
 };
 
 /** The key as a file: a few lines saying what it is and how to put it back, then the key. */

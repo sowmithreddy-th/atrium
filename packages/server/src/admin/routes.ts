@@ -16,6 +16,7 @@ import {
 } from '../web/session.js';
 import {
   adminPage,
+  deletedPage,
   type KeyStatus,
   keyFile,
   keyPage,
@@ -45,6 +46,16 @@ export interface ServerControl {
   turnUpdates(on: boolean): Promise<string | undefined>;
   /** Saves the public address, or removes it with undefined. Returns a problem, if any. */
   changePublicUrl(url: string | undefined): Promise<string | undefined>;
+  /** The service that runs this Atrium for its family, or undefined when they run it themselves. */
+  hosted(): Hosting | undefined;
+}
+
+/** A service that runs Atriums for families (packages/cloud): its name, and how to end one. */
+export interface Hosting {
+  /** Shown to the family, such as "Atrium Cloud". */
+  readonly name: string;
+  /** Deletes this whole Atrium for good: every member, memory and setting, and its key. */
+  deleteAtrium(): Promise<void>;
 }
 
 type Section = 'invite' | 'people' | 'server' | 'key';
@@ -94,6 +105,7 @@ export function createAdminRoutes(options: {
         settings: control.settings(),
         encryption: control.encryption(),
         updates: control.updates(),
+        hosted: control.hosted()?.name,
         origin: origin(c),
         ...status,
       }),
@@ -145,6 +157,22 @@ export function createAdminRoutes(options: {
     const { token, expiresAt } = await atrium.accounts.createLink(member.id, c.var.member.id);
     return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
   }
+
+  // A hosted family can end their Atrium for good: everyone's memories, accounts and its key.
+  // Typing the Atrium's name is the confirmation, as GitHub asks before deleting a repository.
+  app.post('/delete-atrium', async (c) => {
+    const form = await formFields(c);
+    const hosting = control.hosted();
+    if (!hosting || !sessions.checkFormToken(c.var.session, form.form ?? '')) {
+      return back(c, 'error=expired', 'server');
+    }
+    const name = control.settings().serverName ?? '';
+    if ((form.confirm ?? '').trim().toLowerCase() !== name.toLowerCase()) {
+      return render(c, { message: `To delete this Atrium, type its name, ${name}, exactly.` }, 400);
+    }
+    await hosting.deleteAtrium();
+    return page(c, deletedPage(hosting.name));
+  });
 
   app.post(
     '/invite',

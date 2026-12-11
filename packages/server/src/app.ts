@@ -121,6 +121,7 @@ export function createApp(options: AppOptions) {
     keySaved: async () => {},
     updates: () => undefined,
     turnUpdates: async () => 'This server does not check for new versions.',
+    hosted: () => undefined,
   };
   const app = new Hono<Env>();
 

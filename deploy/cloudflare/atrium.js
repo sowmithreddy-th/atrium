@@ -37303,6 +37303,14 @@ function keySection(form, key) {
   }
   const download = `${action(form, "/admin/key", "Show the key to save it")}
   <p class="hint">${key.savedAt ? `A copy was last saved on ${day(key.savedAt)}.` : "Nobody has saved a copy yet."}</p>`;
+  if (key.source === "hosted") {
+    return `<section aria-labelledby="key">
+  <h2 id="key">Encryption key</h2>
+  <p>Every memory is locked in the database with a key kept in a separate store, apart from the database. Both are kept by the service that runs this Atrium for you.</p>
+  <p>To take your family\u2019s memories elsewhere, each person downloads theirs from their own page; you do not need the key for that.</p>
+  ${download}
+</section>`;
+  }
   if (key.source === "cloudflare") {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
@@ -37445,8 +37453,8 @@ function updatesSection(form, updates, cloudflare) {
   <details class="more"><summary>What the check sends</summary><p class="hint">${what}</p></details>`;
 }
 __name(updatesSection, "updatesSection");
-function serverSection(form, settings, origin, updates, cloudflare, modelTry, typedAddress) {
-  const address = settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address#server" class="stack">
+function serverSection(form, settings, origin, updates, cloudflare, modelTry, typedAddress, hosted) {
+  const address = hosted ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Your Atrium\u2019s address on ${escapeHtml(hosted)}; it stays the same, so connected assistants keep working.</p>` : settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
@@ -37455,8 +37463,8 @@ function serverSection(form, settings, origin, updates, cloudflare, modelTry, ty
     </div>
     <div><button type="submit">Save address</button></div>
   </form>`;
-  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${settings.model.baseURL ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
-  const modelForm = settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"${modelTry ? " open" : ""}><summary>Change the model</summary>
+  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>${hosted ? `, included with ${escapeHtml(hosted)}` : ""}. ${settings.model.baseURL ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
+  const modelForm = hosted ? "" : settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"${modelTry ? " open" : ""}><summary>Change the model</summary>
   <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model\u2026 this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== void 0, problem: modelTry?.problem })}
@@ -37474,9 +37482,33 @@ function serverSection(form, settings, origin, updates, cloudflare, modelTry, ty
   ${model}
   ${modelForm}
   ${updatesSection(form, updates, cloudflare)}
+  ${hosted ? deleteSection(form, settings.serverName ?? "", hosted) : ""}
 </section>`;
 }
 __name(serverSection, "serverSection");
+function deleteSection(form, name, hosted) {
+  return `<h3 id="delete">Delete this Atrium</h3>
+  <p>Deletes everyone\u2019s accounts and memories here, and the key that locks them, from ${escapeHtml(hosted)} for good. Connected assistants stop working. Nobody can undo it, so ask everyone to download their memories from their own page first.</p>
+  <details class="more"><summary>Delete this Atrium\u2026</summary>
+  <form method="post" action="/admin/delete-atrium" class="stack">
+    ${formToken(form)}
+    <div>
+      <label for="confirmDelete">Type <strong>${escapeHtml(name)}</strong> to confirm</label>
+      <input id="confirmDelete" name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div><button type="submit" class="danger">Delete this Atrium for good</button></div>
+  </form>
+  </details>`;
+}
+__name(deleteSection, "deleteSection");
+function deletedPage(hosted) {
+  return renderPage({
+    title: "Atrium deleted",
+    style: STYLE,
+    body: `<main class="page"><header><div><h1>Your Atrium is deleted</h1><p>Everyone\u2019s accounts and memories, and the key that locked them, are gone from ${escapeHtml(hosted)}.</p></div></header></main>`
+  });
+}
+__name(deletedPage, "deletedPage");
 function adminPage(input2) {
   const { form, settings, typed } = input2;
   const message = input2.message ? { text: input2.message, alert: true } : input2.problem ? { text: PROBLEMS2[input2.problem], alert: true } : input2.notice ? { text: NOTICES2[input2.notice] } : void 0;
@@ -37517,7 +37549,7 @@ ${newerNotice(input2.updates)}
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
   ${peopleList(form, input2.me, input2.accounts)}
 </section>
-${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl)}
+${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl, input2.hosted)}
 ${keySection(form, input2.encryption)}
 </main>`
   });
@@ -37562,7 +37594,8 @@ __name(keyPage2, "keyPage");
 var RESTORE = {
   file: "Put the file back as the server\u2019s key file (atrium.key, beside the database), or give the key in ATRIUM_ENCRYPTION_KEY.",
   environment: "Give the key in ATRIUM_ENCRYPTION_KEY, as now.",
-  cloudflare: "Put the key back in the Workers KV store bound as KEYS, under the name encryption-key."
+  cloudflare: "Put the key back in the Workers KV store bound as KEYS, under the name encryption-key.",
+  hosted: "The service that runs this Atrium keeps the key; this copy is yours to keep."
 };
 function keyFile(key, serverName, at, source) {
   return [
@@ -37609,6 +37642,7 @@ function createAdminRoutes(options) {
       settings: control.settings(),
       encryption: control.encryption(),
       updates: control.updates(),
+      hosted: control.hosted()?.name,
       origin: origin(c),
       ...status
     }), code);
@@ -37647,6 +37681,19 @@ function createAdminRoutes(options) {
     return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
   }
   __name(showLink, "showLink");
+  app.post("/delete-atrium", async (c) => {
+    const form = await formFields(c);
+    const hosting = control.hosted();
+    if (!hosting || !sessions.checkFormToken(c.var.session, form.form ?? "")) {
+      return back2(c, "error=expired", "server");
+    }
+    const name = control.settings().serverName ?? "";
+    if ((form.confirm ?? "").trim().toLowerCase() !== name.toLowerCase()) {
+      return render(c, { message: `To delete this Atrium, type its name, ${name}, exactly.` }, 400);
+    }
+    await hosting.deleteAtrium();
+    return page(c, deletedPage(hosting.name));
+  });
   app.post("/invite", act("invite", async (c, form) => {
     const name = (form.name ?? "").trim();
     const typedHandle = (form.handle ?? "").trim();
@@ -49154,7 +49201,8 @@ function createApp(options) {
     keySaved: /* @__PURE__ */ __name(async () => {
     }, "keySaved"),
     updates: /* @__PURE__ */ __name(() => void 0, "updates"),
-    turnUpdates: /* @__PURE__ */ __name(async () => "This server does not check for new versions.", "turnUpdates")
+    turnUpdates: /* @__PURE__ */ __name(async () => "This server does not check for new versions.", "turnUpdates"),
+    hosted: /* @__PURE__ */ __name(() => void 0, "hosted")
   };
   const app = new Hono3();
   app.use(secureHeaders());
@@ -105024,11 +105072,11 @@ function setupPage(input2) {
     <input id="publicUrl" name="publicUrl" value="${value("publicUrl", input2.suggestedPublicUrl)}" placeholder="https://atrium.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
   </div>`;
-  const model = input2.fixedModel ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input2.fixedModel))}</strong>, set in the server\u2019s environment.</p>` : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
+  const model = input2.fixedModel ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input2.fixedModel))}</strong>, ${input2.hostedBy ? `included with ${escapeHtml(input2.hostedBy)}` : "set in the server\u2019s environment"}.</p>` : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
   ${modelFields({ model: input2.savedModel, values: input2.values, keyOptional: input2.savedModel?.apiKey !== void 0, choices: input2.modelProblem?.choices, focus: input2.modelProblem !== void 0, problem: input2.modelProblem && (input2.resuming ? input2.modelProblem.text : `${input2.modelProblem.text} Then enter your password again below: it is never sent back to the page.`) })}`;
   const codeSection = `<section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>${input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : values.code ? "Filled in from the setup link Atrium printed when it started, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. Find it in Atrium\u2019s log; with Docker, run <code>docker compose logs atrium</code>."}</p>
+  <p>${input2.hostedBy ? "Filled in from your sign-up, so only you can set it up." : input2.codeChosen ? "The setup code you made up when you deployed Atrium, so only you can set it up." : values.code ? "Filled in from the setup link Atrium printed when it started, so only you can set it up." : "The code Atrium printed when it started, so only you can set it up. Find it in Atrium\u2019s log; with Docker, run <code>docker compose logs atrium</code>."}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
   <input id="setupCode" name="code" required value="${value("code")}" placeholder="${input2.codeChosen ? "" : "ABCD-EFGH-JKLM"}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>`;
@@ -105504,7 +105552,8 @@ async function createServer(options) {
       settings = { ...settings, publicUrl: origin };
       build();
       return void 0;
-    }
+    },
+    hosted: /* @__PURE__ */ __name(() => options.hosted, "hosted")
   };
   function build() {
     if (!settings.serverName || !settings.model) {
@@ -105538,7 +105587,8 @@ async function createServer(options) {
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : void 0,
         fixedModel: settings.fixed.model ? settings.model : void 0,
         savedModel: settings.fixed.model ? void 0 : settings.model,
-        codeChosen: options.setupCode !== void 0
+        codeChosen: options.setupCode !== void 0,
+        ...options.hosted ? { hostedBy: options.hosted.name } : {}
       };
     },
     // Over once there is an administrator and the server runs. With an administrator but no model
@@ -106510,8 +106560,28 @@ function durableDatabase(storage) {
 }
 __name(durableDatabase, "durableDatabase");
 
+// src/open-store.ts
+async function openStore(storage, keys, keyName, source) {
+  const db = durableDatabase(storage);
+  let key = await keys.get(keyName);
+  if (key === null) {
+    if (isLockedDatabase(db)) {
+      throw new Error(
+        "Its memories are locked with a key that its key store (Workers KV, binding KEYS) does not hold any more. Nothing was changed."
+      );
+    }
+    key = newKey();
+    await keys.put(keyName, key);
+    if (await keys.get(keyName) !== key) {
+      throw new Error("Its key store (Workers KV, binding KEYS) did not keep a new key.");
+    }
+  }
+  const store = await SqlStore.fromDatabase(db, { key });
+  return { store, encryption: { source, key } };
+}
+__name(openStore, "openStore");
+
 // src/worker.ts
-var KEY_NAME = "encryption-key";
 var SHORTEST_SETUP_CODE = 12;
 var worker_default = {
   fetch(request, env) {
@@ -106548,7 +106618,12 @@ var AtriumServer = class extends DurableObject {
 };
 async function start(ctx, env) {
   const config2 = loadConfig(settingsFrom(env));
-  const { store, encryption } = await openStore(ctx.storage, env.KEYS);
+  const { store, encryption } = await openStore(
+    ctx.storage,
+    env.KEYS,
+    "encryption-key",
+    "cloudflare"
+  );
   const chosen = env.ATRIUM_SETUP_CODE?.trim();
   if (chosen && chosen.length < SHORTEST_SETUP_CODE) {
     console.log(
@@ -106569,25 +106644,6 @@ async function start(ctx, env) {
   });
 }
 __name(start, "start");
-async function openStore(storage, keys) {
-  const db = durableDatabase(storage);
-  let key = await keys.get(KEY_NAME);
-  if (key === null) {
-    if (isLockedDatabase(db)) {
-      throw new Error(
-        "Its memories are locked with a key that its key store (Workers KV, binding KEYS) does not hold any more. Nothing was changed."
-      );
-    }
-    key = newKey();
-    await keys.put(KEY_NAME, key);
-    if (await keys.get(KEY_NAME) !== key) {
-      throw new Error("Its key store (Workers KV, binding KEYS) did not keep a new key.");
-    }
-  }
-  const store = await SqlStore.fromDatabase(db, { key });
-  return { store, encryption: { source: "cloudflare", key } };
-}
-__name(openStore, "openStore");
 function settingsFrom(env) {
   return Object.fromEntries(
     Object.entries(env).filter((entry) => typeof entry[1] === "string")

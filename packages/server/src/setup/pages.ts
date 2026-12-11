@@ -22,6 +22,8 @@ export interface SetupView {
   readonly suggestedPublicUrl?: string | undefined;
   /** True when the person chose the setup code when deploying (Cloudflare), not read from a log. */
   readonly codeChosen?: boolean | undefined;
+  /** The service that runs this Atrium, when it is hosted: its code came with the sign-up link. */
+  readonly hostedBy?: string | undefined;
 }
 
 export function setupPage(
@@ -61,12 +63,12 @@ export function setupPage(
     <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
   </div>`;
   const model = input.fixedModel
-    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, set in the server’s environment.</p>`
+    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, ${input.hostedBy ? `included with ${escapeHtml(input.hostedBy)}` : 'set in the server’s environment'}.</p>`
     : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
   ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined, choices: input.modelProblem?.choices, focus: input.modelProblem !== undefined, problem: input.modelProblem && (input.resuming ? input.modelProblem.text : `${input.modelProblem.text} Then enter your password again below: it is never sent back to the page.`) })}`;
   const codeSection = `<section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>${input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : values.code ? 'Filled in from the setup link Atrium printed when it started, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. Find it in Atrium’s log; with Docker, run <code>docker compose logs atrium</code>.'}</p>
+  <p>${input.hostedBy ? 'Filled in from your sign-up, so only you can set it up.' : input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : values.code ? 'Filled in from the setup link Atrium printed when it started, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. Find it in Atrium’s log; with Docker, run <code>docker compose logs atrium</code>.'}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
   <input id="setupCode" name="code" required value="${value('code')}" placeholder="${input.codeChosen ? '' : 'ABCD-EFGH-JKLM'}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>`;

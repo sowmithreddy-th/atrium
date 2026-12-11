@@ -9,7 +9,7 @@ import {
   parsePersonId,
 } from '@atrium-ai/core';
 import { Hono } from 'hono';
-import type { ServerControl } from './admin/routes.js';
+import type { Hosting, ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
 import type { Encryption } from './encryption.js';
@@ -61,6 +61,8 @@ export interface ServerOptions {
     | undefined;
   /** Keeps work going after a response is sent: `waitUntil` on Cloudflare. */
   readonly background?: ((work: Promise<void>) => void) | undefined;
+  /** A service runs this Atrium for its family (packages/cloud): its wording, and deleting it. */
+  readonly hosted?: Hosting | undefined;
 }
 
 /**
@@ -160,6 +162,7 @@ export async function createServer(options: ServerOptions) {
       build();
       return undefined;
     },
+    hosted: () => options.hosted,
   };
 
   /** Builds the service, once, and the app, again whenever the address changes. */
@@ -196,6 +199,7 @@ export async function createServer(options: ServerOptions) {
         fixedModel: settings.fixed.model ? settings.model : undefined,
         savedModel: settings.fixed.model ? undefined : settings.model,
         codeChosen: options.setupCode !== undefined,
+        ...(options.hosted ? { hostedBy: options.hosted.name } : {}),
       };
     },
     // Over once there is an administrator and the server runs. With an administrator but no model

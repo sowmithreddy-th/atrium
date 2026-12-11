@@ -1,0 +1,40 @@
+{
+  // Atrium run for families (packages/cloudflare/src/hosted): the front page at HOSTED_DOMAIN
+  // starts a family's Atrium, and <name>.HOSTED_DOMAIN is that family's server, each in its own
+  // Durable Object with its own database and key. Needs the Workers Paid plan.
+  //
+  // Before deploying: set HOSTED_DOMAIN, add the two routes below for it, and set the secrets
+  //   wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc
+  //   wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc
+  // Locally: `pnpm hosted:dev`, then open http://localhost:8788 (family pages at <name>.localhost).
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "atrium-hosted",
+  "main": "src/hosted/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // "routes": [
+  //   { "pattern": "example.com", "custom_domain": true },
+  //   { "pattern": "*.example.com/*", "zone_name": "example.com" }
+  // ],
+  "vars": {
+    "HOSTED_DOMAIN": "localhost",
+    "HOSTED_NAME": "Atrium Cloud",
+    "HOSTED_MODEL": "gpt-5.4-mini",
+    "HOSTED_MONTHLY_FACTS": "3000",
+    "HOSTED_SIGNUPS_PER_DAY": "3"
+    // "TURNSTILE_SITE_KEY": "",
+    // "HOSTED_PRIVACY_URL": "",
+    // "HOSTED_TERMS_URL": ""
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "FAMILIES", "class_name": "FamilyAtrium" },
+      { "name": "SIGNUPS", "class_name": "SignupLimit" }
+    ]
+  },
+  // Each family's encryption key, apart from its database.
+  "kv_namespaces": [{ "binding": "KEYS" }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyAtrium", "SignupLimit"] }],
+  "dev": { "port": 8788 }
+}

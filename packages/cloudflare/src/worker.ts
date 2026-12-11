@@ -1,14 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
-import {
-  checkModel,
-  createPlacer,
-  createServer,
-  type Encryption,
-  loadConfig,
-} from '@atrium-ai/server';
+import { checkModel, createPlacer, createServer, loadConfig } from '@atrium-ai/server';
 import server from '@atrium-ai/server/package.json' with { type: 'json' };
-import { isLockedDatabase, newKey, SqlStore } from '@atrium-ai/store-sqlite/sql';
-import { durableDatabase } from './durable-database.js';
+import { openStore } from './open-store.js';
 
 /**
  * Atrium on Cloudflare Workers, on the free plan. Every request goes to one Durable Object, which
@@ -24,7 +17,6 @@ export interface Env {
   readonly ATRIUM_SETUP_CODE?: string;
 }
 
-const KEY_NAME = 'encryption-key';
 /** A chosen setup code is the only thing between the internet and a new server's setup page. */
 const SHORTEST_SETUP_CODE = 12;
 
@@ -65,7 +57,12 @@ export class AtriumServer extends DurableObject<Env> {
 
 async function start(ctx: DurableObjectState, env: Env): Promise<Server> {
   const config = loadConfig(settingsFrom(env));
-  const { store, encryption } = await openStore(ctx.storage, env.KEYS);
+  const { store, encryption } = await openStore(
+    ctx.storage,
+    env.KEYS,
+    'encryption-key',
+    'cloudflare',
+  );
   const chosen = env.ATRIUM_SETUP_CODE?.trim();
   if (chosen && chosen.length < SHORTEST_SETUP_CODE) {
     console.log(
@@ -84,33 +81,6 @@ async function start(ctx: DurableObjectState, env: Env): Promise<Server> {
     // The day's check for a newer version finishes after the response is sent.
     background: (work) => ctx.waitUntil(work),
   });
-}
-
-/**
- * Opens the database, locked with the key in KV. A database that was never locked gets a new key,
- * saved to KV before the database is locked with it; a locked one whose key cannot be read is
- * never given a new one, since that would lose every memory in it.
- */
-async function openStore(
-  storage: DurableObjectStorage,
-  keys: KVNamespace,
-): Promise<{ store: SqlStore; encryption: Encryption }> {
-  const db = durableDatabase(storage);
-  let key = await keys.get(KEY_NAME);
-  if (key === null) {
-    if (isLockedDatabase(db)) {
-      throw new Error(
-        'Its memories are locked with a key that its key store (Workers KV, binding KEYS) does not hold any more. Nothing was changed.',
-      );
-    }
-    key = newKey();
-    await keys.put(KEY_NAME, key);
-    if ((await keys.get(KEY_NAME)) !== key) {
-      throw new Error('Its key store (Workers KV, binding KEYS) did not keep a new key.');
-    }
-  }
-  const store = await SqlStore.fromDatabase(db, { key });
-  return { store, encryption: { source: 'cloudflare', key } };
 }
 
 /** The Worker's text settings, the way the Docker version reads them from its environment. */
