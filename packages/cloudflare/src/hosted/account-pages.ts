@@ -103,7 +103,7 @@ export function landingPage(
     ? `<header><div><h1>Join ${escapeHtml(input.invitedTo)}’s Atrium</h1>
 <p>Make your account to join, or <a href="${escapeHtml(signIn)}">sign in</a> if you have one. Your one account works for every Atrium you are in.</p></div></header>`
     : `<header><div><h1>Your AI assistant, knowing your family and friends</h1>
-<p>Ask ChatGPT, Claude, Gemini or Perplexity for a gift for a friend, a dinner everyone at the table will eat, or a group trip, and it can check what each person has shared: their sizes, their dislikes, what they already own, what they’ve been through. No group texts, no spoiled surprises, no remembering it all yourself.</p></div></header>`;
+<p>Ask ChatGPT, Claude, Gemini, Muse or Perplexity for a gift for a friend, a dinner everyone at the table will eat, or a group trip, and it can check what each person has shared: their sizes, their dislikes, what they already own, what they’ve been through. No group texts, no spoiled surprises, no remembering it all yourself.</p></div></header>`;
   return apexPage(service, where, {
     title: input.invitedTo
       ? `Join ${input.invitedTo}`

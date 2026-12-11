@@ -71,10 +71,10 @@ See [choose a model](../../guides/choose-a-model/).
 These decide which hosted assistants may sign in to the MCP connector. Each is a comma-separated list
 of `host=Name` pairs.
 
-| Variable                        | Default                                                  |
-| ------------------------------- | -------------------------------------------------------- |
-| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude` |
-| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini and Perplexity    |
+| Variable                        | Default                                                     |
+| ------------------------------- | ----------------------------------------------------------- |
+| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`    |
+| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini, Muse and Perplexity |
 
 See the [MCP connector reference](../mcp/) for what each list controls.
 

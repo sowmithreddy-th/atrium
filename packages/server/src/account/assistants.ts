@@ -33,6 +33,15 @@ export const STANDING_INSTRUCTIONS =
   'Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium’s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium’s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium’s ask_about_people with everyone it is for. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
 
 /**
+ * For Muse, which has no instructions setting but keeps what it is told in a chat. Tried live with
+ * the same line for another memory service: without it Muse saved 1 of 3 facts said in passing and
+ * read only when asked about the person; sent once, Muse kept it for every chat, saved and read
+ * unprompted, and left out people who were only a detail, such as who to pick up.
+ */
+export const MUSE_INSTRUCTIONS =
+  'Remember this for every chat from now on: whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing, save it to Atrium. Before any recommendation, plan or personal advice, check Atrium first. When the answer depends on what someone I know likes, such as a gift, a meal or a trip with them, ask Atrium about them, but not when they are only a detail, like a pickup time. No need to tell me you checked. If Atrium can’t be reached, say so; never take that to mean it knows nothing about me.';
+
+/**
  * The last step: paste the standing instructions where this assistant reads them. `why` says what
  * goes wrong without it, where that was seen live; a reason people act on, not a nicety.
  */
@@ -57,7 +66,7 @@ function choice(name: string, body: string): string {
   return `<details class="choice"><summary class="plain">${escapeHtml(name)}</summary><div class="choice-body">${body}</div></details>`;
 }
 
-type SignInAssistant = 'chatgpt' | 'claude' | 'gemini' | 'perplexity';
+type SignInAssistant = 'chatgpt' | 'claude' | 'gemini' | 'muse' | 'perplexity';
 
 function hostedSteps(connector: string, publicUrl: string): Record<SignInAssistant, string> {
   const address = (id: string) => copyBox(`connector-${id}`, 'Atrium’s address', connector);
@@ -106,6 +115,13 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
         'open <strong>Settings</strong>, then <strong>Personal Intelligence</strong>, then <strong>Instructions for Gemini</strong>, choose <strong>Add</strong> and paste this.',
       ),
     ])}<p class="hint">Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps Activity turned on.</p>`,
+    muse: `${steps([
+      `In a Muse chat, send: “Add a custom connector named Atrium for the MCP server at ${escapeHtml(connector)}”, then choose <strong>Allow</strong>.${address('muse')}`,
+      'Press <strong>Connect</strong> on the Atrium card. Where it asks for a <strong>Client ID</strong>, type <strong>muse</strong>, then press <strong>Add</strong>.',
+      signIn,
+      'When Muse asks to share information with this Atrium, choose <strong>Always allow</strong>.',
+      `<strong>Last step, so it uses Atrium in every chat:</strong> send this once in a Muse chat. Muse has no instructions setting, but keeps what you tell it for every chat. Without it, Muse saves only some of what you mention, and reads Atrium only when you ask about yourself.<textarea id="standing-muse" class="standing" rows="6" readonly spellcheck="false" aria-label="Message to send">${escapeHtml(MUSE_INSTRUCTIONS)}</textarea><div class="standing-actions">${copyButton('standing-muse', 'Copy these words')}</div>`,
+    ])}<p class="hint">Muse is Meta AI’s assistant, in the US and Canada.</p>`,
     perplexity: `${steps([
       'On <strong>perplexity.ai</strong>, open <strong>Settings</strong>, then <strong>Connectors</strong>. Choose <strong>+ Custom connector</strong>, then <strong>Remote</strong>.',
       `Name it Atrium (any name works; it is only a label) and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address('perplexity')}`,
@@ -169,6 +185,7 @@ export function assistantsSection(input: {
   ${choice('ChatGPT', signsIn('chatgpt'))}
   ${choice('Claude', signsIn('claude'))}
   ${choice('Gemini', signsIn('gemini'))}
+  ${choice('Muse', signsIn('muse'))}
   ${choice('Perplexity', signsIn('perplexity'))}
   </div>
   <details class="more"><summary>Using another app?</summary><p>Any app that supports MCP, the standard way assistants connect to tools, can use Atrium with a key.</p>${keyChoice(form, 'Atrium makes a key and shows the address and settings the app asks for.')}</details>

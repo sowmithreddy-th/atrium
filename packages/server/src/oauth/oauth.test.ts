@@ -230,6 +230,34 @@ describe('the sign-in page', () => {
     expect(fetched).not.toContain('https://evil.example/client.json');
   });
 
+  it('takes Muse by the client id a person types, and only with Meta’s own address', async () => {
+    const muse = 'https://agent.meta.ai/api/hatch/oauth/callback';
+    const { response, html, requestId } = await openPage(
+      authorizeUrl({ client_id: 'muse', redirect_uri: muse }),
+    );
+    expect(response.status).toBe(200);
+    expect(html).toContain('Connect Muse to your Atrium');
+    const { origin, params } = redirectParams(
+      await submit({ request: requestId, decision: 'allow', key: momKey }),
+    );
+    expect(origin).toBe(muse);
+    const tokens = await token({
+      grant_type: 'authorization_code',
+      code: params.get('code') ?? '',
+      client_id: 'muse',
+      redirect_uri: muse,
+      code_verifier: VERIFIER,
+      resource: `${BASE}/mcp`,
+    });
+    expect(tokens.status).toBe(200);
+    // The code can never go anywhere else.
+    const elsewhere = await app.request(
+      authorizeUrl({ client_id: 'muse', redirect_uri: 'https://evil.example/callback' }),
+    );
+    expect(elsewhere.status).toBe(400);
+    expect(elsewhere.headers.get('location')).toBeNull();
+  });
+
   it('refuses a client document that names another client', async () => {
     documents[CLAUDE] = { client_id: 'https://claude.ai/other', redirect_uris: [CLAUDE_REDIRECT] };
 

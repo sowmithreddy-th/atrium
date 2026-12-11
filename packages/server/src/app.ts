@@ -56,7 +56,7 @@ export interface AppOptions {
    * connect by signing in (OAuth); without it, only members' own tokens open `/mcp`.
    */
   readonly publicUrl?: string | undefined;
-  /** Which assistants may sign in. Defaults to ChatGPT, Claude, Gemini and Perplexity. */
+  /** Which assistants may sign in. Defaults to ChatGPT, Claude, Gemini, Muse and Perplexity. */
   readonly clientPolicy?: ClientPolicy | undefined;
   /** Used to read assistants' client metadata documents. */
   readonly fetch?: typeof fetch | undefined;

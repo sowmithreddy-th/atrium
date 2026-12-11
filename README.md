@@ -146,7 +146,7 @@ instead of `curl`.)
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sowmithreddy-th/atrium)
 
 However you run it, setup asks for a name, the model that sorts facts and your own account. Then you
-invite people with a link, and each connects ChatGPT, Claude, Gemini or Perplexity with their own
+invite people with a link, and each connects ChatGPT, Claude, Gemini, Muse or Perplexity with their own
 username and password. The [quick start](https://sowmithreddy-th.github.io/atrium/start/quick-start/)
 walks through it, and [Run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/) covers HTTPS, backups and updates.
 

@@ -22,6 +22,7 @@ export const DEFAULT_REDIRECT_DOMAINS = [
   'oauth-redirect-sandbox.googleusercontent.com=Gemini',
   'oauth-redirect-test.googleusercontent.com=Gemini',
   'perplexity.ai=Perplexity',
+  'meta.ai=Muse',
 ].join(',');
 
 /** Parses `host=Name,host=Name`. Throws on a malformed entry, so a typo stops the server. */

@@ -10,7 +10,7 @@ data lives, how members reach it securely, and how to keep it backed up.
 ## Choose where it runs
 
 Atrium has to be running whenever someone's assistant saves or asks something, so it needs a computer
-that stays on. ChatGPT, Claude, Gemini and Perplexity also run on their companies' computers, not
+that stays on. ChatGPT, Claude, Gemini, Muse and Perplexity also run on their companies' computers, not
 yours: they can reach Atrium only at a public HTTPS address, such as `https://atrium.example.com`.
 
 | Where                                                       | Assistants that can connect    | Best for                      | What to know                                                                  |

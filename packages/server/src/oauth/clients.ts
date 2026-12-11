@@ -53,6 +53,17 @@ export function parseClientDocument(clientId: string, name: string, raw: unknown
   return { ok: true, client: { clientId, name, redirectUris } };
 }
 
+/**
+ * Client ids a person types. Muse (Meta AI's assistant) neither registers itself nor publishes a
+ * client document: its "Add custom connector" sheet asks the person for a client id and sends exactly
+ * that, with Meta's own redirect address and PKCE. The connect steps say to type `muse`. Safe for the
+ * reason registration is: a public client whose code can only go to Meta's fixed address, bound by
+ * PKCE, and named on the consent page from this table, never from what the caller sent.
+ */
+export const TYPED_CLIENTS: Readonly<Record<string, { name: string; redirectUris: string[] }>> = {
+  muse: { name: 'Muse', redirectUris: ['https://agent.meta.ai/api/hatch/oauth/callback'] },
+};
+
 export function createClientResolver(options: {
   atrium: Atrium;
   policy: ClientPolicy;
@@ -120,9 +131,12 @@ export function createClientResolver(options: {
   return {
     /** Resolves a client and checks the redirect URI it asked for. */
     async resolve(clientId: string, redirectUri: string): Promise<ClientResult> {
-      const result = clientId.startsWith('https://')
-        ? await documentClient(clientId)
-        : await registeredClient(clientId);
+      const typed = Object.hasOwn(TYPED_CLIENTS, clientId) ? TYPED_CLIENTS[clientId] : undefined;
+      const result: ClientResult = typed
+        ? { ok: true, client: { clientId, ...typed } }
+        : clientId.startsWith('https://')
+          ? await documentClient(clientId)
+          : await registeredClient(clientId);
       if (result.ok && !redirectAllowed(result.client.redirectUris, redirectUri)) {
         return { ok: false, reason: 'The redirect URI is not registered for this client.' };
       }

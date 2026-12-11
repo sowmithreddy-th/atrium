@@ -35744,6 +35744,7 @@ var TRY_IT = '<p class="hint">To check it works, ask it: \u201CRemember that I\u
 var CHATGPT_INSTRUCTIONS = "Atrium is my memory, connected in ChatGPT as the Atrium app. Use it in every chat without being asked. 1) Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (my work, home, a move or a new city, partner, family and friends, pets, tastes in food, music, films or clothes, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know is like, such as a gift, a meal, a visit or a trip with them, call ask_about_people with everyone it is for. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var CLAUDE_INSTRUCTIONS = "When I ask you to remember or save something about me, or share something lasting about myself, also save it to Atrium with the Atrium connector, as well as your own memory. Before answering anything that would be better if you knew me, check Atrium first: for example my tastes in food, music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans. When the answer depends on what people I know are like, such as a gift, a meal or a trip for them, ask Atrium about all of them at once. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var STANDING_INSTRUCTIONS = "Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium\u2019s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium\u2019s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium\u2019s ask_about_people with everyone it is for. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
+var MUSE_INSTRUCTIONS = "Remember this for every chat from now on: whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing, save it to Atrium. Before any recommendation, plan or personal advice, check Atrium first. When the answer depends on what someone I know likes, such as a gift, a meal or a trip with them, ask Atrium about them, but not when they are only a detail, like a pickup time. No need to tell me you checked. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 function standing(id, where, text5 = STANDING_INSTRUCTIONS, why = "", open2) {
   const link2 = open2 ? `<a class="open-link" href="${open2.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(open2.label)}</a>` : "";
   return `<strong>Last step, so it uses Atrium in every chat:</strong> copy these words, then ${where}${why ? ` ${why}` : ""}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text5)}</textarea><div class="standing-actions">${copyButton(`standing-${id}`, "Copy these words")}${link2}</div>`;
@@ -35786,6 +35787,13 @@ function hostedSteps(connector, publicUrl) {
       "In a chat, type <strong>@</strong> and choose Atrium.",
       standing("gemini", "open <strong>Settings</strong>, then <strong>Personal Intelligence</strong>, then <strong>Instructions for Gemini</strong>, choose <strong>Add</strong> and paste this.")
     ])}<p class="hint">Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps Activity turned on.</p>`,
+    muse: `${steps([
+      `In a Muse chat, send: \u201CAdd a custom connector named Atrium for the MCP server at ${escapeHtml(connector)}\u201D, then choose <strong>Allow</strong>.${address("muse")}`,
+      "Press <strong>Connect</strong> on the Atrium card. Where it asks for a <strong>Client ID</strong>, type <strong>muse</strong>, then press <strong>Add</strong>.",
+      signIn,
+      "When Muse asks to share information with this Atrium, choose <strong>Always allow</strong>.",
+      `<strong>Last step, so it uses Atrium in every chat:</strong> send this once in a Muse chat. Muse has no instructions setting, but keeps what you tell it for every chat. Without it, Muse saves only some of what you mention, and reads Atrium only when you ask about yourself.<textarea id="standing-muse" class="standing" rows="6" readonly spellcheck="false" aria-label="Message to send">${escapeHtml(MUSE_INSTRUCTIONS)}</textarea><div class="standing-actions">${copyButton("standing-muse", "Copy these words")}</div>`
+    ])}<p class="hint">Muse is Meta AI\u2019s assistant, in the US and Canada.</p>`,
     perplexity: `${steps([
       "On <strong>perplexity.ai</strong>, open <strong>Settings</strong>, then <strong>Connectors</strong>. Choose <strong>+ Custom connector</strong>, then <strong>Remote</strong>.",
       `Name it Atrium (any name works; it is only a label) and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address("perplexity")}`,
@@ -35821,6 +35829,7 @@ function assistantsSection(input2) {
   ${choice("ChatGPT", signsIn("chatgpt"))}
   ${choice("Claude", signsIn("claude"))}
   ${choice("Gemini", signsIn("gemini"))}
+  ${choice("Muse", signsIn("muse"))}
   ${choice("Perplexity", signsIn("perplexity"))}
   </div>
   <details class="more"><summary>Using another app?</summary><p>Any app that supports MCP, the standard way assistants connect to tools, can use Atrium with a key.</p>${keyChoice(form, "Atrium makes a key and shows the address and settings the app asks for.")}</details>
@@ -48989,7 +48998,8 @@ var DEFAULT_REDIRECT_DOMAINS = [
   "oauth-redirect.googleusercontent.com=Gemini",
   "oauth-redirect-sandbox.googleusercontent.com=Gemini",
   "oauth-redirect-test.googleusercontent.com=Gemini",
-  "perplexity.ai=Perplexity"
+  "perplexity.ai=Perplexity",
+  "meta.ai=Muse"
 ].join(",");
 function parseNamedHosts(value) {
   const hosts = /* @__PURE__ */ new Map();
@@ -49102,6 +49112,9 @@ function parseClientDocument(clientId, name, raw2) {
   return { ok: true, client: { clientId, name, redirectUris } };
 }
 __name(parseClientDocument, "parseClientDocument");
+var TYPED_CLIENTS = {
+  muse: { name: "Muse", redirectUris: ["https://agent.meta.ai/api/hatch/oauth/callback"] }
+};
 function createClientResolver(options) {
   const { atrium, policy, userAgent } = options;
   const request = options.fetch ?? fetch;
@@ -49158,7 +49171,8 @@ function createClientResolver(options) {
   return {
     /** Resolves a client and checks the redirect URI it asked for. */
     async resolve(clientId, redirectUri) {
-      const result2 = clientId.startsWith("https://") ? await documentClient(clientId) : await registeredClient(clientId);
+      const typed = Object.hasOwn(TYPED_CLIENTS, clientId) ? TYPED_CLIENTS[clientId] : void 0;
+      const result2 = typed ? { ok: true, client: { clientId, ...typed } } : clientId.startsWith("https://") ? await documentClient(clientId) : await registeredClient(clientId);
       if (result2.ok && !redirectAllowed(result2.client.redirectUris, redirectUri)) {
         return { ok: false, reason: "The redirect URI is not registered for this client." };
       }

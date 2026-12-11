@@ -46,7 +46,7 @@ how they would feel, anything about another person or a sensitive category.
 
 ## Connecting an assistant
 
-### By signing in (ChatGPT, Claude, Gemini, Perplexity)
+### By signing in (ChatGPT, Claude, Gemini, Muse, Perplexity)
 
 Set `ATRIUM_PUBLIC_URL` to the address members reach the server at, such as
 `https://atrium.example`, and serve it over HTTPS. Then add `https://atrium.example/mcp` as a
@@ -75,10 +75,10 @@ days expires.
 
 **Which assistants may sign in.** Two lists, each `host=Name` pairs separated by commas:
 
-| Variable                        | Default                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`: hosts whose metadata documents are read |
-| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini and Perplexity: where a registered client may be sent back |
+| Variable                        | Default                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`: hosts whose metadata documents are read       |
+| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini, Muse and Perplexity: where a registered client may be sent back |
 
 A registered client can therefore only ever receive a code at the company named beside its domain,
 and PKCE stops anyone else from using it.

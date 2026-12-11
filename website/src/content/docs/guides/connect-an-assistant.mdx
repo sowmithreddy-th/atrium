@@ -1,6 +1,6 @@
 ---
 title: Connect an assistant
-description: Let ChatGPT, Claude, Gemini, or Perplexity save to Atrium and ask it about people.
+description: Let ChatGPT, Claude, Gemini, Muse or Perplexity save to Atrium and ask it about people.
 ---
 
 import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
@@ -32,7 +32,7 @@ instructions, and it is told not to save it as a memory of you.
 The easiest way is your own Atrium page: under **Your AI assistants**, choose your assistant and
 follow the steps there, with your server's address already filled in. The same steps are below.
 
-ChatGPT, Claude, Gemini and Perplexity run on the internet, so they can only reach an Atrium that is
+ChatGPT, Claude, Gemini, Muse and Perplexity run on the internet, so they can only reach an Atrium that is
 on the internet too, with an HTTPS address set on the administration page. See
 [run a server](../run-a-server/#serve-it-over-https).
 
@@ -79,6 +79,19 @@ Google offers custom apps to people in the US who are 18 or over, in English, wi
 Activity turned on.
 
 </TabItem>
+<TabItem label="Muse">
+
+1. In a Muse chat, send: "Add a custom connector named Atrium for the MCP server at" and the address
+   from your Atrium page. Choose **Allow**.
+2. Press **Connect** on the Atrium card. Where it asks for a **Client ID**, type **muse**, then press
+   **Add**.
+3. Atrium's sign-in page opens. Sign in and choose **Allow**.
+4. When Muse asks to share information with your Atrium, choose **Always allow**.
+
+Muse is Meta AI's assistant, in the US and Canada. It has no instructions setting: send the words for
+Muse below once in a chat, and it keeps them for every chat.
+
+</TabItem>
 <TabItem label="Perplexity">
 
 1. On **perplexity.ai**, open **Settings**, then **Connectors**. Choose **+ Custom connector**, then
@@ -122,6 +135,15 @@ For Claude:
 > know are like, such as a gift, a meal or a trip for them, ask Atrium about all of them at once. If
 > Atrium can't be reached, say so; never take that to mean it knows nothing about me.
 
+For Muse, send this once in a chat:
+
+> Remember this for every chat from now on: whenever I ask you to remember something about me, or
+> mention anything lasting about me or my life, even in passing, save it to Atrium. Before any
+> recommendation, plan or personal advice, check Atrium first. When the answer depends on what
+> someone I know likes, such as a gift, a meal or a trip with them, ask Atrium about them, but not
+> when they are only a detail, like a pickup time. No need to tell me you checked. If Atrium can't
+> be reached, say so; never take that to mean it knows nothing about me.
+
 For the others:
 
 > Atrium is my memory. Whenever I ask you to remember something about me, or mention anything
@@ -141,6 +163,7 @@ After an Atrium update, if the assistant says a tool was not found, it is still 
 | ChatGPT     | **Settings**, then **Personalization**, then **Edit** under **Custom instructions**                               |
 | Claude      | **Settings**, then **Your Claude**, then **Instructions**                                                         |
 | Gemini      | **Settings**, then **Personal Intelligence**, then **Instructions for Gemini**, then **Add**                      |
+| Muse        | Send it once in a Muse chat; Muse keeps it for every chat                                                         |
 | Perplexity  | **Settings**, then **Personalization**, custom instructions                                                       |
 
 ## Check it works
