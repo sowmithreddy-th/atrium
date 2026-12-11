@@ -69,7 +69,7 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
   return {
     chatgpt: `${steps([
       'On <strong>chatgpt.com</strong>, open <strong>Settings</strong>, then <strong>Plugins</strong>. Choose <strong>Browse directory</strong>, then <strong>Add</strong>, then <strong>Add custom MCP server</strong>.',
-      `Name it Atrium and, for the description, write “My memory, and what my family and friends share”. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address('chatgpt')}`,
+      `Name it Atrium (the name is only a label for you; any name works) and, for the description, write “My memory, and what my family and friends share”. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address('chatgpt')}`,
       signIn,
       'In a chat, press <strong>+</strong>, scroll down the list, and choose Atrium.',
       standing(
@@ -108,7 +108,7 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
     ])}<p class="hint">Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps Activity turned on.</p>`,
     perplexity: `${steps([
       'On <strong>perplexity.ai</strong>, open <strong>Settings</strong>, then <strong>Connectors</strong>. Choose <strong>+ Custom connector</strong>, then <strong>Remote</strong>.',
-      `Name it Atrium and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address('perplexity')}`,
+      `Name it Atrium (any name works; it is only a label) and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address('perplexity')}`,
       `Press <strong>Connect</strong> on the new card. ${signIn}`,
       'Turn Atrium on in each conversation where you want it.',
       standing(
@@ -147,7 +147,7 @@ export function assistantsSection(input: {
       : `<h3>Connected</h3><ul class="items">${input.connections
           .map(
             (connection) =>
-              `<li><span class="item-text">${escapeHtml(connection.clientName)}<span class="meta">Connected ${date(connection.createdAt)}, last used ${date(connection.lastUsedAt)}</span></span><span class="row-actions">${confirmed(form, `/account/assistants/${encodeURIComponent(connection.id)}/remove`, 'Disconnect', 'Disconnect now')}</span></li>`,
+              `<li><span class="item-text">${escapeHtml(connection.clientName)}<span class="meta">Connected ${date(connection.createdAt)}, last used ${date(connection.lastUsedAt)}</span></span><span class="row-actions">${confirmed(form, `/account/assistants/${encodeURIComponent(connection.id)}/remove`, 'Disconnect', 'Disconnect now', { question: `Disconnect ${connection.clientName}? It will no longer be able to save or read your memories until you connect it again.` })}</span></li>`,
           )
           .join('')}</ul>`;
   const hosted = input.publicUrl

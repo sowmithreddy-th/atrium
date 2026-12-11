@@ -18,6 +18,8 @@
  *   Cloudflare's free plan. A short file, or one the server must judge whole, is sent as it is.
  * - Switches: a form with `data-switch` is sent as soon as its switch is flipped, and its Save
  *   button (`data-switch-save`), there for a browser without the script, is hidden.
+ * - Asking first: pressing a `<details data-confirm="<question>">` asks that question in the
+ *   browser's own box, and OK sends its form; without the script the press opens a second button.
  * Buttons it works are `hidden` in the page, so nothing is offered that would not work without it.
  */
 export const PAGE_SCRIPT = `(() => {
@@ -62,6 +64,16 @@ export const PAGE_SCRIPT = `(() => {
     time.textContent = time.dataset.local === 'day'
       ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
       : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+  for (const ask of document.querySelectorAll('details[data-confirm]')) {
+    const summary = ask.querySelector('summary');
+    const form = ask.querySelector('form');
+    if (!summary || !form) continue;
+    summary.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (form.dataset.busy === 'sent' || !confirm(ask.dataset.confirm)) return;
+      form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
+    });
   }
   for (const form of document.querySelectorAll('form[data-switch]')) {
     const save = form.querySelector('[data-switch-save]');

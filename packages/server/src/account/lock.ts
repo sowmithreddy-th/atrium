@@ -91,7 +91,7 @@ export function recoverySection(form: string, lock: LockState): string {
   }
   return `<h3 id="recovery-key">Recovery key</h3>
   <p>You have a recovery key. It opens your private memories if you forget your password. Lost it? Make a new one, and the old one stops working.</p>
-  ${confirmed(form, '/account/recovery-key', 'Make a new recovery key', 'Make a new one; the old one stops working')}`;
+  ${confirmed(form, '/account/recovery-key', 'Make a new recovery key', 'Make a new one; the old one stops working', { question: 'Make a new recovery key? The one you have now stops working.' })}`;
 }
 
 /** The recovery key, shown once. */

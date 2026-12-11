@@ -157,7 +157,10 @@ function memoryItems(form: string, list: readonly Memory[], returnTo?: string): 
   return list.map((memory) => {
     const placement = memory.placement;
     const base = `/account/memories/${encodeURIComponent(memory.id)}`;
-    const remove = confirmed(form, `${base}/delete`, 'Delete', 'Delete for good', { fields: back });
+    const remove = confirmed(form, `${base}/delete`, 'Delete', 'Delete for good', {
+      fields: back,
+      question: 'Delete this memory for good?',
+    });
     const move =
       placement === 'shared'
         ? action(form, `${base}/placement`, 'Make private', {
@@ -209,7 +212,9 @@ function replacedGroup(form: string, replaced: readonly Memory[], current: reado
   const rows = replaced.map((memory) => {
     const base = `/account/memories/${encodeURIComponent(memory.id)}`;
     const restore = action(form, `${base}/restore`, 'Restore');
-    const remove = confirmed(form, `${base}/delete`, 'Delete', 'Delete for good');
+    const remove = confirmed(form, `${base}/delete`, 'Delete', 'Delete for good', {
+      question: 'Delete this memory for good?',
+    });
     const newer = memory.replaced ? byId.get(memory.replaced.by) : undefined;
     const by =
       newer && !newer.locked
@@ -616,7 +621,9 @@ export function accountPage(input: {
       facts.push('Reads you');
       if (mode === 'approved') {
         buttons.push(
-          confirmed(form, `/account/people/${who}/remove`, 'Remove', 'Stop them reading'),
+          confirmed(form, `/account/people/${who}/remove`, 'Remove', 'Stop them reading', {
+            question: 'Stop them reading what you share? They stop at once.',
+          }),
         );
       }
     } else {

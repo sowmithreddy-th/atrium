@@ -34975,6 +34975,16 @@ var PAGE_SCRIPT = `(() => {
       ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
       : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   }
+  for (const ask of document.querySelectorAll('details[data-confirm]')) {
+    const summary = ask.querySelector('summary');
+    const form = ask.querySelector('form');
+    if (!summary || !form) continue;
+    summary.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (form.dataset.busy === 'sent' || !confirm(ask.dataset.confirm)) return;
+      form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
+    });
+  }
   for (const form of document.querySelectorAll('form[data-switch]')) {
     const save = form.querySelector('[data-switch-save]');
     if (save) save.hidden = true;
@@ -35392,7 +35402,8 @@ function action(form, path4, label, options = {}) {
 }
 __name(action, "action");
 function confirmed(form, path4, label, confirm, options = {}) {
-  return `<details><summary>${escapeHtml(label)}</summary>${action(form, path4, confirm, { danger: true, ...options })}</details>`;
+  const { question = `${confirm}?`, ...rest } = options;
+  return `<details data-confirm="${escapeHtml(question)}"><summary>${escapeHtml(label)}</summary>${action(form, path4, confirm, { danger: true, ...rest })}</details>`;
 }
 __name(confirmed, "confirmed");
 function shortList(items, shown) {
@@ -35494,7 +35505,7 @@ function hostedSteps(connector, publicUrl) {
   return {
     chatgpt: `${steps([
       "On <strong>chatgpt.com</strong>, open <strong>Settings</strong>, then <strong>Plugins</strong>. Choose <strong>Browse directory</strong>, then <strong>Add</strong>, then <strong>Add custom MCP server</strong>.",
-      `Name it Atrium and, for the description, write \u201CMy memory, and what my family and friends share\u201D. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address("chatgpt")}`,
+      `Name it Atrium (the name is only a label for you; any name works) and, for the description, write \u201CMy memory, and what my family and friends share\u201D. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address("chatgpt")}`,
       signIn,
       "In a chat, press <strong>+</strong>, scroll down the list, and choose Atrium.",
       standing("chatgpt", "open <strong>Settings</strong>, then <strong>Personalization</strong>. Under <strong>Custom instructions</strong>, choose <strong>Edit</strong>, paste them and choose <strong>Save</strong>.", CHATGPT_INSTRUCTIONS, "Without it, ChatGPT uses Atrium only when you pick it, and a plain \u201Cremember that\u2026\u201D stays in ChatGPT\u2019s own memory instead of Atrium. If ChatGPT asks before it saves to Atrium, choose <strong>Always allow</strong>.", {
@@ -35518,7 +35529,7 @@ function hostedSteps(connector, publicUrl) {
     ])}<p class="hint">Google offers custom apps to people in the US who are 18 or over, in English, with Gemini Apps Activity turned on.</p>`,
     perplexity: `${steps([
       "On <strong>perplexity.ai</strong>, open <strong>Settings</strong>, then <strong>Connectors</strong>. Choose <strong>+ Custom connector</strong>, then <strong>Remote</strong>.",
-      `Name it Atrium and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address("perplexity")}`,
+      `Name it Atrium (any name works; it is only a label) and paste this address. Tick the box that says you understand the risks, and choose <strong>Add</strong>.${address("perplexity")}`,
       `Press <strong>Connect</strong> on the new card. ${signIn}`,
       "Turn Atrium on in each conversation where you want it.",
       standing("perplexity", "open <strong>Settings</strong>, then <strong>Personalization</strong>, and add this to your custom instructions.")
@@ -35536,7 +35547,7 @@ function keyChoice(form, intro) {
 __name(keyChoice, "keyChoice");
 function assistantsSection(input2) {
   const { form } = input2;
-  const connected = input2.connections.length === 0 ? "" : `<h3>Connected</h3><ul class="items">${input2.connections.map((connection) => `<li><span class="item-text">${escapeHtml(connection.clientName)}<span class="meta">Connected ${date5(connection.createdAt)}, last used ${date5(connection.lastUsedAt)}</span></span><span class="row-actions">${confirmed(form, `/account/assistants/${encodeURIComponent(connection.id)}/remove`, "Disconnect", "Disconnect now")}</span></li>`).join("")}</ul>`;
+  const connected = input2.connections.length === 0 ? "" : `<h3>Connected</h3><ul class="items">${input2.connections.map((connection) => `<li><span class="item-text">${escapeHtml(connection.clientName)}<span class="meta">Connected ${date5(connection.createdAt)}, last used ${date5(connection.lastUsedAt)}</span></span><span class="row-actions">${confirmed(form, `/account/assistants/${encodeURIComponent(connection.id)}/remove`, "Disconnect", "Disconnect now", { question: `Disconnect ${connection.clientName}? It will no longer be able to save or read your memories until you connect it again.` })}</span></li>`).join("")}</ul>`;
   const hosted = input2.publicUrl ? hostedSteps(`${input2.publicUrl}/mcp`, input2.publicUrl) : void 0;
   const signsIn = /* @__PURE__ */ __name((id) => hosted ? hosted[id] : notOnline(input2.admin), "signsIn");
   const keys = input2.keys === 0 ? "" : `<details class="more"><summary>You have made ${input2.keys} ${input2.keys === 1 ? "key" : "keys"}. Revoke them</summary>${action(form, "/account/keys/revoke", "Revoke every key now", { danger: true })}</details>`;
@@ -35664,7 +35675,7 @@ function recoverySection(form, lock2) {
   }
   return `<h3 id="recovery-key">Recovery key</h3>
   <p>You have a recovery key. It opens your private memories if you forget your password. Lost it? Make a new one, and the old one stops working.</p>
-  ${confirmed(form, "/account/recovery-key", "Make a new recovery key", "Make a new one; the old one stops working")}`;
+  ${confirmed(form, "/account/recovery-key", "Make a new recovery key", "Make a new one; the old one stops working", { question: "Make a new recovery key? The one you have now stops working." })}`;
 }
 __name(recoverySection, "recoverySection");
 function recoveryKeyPage(recoveryKey) {
@@ -36151,7 +36162,10 @@ function memoryItems(form, list, returnTo2) {
   return list.map((memory) => {
     const placement = memory.placement;
     const base = `/account/memories/${encodeURIComponent(memory.id)}`;
-    const remove = confirmed(form, `${base}/delete`, "Delete", "Delete for good", { fields: back3 });
+    const remove = confirmed(form, `${base}/delete`, "Delete", "Delete for good", {
+      fields: back3,
+      question: "Delete this memory for good?"
+    });
     const move = placement === "shared" ? action(form, `${base}/placement`, "Make private", {
       fields: { placement: "private", ...back3 }
     }) : action(form, `${base}/placement`, "Share", { fields: { placement: "shared", ...back3 } });
@@ -36188,7 +36202,9 @@ function replacedGroup(form, replaced, current) {
   const rows = replaced.map((memory) => {
     const base = `/account/memories/${encodeURIComponent(memory.id)}`;
     const restore = action(form, `${base}/restore`, "Restore");
-    const remove = confirmed(form, `${base}/delete`, "Delete", "Delete for good");
+    const remove = confirmed(form, `${base}/delete`, "Delete", "Delete for good", {
+      question: "Delete this memory for good?"
+    });
     const newer = memory.replaced ? byId.get(memory.replaced.by) : void 0;
     const by = newer && !newer.locked ? `Replaced by \u201C${escapeHtml(newer.text)}\u201D` : "Replaced by a newer fact";
     const when = memory.replaced ? ` on ${date5(memory.replaced.at)}` : "";
@@ -36460,7 +36476,9 @@ function accountPage(input2) {
     } else if (readsMe.has(id)) {
       facts.push("Reads you");
       if (mode === "approved") {
-        buttons.push(confirmed(form, `/account/people/${who2}/remove`, "Remove", "Stop them reading"));
+        buttons.push(confirmed(form, `/account/people/${who2}/remove`, "Remove", "Stop them reading", {
+          question: "Stop them reading what you share? They stop at once."
+        }));
       }
     } else {
       facts.push("Does not read you");
@@ -37333,8 +37351,10 @@ function peopleList(form, me, accounts) {
     ].join("");
     const link2 = action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
     const role = member.admin ? action(form, `${base}/admin`, "Remove administrator", { fields: { admin: "false" } }) : action(form, `${base}/admin`, "Make administrator", { fields: { admin: "true" } });
-    const signOut = account.hasPassword ? confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now") : "";
-    const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`)}</div></details>`;
+    const signOut = account.hasPassword ? confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
+      question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`
+    }) : "";
+    const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
     return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link2}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN2);

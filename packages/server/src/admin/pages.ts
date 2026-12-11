@@ -125,11 +125,13 @@ function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]
       : action(form, `${base}/admin`, 'Make administrator', { fields: { admin: 'true' } });
     // Someone who has not joined has no sign-in, key or assistant to end.
     const signOut = account.hasPassword
-      ? confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now')
+      ? confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now', {
+          question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`,
+        })
       : '';
     const more = self
       ? ''
-      : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`)}</div></details>`;
+      : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
     return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN);

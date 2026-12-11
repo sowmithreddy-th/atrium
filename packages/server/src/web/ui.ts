@@ -126,15 +126,19 @@ export function action(
   return `<form method="post" action="${escapeHtml(path)}">${formToken(form)}${fields}<button type="submit"${style}>${escapeHtml(label)}</button></form>`;
 }
 
-/** A destructive action behind a second, explicit press. Needs no script. */
+/**
+ * A destructive action that asks first. With the page's script, one press of `label` asks `question`
+ * in the browser's own box, and OK does it. Without it, the press opens a second button, `confirm`.
+ */
 export function confirmed(
   form: string,
   path: string,
   label: string,
   confirm: string,
-  options: { fields?: Record<string, string> } = {},
+  options: { fields?: Record<string, string>; question?: string } = {},
 ): string {
-  return `<details><summary>${escapeHtml(label)}</summary>${action(form, path, confirm, { danger: true, ...options })}</details>`;
+  const { question = `${confirm}?`, ...rest } = options;
+  return `<details data-confirm="${escapeHtml(question)}"><summary>${escapeHtml(label)}</summary>${action(form, path, confirm, { danger: true, ...rest })}</details>`;
 }
 
 /**
