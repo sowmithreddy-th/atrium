@@ -68,13 +68,13 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
     : '';
   return {
     chatgpt: `${steps([
-      'On <strong>chatgpt.com</strong>, open <strong>Settings</strong>, then <strong>Apps</strong> (called <strong>Connectors</strong> on some plans), then <strong>Advanced settings</strong>, and turn on <strong>Developer mode</strong>.',
-      `Back in <strong>Apps</strong>, choose <strong>Create</strong>. Name it Atrium, paste this address, and choose <strong>OAuth</strong> if it asks how to sign in.${address('chatgpt')}`,
+      'On <strong>chatgpt.com</strong>, open <strong>Settings</strong>, then <strong>Plugins</strong>. Choose <strong>Browse directory</strong>, then <strong>Add</strong>, then <strong>Add custom MCP server</strong>.',
+      `Name it Atrium and, for the description, write “My memory, and what my family and friends share”. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address('chatgpt')}`,
       signIn,
-      'In a chat, press <strong>+</strong> and choose Atrium.',
+      'In a chat, press <strong>+</strong>, scroll down the list, and choose Atrium.',
       standing(
         'chatgpt',
-        'open <strong>Settings</strong>, then <strong>Personalization</strong>, paste them into <strong>Custom instructions</strong> and save.',
+        'open <strong>Settings</strong>, then <strong>Personalization</strong>. Under <strong>Custom instructions</strong>, choose <strong>Edit</strong>, paste them and choose <strong>Save</strong>.',
         CHATGPT_INSTRUCTIONS,
         'Without it, ChatGPT uses Atrium only when you pick it, and a plain “remember that…” stays in ChatGPT’s own memory instead of Atrium. If ChatGPT asks before it saves to Atrium, choose <strong>Always allow</strong>.',
         {
@@ -82,7 +82,7 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
           label: 'Open ChatGPT’s Custom instructions',
         },
       ),
-    ])}<p class="hint">ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need to allow it first.</p>`,
+    ])}<p class="hint">On a work plan, an administrator may need to allow custom MCP servers first. If your menus still say <strong>Apps</strong>, open <strong>Apps</strong>, then <strong>Advanced settings</strong>, turn on <strong>Developer mode</strong> and choose <strong>Create</strong>.</p>`,
     claude: `${steps([
       'On <strong>claude.ai</strong>, open <strong>Customize</strong>, then <strong>Connectors</strong>. Press <strong>+ Add</strong>, then <strong>Add custom connector</strong>.',
       `Paste this address and press <strong>Continue</strong>, then <strong>Add</strong>.${address('claude')}`,

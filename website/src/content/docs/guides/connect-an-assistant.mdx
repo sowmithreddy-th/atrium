@@ -43,15 +43,17 @@ page, open **Using another app?** and Atrium makes a key and shows the settings.
 <Tabs syncKey="assistant">
 <TabItem label="ChatGPT">
 
-1. On **chatgpt.com**, open **Settings**, then **Apps** (called **Connectors** on some plans), then
-   **Advanced settings**, and turn on **Developer mode**.
-2. Back in **Apps**, choose **Create**. Name it Atrium, paste the address from your Atrium page,
-   such as `https://atrium.example.com/mcp`, and choose **OAuth** if it asks how to sign in.
+1. On **chatgpt.com**, open **Settings**, then **Plugins**. Choose **Browse directory**, then
+   **Add**, then **Add custom MCP server**.
+2. Name it Atrium and, for the description, write "My memory, and what my family and friends share". Under **Connection**, leave
+   **Server URL** chosen and paste the address from your Atrium page, such as
+   `https://atrium.example.com/mcp`. Leave **Authentication** on **OAuth**, tick **I understand and
+   want to continue**, and choose **Create as a plugin**.
 3. Atrium's sign-in page opens. Sign in and choose **Allow**.
-4. In a chat, press **+** and choose Atrium.
+4. In a chat, press **+**, scroll down the list, and choose Atrium.
 
-ChatGPT decides by plan whether Developer mode is offered. On a work plan, an administrator may need
-to allow it first.
+On a work plan, an administrator may need to allow custom MCP servers first. If your menus still say
+**Apps**, open **Apps**, then **Advanced settings**, turn on **Developer mode** and choose **Create**.
 
 </TabItem>
 <TabItem label="Claude">
@@ -133,7 +135,7 @@ For the others:
 
 When the assistant asks before it uses Atrium the first time, choose **Always allow**.
 
-After an Atrium update, if the assistant says a tool was not found, it is still using the tools it saw when you connected. In ChatGPT, open **Settings → Apps → Atrium** and tap **Refresh** (or disconnect and connect again), paste the instructions above again, and start a new chat.
+After an Atrium update, if the assistant says a tool was not found, it is still using the tools it saw when you connected. Start a new chat; a chat that was already open keeps the old tools. If it still says so in ChatGPT, open **Settings → Plugins → Atrium**, choose **Uninstall**, and add it again. Paste the instructions above again too.
 
 | Assistant   | Where to paste it                                                                                                 |
 | ----------- | ----------------------------------------------------------------------------------------------------------------- |
