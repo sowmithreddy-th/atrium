@@ -44,7 +44,15 @@ function legal(service: Service): string {
 /** The service's front page: what it is, and the one form that starts a family's Atrium. */
 export function signupPage(
   service: Service,
-  input: { error?: string | undefined; name?: string | undefined } = {},
+  input: {
+    error?: string | undefined;
+    name?: string | undefined;
+    /**
+     * Where the form may lead: a new Atrium is at another address (`<name>.<domain>`), and a
+     * browser follows the form's redirect there only if the page allows it.
+     */
+    families?: string | undefined;
+  } = {},
 ): Page {
   const robot = service.robotCheck
     ? `<div class="cf-turnstile" data-sitekey="${escapeHtml(service.robotCheck)}"></div>
@@ -85,7 +93,13 @@ ${error}
 </section>
 </main>`,
   });
-  return withRobotCheck(page, service.robotCheck !== undefined);
+  const toFamilies = input.families
+    ? {
+        html: page.html,
+        csp: page.csp.replace("form-action 'self'", `form-action 'self' ${input.families}`),
+      }
+    : page;
+  return withRobotCheck(toFamilies, service.robotCheck !== undefined);
 }
 
 /** A name nobody has started an Atrium under. */

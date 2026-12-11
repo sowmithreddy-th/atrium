@@ -12,7 +12,7 @@ export async function front(request: Request, env: HostedEnv): Promise<Response>
     return Response.json({ status: 'ok' });
   }
   if (url.pathname === '/' && request.method === 'GET') {
-    return respond(signupPage(service));
+    return respond(signupPage(service, { families: familiesOf(url, service.domain) }));
   }
   if (url.pathname !== '/signup' || request.method !== 'POST') {
     return new Response('Not found\n', { status: 404 });
@@ -25,11 +25,24 @@ export async function front(request: Request, env: HostedEnv): Promise<Response>
   try {
     form = await request.formData();
   } catch {
-    return respond(signupPage(service, { error: 'That form could not be read. Try again.' }), 400);
+    return respond(
+      signupPage(service, {
+        error: 'That form could not be read. Try again.',
+        families: familiesOf(url, service.domain),
+      }),
+      400,
+    );
   }
   const typed = String(form.get('name') ?? '');
   const again = (error: string, status = 400) =>
-    respond(signupPage(service, { error, name: typed.slice(0, 30) }), status);
+    respond(
+      signupPage(service, {
+        error,
+        name: typed.slice(0, 30),
+        families: familiesOf(url, service.domain),
+      }),
+      status,
+    );
 
   const checked = checkFamilyName(typed);
   if ('problem' in checked) {
@@ -96,4 +109,9 @@ export function fromThisPage(request: Request, url: URL): boolean {
   }
   const origin = request.headers.get('origin');
   return !origin || origin === 'null' || origin === url.origin;
+}
+
+/** Every family's address, as a page's form-action allows it: `https://*.<domain>`. */
+export function familiesOf(url: URL, domain: string): string {
+  return `${url.protocol}//*.${domain}${url.port ? `:${url.port}` : ''}`;
 }

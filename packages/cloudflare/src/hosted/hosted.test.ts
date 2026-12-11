@@ -185,6 +185,18 @@ describe('starting an Atrium', () => {
     expect(claimed).toEqual(['family']);
   });
 
+  it('lets the browser follow the form to the new family address, and nowhere else', async () => {
+    const { env } = hostedEnv();
+    const page = await front(new Request('https://families.example/'), env);
+    expect(page.headers.get('content-security-policy')).toContain(
+      "form-action 'self' https://*.families.example;",
+    );
+    const local = await front(new Request('http://families.example:8788/'), env);
+    expect(local.headers.get('content-security-policy')).toContain(
+      "form-action 'self' http://*.families.example:8788;",
+    );
+  });
+
   it('shows the form, with the robot check let in only when it is set up', async () => {
     const { env } = hostedEnv();
     const plain = await front(new Request('https://families.example/'), env);
