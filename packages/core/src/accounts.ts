@@ -9,7 +9,7 @@ import {
   verifyPassword,
 } from './passwords.js';
 import type { PersonId } from './person-id.js';
-import { hash, secret } from './secrets.js';
+import { hash, routedSecret, secret } from './secrets.js';
 import type { AtriumStore } from './store.js';
 import type { OpenKey } from './vault.js';
 import type { Vaults } from './vaults.js';
@@ -44,8 +44,10 @@ export function createAccounts(deps: {
   /** Turns a username, or a full address, into this server's member id; throws if malformed. */
   toPersonId: (input: string) => PersonId;
   vaults: Vaults;
+  /** Named in every sign-in link, when a service routes them (see `routedSecret`). */
+  route?: string | undefined;
 }) {
-  const { store, now, authenticateMember, toPersonId, vaults } = deps;
+  const { store, now, authenticateMember, toPersonId, vaults, route } = deps;
   const failures = new Map<string, { count: number; lockedUntil: number }>();
   // Compared against when there is no password to check, so a wrong username takes as long as a
   // wrong password and does not reveal who is a member. It is the hash of a random password key,
@@ -297,7 +299,7 @@ export function createAccounts(deps: {
      */
     async createLink(member: PersonId, by?: PersonId): Promise<{ token: string; expiresAt: Date }> {
       await requireMember(member);
-      const token = LINK_PREFIX + secret();
+      const token = LINK_PREFIX + routedSecret(route);
       const createdAt = now();
       const expiresAt = new Date(createdAt.getTime() + SIGN_IN_LINK_TTL);
       await store.replaceSignInLink({ hash: hash(token), member, createdAt, expiresAt });

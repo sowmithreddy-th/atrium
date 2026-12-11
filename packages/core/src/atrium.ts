@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Placement, PlacementReason, Relation } from '@atrium-ai/filter';
 import { createAccounts } from './accounts.js';
 import { createConnections } from './connections.js';
@@ -26,6 +26,7 @@ import { cleanPhoto, type Photo } from './photo.js';
 import { type ImportedMemory, readMemoriesFile } from './portable.js';
 import { ANSWER_LENGTH, answerText, findQuestion, splitAnswer } from './questions.js';
 import { rankByQuestion } from './rank.js';
+import { routedSecret } from './secrets.js';
 import { createSessions } from './sessions.js';
 import type { AtriumStore } from './store.js';
 import type { OpenKey } from './vault.js';
@@ -55,6 +56,32 @@ export interface Placer {
   ): Promise<readonly number[] | undefined>;
 }
 
+/**
+ * The people beyond this store, on a service that keeps each person's account and memories in their
+ * own place and lets them share through groups. The service answers every question live, so a
+ * card kept here never decides who may read whom. Without it, everyone is a member of this store.
+ */
+export interface Network {
+  /** Everyone the actor shares a group with now, as cards kept here (`Member.elsewhere`). */
+  people(actor: PersonId): Promise<Member[]>;
+  /**
+   * The groups through which `reader` may see `subject`'s shared memories now: groups both are in
+   * and `subject` shares with. Empty when there are none, or when it could not be checked.
+   */
+  sharedGroups(reader: PersonId, subject: PersonId): Promise<readonly string[]>;
+  /** For someone kept elsewhere: whether the actor may read them, asked of their own place. */
+  mayRead(actor: PersonId, subject: PersonId): Promise<boolean>;
+  /** Asks someone kept elsewhere, in their own place; undefined when they cannot be asked. */
+  ask(
+    actor: PersonId,
+    subject: PersonId,
+    input: { question: string; limit: number },
+  ): Promise<{ about: Member; memories: Memory[]; unchecked?: true } | undefined>;
+}
+
+/** A group's name, as an audience names it. */
+const GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
 export interface AtriumOptions {
   readonly store: AtriumStore;
   readonly placer: Placer;
@@ -62,6 +89,10 @@ export interface AtriumOptions {
   readonly serverName: string;
   /** Defaults to the system clock. */
   readonly now?: () => Date;
+  /** Named in every secret this store gives out, so a service can route it (see `routedSecret`). */
+  readonly route?: string | undefined;
+  /** The people beyond this store, on a service that keeps each person apart. */
+  readonly network?: Network | undefined;
 }
 
 export type RememberResult =
@@ -130,7 +161,7 @@ const TOKEN_PREFIX = 'atr_';
  * method takes the acting member first; the caller is responsible for authenticating them.
  */
 export function createAtrium(options: AtriumOptions) {
-  const { store, placer } = options;
+  const { store, placer, route } = options;
   const now = options.now ?? (() => new Date());
   const serverName = parsePersonId(`x@${options.serverName}`).server;
 
@@ -180,17 +211,35 @@ export function createAtrium(options: AtriumOptions) {
     });
   }
 
+  /** Everyone but `actor` who might read them or be asked: members here, or the network's people. */
+  async function others(actor: PersonId): Promise<Member[]> {
+    const people = options.network
+      ? await options.network.people(actor)
+      : await store.listMembers();
+    return people.filter((member) => member.id !== actor && !isStandIn(member.id));
+  }
+
   /** The members who may read `subject`'s shared memories. */
   async function readersOfMember(subject: PersonId): Promise<Member[]> {
-    const others = (await store.listMembers()).filter(
-      (member) => member.id !== subject && !isStandIn(member.id),
-    );
-    const allowed = await Promise.all(others.map((member) => mayRead(member.id, subject)));
-    return others.filter((_, index) => allowed[index]);
+    const people = await others(subject);
+    const allowed = await Promise.all(people.map((member) => mayRead(member.id, subject)));
+    return people.filter((_, index) => allowed[index]);
   }
 
   /** Whether `reader` may read `subject`'s shared memories. */
   async function mayRead(reader: PersonId, subject: PersonId): Promise<boolean> {
+    const network = options.network;
+    if (network && reader !== subject && (await store.getMember(subject))?.elsewhere) {
+      return !(await store.isBlockedEitherWay(reader, subject)) && network.mayRead(reader, subject);
+    }
+    if (!(await mayReadHere(reader, subject))) {
+      return false;
+    }
+    return !network || (await network.sharedGroups(reader, subject)).length > 0;
+  }
+
+  /** Blocks, and who `subject` lets read them: the checks this store decides alone. */
+  async function mayReadHere(reader: PersonId, subject: PersonId): Promise<boolean> {
     if (reader === subject || (await store.isBlockedEitherWay(reader, subject))) {
       return false;
     }
@@ -206,10 +255,44 @@ export function createAtrium(options: AtriumOptions) {
     if (id === actor) {
       throw new AtriumError('invalid', 'That is you.');
     }
+    // Someone in the actor's groups who has no card here yet gets one from the network's people.
+    if (options.network && !(await store.getMember(id))) {
+      await options.network.people(actor);
+    }
     if (!(await store.getMember(id)) || (await store.isBlockedEitherWay(actor, id))) {
       throw new AtriumError('not_available', 'That person cannot be reached.');
     }
     return id;
+  }
+
+  /** Refused where people share through groups: approvals belong to a single Atrium. */
+  function noApprovalsOnNetwork() {
+    if (options.network) {
+      throw new AtriumError(
+        'invalid',
+        'Here, the groups you are in decide who sees what you share.',
+      );
+    }
+  }
+
+  /** Whether a memory may be seen through these groups (`undefined`: no groups here). */
+  function seenThrough(memory: Memory, groups: readonly string[] | undefined): boolean {
+    return (
+      groups === undefined ||
+      memory.audience === undefined ||
+      memory.audience.some((group) => groups.includes(group))
+    );
+  }
+
+  /** A memory as it leaves for someone else: which groups it is for stays with its owner. */
+  function forReader(memory: Memory): Memory {
+    const { audience: _, ...rest } = memory;
+    return rest;
+  }
+
+  /** A new form of a memory keeps who the earlier one was for. */
+  function keepAudience(memory: Memory, earlier: Memory | undefined): Memory {
+    return earlier?.audience ? { ...memory, audience: earlier.audience } : memory;
   }
 
   async function authenticateKey(
@@ -270,6 +353,7 @@ export function createAtrium(options: AtriumOptions) {
     authenticateMember: authenticate,
     toPersonId,
     vaults,
+    route: options.route,
   });
 
   /** A memory of the actor's that their key opens; a locked one cannot be changed. */
@@ -432,6 +516,9 @@ export function createAtrium(options: AtriumOptions) {
         );
       }
       await requireMember(actor);
+      if (readers === 'approved') {
+        noApprovalsOnNetwork();
+      }
       if (readers === 'approved' && (await store.getReaders(actor)) === 'everyone') {
         const now_ = now();
         // Approved first, then the switch, so nobody kept loses access in between.
@@ -457,15 +544,16 @@ export function createAtrium(options: AtriumOptions) {
 
     /** The members the actor may ask about: everyone whose shared memories they can read. */
     async peopleToAsk(actor: PersonId): Promise<Member[]> {
-      const others = (await store.listMembers()).filter(
-        (member) => member.id !== actor && !isStandIn(member.id),
-      );
-      const allowed = await Promise.all(others.map((member) => mayRead(actor, member.id)));
-      return others.filter((_, index) => allowed[index]);
+      const people = await others(actor);
+      const allowed = await Promise.all(people.map((member) => mayRead(actor, member.id)));
+      return people.filter((_, index) => allowed[index]);
     },
 
     /** The members who may read the actor's shared memories. */
     readersOf: (actor: PersonId): Promise<Member[]> => readersOfMember(actor),
+
+    /** Whether `reader` may read `subject`'s shared memories now: what `Network.mayRead` asks. */
+    mayRead: (reader: PersonId, subject: PersonId): Promise<boolean> => mayRead(reader, subject),
 
     /** Turns a username, or a full address, into a member id on this server. */
     personId: toPersonId,
@@ -508,7 +596,7 @@ export function createAtrium(options: AtriumOptions) {
           `A key's label is at most ${LIMITS.labelLength} characters.`,
         );
       }
-      const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
+      const token = TOKEN_PREFIX + routedSecret(route);
       // Made by the member with their key open, the key keeps a copy: their private memories open
       // for it. One an administrator makes for them has none.
       const vault =
@@ -554,10 +642,21 @@ export function createAtrium(options: AtriumOptions) {
     vaults,
 
     /** AI assistants connected through OAuth; see `connections.ts`. */
-    connections: createConnections({ store, now, unlock: accounts.unlock, vaults }),
+    connections: createConnections({
+      store,
+      now,
+      unlock: accounts.unlock,
+      vaults,
+      route: options.route,
+    }),
 
     /** Members signed in to the web page; see `sessions.ts`. */
-    sessions: createSessions({ store, now, authenticateMember: authenticate }),
+    sessions: createSessions({
+      store,
+      now,
+      authenticateMember: authenticate,
+      route: options.route,
+    }),
 
     /**
      * Places and keeps statements about the actor. A statement placed `never_store` is refused
@@ -643,10 +742,12 @@ export function createAtrium(options: AtriumOptions) {
             return result;
           }
           // A fact its owner chose to keep private stays private in its new form.
-          const memory: Memory =
+          const memory: Memory = keepAudience(
             replaces.placedBy === 'owner' && replaces.placement === 'private'
               ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
-              : result.memory;
+              : result.memory,
+            replaces,
+          );
           return { status: 'stored', memory, replaces };
         },
       );
@@ -751,9 +852,12 @@ export function createAtrium(options: AtriumOptions) {
       const keptPrivate = [...earlier, ...(replaces ? [replaces] : [])].some(
         (memory) => memory.placedBy === 'owner' && memory.placement === 'private',
       );
-      const memory: Memory = keptPrivate
-        ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
-        : result.memory;
+      const memory: Memory = keepAudience(
+        keptPrivate
+          ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
+          : result.memory,
+        earlier[0] ?? replaces,
+      );
       await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
@@ -907,6 +1011,62 @@ export function createAtrium(options: AtriumOptions) {
       return moved;
     },
 
+    /**
+     * Chooses who sees one of the actor's shared memories, where people share through groups:
+     * everyone they share with (`undefined`), or only people in these groups.
+     */
+    async setAudience(
+      actor: PersonId,
+      id: string,
+      groups: readonly string[] | undefined,
+    ): Promise<Memory> {
+      if (!options.network) {
+        throw new AtriumError('invalid', 'This Atrium has no groups to choose from.');
+      }
+      const memory = await ownMemory(actor, id);
+      let audience: string[] | undefined;
+      if (groups !== undefined) {
+        audience = [...new Set(groups.map((group) => group.trim().toLowerCase()))];
+        if (
+          audience.length === 0 ||
+          audience.length > 100 ||
+          audience.some((group) => !GROUP_NAME.test(group))
+        ) {
+          throw new AtriumError('invalid', 'Choose everyone, or one or more of your groups.');
+        }
+      }
+      await store.setAudience(id, audience);
+      const { audience: _, ...rest } = memory;
+      return audience ? { ...rest, audience } : rest;
+    },
+
+    /**
+     * Keeps a card for someone kept elsewhere, where people share through groups, so blocks can
+     * name them. The network calls this; nobody signs in as a card.
+     */
+    async putCard(id: string, displayName: string): Promise<void> {
+      if (!options.network) {
+        throw new AtriumError('invalid', 'This Atrium keeps everyone itself.');
+      }
+      const person = parsePersonId(id).id;
+      if ((await store.getMember(person))?.elsewhere === false) {
+        return;
+      }
+      await store.putCard({
+        id: person,
+        displayName: displayNameOf(displayName),
+        createdAt: now(),
+      });
+    },
+
+    /** Removes the card of someone whose account was deleted; never a member who is not a card. */
+    async removeCard(id: string): Promise<void> {
+      const person = parsePersonId(id).id;
+      if ((await store.getMember(person))?.elsewhere) {
+        await store.removeMember(person);
+      }
+    },
+
     /** Deletes a memory. Memories it replaced come back, since nothing replaces them any more. */
     async forget(actor: PersonId, id: string): Promise<void> {
       await ownMemory(actor, id);
@@ -920,6 +1080,7 @@ export function createAtrium(options: AtriumOptions) {
 
     /** Asks another member for permission to read their shared memories. */
     async requestAccess(actor: PersonId, owner: string): Promise<Access> {
+      noApprovalsOnNetwork();
       const ownerId = await reachable(actor, owner);
       const existing = await store.getAccess(ownerId, actor);
       if (existing) {
@@ -944,6 +1105,7 @@ export function createAtrium(options: AtriumOptions) {
 
     /** Lets a member read the actor's shared memories, whether or not they asked. */
     async approve(actor: PersonId, viewer: string): Promise<Access> {
+      noApprovalsOnNetwork();
       const viewerId = await reachable(actor, viewer);
       const existing = await store.getAccess(actor, viewerId);
       const at = now();
@@ -1010,11 +1172,31 @@ export function createAtrium(options: AtriumOptions) {
         throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
       }
       const subject = await reachable(actor, input.about);
-      if (!(await mayRead(actor, subject))) {
+      const network = options.network;
+      if (network && (await store.getMember(subject))?.elsewhere) {
+        // Asked in their own place, which decides on its own whether the actor may read them.
+        const answer = await network.ask(actor, subject, {
+          question: (input.question ?? '').trim(),
+          limit,
+        });
+        if (!answer) {
+          throw new AtriumError('not_available', 'That person cannot be reached.');
+        }
+        return answer;
+      }
+      if (!(await mayReadHere(actor, subject))) {
+        throw new AtriumError('not_available', 'That person cannot be reached.');
+      }
+      // Where people share through groups, only through a group the two share now, and only the
+      // memories meant for one of those groups.
+      const groups = network ? await network.sharedGroups(actor, subject) : undefined;
+      if (groups && groups.length === 0) {
         throw new AtriumError('not_available', 'That person cannot be reached.');
       }
 
-      const shared = await store.listMemories(subject, { placement: 'shared' });
+      const shared = (await store.listMemories(subject, { placement: 'shared' }))
+        .filter((memory) => seenThrough(memory, groups))
+        .map(forReader);
       const question = (input.question ?? '').trim();
       const ranked = rankByQuestion(shared, question);
       let memories = ranked.slice(0, limit);

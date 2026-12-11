@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { WebSession } from './model.js';
 import type { PersonId } from './person-id.js';
-import { hash, sameText, secret } from './secrets.js';
+import { hash, routedSecret, sameText } from './secrets.js';
 import type { AtriumStore } from './store.js';
 import type { OpenKey } from './vault.js';
 
@@ -34,8 +34,10 @@ export function createSessions(deps: {
   now: () => Date;
   /** Resolves a member's own access token, as `Atrium.authenticate` does. */
   authenticateMember: (token: string) => Promise<PersonId | undefined>;
+  /** Named in every session token, when a service routes them (see `routedSecret`). */
+  route?: string | undefined;
 }) {
-  const { store, now, authenticateMember } = deps;
+  const { store, now, authenticateMember, route } = deps;
 
   function expiry(session: Pick<WebSession, 'createdAt'>, usedAt: Date): Date {
     return new Date(
@@ -61,7 +63,7 @@ export function createSessions(deps: {
     async startFor(member: PersonId, key?: OpenKey, via?: string): Promise<StartedSession> {
       const at = now();
       await store.deleteExpiredWebSessions(at);
-      const token = SESSION_PREFIX + secret();
+      const token = SESSION_PREFIX + routedSecret(route);
       const session: WebSession = {
         hash: hash(token),
         member,

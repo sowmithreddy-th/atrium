@@ -63,6 +63,7 @@ export const MEMBER_COLUMNS = [
   'guide_hidden_at',
   'readers',
   'announcement_closed',
+  'elsewhere',
 ] as const;
 
 /** Every column that names a member, as [table, column]; a test checks this against the tables. */
@@ -126,6 +127,15 @@ export class SqlStore implements AtriumStore {
       )
       .run(member.id, member.displayName, member.admin ? 1 : 0, member.createdAt.getTime());
     return result.changes === 1;
+  }
+
+  async putCard(card: { id: PersonId; displayName: string; createdAt: Date }) {
+    this.#db
+      .prepare(
+        `INSERT INTO members (id, display_name, admin, created_at, elsewhere) VALUES (?, ?, 0, ?, 1)
+         ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name WHERE members.elsewhere = 1`,
+      )
+      .run(card.id, card.displayName, card.createdAt.getTime());
   }
 
   async getMember(id: PersonId) {
@@ -442,8 +452,8 @@ export class SqlStore implements AtriumStore {
 
   async addMemories(memories: readonly Memory[]) {
     const insert = this.#db.prepare(
-      `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, audience, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     // Locked first: a transaction cannot wait.
     const locked = await Promise.all(
@@ -465,6 +475,7 @@ export class SqlStore implements AtriumStore {
           reasons,
           via?.kind ?? null,
           via?.kind === 'assistant' ? via.name : null,
+          memory.audience ? JSON.stringify(memory.audience) : null,
           memory.createdAt.getTime(),
           memory.updatedAt.getTime(),
         );
@@ -504,6 +515,12 @@ export class SqlStore implements AtriumStore {
             .all(owner)
     ) as Row[];
     return Promise.all(rows.map((row) => this.#toMemory(row)));
+  }
+
+  async setAudience(id: string, audience: readonly string[] | undefined) {
+    this.#db
+      .prepare('UPDATE memories SET audience = ? WHERE id = ?')
+      .run(audience ? JSON.stringify(audience) : null, id);
   }
 
   async setReplaced(id: string, replaced: { by: string; at: Date } | undefined) {
@@ -956,6 +973,7 @@ function toMember(row: Row): Member {
     displayName: row.display_name as string,
     admin: row.admin === 1,
     createdAt: new Date(row.created_at as number),
+    ...(row.elsewhere === 1 ? { elsewhere: true } : {}),
   };
 }
 
@@ -981,6 +999,9 @@ async function toMemory(row: Row, locker: Locker): Promise<Memory> {
       await locker.open(row.reasons as string, memoryReasons(id)),
     ) as Memory['reasons'],
     ...savedVia(row),
+    ...(typeof row.audience === 'string'
+      ? { audience: JSON.parse(row.audience) as readonly string[] }
+      : {}),
     ...(typeof row.replaced_by === 'string'
       ? { replaced: { by: row.replaced_by, at: new Date(row.replaced_at as number) } }
       : {}),

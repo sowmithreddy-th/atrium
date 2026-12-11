@@ -3,7 +3,7 @@ import type { SignInProof } from './accounts.js';
 import { AtriumError } from './errors.js';
 import type { Connection, Credential, RegisteredClient } from './model.js';
 import type { PersonId } from './person-id.js';
-import { hash, sameText, secret } from './secrets.js';
+import { hash, routedSecret, sameText } from './secrets.js';
 import type { AtriumStore } from './store.js';
 import type { OpenKey } from './vault.js';
 import type { Vaults } from './vaults.js';
@@ -58,8 +58,10 @@ export function createConnections(deps: {
   /** Checks a sign-in and opens the member's key, as `Atrium.accounts.unlock` does. */
   unlock: (proof: SignInProof) => Promise<{ member: PersonId; key?: OpenKey | undefined }>;
   vaults: Vaults;
+  /** Named in every code and token, when a service routes them (see `routedSecret`). */
+  route?: string | undefined;
 }) {
-  const { store, now, unlock, vaults } = deps;
+  const { store, now, unlock, vaults, route } = deps;
 
   /** A copy of the member's key for a credential, locked by its token; none without a key. */
   const copyFor = async (key: OpenKey | undefined, token: string) =>
@@ -95,8 +97,8 @@ export function createConnections(deps: {
     resource: string,
     key: OpenKey | undefined,
   ): Promise<TokenSet> {
-    const accessToken = ACCESS_PREFIX + secret();
-    const refreshToken = REFRESH_PREFIX + secret();
+    const accessToken = ACCESS_PREFIX + routedSecret(route);
+    const refreshToken = REFRESH_PREFIX + routedSecret(route);
     await store.addCredentials([
       {
         hash: hash(accessToken),
@@ -144,7 +146,7 @@ export function createConnections(deps: {
     key: OpenKey | undefined,
   ): Promise<string> {
     const credential = await take(id, 'request');
-    const code = secret();
+    const code = routedSecret(route);
     await store.addCredentials([
       {
         hash: hash(code),
@@ -190,7 +192,7 @@ export function createConnections(deps: {
     /** Records a sign-in in progress and returns its id, which the sign-in page carries. */
     async begin(request: AuthorizationRequest): Promise<string> {
       await store.deleteExpiredCredentials(now());
-      const id = secret();
+      const id = routedSecret(route);
       await store.addCredentials([
         {
           hash: hash(id),

@@ -180,4 +180,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE web_sessions ADD COLUMN via TEXT;
   CREATE INDEX web_sessions_by_via ON web_sessions (via);
   `,
+  // Where each person's memories are kept in their own place: cards for the people they share with,
+  // and which groups a shared memory is for (a JSON list; NULL is everyone they share with).
+  `
+  ALTER TABLE members ADD COLUMN elsewhere INTEGER NOT NULL DEFAULT 0 CHECK (elsewhere IN (0, 1));
+  ALTER TABLE memories ADD COLUMN audience TEXT;
+  `,
 ];

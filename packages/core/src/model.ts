@@ -16,6 +16,12 @@ export interface Member {
   /** Administrators add and remove members and change the server's settings. */
   readonly admin: boolean;
   readonly createdAt: Date;
+  /**
+   * Someone whose account and memories are kept in their own place, on a service that keeps each
+   * person apart (see `Network`): this row is only a card for them, so blocks can name them. A card
+   * never signs in and holds no memories.
+   */
+  readonly elsewhere?: boolean | undefined;
 }
 
 /** A member as the administrator sees them: whether they can sign in yet. */
@@ -65,6 +71,11 @@ export interface Memory {
   readonly reasons: readonly PlacementReason[];
   /** Absent for memories saved before this was recorded. */
   readonly savedVia?: SavedVia | undefined;
+  /**
+   * Who sees a shared memory where people share through groups (see `Network`): only people in
+   * these groups. Absent: everyone the owner shares with.
+   */
+  readonly audience?: readonly string[] | undefined;
   /**
    * A private memory locked with its owner's own key, which this request does not hold: its text
    * and reasons are empty. See `vault.ts`.

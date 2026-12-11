@@ -47,6 +47,14 @@ export class InMemoryStore implements AtriumStore {
     this.members.set(member.id, member);
     return true;
   }
+  async putCard(card: { id: PersonId; displayName: string; createdAt: Date }) {
+    const existing = this.members.get(card.id);
+    if (!existing) {
+      this.members.set(card.id, { ...card, admin: false, elsewhere: true });
+    } else if (existing.elsewhere) {
+      this.members.set(card.id, { ...existing, displayName: card.displayName });
+    }
+  }
   async getMember(id: PersonId) {
     return this.members.get(id);
   }
@@ -287,6 +295,13 @@ export class InMemoryStore implements AtriumStore {
             : memory.replaced === undefined,
       )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+  async setAudience(id: string, audience: readonly string[] | undefined) {
+    const memory = this.memories.get(id);
+    if (memory) {
+      const { audience: _, ...rest } = memory;
+      this.memories.set(id, audience ? { ...rest, audience } : rest);
+    }
   }
   async setReplaced(id: string, replaced: { by: string; at: Date } | undefined) {
     const memory = this.memories.get(id);

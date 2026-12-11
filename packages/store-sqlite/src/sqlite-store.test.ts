@@ -184,6 +184,41 @@ describe('SqliteStore', () => {
     db.close();
   });
 
+  it('keeps cards for people kept elsewhere, and who each shared memory is for', async () => {
+    const store = await memoryStore();
+    const at = new Date('2026-12-11T00:00:00Z');
+    await store.addMember({ id: MOM, displayName: 'Mom', admin: false, createdAt: at });
+    await store.putCard({ id: MOM, displayName: 'Not Mom', createdAt: at });
+    await store.putCard({ id: RAVI, displayName: 'Ravi', createdAt: at });
+    await store.putCard({ id: RAVI, displayName: 'Ravi K', createdAt: at });
+    expect(await store.getMember(MOM)).toEqual({
+      id: MOM,
+      displayName: 'Mom',
+      admin: false,
+      createdAt: at,
+    });
+    expect(await store.getMember(RAVI)).toMatchObject({ displayName: 'Ravi K', elsewhere: true });
+
+    await store.addMemories([
+      {
+        id: 'a',
+        owner: MOM,
+        text: 'Loves jazz',
+        placement: 'shared',
+        placedBy: 'filter',
+        reasons: [],
+        audience: ['family'],
+        createdAt: at,
+        updatedAt: at,
+      },
+    ]);
+    expect((await store.getMemory('a'))?.audience).toEqual(['family']);
+    await store.setAudience('a', ['family', 'friends']);
+    expect((await store.getMemory('a'))?.audience).toEqual(['family', 'friends']);
+    await store.setAudience('a', undefined);
+    expect((await store.getMemory('a'))?.audience).toBeUndefined();
+  });
+
   it('remembers that a member hid the getting-started steps', async () => {
     const { atrium } = await withFamily();
     await expect(atrium.guideHidden(MOM)).resolves.toBe(false);
