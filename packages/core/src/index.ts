@@ -47,6 +47,8 @@ export {
   passwordProblem,
 } from './passwords.js';
 export {
+  HANDLE_MAX,
+  HANDLE_RESERVED,
   HANDLE_RULES,
   handleProblem,
   InvalidPersonIdError,

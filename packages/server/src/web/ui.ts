@@ -158,11 +158,11 @@ export function shortList(items: readonly string[], shown: number): string {
 }
 
 /**
- * A username as the browser checks it while typing: letters and numbers, single dots, dashes or
+ * A username as the browser checks it while typing: letters and numbers, single dots or
  * underscores between them (capitals are fine; the server lowercases them). Same rule as
  * `handleProblem` in core.
  */
-export const HANDLE_PATTERN = '[A-Za-z0-9]+([._\\-][A-Za-z0-9]+)*';
+export const HANDLE_PATTERN = '[A-Za-z0-9]+([._][A-Za-z0-9]+)*';
 
 /**
  * A person's photo, or the first letter of their name on a plain circle for someone without one,

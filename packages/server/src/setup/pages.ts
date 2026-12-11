@@ -129,7 +129,7 @@ ${codeSection}
     </div>
     <div>
       <label for="handle">Username</label>
-      <input id="handle" name="handle" required maxlength="64" value="${value('handle')}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}">
+      <input id="handle" name="handle" required maxlength="30" value="${value('handle')}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}">
     </div>
   </div>
   <div>

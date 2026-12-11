@@ -41,18 +41,72 @@ export function isPersonId(input: string): input is PersonId {
 }
 
 /**
- * What a newly chosen username must also be: no two dots, dashes or underscores in a row, which
- * read as a typing slip (`priya..k`). Applied only when one is chosen, never to read an address,
- * so a username made before this rule keeps working.
+ * What a newly chosen username must also be. The rules are the ones the big apps use for a username
+ * people are known by everywhere (lowercase letters, numbers, dots and underscores, up to 30), so a
+ * username chosen here can be used unchanged in such an app later. Applied only when one is chosen,
+ * never to read an address, so a username made before these rules keeps working.
  */
-const CHOSEN_HANDLE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+const CHOSEN_HANDLE = /^[a-z0-9]+(?:[._][a-z0-9]+)*$/;
+
+/** The longest username that can be chosen. */
+export const HANDLE_MAX = 30;
+
+/** Names no person may take: roles, and words that would read as the service speaking. */
+const RESERVED_HANDLES = new Set([
+  'admin',
+  'administrator',
+  'root',
+  'support',
+  'help',
+  'helpdesk',
+  'security',
+  'moderator',
+  'mod',
+  'staff',
+  'team',
+  'official',
+  'system',
+  'bot',
+  'null',
+  'undefined',
+  'me',
+  'you',
+  'settings',
+  'account',
+  'accounts',
+  'login',
+  'logout',
+  'signin',
+  'signup',
+  'register',
+  'auth',
+  'api',
+  'assistant',
+  'privacy',
+  'terms',
+  'legal',
+  'about',
+  'home',
+  'search',
+  'everyone',
+  'all',
+  'anonymous',
+  'guest',
+  'user',
+  'users',
+  'billing',
+]);
 
 /** The sentence every page shows for a username that cannot be used. */
 export const HANDLE_RULES =
-  'Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64. They start and end with a letter or number, with no two dots, dashes or underscores in a row.';
+  'Usernames use lowercase letters, numbers, dots and underscores, up to 30. They start and end with a letter or number, with no two dots or underscores in a row.';
 
-/** Undefined when `handle` can be chosen as a new username here; otherwise the rules in words. */
+/** Said for a username that is kept for the service. */
+export const HANDLE_RESERVED = 'That username is reserved. Choose another.';
+
+/** Undefined when `handle` can be chosen as a new username here; otherwise why not, in words. */
 export function handleProblem(handle: string): string | undefined {
   const value = handle.trim().toLowerCase();
-  return value.length <= 64 && CHOSEN_HANDLE.test(value) ? undefined : HANDLE_RULES;
+  if (value.length > HANDLE_MAX || !CHOSEN_HANDLE.test(value)) return HANDLE_RULES;
+  return RESERVED_HANDLES.has(value) ? HANDLE_RESERVED : undefined;
 }

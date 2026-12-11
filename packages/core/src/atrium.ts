@@ -281,8 +281,9 @@ export function createAtrium(options: AtriumOptions) {
       admin?: boolean | undefined;
     }): Promise<Member> {
       const id = ownId(input.handle);
-      if (handleProblem(id.slice(0, id.lastIndexOf('@')))) {
-        throw new AtriumError('invalid', HANDLE_RULES);
+      const problem = handleProblem(id.slice(0, id.lastIndexOf('@')));
+      if (problem) {
+        throw new AtriumError('invalid', problem);
       }
       const displayName = displayNameOf(input.displayName);
       const member: Member = { id, displayName, admin: input.admin === true, createdAt: now() };
@@ -313,8 +314,10 @@ export function createAtrium(options: AtriumOptions) {
       const displayName = displayNameOf(input.name);
       const id = ownId(input.handle.trim());
       // Keeping the username they were given is always allowed, even one from before this rule.
-      if (id !== member.id && handleProblem(id.slice(0, id.lastIndexOf('@')))) {
-        throw new AtriumError('invalid', HANDLE_RULES);
+      const problem =
+        id === member.id ? undefined : handleProblem(id.slice(0, id.lastIndexOf('@')));
+      if (problem) {
+        throw new AtriumError('invalid', problem);
       }
       const moved = await store.changeIdBeforeJoining(member.id, id);
       if (moved === 'taken') {

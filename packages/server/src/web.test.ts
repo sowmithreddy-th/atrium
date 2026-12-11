@@ -421,8 +421,8 @@ describe('administration', { timeout: 30_000 }, () => {
     // Browsers compile a pattern with the v flag, anchored; one they cannot compile checks nothing.
     const pattern = /pattern="([^"]+)"/.exec(page)?.[1] ?? '';
     const allowed = new RegExp(`^(?:${pattern})$`, 'v');
-    expect(['Sasha', 'sasha.k', 'a', 'sasha-k_2'].every((name) => allowed.test(name))).toBe(true);
-    expect(['sasha smith', '-sasha', 'sasha.', 'sa@sha'].some((name) => allowed.test(name))).toBe(
+    expect(['Sasha', 'sasha.k', 'a', 'sasha.k_2'].every((name) => allowed.test(name))).toBe(true);
+    expect(['sasha smith', '-sasha', 'sasha.', 'sa@sha', 'sasha-k'].some((name) => allowed.test(name))).toBe(
       false,
     );
 
@@ -539,10 +539,14 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(noLetters.page).toContain('Their name has no letters a to z');
     expect(noLetters.page).toContain('value="李雷"');
     const badHandle = await invite(admin, { name: 'Ravi', handle: 'a b' });
-    expect(badHandle.page).toContain('with no two dots, dashes or underscores in a row');
+    expect(badHandle.page).toContain('with no two dots or underscores in a row');
     const doubled = await invite(admin, { name: 'Ravi', handle: 'ravi..k' });
-    expect(doubled.page).toContain('with no two dots, dashes or underscores in a row');
+    expect(doubled.page).toContain('with no two dots or underscores in a row');
     expect(badHandle.page).toContain('value="a b"');
+    const dashed = await invite(admin, { name: 'Ravi', handle: 'ravi-k' });
+    expect(dashed.page).toContain('up to 30');
+    const reserved = await invite(admin, { name: 'Ravi', handle: 'admin' });
+    expect(reserved.page).toContain('That username is reserved.');
     const longName = await invite(admin, { name: 'x'.repeat(101), handle: 'long' });
     expect(longName.page).toContain('Use a name of 1 to 100 characters.');
   });
@@ -907,8 +911,8 @@ describe('administration', { timeout: 30_000 }, () => {
 
 describe('pieces', () => {
   it('makes usernames from names', () => {
-    expect(handleFromName('Mary Jane')).toBe('mary-jane');
-    expect(handleFromName('  José Ñúñez ')).toBe('jose-nunez');
+    expect(handleFromName('Mary Jane')).toBe('mary.jane');
+    expect(handleFromName('  José Ñúñez ')).toBe('jose.nunez');
     expect(handleFromName('李')).toBe('');
   });
 

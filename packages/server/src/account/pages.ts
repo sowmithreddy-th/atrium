@@ -460,7 +460,7 @@ export function joinPage(input: {
   </div>
   <div>
     <label for="username">Your username</label>
-    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input.values?.username ?? handle)}">
+    <input id="username" name="username" required maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input.values?.username ?? handle)}">
     <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input.serverName)}. Change it now if you like: it stays once you join.</p>
   </div>
   ${newPasswordFields()}`

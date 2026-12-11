@@ -10615,11 +10615,59 @@ function parsePersonId(input2) {
   return { handle, server, id: `${handle}@${server}` };
 }
 __name(parsePersonId, "parsePersonId");
-var CHOSEN_HANDLE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
-var HANDLE_RULES = "Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64. They start and end with a letter or number, with no two dots, dashes or underscores in a row.";
+var CHOSEN_HANDLE = /^[a-z0-9]+(?:[._][a-z0-9]+)*$/;
+var HANDLE_MAX = 30;
+var RESERVED_HANDLES = /* @__PURE__ */ new Set([
+  "admin",
+  "administrator",
+  "root",
+  "support",
+  "help",
+  "helpdesk",
+  "security",
+  "moderator",
+  "mod",
+  "staff",
+  "team",
+  "official",
+  "system",
+  "bot",
+  "null",
+  "undefined",
+  "me",
+  "you",
+  "settings",
+  "account",
+  "accounts",
+  "login",
+  "logout",
+  "signin",
+  "signup",
+  "register",
+  "auth",
+  "api",
+  "assistant",
+  "privacy",
+  "terms",
+  "legal",
+  "about",
+  "home",
+  "search",
+  "everyone",
+  "all",
+  "anonymous",
+  "guest",
+  "user",
+  "users",
+  "billing"
+]);
+var HANDLE_RULES = "Usernames use lowercase letters, numbers, dots and underscores, up to 30. They start and end with a letter or number, with no two dots or underscores in a row.";
+var HANDLE_RESERVED = "That username is reserved. Choose another.";
 function handleProblem(handle) {
   const value = handle.trim().toLowerCase();
-  return value.length <= 64 && CHOSEN_HANDLE.test(value) ? void 0 : HANDLE_RULES;
+  if (value.length > HANDLE_MAX || !CHOSEN_HANDLE.test(value))
+    return HANDLE_RULES;
+  return RESERVED_HANDLES.has(value) ? HANDLE_RESERVED : void 0;
 }
 __name(handleProblem, "handleProblem");
 
@@ -11643,8 +11691,9 @@ function createAtrium(options) {
     /** Adds a member. Only the server's administrator should be able to call this. */
     async addMember(input2) {
       const id = ownId(input2.handle);
-      if (handleProblem(id.slice(0, id.lastIndexOf("@")))) {
-        throw new AtriumError("invalid", HANDLE_RULES);
+      const problem2 = handleProblem(id.slice(0, id.lastIndexOf("@")));
+      if (problem2) {
+        throw new AtriumError("invalid", problem2);
       }
       const displayName = displayNameOf(input2.displayName);
       const member = { id, displayName, admin: input2.admin === true, createdAt: now() };
@@ -11672,8 +11721,9 @@ function createAtrium(options) {
       }
       const displayName = displayNameOf(input2.name);
       const id = ownId(input2.handle.trim());
-      if (id !== member.id && handleProblem(id.slice(0, id.lastIndexOf("@")))) {
-        throw new AtriumError("invalid", HANDLE_RULES);
+      const problem2 = id === member.id ? void 0 : handleProblem(id.slice(0, id.lastIndexOf("@")));
+      if (problem2) {
+        throw new AtriumError("invalid", problem2);
       }
       const moved = await store.changeIdBeforeJoining(member.id, id);
       if (moved === "taken") {
@@ -35560,7 +35610,7 @@ function shortList(items, shown) {
   return `<ul class="items">${items.slice(0, shown).join("")}</ul><details class="more list-more"><summary><span class="when-closed">Show ${rest} more</span><span class="when-open">Show less</span></summary><ul class="items">${items.slice(shown).join("")}</ul></details>`;
 }
 __name(shortList, "shortList");
-var HANDLE_PATTERN = "[A-Za-z0-9]+([._\\-][A-Za-z0-9]+)*";
+var HANDLE_PATTERN = "[A-Za-z0-9]+([._][A-Za-z0-9]+)*";
 function avatar(id, name, photos, size = "small") {
   const version2 = photos?.get(id);
   const large = size === "large" ? " large" : "";
@@ -36538,7 +36588,7 @@ function joinPage(input2) {
   </div>
   <div>
     <label for="username">Your username</label>
-    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input2.values?.username ?? handle)}">
+    <input id="username" name="username" required maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input2.values?.username ?? handle)}">
     <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input2.serverName)}. Change it now if you like: it stays once you join.</p>
   </div>
   ${newPasswordFields()}` : `<h1>Welcome to Atrium, ${escapeHtml(input2.member.displayName)}</h1>
@@ -37771,7 +37821,7 @@ ${newerNotice(input2.updates)}
       </div>
       <div>
         <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? "")}"${typed?.handle !== void 0 ? " autofocus" : ""}>
+        <input id="handle" name="handle" maxlength="30" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? "")}"${typed?.handle !== void 0 ? " autofocus" : ""}>
       </div>
     </div>
     <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? "")}. Left empty, it is made from the name.</p>
@@ -38031,7 +38081,7 @@ function createAdminRoutes(options) {
 }
 __name(createAdminRoutes, "createAdminRoutes");
 function handleFromName(name) {
-  return name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/, "");
+  return name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 30).replace(/\.+$/, "");
 }
 __name(handleFromName, "handleFromName");
 function back2(c, query, section) {
@@ -105377,7 +105427,7 @@ ${codeSection}
     </div>
     <div>
       <label for="handle">Username</label>
-      <input id="handle" name="handle" required maxlength="64" value="${value("handle")}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}">
+      <input id="handle" name="handle" required maxlength="30" value="${value("handle")}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}">
     </div>
   </div>
   <div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  HANDLE_RESERVED,
   HANDLE_RULES,
   handleProblem,
   InvalidPersonIdError,
@@ -46,21 +47,35 @@ describe('isPersonId', () => {
 });
 
 describe('handleProblem: a username being chosen', () => {
-  it.each(['priya', 'priya.k', 'priya_k', 'priya-k', 'p.r.i', 'Priya', 'a'])(
+  it.each(['priya', 'priya.k', 'priya_k', 'p.r.i', 'Priya', 'a', 'a'.repeat(30)])(
     'takes %j',
     (handle) => {
       expect(handleProblem(handle)).toBeUndefined();
     },
   );
 
-  it.each(['priya..k', 'priya-_k', 'priya__k', '.priya', 'priya.', 'pri ya', 'a'.repeat(65), ''])(
-    'refuses %j with the rules',
-    (handle) => {
-      expect(handleProblem(handle)).toBe(HANDLE_RULES);
-    },
-  );
+  it.each([
+    'priya-k',
+    'priya..k',
+    'priya._k',
+    'priya__k',
+    '.priya',
+    'priya.',
+    'pri ya',
+    'a'.repeat(31),
+    '',
+  ])('refuses %j with the rules', (handle) => {
+    expect(handleProblem(handle)).toBe(HANDLE_RULES);
+  });
+
+  it('keeps names for the service', () => {
+    expect(handleProblem('admin')).toBe(HANDLE_RESERVED);
+    expect(handleProblem('Support')).toBe(HANDLE_RESERVED);
+    expect(handleProblem('mom')).toBeUndefined();
+  });
 
   it('never stops an address chosen before the rule from being read', () => {
     expect(parsePersonId('priya..k@home.example').id).toBe('priya..k@home.example');
+    expect(parsePersonId('mary-jane@home.example').id).toBe('mary-jane@home.example');
   });
 });

@@ -343,16 +343,16 @@ export function createAdminRoutes(options: {
   return app;
 }
 
-/** A username made from a name: "Mary Jane" becomes "mary-jane". Empty if nothing is left. */
+/** A username made from a name: "Mary Jane" becomes "mary.jane". Empty if nothing is left. */
 export function handleFromName(name: string): string {
   return name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64)
-    .replace(/-+$/, '');
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 30)
+    .replace(/\.+$/, '');
 }
 
 function back(c: Context, query: string, section: Section) {

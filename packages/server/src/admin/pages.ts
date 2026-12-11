@@ -439,7 +439,7 @@ ${newerNotice(input.updates)}
       </div>
       <div>
         <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="64" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? '')}"${typed?.handle !== undefined ? ' autofocus' : ''}>
+        <input id="handle" name="handle" maxlength="30" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? '')}"${typed?.handle !== undefined ? ' autofocus' : ''}>
       </div>
     </div>
     <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? '')}. Left empty, it is made from the name.</p>
