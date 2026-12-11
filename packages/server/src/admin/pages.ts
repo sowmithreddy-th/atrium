@@ -27,8 +27,6 @@ export const NOTICES = {
   'invitation-cancelled': 'The invitation is cancelled; its link no longer works.',
   'photo-removed': 'Their photo is removed. They can choose another.',
   'signed-out': 'Signed out everywhere. Their keys and connected assistants no longer work.',
-  'assistants-disconnected':
-    'Disconnected. Their keys and connected assistants no longer work; they connect again to use them.',
   'address-saved': 'Saved. Links and assistant sign-in now use this address.',
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
   'model-saved': 'Saved. New facts are sorted with this model from now on.',
@@ -167,14 +165,11 @@ function peopleList(
       ? action(form, `${base}/admin`, 'Remove administrator', { fields: { admin: 'false' } })
       : action(form, `${base}/admin`, 'Make administrator', { fields: { admin: 'true' } });
     // Someone who has not joined has no sign-in, key or assistant to end. With accounts kept
-    // elsewhere, their browsers come in through their own account, which only they sign out of,
-    // so the button says what it can end: their assistants and keys.
-    const signOut = !account.hasPassword
-      ? ''
-      : elsewhere
-        ? confirmed(form, `${base}/sign-out`, 'Disconnect assistants', 'Disconnect them now', {
-            question: `Disconnect ${member.displayName}’s assistants and keys? They will need to connect them again.`,
-          })
+    // elsewhere there is nothing here for the administrator to end: each person signs out of their
+    // own account and disconnects their own assistants, and removing someone ends everything.
+    const signOut =
+      !account.hasPassword || elsewhere
+        ? ''
         : confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now', {
             question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`,
           });

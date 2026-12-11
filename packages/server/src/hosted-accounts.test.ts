@@ -233,8 +233,8 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
     const people = await (await get('/admin')).text();
     expect(people).toContain('ravi.k@smith.example');
     expect(people).not.toContain('invited.');
-    // Ravi's browsers come in through his own account, so the administrator ends what they can.
-    expect(people).toContain('Disconnect assistants');
+    // Ravi signs out of his own account and disconnects his own assistants; nothing here does it for him.
+    expect(people).not.toContain('Disconnect assistants');
     expect(people).not.toContain('Sign out everywhere');
     const fresh = /name="form" value="([^"]+)"/.exec(people)?.[1] ?? '';
     const done = await get('/admin/members/ravi.k/sign-out', {
@@ -242,7 +242,7 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ form: fresh }).toString(),
     });
-    expect(done.headers.get('location')).toContain('done=assistants-disconnected');
+    expect(done.status).toBe(404);
   });
 
   it('refuses a username already used here when someone joins', async () => {

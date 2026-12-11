@@ -233,8 +233,12 @@ export function createAdminRoutes(options: {
     '/members/:handle/sign-out',
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
+      if (control.hosted()?.accounts) {
+        // Their own account and assistants are theirs to sign out of; see the people list.
+        return c.notFound();
+      }
       await atrium.revokeTokens(member.id);
-      return control.hosted()?.accounts ? 'done=assistants-disconnected' : 'done=signed-out';
+      return 'done=signed-out';
     }),
   );
 

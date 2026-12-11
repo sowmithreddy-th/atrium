@@ -37634,7 +37634,6 @@ var NOTICES2 = {
   "invitation-cancelled": "The invitation is cancelled; its link no longer works.",
   "photo-removed": "Their photo is removed. They can choose another.",
   "signed-out": "Signed out everywhere. Their keys and connected assistants no longer work.",
-  "assistants-disconnected": "Disconnected. Their keys and connected assistants no longer work; they connect again to use them.",
   "address-saved": "Saved. Links and assistant sign-in now use this address.",
   "address-removed": "Removed. Assistants such as ChatGPT can no longer sign in.",
   "model-saved": "Saved. New facts are sorted with this model from now on.",
@@ -37729,9 +37728,7 @@ function peopleList(form, me, accounts, photos, elsewhere = false) {
     const link2 = elsewhere && account.hasPassword ? "" : action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
     const address = elsewhere && !account.hasPassword ? "" : escapeHtml(member.id);
     const role = member.admin ? action(form, `${base}/admin`, "Remove administrator", { fields: { admin: "false" } }) : action(form, `${base}/admin`, "Make administrator", { fields: { admin: "true" } });
-    const signOut = !account.hasPassword ? "" : elsewhere ? confirmed(form, `${base}/sign-out`, "Disconnect assistants", "Disconnect them now", {
-      question: `Disconnect ${member.displayName}\u2019s assistants and keys? They will need to connect them again.`
-    }) : confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
+    const signOut = !account.hasPassword || elsewhere ? "" : confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
       question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`
     });
     const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, "Remove photo", "Remove their photo", { question: `Remove ${member.displayName}\u2019s photo? They can choose another.` }) : ""}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
@@ -38104,8 +38101,11 @@ function createAdminRoutes(options) {
   }));
   app.post("/members/:handle/sign-out", act("people", async (c) => {
     const member = await target(c, { notSelf: true });
+    if (control.hosted()?.accounts) {
+      return c.notFound();
+    }
     await atrium.revokeTokens(member.id);
-    return control.hosted()?.accounts ? "done=assistants-disconnected" : "done=signed-out";
+    return "done=signed-out";
   }));
   app.post("/members/:handle/photo/remove", act("people", async (c) => {
     const member = await target(c);
