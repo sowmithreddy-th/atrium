@@ -169,6 +169,7 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
       hosted: {
         name: service.name,
         deleteAtrium: (people) => this.#delete(name, people),
+        removed: (username) => this.#offLists(name, [username]),
         accounts: {
           signInUrl: (next, here) =>
             `${apexOrigin(here, service.domain)}/continue?${new URLSearchParams({ group: name, next })}`,
@@ -183,15 +184,20 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
     });
   }
 
-  /** Everything goes: the database, the count, the code, and the key in KV. Only a mark stays. */
-  async #delete(name: string, people: readonly string[]): Promise<void> {
-    await this.env.KEYS.delete(`family:${name}`);
-    // It leaves every member's list now, rather than when each next tries to open it.
+  /** Takes this Atrium off these people's lists of Atriums. One that fails is cleaned when opened. */
+  async #offLists(name: string, people: readonly string[]): Promise<void> {
     await Promise.allSettled(
       people.map((username) =>
         this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName(username)).removeGroup(name),
       ),
     );
+  }
+
+  /** Everything goes: the database, the count, the code, and the key in KV. Only a mark stays. */
+  async #delete(name: string, people: readonly string[]): Promise<void> {
+    await this.env.KEYS.delete(`family:${name}`);
+    // It leaves every member's list now, rather than when each next tries to open it.
+    await this.#offLists(name, people);
     await this.ctx.storage.deleteAll();
     this.ctx.storage.kv.put(DELETED, true);
     this.#server = undefined;

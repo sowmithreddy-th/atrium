@@ -60,6 +60,8 @@ export interface Hosting {
    * are its members' usernames, so the service can take it off each one's list at once.
    */
   deleteAtrium(people: readonly string[]): Promise<void>;
+  /** Someone was removed: the service takes this Atrium off their account's list at once. */
+  removed?(username: string): Promise<void>;
   /** When people sign in with one account the service keeps for every Atrium they are in. */
   readonly accounts?: AccountHosting | undefined;
 }
@@ -257,7 +259,14 @@ export function createAdminRoutes(options: {
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
       await atrium.removeMember(member.id);
-      return isStandIn(member.id) ? 'done=invitation-cancelled' : 'done=member-removed';
+      if (isStandIn(member.id)) {
+        return 'done=invitation-cancelled';
+      }
+      await control
+        .hosted()
+        ?.removed?.(member.id.split('@')[0] ?? '')
+        .catch(() => {});
+      return 'done=member-removed';
     }),
   );
 

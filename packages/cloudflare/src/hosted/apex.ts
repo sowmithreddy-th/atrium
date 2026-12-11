@@ -404,17 +404,14 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
       if (!signedIn) {
         return show(landingPage(service, where, { then, invitedTo: group }));
       }
+      const joinAgain = () =>
+        show(joinPage(service, where, { profile: signedIn.profile, group, invite }));
       const credential = await signedIn.door.credential(signedIn.token, group);
       if ('ok' in credential && credential.ok) {
-        return enter(signedIn, group, credential.ok, '/account');
+        // Already in it: straight in. Removed since, with a new invitation: join again.
+        return enter(signedIn, group, credential.ok, '/account', joinAgain);
       }
-      return show(
-        joinPage(service, where, {
-          profile: signedIn.profile,
-          group,
-          invite,
-        }),
-      );
+      return joinAgain();
     }
 
     case 'POST /join': {
@@ -517,6 +514,8 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
     group: string,
     credential: string,
     next: string,
+    /** What to show instead when they are no longer in it, such as the page joining it again. */
+    orElse?: () => Response,
   ) {
     const code = await deps
       .family(group)
@@ -524,6 +523,7 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
     if (!code) {
       // Removed from it, or it was deleted: it leaves their list.
       await who.door.removeGroup(group);
+      if (orElse) return orElse();
       return show(
         messagePage(service, where, {
           title: `You are no longer in ${group}`,

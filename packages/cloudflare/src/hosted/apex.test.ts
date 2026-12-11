@@ -237,6 +237,30 @@ describe('the service’s own site', () => {
     expect(used.status).toBe(404);
   });
 
+  it('lets someone who was removed join again with a new invitation', async () => {
+    const { deps, families } = service();
+    const { person: priya } = await signedUp(deps, 'priya');
+    await priya.send('/start', { name: 'smith' });
+    const { person: ravi } = await signedUp(deps, 'ravi', 'Ravi');
+    families.get('smith')?.invites.add('atl_first0123456789abcdefghijkl');
+    await ravi.send('/join', { group: 'smith', invite: 'atl_first0123456789abcdefghijkl' });
+    // Removed by the administrator; his list has not caught up.
+    families.get('smith')?.members.delete('ravi');
+
+    families.get('smith')?.invites.add('atl_again0123456789abcdefghijkl');
+    const invited = await ravi.send('/join?group=smith&invite=atl_again0123456789abcdefghijkl');
+    expect(invited.status).toBe(200);
+    expect(await invited.text()).toContain('You will join as <strong>Ravi</strong>');
+    const joined = await ravi.send('/join', {
+      group: 'smith',
+      invite: 'atl_again0123456789abcdefghijkl',
+    });
+    expect(joined.headers.get('location')).toContain(
+      'https://smith.atrium.example/account/continue',
+    );
+    expect(families.get('smith')?.members.has('ravi')).toBe(true);
+  });
+
   it('brings someone without an account through making one, back to the invitation', async () => {
     const { deps, families } = service();
     const { person: priya } = await signedUp(deps, 'priya');

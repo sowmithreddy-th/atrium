@@ -34,6 +34,7 @@ beforeEach(async () => {
 afterEach(() => store.close());
 
 async function hostedServer(options: { publicUrl?: string } = {}) {
+  const removed: string[] = [];
   const server = await createServer({
     store,
     config: {
@@ -48,12 +49,19 @@ async function hostedServer(options: { publicUrl?: string } = {}) {
     version: '0.0.0-test',
     createPlacer: () => placer,
     checkModel: async (model) => ({ model }),
-    hosted: { name: 'Atrium Cloud', deleteAtrium: async () => {}, accounts },
+    hosted: {
+      name: 'Atrium Cloud',
+      deleteAtrium: async () => {},
+      removed: async (username) => {
+        removed.push(username);
+      },
+      accounts,
+    },
     log: () => {},
   });
   const doors = server.accounts;
   if (!doors) throw new Error('No account doors');
-  return { server, doors };
+  return { server, doors, removed };
 }
 
 /** A browser with its own cookie jar, on the Atrium's own pages. */
@@ -202,7 +210,7 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
   });
 
   it('invites with a link; the person joins with their own username and the password their account keeps', async () => {
-    const { server, doors } = await hostedServer();
+    const { server, doors, removed } = await hostedServer();
     const admin = keyFor('priya');
     await doors.setUp({ displayName: 'Priya', handle: 'priya', password: admin });
     const get = browser(server);
@@ -243,6 +251,21 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
       body: new URLSearchParams({ form: fresh }).toString(),
     });
     expect(done.status).toBe(404);
+
+    // Removed: his key stops working at once, and the service is told to take it off his list.
+    const key = await server.fetch(
+      new Request(`${BASE}/v1/me`, { headers: { authorization: 'Bearer x' } }),
+    );
+    expect(key.status).toBe(401);
+    const list = await (await get('/admin')).text();
+    const removeForm = /name="form" value="([^"]+)"/.exec(list)?.[1] ?? '';
+    await get('/admin/members/ravi.k/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ form: removeForm }).toString(),
+    });
+    expect(removed).toEqual(['ravi.k']);
+    expect(await doors.handOff('ravi.k', ravi)).toBeUndefined();
   });
 
   it('refuses a username already used here when someone joins', async () => {

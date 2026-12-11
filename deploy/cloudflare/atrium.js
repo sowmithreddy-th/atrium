@@ -38140,7 +38140,12 @@ function createAdminRoutes(options) {
   app.post("/members/:handle/remove", act("people", async (c) => {
     const member = await target(c, { notSelf: true });
     await atrium.removeMember(member.id);
-    return isStandIn(member.id) ? "done=invitation-cancelled" : "done=member-removed";
+    if (isStandIn(member.id)) {
+      return "done=invitation-cancelled";
+    }
+    await control.hosted()?.removed?.(member.id.split("@")[0] ?? "").catch(() => {
+    });
+    return "done=member-removed";
   }));
   app.post("/key", act("key", async (c) => {
     const key = control.encryptionKey();
