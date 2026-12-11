@@ -91,6 +91,14 @@ and it keeps only a hash of that key. Keys, sign-in links and sessions are store
 copy of the database does not let anyone sign in. The pages' only script is the one that makes that
 key, and the only cookie is the one that keeps you signed in.
 
+## Your photo
+
+You can add a photo beside your name, or not. It is seen only by the people on your Atrium, when
+they are signed in, never by their assistants. Your browser makes it a small square before it is
+sent, and Atrium removes anything left hidden in it, such as where it was taken or the camera. It is
+locked in the database like your shared facts, comes with your memories file, and is deleted with
+your account. An administrator can take down a photo that should not be there.
+
 ## Taking your memories with you
 
 You can download everything you keep from your own page at any time, as a

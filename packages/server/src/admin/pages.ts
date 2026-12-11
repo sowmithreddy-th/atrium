@@ -2,7 +2,17 @@ import type { Member, MemberAccount } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings, type ServerSettings } from '../settings.js';
 import type { UpdateStatus } from '../updates.js';
-import { action, banner, confirmed, copyBox, day, formToken, STYLE, shortList } from '../web/ui.js';
+import {
+  action,
+  avatar,
+  banner,
+  confirmed,
+  copyBox,
+  day,
+  formToken,
+  STYLE,
+  shortList,
+} from '../web/ui.js';
 
 /** Said when the model answered its check slowly, as one without a graphics card does. */
 const SLOW =
@@ -14,6 +24,7 @@ export const NOTICES = {
   'made-admin': 'Done. They can now open this page.',
   'admin-removed': 'Done. They are no longer an administrator.',
   'member-removed': 'Removed, with everything that was theirs.',
+  'photo-removed': 'Their photo is removed. They can choose another.',
   'signed-out': 'Signed out everywhere. Their keys and connected assistants no longer work.',
   'address-saved': 'Saved. Links and assistant sign-in now use this address.',
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
@@ -114,7 +125,12 @@ function statusOf(account: MemberAccount): string {
   return 'Their invitation link has run out. Make a new one to send them.';
 }
 
-function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]): string {
+function peopleList(
+  form: string,
+  me: Member,
+  accounts: readonly MemberAccount[],
+  photos?: ReadonlyMap<string, string>,
+): string {
   const items = accounts.map((account) => {
     const { member } = account;
     const base = `/admin/members/${encodeURIComponent(handleOf(member))}`;
@@ -139,8 +155,8 @@ function peopleList(form: string, me: Member, accounts: readonly MemberAccount[]
       : '';
     const more = self
       ? ''
-      : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
-    return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
+      : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, 'Remove photo', 'Remove their photo', { question: `Remove ${member.displayName}’s photo? They can choose another.` }) : ''}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
+    return `<li><span class="who">${avatar(member.id, member.displayName, photos)}<span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span></span><span class="row-actions">${link}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN);
 }
@@ -380,6 +396,8 @@ export function adminPage(input: {
   origin: string;
   /** The service that runs this Atrium, when it is hosted. */
   hosted?: string | undefined;
+  /** The version of each member's photo, for those who have one. */
+  photos?: ReadonlyMap<string, string> | undefined;
   /** A model that did not pass its check: what was typed (never the key), and why. */
   modelTry?: ModelTry | undefined;
   /** What was typed into a form that was refused, shown again with its message. */
@@ -431,7 +449,7 @@ ${newerNotice(input.updates)}
 <section aria-labelledby="people">
   <h2 id="people">People (${input.accounts.length})</h2>
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
-  ${peopleList(form, input.me, input.accounts)}
+  ${peopleList(form, input.me, input.accounts, input.photos)}
 </section>
 ${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry, typed?.publicUrl, input.hosted)}
 ${keySection(form, input.encryption)}

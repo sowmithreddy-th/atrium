@@ -15,6 +15,7 @@ import { escapeHtml, type Page, renderPage } from '../html.js';
 import type { Announcement } from '../updates.js';
 import {
   action,
+  avatar,
   banner,
   confirmed,
   copyBox,
@@ -66,6 +67,8 @@ export const NOTICES = {
   disconnected: 'Disconnected. That assistant can no longer act for you.',
   'keys-revoked': 'Your keys no longer work. Programs that used them are disconnected.',
   'name-saved': 'Saved. Everyone on this Atrium now sees your new name.',
+  'photo-saved': 'Saved. People on this Atrium now see your photo beside your name.',
+  'photo-removed': 'Your photo is removed.',
   'password-changed':
     'Password saved. Every other browser was signed out; your assistants stay connected.',
   unlocked: 'Your private memories are open.',
@@ -85,6 +88,8 @@ export const IMPORT_PART = LIMITS.statementsPerCall;
 
 export const PROBLEMS = {
   invalid: 'That did not work: check what you typed and try again.',
+  'photo-format':
+    'That photo could not be used. Choose a JPEG photo of at most 200 KB; with its script running, your page shrinks any photo for you.',
   not_found: 'That is no longer there. It may have been changed already.',
   not_available: 'That person cannot be reached.',
   forbidden: 'You cannot do that.',
@@ -321,13 +326,14 @@ function personList(
   people: readonly { id: string; at?: Date; actions: string }[],
   empty: string,
   names: Readonly<Record<string, string>>,
+  photos?: ReadonlyMap<string, string>,
 ): string {
   if (people.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
   const items = people.map(
     (person) =>
-      `<li><span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date(person.at)}</span>` : ''}</span><span class="row-actions">${person.actions}</span></li>`,
+      `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date(person.at)}</span>` : ''}</span></span><span class="row-actions">${person.actions}</span></li>`,
   );
   return shortList(items, PEOPLE_SHOWN);
 }
@@ -530,6 +536,10 @@ export function accountPage(input: {
   answered: number;
   /** Display names of the people on this page, by address. */
   names?: Readonly<Record<string, string>>;
+  /** The version of each member's photo, for those who have one. */
+  photos?: ReadonlyMap<string, string> | undefined;
+  /** Whether members may add a photo here. */
+  photosOn?: boolean;
   /** The other members of this Atrium, by address. */
   others?: readonly string[];
   /** Who may read this member's shared memories. */
@@ -640,7 +650,7 @@ export function accountPage(input: {
       buttons.push(askTo(id, 'Ask to read'));
     }
     const name = names[id];
-    return `<li><span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span><span class="row-actions">${buttons.join('')}</span></li>`;
+    return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${buttons.join('')}</span></li>`;
   });
   const peopleHere =
     rows.length > 0
@@ -684,6 +694,7 @@ export function accountPage(input: {
     })),
     'You have not blocked anyone.',
     names,
+    input.photos,
   );
   const reads = readsSection({ answered: input.answered });
   const password = input.hasPassword
@@ -722,7 +733,7 @@ export function accountPage(input: {
     passwordForms: true,
     body: `<main class="page">
 <header>
-  <div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div>
+  <div class="who">${avatar(member.id, member.displayName, input.photos, 'large')}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div></div>
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${welcome ? keepAddress(input.origin ?? '', member) : statusBanner(input)}
@@ -778,7 +789,7 @@ ${questionsSection(form, input.memories)}
   ${reads}
 </section>
 <section aria-labelledby="name">
-  <h2 id="name">Your name</h2>
+  <h2 id="name">${input.photosOn === false ? 'Your name' : 'Your name and photo'}</h2>
   <p>Everyone on this Atrium, and their assistants, know you by this name.</p>
   <form method="post" action="/account/name" class="inline">
     ${formToken(form)}
@@ -786,6 +797,7 @@ ${questionsSection(form, input.memories)}
     <button type="submit">Save name</button>
   </form>
   <p class="hint">Your username, ${escapeHtml(member.id.slice(0, member.id.lastIndexOf('@')))}, stays the same: people and assistants find you by it.</p>
+  ${input.photosOn === false ? '' : photoForm(form, member, input.photos)}
 </section>
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
@@ -807,4 +819,30 @@ ${questionsSection(form, input.memories)}
 <p class="hint">Member since ${day(member.createdAt)}.</p>
 </main>`,
   });
+}
+
+/** The member's own photo: shown beside their name to the people on this Atrium. */
+function photoForm(
+  form: string,
+  member: Member,
+  photos: ReadonlyMap<string, string> | undefined,
+): string {
+  const has = photos?.has(member.id) ?? false;
+  const remove = has
+    ? `<form method="post" action="/account/photo/remove" class="inline">${formToken(form)}<button type="submit">Remove photo</button></form>`
+    : '';
+  return `<h3>Your photo</h3>
+  <div class="who">
+    ${avatar(member.id, member.displayName, photos, 'large')}
+    <div class="item-text">
+      <form method="post" action="/account/photo" enctype="multipart/form-data" class="stack" data-photo>
+        ${formToken(form)}
+        <label for="photo" class="visually-hidden">Choose a photo</label>
+        <input id="photo" name="photo" type="file" accept="image/*" required>
+        <div><button type="submit">${has ? 'Change photo' : 'Save photo'}</button></div>
+      </form>
+      ${remove}
+      <p class="hint">People on this Atrium see it beside your name. Your browser makes it a small square and removes what photos carry hidden inside, such as where they were taken. Use a photo of yourself; a photo that breaks the law is removed and reported.</p>
+    </div>
+  </div>`;
 }

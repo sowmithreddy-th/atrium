@@ -15,6 +15,7 @@ import type {
   WebSession,
 } from './model.js';
 import type { PersonId } from './person-id.js';
+import type { Photo } from './photo.js';
 import type { VaultRecord } from './vault.js';
 
 /**
@@ -48,6 +49,11 @@ export interface AtriumStore {
   closeAnnouncement(id: PersonId, announcement: string): Promise<void>;
   /** The id of the announcement a member last closed, if any. */
   closedAnnouncement(id: PersonId): Promise<string | undefined>;
+  /** Sets a member's photo, already checked (see photo.ts), or removes it with undefined. */
+  putPhoto(id: PersonId, photo: Photo | undefined): Promise<void>;
+  getPhoto(id: PersonId): Promise<Photo | undefined>;
+  /** The version of every member's photo, for the members who have one. */
+  photoVersions(): Promise<ReadonlyMap<PersonId, string>>;
   /** Who may read a member's shared memories; `everyone` unless they chose otherwise. */
   getReaders(id: PersonId): Promise<Readers>;
   setReaders(id: PersonId, readers: Readers): Promise<void>;

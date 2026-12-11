@@ -126,7 +126,10 @@ export type WebSessions = ReturnType<typeof createWebSessions>;
 /** Pages are never stored by the browser or a proxy. */
 export const noStore: MiddlewareHandler = async (c, next) => {
   await next();
-  c.res.headers.set('Cache-Control', 'no-store');
+  // A member's photo is asked for by its version, and keeps the caching it was given.
+  if (!(c.res.headers.get('content-type') ?? '').startsWith('image/')) {
+    c.res.headers.set('Cache-Control', 'no-store');
+  }
 };
 
 /**

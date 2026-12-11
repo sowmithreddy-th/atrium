@@ -10345,7 +10345,7 @@ function answeringRules(name) {
 __name(answeringRules, "answeringRules");
 
 // ../core/dist/atrium.js
-import { createHash as createHash5, randomBytes as randomBytes2, randomUUID as randomUUID2 } from "node:crypto";
+import { createHash as createHash6, randomBytes as randomBytes2, randomUUID as randomUUID2 } from "node:crypto";
 
 // ../core/dist/connections.js
 import { createHash as createHash3, randomUUID } from "node:crypto";
@@ -10616,16 +10616,97 @@ function parsePersonId(input2) {
 }
 __name(parsePersonId, "parsePersonId");
 
+// ../core/dist/photo.js
+import { createHash as createHash4 } from "node:crypto";
+var PHOTO_MAX_BYTES = 200 * 1024;
+var PHOTO_MAX_SIDE = 1024;
+var TOO_BIG = `Choose a smaller photo: at most ${PHOTO_MAX_BYTES / 1024} KB and ${PHOTO_MAX_SIDE} pixels on each side. Your page shrinks photos itself when its script runs.`;
+var NOT_JPEG = "Choose a JPEG photo (.jpg). Your page turns other photos into one itself when its script runs.";
+function cleanPhoto(bytes) {
+  if (bytes.length > PHOTO_MAX_BYTES) {
+    throw new AtriumError("invalid", TOO_BIG);
+  }
+  if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216) {
+    throw new AtriumError("invalid", NOT_JPEG);
+  }
+  const kept = [bytes.subarray(0, 2)];
+  let at = 2;
+  let size;
+  while (at < bytes.length) {
+    if (bytes[at] !== 255) {
+      throw new AtriumError("invalid", NOT_JPEG);
+    }
+    const marker = bytes[at + 1] ?? 0;
+    if (marker === 255) {
+      at += 1;
+      continue;
+    }
+    if (marker === 216 || marker >= 208 && marker <= 215 || marker === 1) {
+      kept.push(bytes.subarray(at, at + 2));
+      at += 2;
+      continue;
+    }
+    if (marker === 217) {
+      break;
+    }
+    const length2 = (bytes[at + 2] ?? 0) << 8 | (bytes[at + 3] ?? 0);
+    if (length2 < 2 || at + 2 + length2 > bytes.length) {
+      throw new AtriumError("invalid", NOT_JPEG);
+    }
+    const segment = bytes.subarray(at, at + 2 + length2);
+    if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) {
+      size = {
+        height: (segment[5] ?? 0) << 8 | (segment[6] ?? 0),
+        width: (segment[7] ?? 0) << 8 | (segment[8] ?? 0)
+      };
+    }
+    const dropped = marker >= 225 && marker <= 239 || marker === 254;
+    if (!dropped) {
+      kept.push(segment);
+    }
+    at += 2 + length2;
+    if (marker === 218) {
+      let end = bytes.length;
+      while (end > at && !(bytes[end - 2] === 255 && bytes[end - 1] === 217)) {
+        end -= 1;
+      }
+      if (end <= at) {
+        throw new AtriumError("invalid", NOT_JPEG);
+      }
+      kept.push(bytes.subarray(at, end));
+      at = end;
+      break;
+    }
+  }
+  if (!size || size.width === 0 || size.height === 0) {
+    throw new AtriumError("invalid", NOT_JPEG);
+  }
+  if (size.width > PHOTO_MAX_SIDE || size.height > PHOTO_MAX_SIDE) {
+    throw new AtriumError("invalid", TOO_BIG);
+  }
+  const length = kept.reduce((total, part) => total + part.length, 0);
+  const data = new Uint8Array(length);
+  let offset = 0;
+  for (const part of kept) {
+    data.set(part, offset);
+    offset += part.length;
+  }
+  const version2 = createHash4("sha256").update(data).digest("hex").slice(0, 16);
+  return { data, version: version2 };
+}
+__name(cleanPhoto, "cleanPhoto");
+
 // ../core/dist/portable.js
 var MEMORIES_FORMAT = "atrium-memories";
 var MEMORIES_FORMAT_VERSION = 2;
 var MEMORIES_FILE_LIMIT = 5e3;
-function memoriesFile(member, memories, at) {
+function memoriesFile(member, memories, at, photo) {
   return {
     format: MEMORIES_FORMAT,
     version: MEMORIES_FORMAT_VERSION,
     exportedAt: at.toISOString(),
     member: { id: member.id, name: member.displayName },
+    ...photo ? { photo: { type: "image/jpeg", data: Buffer.from(photo.data).toString("base64") } } : {},
     memories: memories.map((memory) => ({
       id: memory.id,
       text: memory.text,
@@ -10934,7 +11015,7 @@ function tokenize(text5) {
 __name(tokenize, "tokenize");
 
 // ../core/dist/sessions.js
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 var SESSION_TTL = {
   /** A session not used for this long ends. */
   idle: 7 * 24 * 60 * 6e4,
@@ -11003,7 +11084,7 @@ function createSessions(deps) {
      * the member's behalf. Derived from the session token, which it does not reveal.
      */
     formToken(token) {
-      return createHash4("sha256").update(`atrium-form:${token}`).digest("base64url");
+      return createHash5("sha256").update(`atrium-form:${token}`).digest("base64url");
     },
     /** True if `given` is the form token of this session. */
     checkFormToken(token, given) {
@@ -11615,6 +11696,19 @@ function createAtrium(options) {
     },
     /** The id of the announcement the member last closed, if any. */
     closedAnnouncement: /* @__PURE__ */ __name((member) => store.closedAnnouncement(member), "closedAnnouncement"),
+    /**
+     * Sets the member's photo, shown beside their name to the people on this Atrium, or removes it
+     * with undefined. Only a small JPEG is taken, and everything in it but the picture is removed
+     * first: where it was taken, the camera, comments.
+     */
+    async setPhoto(member, bytes) {
+      await requireMember(member);
+      await store.putPhoto(member, bytes === void 0 ? void 0 : cleanPhoto(bytes));
+    },
+    /** The member's photo, if they have one. */
+    photo: /* @__PURE__ */ __name((member) => store.getPhoto(member), "photo"),
+    /** Which members have a photo, and its version (it changes with the photo, for caching). */
+    photoVersions: /* @__PURE__ */ __name(() => store.photoVersions(), "photoVersions"),
     /** Who may read the member's shared memories. */
     readers: /* @__PURE__ */ __name((member) => store.getReaders(member), "readers"),
     /**
@@ -12119,7 +12213,7 @@ function sameWords(text5) {
 }
 __name(sameWords, "sameWords");
 function hashToken(token) {
-  return createHash5("sha256").update(token).digest("hex");
+  return createHash6("sha256").update(token).digest("hex");
 }
 __name(hashToken, "hashToken");
 function importedPlacement(from, placed2) {
@@ -34898,7 +34992,9 @@ function createWebSessions(options) {
 __name(createWebSessions, "createWebSessions");
 var noStore = /* @__PURE__ */ __name(async (c, next) => {
   await next();
-  c.res.headers.set("Cache-Control", "no-store");
+  if (!(c.res.headers.get("content-type") ?? "").startsWith("image/")) {
+    c.res.headers.set("Cache-Control", "no-store");
+  }
 }, "noStore");
 var sameSiteForms = /* @__PURE__ */ __name(async (c, next) => {
   const site = c.req.header("sec-fetch-site");
@@ -35005,6 +35101,38 @@ var PAGE_SCRIPT = `(() => {
     const heading = home.querySelector('h2');
     (heading || home.firstChild).after(notice);
     notice.classList.add('in-section');
+  }
+  for (const form of document.querySelectorAll('form[data-photo]')) {
+    const input = form.querySelector('input[type="file"]');
+    form.addEventListener('submit', async (event) => {
+      const file = input && input.files && input.files[0];
+      if (form.dataset.ready || !file || !window.createImageBitmap || typeof DataTransfer === 'undefined') return;
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      if (button) { button.disabled = true; button.textContent = 'One moment\u2026'; }
+      try {
+        const image = await createImageBitmap(file);
+        const side = Math.min(image.width, image.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const draw = canvas.getContext('2d');
+        draw.fillStyle = '#ffffff';
+        draw.fillRect(0, 0, 256, 256);
+        draw.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 256, 256);
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+        if (blob) {
+          const files = new DataTransfer();
+          files.items.add(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+          input.files = files.files;
+        }
+      } catch {
+        // Sent as chosen: the server says plainly if it cannot use it.
+      }
+      form.dataset.ready = '1';
+      if (button) button.disabled = false;
+      form.requestSubmit(button || undefined);
+    });
   }
   // Listens last, so a form's own script (passwords, imports) has already had its say.
   document.addEventListener('submit', (event) => {
@@ -35279,7 +35407,8 @@ ${input2.body}
 </html>`;
   const csp = [
     "default-src 'none'",
-    "img-src data:",
+    // Members' photos come from this server (/account/photos/…); nothing is loaded from elsewhere.
+    "img-src data: 'self'",
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...input2.formsStayHere ? ["form-action 'self'"] : [],
@@ -35306,6 +35435,10 @@ var STYLE = `
   ul.items li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
   ul.items li:first-child { border-top: 0; }
   .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .who { display: flex; gap: 12px; flex: 1; min-width: 0; align-items: flex-start; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 600; font-size: 17px; }
+  .avatar.large { width: 64px; height: 64px; font-size: 26px; }
+  header .who { align-items: center; }
   .meta { display: block; font-size: 13px; color: var(--muted); }
   label .meta { display: inline; margin-left: 6px; font-weight: 400; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 2px; }
@@ -35414,6 +35547,17 @@ function shortList(items, shown) {
   return `<ul class="items">${items.slice(0, shown).join("")}</ul><details class="more list-more"><summary><span class="when-closed">Show ${rest} more</span><span class="when-open">Show less</span></summary><ul class="items">${items.slice(shown).join("")}</ul></details>`;
 }
 __name(shortList, "shortList");
+function avatar(id, name, photos, size = "small") {
+  const version2 = photos?.get(id);
+  const large = size === "large" ? " large" : "";
+  if (version2) {
+    const handle = id.slice(0, id.lastIndexOf("@"));
+    return `<img class="avatar${large}" src="/account/photos/${encodeURIComponent(handle)}?v=${encodeURIComponent(version2)}" alt="" loading="lazy">`;
+  }
+  const letter = [...name?.trim() || id][0]?.toLocaleUpperCase() ?? "";
+  return `<span class="avatar${large}" aria-hidden="true">${escapeHtml(letter)}</span>`;
+}
+__name(avatar, "avatar");
 function banner(message) {
   if (!message) {
     return "";
@@ -36109,6 +36253,8 @@ var NOTICES = {
   disconnected: "Disconnected. That assistant can no longer act for you.",
   "keys-revoked": "Your keys no longer work. Programs that used them are disconnected.",
   "name-saved": "Saved. Everyone on this Atrium now sees your new name.",
+  "photo-saved": "Saved. People on this Atrium now see your photo beside your name.",
+  "photo-removed": "Your photo is removed.",
   "password-changed": "Password saved. Every other browser was signed out; your assistants stay connected.",
   unlocked: "Your private memories are open.",
   "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again."
@@ -36116,6 +36262,7 @@ var NOTICES = {
 var IMPORT_PART = LIMITS.statementsPerCall;
 var PROBLEMS = {
   invalid: "That did not work: check what you typed and try again.",
+  "photo-format": "That photo could not be used. Choose a JPEG photo of at most 200 KB; with its script running, your page shrinks any photo for you.",
   not_found: "That is no longer there. It may have been changed already.",
   not_available: "That person cannot be reached.",
   forbidden: "You cannot do that.",
@@ -36281,11 +36428,11 @@ function personName(id, names) {
   return name ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id);
 }
 __name(personName, "personName");
-function personList(people, empty, names) {
+function personList(people, empty, names, photos) {
   if (people.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
-  const items = people.map((person) => `<li><span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span><span class="row-actions">${person.actions}</span></li>`);
+  const items = people.map((person) => `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span></span><span class="row-actions">${person.actions}</span></li>`);
   return shortList(items, PEOPLE_SHOWN);
 }
 __name(personList, "personList");
@@ -36494,7 +36641,7 @@ function accountPage(input2) {
       buttons.push(askTo(id, "Ask to read"));
     }
     const name = names[id];
-    return `<li><span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span><span class="row-actions">${buttons.join("")}</span></li>`;
+    return `<li><span class="who">${avatar(id, name, input2.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${buttons.join("")}</span></li>`;
   });
   const peopleHere = rows.length > 0 ? shortList(rows, PEOPLE_SHOWN) : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
   const current = input2.readersOf ?? [];
@@ -36516,7 +36663,7 @@ function accountPage(input2) {
     id: item.blocked,
     at: item.createdAt,
     actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, "Unblock")
-  })), "You have not blocked anyone.", names);
+  })), "You have not blocked anyone.", names, input2.photos);
   const reads = readsSection({ answered: input2.answered });
   const password = input2.hasPassword ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
@@ -36543,7 +36690,7 @@ function accountPage(input2) {
     passwordForms: true,
     body: `<main class="page">
 <header>
-  <div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div>
+  <div class="who">${avatar(member.id, member.displayName, input2.photos, "large")}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div></div>
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
 ${welcome ? keepAddress(input2.origin ?? "", member) : statusBanner(input2)}
@@ -36599,7 +36746,7 @@ ${questionsSection(form, input2.memories)}
   ${reads}
 </section>
 <section aria-labelledby="name">
-  <h2 id="name">Your name</h2>
+  <h2 id="name">${input2.photosOn === false ? "Your name" : "Your name and photo"}</h2>
   <p>Everyone on this Atrium, and their assistants, know you by this name.</p>
   <form method="post" action="/account/name" class="inline">
     ${formToken(form)}
@@ -36607,6 +36754,7 @@ ${questionsSection(form, input2.memories)}
     <button type="submit">Save name</button>
   </form>
   <p class="hint">Your username, ${escapeHtml(member.id.slice(0, member.id.lastIndexOf("@")))}, stays the same: people and assistants find you by it.</p>
+  ${input2.photosOn === false ? "" : photoForm(form, member, input2.photos)}
 </section>
 <section aria-labelledby="password">
   <h2 id="password">Password</h2>
@@ -36630,10 +36778,30 @@ ${questionsSection(form, input2.memories)}
   });
 }
 __name(accountPage, "accountPage");
+function photoForm(form, member, photos) {
+  const has3 = photos?.has(member.id) ?? false;
+  const remove = has3 ? `<form method="post" action="/account/photo/remove" class="inline">${formToken(form)}<button type="submit">Remove photo</button></form>` : "";
+  return `<h3>Your photo</h3>
+  <div class="who">
+    ${avatar(member.id, member.displayName, photos, "large")}
+    <div class="item-text">
+      <form method="post" action="/account/photo" enctype="multipart/form-data" class="stack" data-photo>
+        ${formToken(form)}
+        <label for="photo" class="visually-hidden">Choose a photo</label>
+        <input id="photo" name="photo" type="file" accept="image/*" required>
+        <div><button type="submit">${has3 ? "Change photo" : "Save photo"}</button></div>
+      </form>
+      ${remove}
+      <p class="hint">People on this Atrium see it beside your name. Your browser makes it a small square and removes what photos carry hidden inside, such as where they were taken. Use a photo of yourself; a photo that breaks the law is removed and reported.</p>
+    </div>
+  </div>`;
+}
+__name(photoForm, "photoForm");
 
 // ../server/dist/account/routes.js
 function createAccountRoutes(options) {
   const { atrium, sessions, publicUrl } = options;
+  const photosOn = options.photos !== false;
   const app = new Hono3();
   const signedIn = sessions.signedIn();
   app.use(noStore);
@@ -36669,7 +36837,7 @@ function createAccountRoutes(options) {
   app.get("/", signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed] = await Promise.all([
+    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -36686,7 +36854,8 @@ function createAccountRoutes(options) {
       atrium.readersOf(member.id),
       atrium.peopleToAsk(member.id),
       atrium.listMemories(member.id, { replaced: "only" }, c.var.key),
-      atrium.closedAnnouncement(member.id)
+      atrium.closedAnnouncement(member.id),
+      photosOn ? atrium.photoVersions() : void 0
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : void 0;
@@ -36703,6 +36872,8 @@ function createAccountRoutes(options) {
       connections,
       answered,
       names,
+      photos,
+      photosOn,
       others,
       readers,
       readersOf: readersOf.map((other) => other.id),
@@ -36803,7 +36974,8 @@ function createAccountRoutes(options) {
     }
     c.header("Content-Type", "application/json; charset=utf-8");
     c.header("Content-Disposition", `attachment; filename="${name}.json"`);
-    return c.body(JSON.stringify(memoriesFile(member, memories, at), null, 2));
+    const photo = photosOn ? await atrium.photo(member.id) : void 0;
+    return c.body(JSON.stringify(memoriesFile(member, memories, at, photo), null, 2));
   });
   app.post("/import", signedIn, async (c) => {
     const inParts = (c.req.header("accept") ?? "").includes("application/json");
@@ -36866,6 +37038,53 @@ function createAccountRoutes(options) {
     await atrium.setDisplayName(c.var.member.id, form.name ?? "");
     return "done=name-saved";
   }));
+  app.post("/photo", signedIn, async (c) => {
+    if (!photosOn) {
+      return c.notFound();
+    }
+    const raw2 = await readForm(c);
+    if (!sessions.checkFormToken(c.var.session, typeof raw2.form === "string" ? raw2.form : "")) {
+      return back(c, "error=expired", "name");
+    }
+    const upload = raw2.photo;
+    if (!(upload instanceof File) || upload.size === 0) {
+      return back(c, "error=photo-format", "name");
+    }
+    try {
+      await atrium.setPhoto(c.var.member.id, new Uint8Array(await upload.arrayBuffer()));
+    } catch (error62) {
+      if (error62 instanceof AtriumError && error62.code === "invalid") {
+        return back(c, "error=photo-format", "name");
+      }
+      return back(c, `error=${problemFor(error62)}`, "name");
+    }
+    return back(c, "done=photo-saved", "name");
+  });
+  app.post("/photo/remove", signedIn, act("name", async (c) => {
+    await atrium.setPhoto(c.var.member.id, void 0);
+    return "done=photo-removed";
+  }));
+  app.get("/photos/:handle", signedIn, async (c) => {
+    if (!photosOn) {
+      return c.body(null, 404);
+    }
+    let photo;
+    try {
+      photo = await atrium.photo(atrium.personId(c.req.param("handle") ?? ""));
+    } catch {
+      photo = void 0;
+    }
+    if (!photo) {
+      return c.body(null, 404);
+    }
+    const exact = c.req.query("v") === photo.version;
+    return c.body(new Uint8Array(photo.data), 200, {
+      "content-type": "image/jpeg",
+      "cache-control": exact ? "private, max-age=31536000, immutable" : "private, no-cache",
+      "content-security-policy": "default-src 'none'",
+      "x-content-type-options": "nosniff"
+    });
+  });
   app.post("/readers", signedIn, act("people", async (c, form) => {
     const keep = form.choosing ? Object.keys(form).filter((name) => name.startsWith("keep:")).map((name) => name.slice("keep:".length)) : void 0;
     const readers = await atrium.setReaders(c.var.member.id, form.readers ?? "", keep);
@@ -37272,6 +37491,7 @@ var NOTICES2 = {
   "made-admin": "Done. They can now open this page.",
   "admin-removed": "Done. They are no longer an administrator.",
   "member-removed": "Removed, with everything that was theirs.",
+  "photo-removed": "Their photo is removed. They can choose another.",
   "signed-out": "Signed out everywhere. Their keys and connected assistants no longer work.",
   "address-saved": "Saved. Links and assistant sign-in now use this address.",
   "address-removed": "Removed. Assistants such as ChatGPT can no longer sign in.",
@@ -37348,7 +37568,7 @@ function statusOf(account) {
   return "Their invitation link has run out. Make a new one to send them.";
 }
 __name(statusOf, "statusOf");
-function peopleList(form, me, accounts) {
+function peopleList(form, me, accounts, photos) {
   const items = accounts.map((account) => {
     const { member } = account;
     const base = `/admin/members/${encodeURIComponent(handleOf(member))}`;
@@ -37362,8 +37582,8 @@ function peopleList(form, me, accounts) {
     const signOut = account.hasPassword ? confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
       question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`
     }) : "";
-    const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
-    return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link2}${more}</span></li>`;
+    const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, "Remove photo", "Remove their photo", { question: `Remove ${member.displayName}\u2019s photo? They can choose another.` }) : ""}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
+    return `<li><span class="who">${avatar(member.id, member.displayName, photos)}<span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span></span><span class="row-actions">${link2}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN2);
 }
@@ -37547,7 +37767,7 @@ ${newerNotice(input2.updates)}
 <section aria-labelledby="people">
   <h2 id="people">People (${input2.accounts.length})</h2>
   <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
-  ${peopleList(form, input2.me, input2.accounts)}
+  ${peopleList(form, input2.me, input2.accounts, input2.photos)}
 </section>
 ${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl, input2.hosted)}
 ${keySection(form, input2.encryption)}
@@ -37643,6 +37863,7 @@ function createAdminRoutes(options) {
       encryption: control.encryption(),
       updates: control.updates(),
       hosted: control.hosted()?.name,
+      photos: options.photos === false ? void 0 : await atrium.photoVersions(),
       origin: origin(c),
       ...status
     }), code);
@@ -37730,6 +37951,11 @@ function createAdminRoutes(options) {
     const member = await target(c, { notSelf: true });
     await atrium.revokeTokens(member.id);
     return "done=signed-out";
+  }));
+  app.post("/members/:handle/photo/remove", act("people", async (c) => {
+    const member = await target(c);
+    await atrium.setPhoto(member.id, void 0);
+    return "done=photo-removed";
   }));
   app.post("/members/:handle/remove", act("people", async (c) => {
     const member = await target(c, { notSelf: true });
@@ -49253,10 +49479,11 @@ function createApp(options) {
     atrium,
     sessions,
     publicUrl,
-    announcement: /* @__PURE__ */ __name(() => control.updates()?.announcement, "announcement")
+    announcement: /* @__PURE__ */ __name(() => control.updates()?.announcement, "announcement"),
+    photos: options.photos !== false
   }));
   app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl }));
-  app.route("/admin", createAdminRoutes({ atrium, sessions, control }));
+  app.route("/admin", createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }));
   async function isAdminKey(token) {
     const id = token ? await atrium.authenticate(token) : void 0;
     if (!id) {
@@ -49308,7 +49535,8 @@ function createApp(options) {
   v1.get("/memories/export", async (c) => {
     const member = await atrium.getMember(c.var.member);
     const memories = (await atrium.listMemories(c.var.member, {}, c.var.key)).filter((memory) => !memory.locked);
-    return c.json(memoriesFile(member, memories, /* @__PURE__ */ new Date()));
+    const photo = options.photos === false ? void 0 : await atrium.photo(member.id);
+    return c.json(memoriesFile(member, memories, /* @__PURE__ */ new Date(), photo));
   });
   v1.post("/memories/import", async (c) => {
     return c.json(await atrium.importMemories(c.var.member, await jsonBody(c), c.var.key));
@@ -105308,7 +105536,7 @@ function suggestedAddress(url2) {
 __name(suggestedAddress, "suggestedAddress");
 
 // ../server/dist/updates.js
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 var LATEST_URL = "https://github.com/sowmithreddy-th/atrium/releases/latest/download/latest.json";
 var CHECK_EVERY_MS = 24 * 60 * 60 * 1e3;
 var TIMEOUT_MS = 1e4;
@@ -105321,7 +105549,7 @@ var ANNOUNCEMENT_SITES = {
   ios: ["3bbd7c83445a9c06df0b615ad21407572f4960068bd41cdcc63da3b03961a464"]
 };
 function siteHash(host) {
-  return createHash6("sha256").update(host.toLowerCase()).digest("hex");
+  return createHash7("sha256").update(host.toLowerCase()).digest("hex");
 }
 __name(siteHash, "siteHash");
 var NAMES2 = {
@@ -105568,7 +105796,8 @@ async function createServer(options) {
       publicUrl: settings.publicUrl,
       clientPolicy: config2.clientPolicy,
       fetch: options.fetch,
-      control
+      control,
+      photos: options.photos
     });
   }
   __name(build, "build");
@@ -105952,6 +106181,14 @@ var MIGRATIONS = [
   // The announcement from Atrium's makers a member closed, by its id: the next one shows again.
   `
   ALTER TABLE members ADD COLUMN announcement_closed TEXT;
+  `,
+  // A member's photo, shown beside their name: a small JPEG, locked like the memories (base64).
+  `
+  CREATE TABLE photos (
+    member TEXT PRIMARY KEY REFERENCES members (id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    data TEXT NOT NULL
+  ) STRICT;
   `
 ];
 
@@ -105995,11 +106232,13 @@ var MEMBER_REFERENCES = [
   ["sign_in_links", "member"],
   ["account_events", "member"],
   ["vaults", "member"],
-  ["answers", "subject"]
+  ["answers", "subject"],
+  ["photos", "member"]
 ];
 var memoryText = /* @__PURE__ */ __name((id) => `memory:${id}:text`, "memoryText");
 var memoryReasons = /* @__PURE__ */ __name((id) => `memory:${id}:reasons`, "memoryReasons");
 var setting = /* @__PURE__ */ __name((name) => `setting:${name}`, "setting");
+var photoData = /* @__PURE__ */ __name((version2) => `photo:${version2}`, "photoData");
 var SqlStore = class _SqlStore {
   static {
     __name(this, "SqlStore");
@@ -106064,6 +106303,27 @@ var SqlStore = class _SqlStore {
   async closedAnnouncement(id) {
     const row = this.#db.prepare("SELECT announcement_closed FROM members WHERE id = ?").get(id);
     return row?.announcement_closed ?? void 0;
+  }
+  async putPhoto(id, photo) {
+    if (!photo) {
+      this.#db.prepare("DELETE FROM photos WHERE member = ?").run(id);
+      return;
+    }
+    const data = await this.#locker.lock(Buffer.from(photo.data).toString("base64"), photoData(photo.version));
+    this.#db.prepare(`INSERT INTO photos (member, version, data) SELECT id, ?, ? FROM members WHERE id = ?
+         ON CONFLICT (member) DO UPDATE SET version = excluded.version, data = excluded.data`).run(photo.version, data, id);
+  }
+  async getPhoto(id) {
+    const row = this.#db.prepare("SELECT version, data FROM photos WHERE member = ?").get(id);
+    if (!row) {
+      return void 0;
+    }
+    const data = await this.#locker.open(row.data, photoData(row.version));
+    return { version: row.version, data: new Uint8Array(Buffer.from(data, "base64")) };
+  }
+  async photoVersions() {
+    const rows = this.#db.prepare("SELECT member, version FROM photos").all();
+    return new Map(rows.map((row) => [row.member, row.version]));
   }
   async getReaders(id) {
     const row = this.#db.prepare("SELECT readers FROM members WHERE id = ?").get(id);
@@ -106376,7 +106636,8 @@ async function lockEverything(db, locker, keyed) {
   }
   const memories = db.prepare("SELECT id, text, reasons FROM memories").all().filter((row) => !isLocked(row.text) || !isLocked(row.reasons));
   const settings = db.prepare("SELECT name, value FROM settings").all().filter((row) => !isLocked(row.value));
-  if (check2 && memories.length === 0 && settings.length === 0) {
+  const photos = db.prepare("SELECT member, version, data FROM photos").all().filter((row) => !isLocked(row.data));
+  if (check2 && memories.length === 0 && settings.length === 0 && photos.length === 0) {
     return false;
   }
   const lock2 = /* @__PURE__ */ __name(async (value, place) => isLocked(value) ? value : locker.lock(value, place), "lock");
@@ -106392,6 +106653,10 @@ async function lockEverything(db, locker, keyed) {
     const name = row.name;
     return { name, value: await locker.lock(row.value, setting(name)) };
   }));
+  const lockedPhotos = await Promise.all(photos.map(async (row) => ({
+    member: row.member,
+    data: await locker.lock(row.data, photoData(row.version))
+  })));
   const keyCheck = check2 ? void 0 : await locker.lock("atrium", setting(KEY_CHECK));
   db.transaction(() => {
     const updateMemory = db.prepare("UPDATE memories SET text = ?, reasons = ? WHERE id = ?");
@@ -106402,11 +106667,15 @@ async function lockEverything(db, locker, keyed) {
     for (const { name, value } of lockedSettings) {
       updateSetting.run(value, name);
     }
+    const updatePhoto = db.prepare("UPDATE photos SET data = ? WHERE member = ?");
+    for (const photo of lockedPhotos) {
+      updatePhoto.run(photo.data, photo.member);
+    }
     if (keyCheck !== void 0) {
       db.prepare("INSERT INTO settings (name, value) VALUES (?, ?)").run(KEY_CHECK, keyCheck);
     }
   });
-  return memories.length > 0 || settings.length > 0;
+  return memories.length > 0 || settings.length > 0 || photos.length > 0;
 }
 __name(lockEverything, "lockEverything");
 function isLockedDatabase(db) {

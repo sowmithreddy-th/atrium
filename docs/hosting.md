@@ -38,7 +38,14 @@ model: set `OPENAI_API_KEY` in `.dev.vars`, or `HOSTED_MODEL_BASE_URL` to a mode
    `wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc`.
 4. A Turnstile widget for the domain: `TURNSTILE_SITE_KEY` in the vars, and
    `wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc`.
-5. A privacy policy and terms, since the service keeps families' memories: set `HOSTED_PRIVACY_URL`
+5. **Photos stay off** until uploaded pictures are checked against known child-abuse images, which
+   the service is responsible for once it keeps them. Cloudflare's free CSAM Scanning Tool checks
+   only images as they enter Cloudflare's cache, and members' photos are private and never cached,
+   so it does not see them as built. Before setting `HOSTED_PHOTOS` to `on`: either serve photos
+   through a cached path the tool scans (check it on the real account), or check each upload with a
+   hash-matching service such as Microsoft PhotoDNA or Thorn's Safer; and publish an address for
+   reporting a picture. Each family's administrator can already take a photo down.
+6. A privacy policy and terms, since the service keeps families' memories: set `HOSTED_PRIVACY_URL`
    and `HOSTED_TERMS_URL`, and the front page asks people to agree to them.
-6. `pnpm hosted:deploy` from `packages/cloudflare`. Each release is deployed the same way; every
+7. `pnpm hosted:deploy` from `packages/cloudflare`. Each release is deployed the same way; every
    family's Atrium runs the new version on its next request.

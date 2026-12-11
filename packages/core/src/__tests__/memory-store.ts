@@ -12,6 +12,7 @@ import type {
   WebSession,
 } from '../model.js';
 import type { PersonId } from '../person-id.js';
+import type { Photo } from '../photo.js';
 import type { AtriumStore } from '../store.js';
 import type { VaultRecord } from '../vault.js';
 
@@ -25,6 +26,7 @@ export class InMemoryStore implements AtriumStore {
   readonly guidesHidden = new Set<PersonId>();
   readonly readers = new Map<PersonId, Readers>();
   readonly closed = new Map<PersonId, string>();
+  readonly photos = new Map<PersonId, Photo>();
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
@@ -123,6 +125,17 @@ export class InMemoryStore implements AtriumStore {
   async closedAnnouncement(id: PersonId) {
     return this.closed.get(id);
   }
+  async putPhoto(id: PersonId, photo: Photo | undefined) {
+    if (!this.members.has(id)) return;
+    if (photo) this.photos.set(id, photo);
+    else this.photos.delete(id);
+  }
+  async getPhoto(id: PersonId) {
+    return this.photos.get(id);
+  }
+  async photoVersions() {
+    return new Map([...this.photos].map(([id, photo]) => [id, photo.version]));
+  }
   async getReaders(id: PersonId) {
     return this.readers.get(id) ?? 'everyone';
   }
@@ -136,6 +149,7 @@ export class InMemoryStore implements AtriumStore {
     this.guidesHidden.delete(id);
     this.readers.delete(id);
     this.closed.delete(id);
+    this.photos.delete(id);
     const mine = (owner: PersonId) => owner === id;
     for (const [key, owner] of this.tokens) if (mine(owner)) this.tokens.delete(key);
     this.vaults.delete(id);

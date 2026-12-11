@@ -65,6 +65,11 @@ export interface AppOptions {
    * shows the name and address and changes nothing.
    */
   readonly control?: ServerControl | undefined;
+  /**
+   * Whether members may add a photo (on unless false). A service that runs Atriums for others
+   * turns it on once uploaded pictures are checked for known abuse images (docs/hosting.md).
+   */
+  readonly photos?: boolean | undefined;
 }
 
 export const DEFAULT_CLIENT_POLICY: ClientPolicy = {
@@ -188,10 +193,14 @@ export function createApp(options: AppOptions) {
       sessions,
       publicUrl,
       announcement: () => control.updates()?.announcement,
+      photos: options.photos !== false,
     }),
   );
   app.route('/join', createJoinRoutes({ atrium, sessions, publicUrl }));
-  app.route('/admin', createAdminRoutes({ atrium, sessions, control }));
+  app.route(
+    '/admin',
+    createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }),
+  );
 
   /** True if the token is the access key of an administrator. */
   async function isAdminKey(token: string | undefined): Promise<boolean> {
@@ -280,7 +289,8 @@ export function createApp(options: AppOptions) {
     const memories = (await atrium.listMemories(c.var.member, {}, c.var.key)).filter(
       (memory) => !memory.locked,
     );
-    return c.json(memoriesFile(member, memories, new Date()));
+    const photo = options.photos === false ? undefined : await atrium.photo(member.id);
+    return c.json(memoriesFile(member, memories, new Date(), photo));
   });
   v1.post('/memories/import', async (c) => {
     return c.json(await atrium.importMemories(c.var.member, await jsonBody(c), c.var.key));

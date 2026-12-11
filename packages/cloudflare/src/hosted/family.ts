@@ -114,6 +114,7 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
       checkModel: (model) => checkModel(model, { timeoutMs: config.modelTimeoutMs }),
       setupCode: code,
       hosted: { name: service.name, deleteAtrium: () => this.#delete(name) },
+      photos: env.HOSTED_PHOTOS === 'on',
       background: (work) => this.ctx.waitUntil(work),
     });
   }

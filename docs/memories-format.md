@@ -45,13 +45,14 @@ with `GET /v1/memories/export`. Atrium imports one on the same page, or with
 
 The file is one JSON object, in UTF-8. Times are ISO 8601 strings in UTC.
 
-| Field        | Meaning                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| `format`     | Always `"atrium-memories"`.                                                              |
-| `version`    | `2`. Version 1 files are still read; see below.                                          |
-| `exportedAt` | When the file was made.                                                                  |
-| `member`     | Whose memories these are: their `id` on the server that made the file, and their `name`. |
-| `memories`   | Every memory they keep, newest first.                                                    |
+| Field        | Meaning                                                                                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`     | Always `"atrium-memories"`.                                                                                                                                                  |
+| `version`    | `2`. Version 1 files are still read; see below.                                                                                                                              |
+| `exportedAt` | When the file was made.                                                                                                                                                      |
+| `member`     | Whose memories these are: their `id` on the server that made the file, and their `name`.                                                                                     |
+| `photo`      | Only when they have one: `{ "type": "image/jpeg", "data": "<base64>" }`, the small square photo shown beside their name, with nothing hidden in it. An import leaves it out. |
+| `memories`   | Every memory they keep, newest first.                                                                                                                                        |
 
 Each memory:
 

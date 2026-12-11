@@ -499,7 +499,7 @@ describe('administration', { timeout: 30_000 }, () => {
     await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
 
     const page = await (await mom.get('/account')).text();
-    expect(page).toContain('<h2 id="name">Your name</h2>');
+    expect(page).toContain('<h2 id="name">Your name and photo</h2>');
     expect(page).toContain('Your username, mom, stays the same');
 
     const saved = await mom.submit('/account', '/account/name', { name: 'Anita Smith' });

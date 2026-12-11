@@ -19,6 +19,11 @@ export interface HostedEnv {
   readonly HOSTED_MONTHLY_FACTS?: string;
   /** New Atriums one internet address may start a day. */
   readonly HOSTED_SIGNUPS_PER_DAY?: string;
+  /**
+   * "on" lets members add a photo. Leave it off until uploaded pictures are checked for known
+   * abuse images (docs/hosting.md): the service is responsible for every picture it keeps.
+   */
+  readonly HOSTED_PHOTOS?: string;
   readonly TURNSTILE_SITE_KEY?: string;
   readonly TURNSTILE_SECRET?: string;
   readonly HOSTED_PRIVACY_URL?: string;

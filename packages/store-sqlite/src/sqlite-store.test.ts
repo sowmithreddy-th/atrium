@@ -490,6 +490,30 @@ describe('encryption key', () => {
     await expect(again.getSettings()).resolves.toEqual({ model_api_key: 'sk-Plumbrook-key' });
   });
 
+  it('locks a photo in the file, reads it back with the key, and removes it with its member', async () => {
+    const { folder, path } = folderPath();
+    const key = newKey();
+    const store = await SqliteStore.open(path, { key });
+    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    // Text standing in for picture bytes, so a search of the file can find it if it is not locked.
+    const picture = new TextEncoder().encode('Quillfeather-picture-bytes');
+    await store.putPhoto(MOM, { data: picture, version: 'v1' });
+    store.close();
+
+    const disk = onDisk(folder);
+    expect(disk).not.toContain('Quillfeather');
+    expect(disk).not.toContain(Buffer.from(picture).toString('base64'));
+
+    const again = await SqliteStore.open(path, { key });
+    open.push(again);
+    expect(await again.getPhoto(MOM)).toEqual({ data: picture, version: 'v1' });
+    expect([...(await again.photoVersions())]).toEqual([[MOM, 'v1']]);
+    await again.removeMember(MOM);
+    expect(await again.getPhoto(MOM)).toBeUndefined();
+    expect((await again.photoVersions()).size).toBe(0);
+  });
+
   it('locks a file written before there was a key, and wipes the readable copies', async () => {
     const { folder, path } = folderPath();
     const plain = await SqliteStore.open(path);

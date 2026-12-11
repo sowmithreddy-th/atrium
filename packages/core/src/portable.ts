@@ -1,6 +1,7 @@
 import type { PlacementReason } from '@atrium-ai/filter';
 import { AtriumError } from './errors.js';
 import type { Member, Memory, PlacedBy, SavedVia, StoredPlacement } from './model.js';
+import type { Photo } from './photo.js';
 
 /**
  * The memories file: everything a member keeps, in a form any program can read. It is the file
@@ -20,6 +21,8 @@ export interface MemoriesFile {
   readonly exportedAt: string;
   /** Whose memories these are, as they were known on the server that made the file. */
   readonly member: { readonly id: string; readonly name: string };
+  /** Their photo, when they have one: a small JPEG, in base64. An import leaves it out. */
+  readonly photo?: { readonly type: 'image/jpeg'; readonly data: string };
   readonly memories: readonly PortableMemory[];
 }
 
@@ -50,12 +53,20 @@ export interface ImportedMemory {
 }
 
 /** Writes a member's memories as a memories file. */
-export function memoriesFile(member: Member, memories: readonly Memory[], at: Date): MemoriesFile {
+export function memoriesFile(
+  member: Member,
+  memories: readonly Memory[],
+  at: Date,
+  photo?: Photo,
+): MemoriesFile {
   return {
     format: MEMORIES_FORMAT,
     version: MEMORIES_FORMAT_VERSION,
     exportedAt: at.toISOString(),
     member: { id: member.id, name: member.displayName },
+    ...(photo
+      ? { photo: { type: 'image/jpeg' as const, data: Buffer.from(photo.data).toString('base64') } }
+      : {}),
     memories: memories.map((memory) => ({
       id: memory.id,
       text: memory.text,

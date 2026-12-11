@@ -14,6 +14,7 @@ import {
   type StoredPlacement,
 } from './model.js';
 import { type PersonId, parsePersonId } from './person-id.js';
+import { cleanPhoto, type Photo } from './photo.js';
 import { type ImportedMemory, readMemoriesFile } from './portable.js';
 import { ANSWER_LENGTH, answerText, findQuestion, splitAnswer } from './questions.js';
 import { rankByQuestion } from './rank.js';
@@ -356,6 +357,22 @@ export function createAtrium(options: AtriumOptions) {
     /** The id of the announcement the member last closed, if any. */
     closedAnnouncement: (member: PersonId): Promise<string | undefined> =>
       store.closedAnnouncement(member),
+
+    /**
+     * Sets the member's photo, shown beside their name to the people on this Atrium, or removes it
+     * with undefined. Only a small JPEG is taken, and everything in it but the picture is removed
+     * first: where it was taken, the camera, comments.
+     */
+    async setPhoto(member: PersonId, bytes: Uint8Array | undefined): Promise<void> {
+      await requireMember(member);
+      await store.putPhoto(member, bytes === undefined ? undefined : cleanPhoto(bytes));
+    },
+
+    /** The member's photo, if they have one. */
+    photo: (member: PersonId): Promise<Photo | undefined> => store.getPhoto(member),
+
+    /** Which members have a photo, and its version (it changes with the photo, for caching). */
+    photoVersions: (): Promise<ReadonlyMap<PersonId, string>> => store.photoVersions(),
 
     /** Who may read the member's shared memories. */
     readers: (member: PersonId): Promise<Readers> => store.getReaders(member),

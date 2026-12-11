@@ -18,6 +18,9 @@
  *   Cloudflare's free plan. A short file, or one the server must judge whole, is sent as it is.
  * - Switches: a form with `data-switch` is sent as soon as its switch is flipped, and its Save
  *   button (`data-switch-save`), there for a browser without the script, is hidden.
+ * - Photos: a form with `data-photo` makes the chosen picture a 256-pixel square JPEG before it is
+ *   sent, which also leaves behind what photos carry inside (where they were taken, the camera).
+ *   Without the script the server takes only a small JPEG, and removes those itself.
  * - Asking first: pressing a `<details data-confirm="<question>">` asks that question in the
  *   browser's own box, and OK sends its form; without the script the press opens a second button.
  * Buttons it works are `hidden` in the page, so nothing is offered that would not work without it.
@@ -95,6 +98,38 @@ export const PAGE_SCRIPT = `(() => {
     const heading = home.querySelector('h2');
     (heading || home.firstChild).after(notice);
     notice.classList.add('in-section');
+  }
+  for (const form of document.querySelectorAll('form[data-photo]')) {
+    const input = form.querySelector('input[type="file"]');
+    form.addEventListener('submit', async (event) => {
+      const file = input && input.files && input.files[0];
+      if (form.dataset.ready || !file || !window.createImageBitmap || typeof DataTransfer === 'undefined') return;
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      if (button) { button.disabled = true; button.textContent = 'One moment…'; }
+      try {
+        const image = await createImageBitmap(file);
+        const side = Math.min(image.width, image.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const draw = canvas.getContext('2d');
+        draw.fillStyle = '#ffffff';
+        draw.fillRect(0, 0, 256, 256);
+        draw.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 256, 256);
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+        if (blob) {
+          const files = new DataTransfer();
+          files.items.add(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+          input.files = files.files;
+        }
+      } catch {
+        // Sent as chosen: the server says plainly if it cannot use it.
+      }
+      form.dataset.ready = '1';
+      if (button) button.disabled = false;
+      form.requestSubmit(button || undefined);
+    });
   }
   // Listens last, so a form's own script (passwords, imports) has already had its say.
   document.addEventListener('submit', (event) => {

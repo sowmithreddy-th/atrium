@@ -68,6 +68,8 @@ export function createAdminRoutes(options: {
   atrium: Atrium;
   sessions: WebSessions;
   control: ServerControl;
+  /** Whether members may add a photo. */
+  photos?: boolean;
 }) {
   const { atrium, sessions, control } = options;
   const app = new Hono<WebEnv>();
@@ -106,6 +108,7 @@ export function createAdminRoutes(options: {
         encryption: control.encryption(),
         updates: control.updates(),
         hosted: control.hosted()?.name,
+        photos: options.photos === false ? undefined : await atrium.photoVersions(),
         origin: origin(c),
         ...status,
       }),
@@ -232,6 +235,16 @@ export function createAdminRoutes(options: {
       const member = await target(c, { notSelf: true });
       await atrium.revokeTokens(member.id);
       return 'done=signed-out';
+    }),
+  );
+
+  // A photo that should not be here: the administrator takes it down; the member can choose another.
+  app.post(
+    '/members/:handle/photo/remove',
+    act('people', async (c) => {
+      const member = await target(c);
+      await atrium.setPhoto(member.id, undefined);
+      return 'done=photo-removed';
     }),
   );
 

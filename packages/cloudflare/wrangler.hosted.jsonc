@@ -23,6 +23,8 @@
     "HOSTED_MODEL": "gpt-5.4-mini",
     "HOSTED_MONTHLY_FACTS": "3000",
     "HOSTED_SIGNUPS_PER_DAY": "3"
+    // Photos stay off until uploads are checked for known abuse images: see docs/hosting.md.
+    // "HOSTED_PHOTOS": "on",
     // "TURNSTILE_SITE_KEY": "",
     // "HOSTED_PRIVACY_URL": "",
     // "HOSTED_TERMS_URL": ""

@@ -93,7 +93,8 @@ ${input.body}
 </html>`;
   const csp = [
     "default-src 'none'",
-    'img-src data:',
+    // Members' photos come from this server (/account/photos/…); nothing is loaded from elsewhere.
+    "img-src data: 'self'",
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...(input.formsStayHere ? ["form-action 'self'"] : []),

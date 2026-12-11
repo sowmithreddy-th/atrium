@@ -63,8 +63,11 @@ export function createAccountRoutes(options: {
   publicUrl?: string | undefined;
   /** The makers' current announcement, while the server checks for new versions. */
   announcement?: () => Announcement | undefined;
+  /** Whether members may add a photo. */
+  photos?: boolean;
 }) {
   const { atrium, sessions, publicUrl } = options;
+  const photosOn = options.photos !== false;
   const app = new Hono<WebEnv>();
   const signedIn = sessions.signedIn();
 
@@ -127,6 +130,7 @@ export function createAccountRoutes(options: {
       canAsk,
       replaced,
       closed,
+      photos,
     ] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -145,6 +149,7 @@ export function createAccountRoutes(options: {
       atrium.peopleToAsk(member.id),
       atrium.listMemories(member.id, { replaced: 'only' }, c.var.key),
       atrium.closedAnnouncement(member.id),
+      photosOn ? atrium.photoVersions() : undefined,
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : undefined;
@@ -164,6 +169,8 @@ export function createAccountRoutes(options: {
         connections,
         answered,
         names,
+        photos,
+        photosOn,
         others,
         readers,
         readersOf: readersOf.map((other) => other.id),
@@ -323,7 +330,8 @@ export function createAccountRoutes(options: {
     }
     c.header('Content-Type', 'application/json; charset=utf-8');
     c.header('Content-Disposition', `attachment; filename="${name}.json"`);
-    return c.body(JSON.stringify(memoriesFile(member, memories, at), null, 2));
+    const photo = photosOn ? await atrium.photo(member.id) : undefined;
+    return c.body(JSON.stringify(memoriesFile(member, memories, at, photo), null, 2));
   });
 
   // A memories file, from this server or another, added to the member's own memories.
@@ -420,6 +428,63 @@ export function createAccountRoutes(options: {
       return 'done=name-saved';
     }),
   );
+
+  // A photo comes as a file, so it is read here rather than by `act`, which keeps text fields only.
+  app.post('/photo', signedIn, async (c) => {
+    if (!photosOn) {
+      return c.notFound();
+    }
+    const raw = await readForm(c);
+    if (!sessions.checkFormToken(c.var.session, typeof raw.form === 'string' ? raw.form : '')) {
+      return back(c, 'error=expired', 'name');
+    }
+    const upload = raw.photo;
+    if (!(upload instanceof File) || upload.size === 0) {
+      return back(c, 'error=photo-format', 'name');
+    }
+    try {
+      await atrium.setPhoto(c.var.member.id, new Uint8Array(await upload.arrayBuffer()));
+    } catch (error) {
+      if (error instanceof AtriumError && error.code === 'invalid') {
+        return back(c, 'error=photo-format', 'name');
+      }
+      return back(c, `error=${problemFor(error)}`, 'name');
+    }
+    return back(c, 'done=photo-saved', 'name');
+  });
+
+  app.post(
+    '/photo/remove',
+    signedIn,
+    act('name', async (c) => {
+      await atrium.setPhoto(c.var.member.id, undefined);
+      return 'done=photo-removed';
+    }),
+  );
+
+  // Photos are for the people on this Atrium: served only to someone signed in here.
+  app.get('/photos/:handle', signedIn, async (c) => {
+    if (!photosOn) {
+      return c.body(null, 404);
+    }
+    let photo: Awaited<ReturnType<typeof atrium.photo>>;
+    try {
+      photo = await atrium.photo(atrium.personId(c.req.param('handle') ?? ''));
+    } catch {
+      photo = undefined;
+    }
+    if (!photo) {
+      return c.body(null, 404);
+    }
+    // The page asks for a photo by its version, so a new photo has a new address.
+    const exact = c.req.query('v') === photo.version;
+    return c.body(new Uint8Array(photo.data), 200, {
+      'content-type': 'image/jpeg',
+      'cache-control': exact ? 'private, max-age=31536000, immutable' : 'private, no-cache',
+      'content-security-policy': "default-src 'none'",
+      'x-content-type-options': 'nosniff',
+    });
+  });
 
   app.post(
     '/readers',

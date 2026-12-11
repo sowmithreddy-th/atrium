@@ -9,6 +9,7 @@ import type {
   MemberAccount,
   Memory,
   PersonId,
+  Photo,
   PlacedBy,
   Readers,
   RegisteredClient,
@@ -78,11 +79,14 @@ export const MEMBER_REFERENCES = [
   ['account_events', 'member'],
   ['vaults', 'member'],
   ['answers', 'subject'],
+  ['photos', 'member'],
 ] as const;
 
 const memoryText = (id: string) => `memory:${id}:text`;
 const memoryReasons = (id: string) => `memory:${id}:reasons`;
 const setting = (name: string) => `setting:${name}`;
+/** By version, not member: an id can change before its member joins. */
+const photoData = (version: string) => `photo:${version}`;
 
 /**
  * An `AtriumStore` in any SQLite database that provides `SqlDatabase`: a file (see `SqliteStore`)
@@ -184,6 +188,39 @@ export class SqlStore implements AtriumStore {
       | { announcement_closed: string | null }
       | undefined;
     return row?.announcement_closed ?? undefined;
+  }
+
+  async putPhoto(id: PersonId, photo: Photo | undefined) {
+    if (!photo) {
+      this.#db.prepare('DELETE FROM photos WHERE member = ?').run(id);
+      return;
+    }
+    const data = await this.#locker.lock(
+      Buffer.from(photo.data).toString('base64'),
+      photoData(photo.version),
+    );
+    this.#db
+      .prepare(
+        `INSERT INTO photos (member, version, data) SELECT id, ?, ? FROM members WHERE id = ?
+         ON CONFLICT (member) DO UPDATE SET version = excluded.version, data = excluded.data`,
+      )
+      .run(photo.version, data, id);
+  }
+
+  async getPhoto(id: PersonId): Promise<Photo | undefined> {
+    const row = this.#db.prepare('SELECT version, data FROM photos WHERE member = ?').get(id) as
+      | { version: string; data: string }
+      | undefined;
+    if (!row) {
+      return undefined;
+    }
+    const data = await this.#locker.open(row.data, photoData(row.version));
+    return { version: row.version, data: new Uint8Array(Buffer.from(data, 'base64')) };
+  }
+
+  async photoVersions(): Promise<ReadonlyMap<PersonId, string>> {
+    const rows = this.#db.prepare('SELECT member, version FROM photos').all() as Row[];
+    return new Map(rows.map((row) => [row.member as PersonId, row.version as string]));
   }
 
   async getReaders(id: PersonId): Promise<Readers> {
@@ -809,7 +846,10 @@ async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): 
   const settings = (db.prepare('SELECT name, value FROM settings').all() as Row[]).filter(
     (row) => !isLocked(row.value as string),
   );
-  if (check && memories.length === 0 && settings.length === 0) {
+  const photos = (db.prepare('SELECT member, version, data FROM photos').all() as Row[]).filter(
+    (row) => !isLocked(row.data as string),
+  );
+  if (check && memories.length === 0 && settings.length === 0 && photos.length === 0) {
     return false;
   }
   const lock = async (value: string, place: string) =>
@@ -831,6 +871,12 @@ async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): 
       return { name, value: await locker.lock(row.value as string, setting(name)) };
     }),
   );
+  const lockedPhotos = await Promise.all(
+    photos.map(async (row) => ({
+      member: row.member as string,
+      data: await locker.lock(row.data as string, photoData(row.version as string)),
+    })),
+  );
   const keyCheck = check ? undefined : await locker.lock('atrium', setting(KEY_CHECK));
   db.transaction(() => {
     const updateMemory = db.prepare('UPDATE memories SET text = ?, reasons = ? WHERE id = ?');
@@ -841,11 +887,15 @@ async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): 
     for (const { name, value } of lockedSettings) {
       updateSetting.run(value, name);
     }
+    const updatePhoto = db.prepare('UPDATE photos SET data = ? WHERE member = ?');
+    for (const photo of lockedPhotos) {
+      updatePhoto.run(photo.data, photo.member);
+    }
     if (keyCheck !== undefined) {
       db.prepare('INSERT INTO settings (name, value) VALUES (?, ?)').run(KEY_CHECK, keyCheck);
     }
   });
-  return memories.length > 0 || settings.length > 0;
+  return memories.length > 0 || settings.length > 0 || photos.length > 0;
 }
 
 /**

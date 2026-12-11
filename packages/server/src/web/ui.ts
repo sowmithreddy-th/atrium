@@ -15,6 +15,10 @@ export const STYLE = `
   ul.items li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
   ul.items li:first-child { border-top: 0; }
   .item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .who { display: flex; gap: 12px; flex: 1; min-width: 0; align-items: flex-start; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 600; font-size: 17px; }
+  .avatar.large { width: 64px; height: 64px; font-size: 26px; }
+  header .who { align-items: center; }
   .meta { display: block; font-size: 13px; color: var(--muted); }
   label .meta { display: inline; margin-left: 6px; font-weight: 400; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 2px; }
@@ -151,6 +155,26 @@ export function shortList(items: readonly string[], shown: number): string {
   }
   const rest = items.length - shown;
   return `<ul class="items">${items.slice(0, shown).join('')}</ul><details class="more list-more"><summary><span class="when-closed">Show ${rest} more</span><span class="when-open">Show less</span></summary><ul class="items">${items.slice(shown).join('')}</ul></details>`;
+}
+
+/**
+ * A person's photo, or the first letter of their name on a plain circle for someone without one,
+ * so a list of people lines up either way. Photos are served only to people signed in here.
+ */
+export function avatar(
+  id: string,
+  name: string | undefined,
+  photos: ReadonlyMap<string, string> | undefined,
+  size: 'small' | 'large' = 'small',
+): string {
+  const version = photos?.get(id);
+  const large = size === 'large' ? ' large' : '';
+  if (version) {
+    const handle = id.slice(0, id.lastIndexOf('@'));
+    return `<img class="avatar${large}" src="/account/photos/${encodeURIComponent(handle)}?v=${encodeURIComponent(version)}" alt="" loading="lazy">`;
+  }
+  const letter = [...(name?.trim() || id)][0]?.toLocaleUpperCase() ?? '';
+  return `<span class="avatar${large}" aria-hidden="true">${escapeHtml(letter)}</span>`;
 }
 
 /** A one-line message at the top of a page. */

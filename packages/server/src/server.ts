@@ -63,6 +63,8 @@ export interface ServerOptions {
   readonly background?: ((work: Promise<void>) => void) | undefined;
   /** A service runs this Atrium for its family (packages/cloud): its wording, and deleting it. */
   readonly hosted?: Hosting | undefined;
+  /** Whether members may add a photo (on unless false); see `AppOptions.photos`. */
+  readonly photos?: boolean | undefined;
 }
 
 /**
@@ -180,6 +182,7 @@ export async function createServer(options: ServerOptions) {
       clientPolicy: config.clientPolicy,
       fetch: options.fetch,
       control,
+      photos: options.photos,
     });
   }
 

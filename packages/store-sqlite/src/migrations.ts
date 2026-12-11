@@ -167,4 +167,12 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE members ADD COLUMN announcement_closed TEXT;
   `,
+  // A member's photo, shown beside their name: a small JPEG, locked like the memories (base64).
+  `
+  CREATE TABLE photos (
+    member TEXT PRIMARY KEY REFERENCES members (id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    data TEXT NOT NULL
+  ) STRICT;
+  `,
 ];
