@@ -21,6 +21,7 @@ const placer: Placer = {
 
 let store: SqliteStore;
 let deleted: number;
+let deletedFor: readonly string[];
 
 beforeEach(async () => {
   store = await SqliteStore.open(':memory:');
@@ -45,8 +46,9 @@ async function start() {
     setupCode: CODE,
     hosted: {
       name: 'Test Cloud',
-      deleteAtrium: async () => {
+      deleteAtrium: async (people) => {
         deleted += 1;
+        deletedFor = people;
       },
     },
     log: () => {},
@@ -127,5 +129,7 @@ describe('a hosted Atrium', { timeout: 30_000 }, () => {
     expect(right.status).toBe(200);
     expect(await right.text()).toContain('Your Atrium is deleted');
     expect(deleted).toBe(1);
+    // The service is told whose lists it leaves.
+    expect(deletedFor).toEqual(['priya']);
   });
 });

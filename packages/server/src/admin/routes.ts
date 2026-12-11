@@ -55,8 +55,11 @@ export interface ServerControl {
 export interface Hosting {
   /** Shown to the family, such as "Atrium Cloud". */
   readonly name: string;
-  /** Deletes this whole Atrium for good: every member, memory and setting, and its key. */
-  deleteAtrium(): Promise<void>;
+  /**
+   * Deletes this whole Atrium for good: every member, memory and setting, and its key. `people`
+   * are its members' usernames, so the service can take it off each one's list at once.
+   */
+  deleteAtrium(people: readonly string[]): Promise<void>;
   /** When people sign in with one account the service keeps for every Atrium they are in. */
   readonly accounts?: AccountHosting | undefined;
 }
@@ -186,7 +189,10 @@ export function createAdminRoutes(options: {
     if ((form.confirm ?? '').trim().toLowerCase() !== name.toLowerCase()) {
       return render(c, { message: `To delete this Atrium, type its name, ${name}, exactly.` }, 400);
     }
-    await hosting.deleteAtrium();
+    const people = (await atrium.listMembers())
+      .map((member) => member.id.split('@')[0] ?? '')
+      .filter((handle) => handle && !isStandIn(handle));
+    await hosting.deleteAtrium(people);
     return page(c, deletedPage(hosting.name));
   });
 
@@ -228,7 +234,7 @@ export function createAdminRoutes(options: {
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
       await atrium.revokeTokens(member.id);
-      return 'done=signed-out';
+      return control.hosted()?.accounts ? 'done=assistants-disconnected' : 'done=signed-out';
     }),
   );
 

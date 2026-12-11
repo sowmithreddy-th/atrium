@@ -168,7 +168,7 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
       setupCode: code,
       hosted: {
         name: service.name,
-        deleteAtrium: () => this.#delete(name),
+        deleteAtrium: (people) => this.#delete(name, people),
         accounts: {
           signInUrl: (next, here) =>
             `${apexOrigin(here, service.domain)}/continue?${new URLSearchParams({ group: name, next })}`,
@@ -184,8 +184,14 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
   }
 
   /** Everything goes: the database, the count, the code, and the key in KV. Only a mark stays. */
-  async #delete(name: string): Promise<void> {
+  async #delete(name: string, people: readonly string[]): Promise<void> {
     await this.env.KEYS.delete(`family:${name}`);
+    // It leaves every member's list now, rather than when each next tries to open it.
+    await Promise.allSettled(
+      people.map((username) =>
+        this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName(username)).removeGroup(name),
+      ),
+    );
     await this.ctx.storage.deleteAll();
     this.ctx.storage.kv.put(DELETED, true);
     this.#server = undefined;

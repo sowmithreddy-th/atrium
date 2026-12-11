@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Placer } from '@atrium-ai/core';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -33,12 +33,13 @@ beforeEach(async () => {
 });
 afterEach(() => store.close());
 
-async function hostedServer() {
+async function hostedServer(options: { publicUrl?: string } = {}) {
   const server = await createServer({
     store,
     config: {
       environment: {
         serverName: 'smith.example',
+        ...(options.publicUrl ? { publicUrl: options.publicUrl } : {}),
         model: { provider: 'openai', id: 'gpt-5.4-mini', apiKey: 'sk-test' },
       },
       clientPolicy: DEFAULT_CLIENT_POLICY,
@@ -132,6 +133,63 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
     expect((await phone('/account')).status).toBe(200);
   });
 
+  it('connects an assistant through the account: sign-in there, consent here, no password', async () => {
+    const { server, doors } = await hostedServer({ publicUrl: 'https://smith.example' });
+    const password = keyFor('priya');
+    await doors.setUp({ displayName: 'Priya', handle: 'priya', password });
+    const get = browser(server);
+    const muse = 'https://agent.meta.ai/api/hatch/oauth/callback';
+    const verifier = 'v'.repeat(50);
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const query = new URLSearchParams({
+      response_type: 'code',
+      client_id: 'muse',
+      redirect_uri: muse,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      state: 'st',
+      resource: 'https://smith.example/mcp',
+    });
+    // Signed out: to the account, which comes back to the consent page.
+    const start = await get(`/oauth/authorize?${query}`);
+    const toAccount = new URL(start.headers.get('location') ?? '');
+    expect(toAccount.origin).toBe(ACCOUNTS);
+    const next = toAccount.searchParams.get('next') ?? '';
+    expect(next).toMatch(/^\/oauth\/consent\?request=/);
+
+    const back = await get(
+      `/account/continue?code=${await doors.handOff('priya', password, 'laptop')}&next=${encodeURIComponent(next)}`,
+    );
+    expect(await back.text()).toContain(`url=${next}`);
+    const consent = await get(next);
+    const html = await consent.text();
+    expect(html).toContain('Connect Muse to your Atrium');
+    expect(html).not.toContain('type="password"');
+    const request = /name="request" value="([^"]+)"/.exec(html)?.[1] ?? '';
+    const allowed = await get('/oauth/authorize', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ request, decision: 'allow' }).toString(),
+    });
+    const landed = new URL(allowed.headers.get('location') ?? '');
+    expect(`${landed.origin}${landed.pathname}`).toBe(muse);
+    const tokens = await server.fetch(
+      new Request('https://smith.example/oauth/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: landed.searchParams.get('code') ?? '',
+          client_id: 'muse',
+          redirect_uri: muse,
+          code_verifier: verifier,
+          resource: 'https://smith.example/mcp',
+        }).toString(),
+      }),
+    );
+    expect(tokens.status).toBe(200);
+  });
+
   it('sends sign-in, password changes and invitations to the account service', async () => {
     const { server } = await hostedServer();
     const get = browser(server);
@@ -175,6 +233,16 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
     const people = await (await get('/admin')).text();
     expect(people).toContain('ravi.k@smith.example');
     expect(people).not.toContain('invited.');
+    // Ravi's browsers come in through his own account, so the administrator ends what they can.
+    expect(people).toContain('Disconnect assistants');
+    expect(people).not.toContain('Sign out everywhere');
+    const fresh = /name="form" value="([^"]+)"/.exec(people)?.[1] ?? '';
+    const done = await get('/admin/members/ravi.k/sign-out', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ form: fresh }).toString(),
+    });
+    expect(done.headers.get('location')).toContain('done=assistants-disconnected');
   });
 
   it('refuses a username already used here when someone joins', async () => {
