@@ -17,6 +17,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import { createAccountRoutes, createJoinRoutes } from './account/routes.js';
 import { createAdminRoutes, type ServerControl } from './admin/routes.js';
+import type { HomeHosting } from './home.js';
 import { handleMcpRequest } from './mcp.js';
 import { createClientResolver } from './oauth/clients.js';
 import {
@@ -70,6 +71,8 @@ export interface AppOptions {
    * turns it on once uploaded pictures are checked for known abuse images (docs/hosting.md).
    */
   readonly photos?: boolean | undefined;
+  /** This server is one person's home on a service that keeps each person apart (see home.ts). */
+  readonly home?: HomeHosting | undefined;
 }
 
 export const DEFAULT_CLIENT_POLICY: ClientPolicy = {
@@ -112,7 +115,12 @@ const schemas = {
  */
 export function createApp(options: AppOptions) {
   const { atrium, adminToken, publicUrl, version = '0.0.0' } = options;
-  const sessions = createWebSessions({ atrium, publicUrl });
+  const home = options.home;
+  const sessions = createWebSessions({
+    atrium,
+    publicUrl,
+    ...(home ? { signInUrl: (next: string) => home.links.signIn(next) } : {}),
+  });
   const control: ServerControl = options.control ?? {
     settings: () => ({
       serverName: atrium.serverName,
@@ -172,7 +180,10 @@ export function createApp(options: AppOptions) {
     const revoked = await atrium.revokeTokens(personParam(c, atrium));
     return c.json({ revoked });
   });
-  app.route('/v1/admin', admin);
+  // A home has no administrators: nobody runs it but its own person.
+  if (!home) {
+    app.route('/v1/admin', admin);
+  }
 
   // With accounts kept by a service, a form here may end on the account's site (signing out
   // continues there), so pages that keep forms on this site let them go there too: browsers check
@@ -207,6 +218,7 @@ export function createApp(options: AppOptions) {
         publicUrl,
         sessions,
         accounts: control.hosted()?.accounts,
+        home,
       }),
     );
   }
@@ -221,16 +233,20 @@ export function createApp(options: AppOptions) {
       announcement: () => control.updates()?.announcement,
       photos: options.photos !== false,
       accounts: control.hosted()?.accounts,
+      home,
     }),
   );
-  app.route(
-    '/join',
-    createJoinRoutes({ atrium, sessions, publicUrl, accounts: control.hosted()?.accounts }),
-  );
-  app.route(
-    '/admin',
-    createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }),
-  );
+  // A home is joined through the service's groups, and nobody administers it.
+  if (!home) {
+    app.route(
+      '/join',
+      createJoinRoutes({ atrium, sessions, publicUrl, accounts: control.hosted()?.accounts }),
+    );
+    app.route(
+      '/admin',
+      createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }),
+    );
+  }
 
   /** True if the token is the access key of an administrator. */
   async function isAdminKey(token: string | undefined): Promise<boolean> {

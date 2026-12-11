@@ -290,6 +290,48 @@ export function createAccounts(deps: {
       return vaults.startAgain(member, await checkedPasswordKey(member, password));
     },
 
+    /**
+     * A forgotten password where nobody can send a sign-in link (a service that keeps each person
+     * apart has no administrator over them): the recovery key opens the member's lock, and the new
+     * password opens it from then on. Every browser is signed out; assistants keep their own
+     * copies. A wrong key counts towards the same lock as a wrong password.
+     */
+    async recover(
+      username: string,
+      recoveryKey: string,
+      password: string,
+    ): Promise<{ member: PersonId; key: OpenKey }> {
+      let id: PersonId | undefined;
+      try {
+        id = toPersonId(username.trim());
+      } catch {
+        id = undefined;
+      }
+      const name = id ?? username.trim().toLowerCase();
+      checkLock(name);
+      const member = id ? await store.getMember(id) : undefined;
+      const mismatch = () =>
+        new AtriumError('forbidden', 'That recovery key does not match this username.');
+      if (!member || member.elsewhere) {
+        recordFailure(name);
+        throw mismatch();
+      }
+      const passwordKey = await newPasswordKey(member, password);
+      const key = await vaults.recover(member.id, recoveryKey, passwordKey);
+      if (!key) {
+        recordFailure(name);
+        throw mismatch();
+      }
+      failures.delete(name);
+      await store.setPasswordHash(
+        member.id,
+        await hashPasswordKey(passwordKey),
+        await vaults.withPasswordCopy(key, passwordKey),
+      );
+      await store.deleteWebSessionsOf(member.id);
+      return { member: member.id, key };
+    },
+
     hasPassword: async (member: PersonId) => (await store.getPasswordHash(member)) !== undefined,
 
     /**

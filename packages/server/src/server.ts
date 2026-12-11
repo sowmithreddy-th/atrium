@@ -15,6 +15,7 @@ import type { Hosting, ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
 import type { Encryption } from './encryption.js';
+import type { HomeHosting } from './home.js';
 import { HANDOFF_TTL } from './hosted-accounts.js';
 import type { ModelCheck } from './model.js';
 import { problem } from './problems.js';
@@ -69,6 +70,11 @@ export interface ServerOptions {
   readonly hosted?: Hosting | undefined;
   /** Whether members may add a photo (on unless false); see `AppOptions.photos`. */
   readonly photos?: boolean | undefined;
+  /**
+   * This server is one person's home on a service that keeps each person apart (see `home.ts`):
+   * no setup, no administrators and no invitations; the service's pages sign people up and in.
+   */
+  readonly home?: HomeHosting | undefined;
 }
 
 /**
@@ -177,7 +183,18 @@ export async function createServer(options: ServerOptions) {
       return;
     }
     placer ??= options.createPlacer(settings.model);
-    atrium ??= createAtrium({ store, placer: delegate, serverName: settings.serverName });
+    atrium ??= createAtrium({
+      store,
+      placer: delegate,
+      serverName: settings.serverName,
+      ...(options.home
+        ? {
+            network: options.home.network,
+            route: options.home.username,
+            clients: options.home.clients,
+          }
+        : {}),
+    });
     app = createApp({
       atrium,
       adminToken: config.adminToken,
@@ -187,6 +204,7 @@ export async function createServer(options: ServerOptions) {
       fetch: options.fetch,
       control,
       photos: options.photos,
+      home: options.home,
     });
   }
 
@@ -385,7 +403,10 @@ export async function createServer(options: ServerOptions) {
     }
     await next();
   });
-  server.route('/setup', setup);
+  // A home is set up by the service, with its person's own sign-up: it has no setup page.
+  if (!options.home) {
+    server.route('/setup', setup);
+  }
   if (accountDoors) {
     server.get('/account/continue', async (c) => {
       const held = handoffs.get(c.req.query('code') ?? '');
@@ -408,6 +429,9 @@ export async function createServer(options: ServerOptions) {
       return app.fetch(c.req.raw);
     }
     const path = new URL(c.req.url).pathname;
+    if (options.home) {
+      return problem(c, 'not_set_up', 'This service is not ready yet. Please try again later.');
+    }
     if (path.startsWith('/v1/') || path === '/mcp' || path.startsWith('/oauth/')) {
       return problem(
         c,
@@ -422,6 +446,9 @@ export async function createServer(options: ServerOptions) {
     fetch: server.fetch,
     /** Prints how to finish setting up, while no administrator exists. */
     async announce(origin: string) {
+      if (options.home) {
+        return;
+      }
       const admin = await hasAdmin();
       if (admin && app) {
         return;

@@ -77,6 +77,7 @@ export const NOTICES = {
   unlocked: 'Your private memories are open.',
   'started-again':
     'Done. You have a new lock. Make your recovery key below, then connect your assistants again.',
+  'audience-saved': 'Saved. Only the people you chose see that memory now.',
 } as const;
 
 export type Notice = keyof typeof NOTICES;
@@ -113,6 +114,7 @@ export const PROBLEMS = {
   'import-newer':
     'That file is from a newer Atrium. Ask your administrator to update this one first.',
   'import-too-large': `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString('en')} memories at a time.`,
+  'audience-none': 'Choose at least one group, or Everyone in your groups.',
 } as const;
 
 export type Problem = keyof typeof PROBLEMS;
@@ -159,8 +161,71 @@ export const PEOPLE_SHOWN = 5;
 
 export type Placement = 'shared' | 'private';
 
-/** Rows for memories of one placement. `returnTo` is where their buttons come back to. */
-function memoryItems(form: string, list: readonly Memory[], returnTo?: string): string[] {
+/** A group the person is in, in a home (see home.ts): its name and what it is called. */
+export interface GroupChoice {
+  readonly name: string;
+  readonly title: string;
+}
+
+const AUDIENCE_STYLE = `
+  details.audience { margin-top: 4px; }
+  details.audience > summary { cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
+  details.audience > summary::-webkit-details-marker { display: none; }
+  details.audience > summary::after { content: ' ▾'; }
+  details.audience[open] > summary::after { content: ' ▴'; }
+  details.audience form { margin-top: 8px; }
+  details.audience fieldset { border: 0; padding: 0 0 0 26px; margin: 0; }
+`;
+
+/** Who sees a shared memory, in words: everyone in their groups, the groups chosen, or no one now. */
+function audienceText(memory: Memory, groups: readonly GroupChoice[]): string {
+  if (!memory.audience) {
+    return 'Everyone in your groups';
+  }
+  const chosen = groups.filter((group) => memory.audience?.includes(group.name));
+  return chosen.length > 0
+    ? `Only ${chosen.map((group) => group.title).join(', ')}`
+    : 'No one now: you are no longer in the groups it was for';
+}
+
+/** The choice of who sees one shared memory, folded under the words for who sees it now. */
+function audienceChooser(
+  form: string,
+  memory: Memory,
+  groups: readonly GroupChoice[],
+  back: Record<string, string>,
+): string {
+  const some = memory.audience !== undefined;
+  const boxes = groups
+    .map(
+      (group) =>
+        `<label class="choice"><input type="checkbox" name="group:${escapeHtml(group.name)}" value="1"${memory.audience?.includes(group.name) ? ' checked' : ''}><span>${escapeHtml(group.title)}</span></label>`,
+    )
+    .join('');
+  const fields = Object.entries(back)
+    .map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`)
+    .join('');
+  return `<details class="audience"><summary>Seen by: ${escapeHtml(audienceText(memory, groups))}</summary>
+  <form method="post" action="/account/memories/${encodeURIComponent(memory.id)}/audience" class="stack">
+    ${formToken(form)}${fields}
+    <label class="choice"><input type="radio" name="audience" value="everyone"${some ? '' : ' checked'}><span>Everyone in your groups</span></label>
+    <label class="choice"><input type="radio" name="audience" value="some"${some ? ' checked' : ''}><span>Only these groups</span></label>
+    ${groups.length > 0 ? `<fieldset>${boxes}</fieldset>` : '<p class="hint">You are in no groups yet.</p>'}
+    <div><button type="submit">Save</button></div>
+  </form>
+</details>`;
+}
+
+/**
+ * Rows for memories of one placement. `returnTo` is where their buttons come back to; `groups`,
+ * in a home, lets each shared memory choose who sees it.
+ */
+function memoryItems(
+  form: string,
+  list: readonly Memory[],
+  returnTo?: string,
+  groups?: readonly GroupChoice[],
+): string[] {
   const back: Record<string, string> = returnTo ? { back: returnTo } : {};
   return list.map((memory) => {
     const placement = memory.placement;
@@ -185,7 +250,9 @@ function memoryItems(form: string, list: readonly Memory[], returnTo?: string): 
     const text = answer
       ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>`
       : escapeHtml(memory.text);
-    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span></span><span class="row-actions">${move}${remove}</span></li>`;
+    const audience =
+      groups && placement === 'shared' ? audienceChooser(form, memory, groups, back) : '';
+    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span>${audience}</span><span class="row-actions">${move}${remove}</span></li>`;
   });
 }
 
@@ -195,12 +262,17 @@ const EMPTY: Record<Placement, string> = {
 };
 
 /** The newest few of one placement on the main page, and a way to all of them. */
-function memoryGroup(form: string, memories: readonly Memory[], placement: Placement) {
+function memoryGroup(
+  form: string,
+  memories: readonly Memory[],
+  placement: Placement,
+  groups?: readonly GroupChoice[],
+) {
   const list = memories.filter((memory) => memory.placement === placement);
   if (list.length === 0) {
     return `<p class="empty">${EMPTY[placement]}</p>`;
   }
-  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN));
+  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN), undefined, groups);
   const all =
     list.length > MEMORIES_SHOWN
       ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>`
@@ -259,6 +331,8 @@ export function memoriesPage(input: {
   page: number;
   notice?: Notice;
   problem?: Problem;
+  /** In a home: the groups each shared memory can be meant for. */
+  groups?: readonly GroupChoice[];
 }): Page {
   const { form, placement } = input;
   const all = input.memories.filter((memory) => memory.placement === placement);
@@ -283,7 +357,7 @@ export function memoriesPage(input: {
       : `<p>${all.length} in all, newest first.</p>`;
   const list =
     shown.length > 0
-      ? `<ul class="items">${memoryItems(form, shown, here).join('')}</ul>`
+      ? `<ul class="items">${memoryItems(form, shown, here, input.groups).join('')}</ul>`
       : `<p class="empty">${words.length > 0 ? 'Nothing matches.' : EMPTY[placement]}</p>`;
   const paging =
     pages > 1
@@ -292,7 +366,7 @@ export function memoriesPage(input: {
   const other = placement === 'shared' ? 'private' : 'shared';
   return renderPage({
     title,
-    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}
+    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}${CHOICE_STYLE}${AUDIENCE_STYLE}
   .search { display: flex; gap: 8px; } .search input { flex: 1; }
   nav.paging { display: flex; gap: 16px; align-items: baseline; margin-top: 16px; }`,
     formsStayHere: true,
@@ -577,8 +651,18 @@ export function accountPage(input: {
   notice?: Notice;
   problem?: Problem;
   saved?: SaveSummary;
+  /**
+   * This page is in a home (see home.ts): the groups decide who sees what is shared, there are no
+   * approvals, and the person can delete their account here.
+   */
+  home?: {
+    readonly service: string;
+    readonly groups: readonly GroupChoice[];
+    readonly groupsUrl: string;
+  };
 }): Page {
   const { form, member, access } = input;
+  const home = input.home;
   const names = input.names ?? {};
   const person = (id: string) => encodeURIComponent(id);
   const shared = input.memories.filter((memory) => memory.placement === 'shared').length;
@@ -628,6 +712,13 @@ export function accountPage(input: {
     const facts: string[] = [];
     const buttons: string[] = [];
     const who = person(id);
+    if (home) {
+      // The groups decide: what each person sees of the other, said plainly, and no approvals.
+      facts.push(readsMe.has(id) ? 'Sees what you share' : 'Does not see what you share now');
+      facts.push(canAskSet.has(id) ? 'you can ask about them' : 'they do not share with you now');
+      const name = names[id];
+      return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span></li>`;
+    }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');
       buttons.push(
@@ -662,7 +753,9 @@ export function accountPage(input: {
   const peopleHere =
     rows.length > 0
       ? shortList(rows, PEOPLE_SHOWN)
-      : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
+      : home
+        ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>`
+        : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
   // Moving to approval keeps the people reading you now; untick anyone who should ask first.
   const current = input.readersOf ?? [];
   const keepList =
@@ -738,13 +831,14 @@ export function accountPage(input: {
       QUESTIONS_STYLE +
       SAVES_STYLE +
       LOCK_STYLE +
-      ANNOUNCEMENT_STYLE,
+      ANNOUNCEMENT_STYLE +
+      AUDIENCE_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
 <header>
   <div class="who">${avatar(member.id, member.displayName, input.photos, 'large')}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div></div>
-  <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
+  <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${home ? `<a href="${escapeHtml(home.groupsUrl)}">Your groups</a>` : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${welcome ? keepAddress(input.origin ?? '', member) : statusBanner(input)}
 ${!welcome && input.announcement ? announcementCard(form, input.announcement, input.device ?? 'other') : ''}
@@ -765,9 +859,9 @@ ${assistantsSection({ form, connections: input.connections, publicUrl: input.pub
 ${questionsSection(form, input.memories)}
 <section aria-labelledby="memories">
   <h2 id="memories">Your memories</h2>
-  <p>Shared memories can be read by the people listed under <a href="#people">People</a>. Private memories are only for you and the assistants you connect.</p>
+  <p>${home ? 'Shared memories are seen by the people in your groups; choose for each one who sees it. ' : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
-  ${memoryGroup(form, input.memories, 'shared')}
+  ${memoryGroup(form, input.memories, 'shared', home?.groups)}
   <h3>Private (${input.memories.length - shared})</h3>
   ${input.lock ? unlockLine(form, member.id, input.lock, input.memories) : ''}
   ${memoryGroup(form, input.memories, 'private')}
@@ -788,10 +882,14 @@ ${questionsSection(form, input.memories)}
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People</h2>
-  <h3>Who can read what you share</h3>
+  ${
+    home
+      ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group’s page</a> you can stop sharing with that group, or leave it; under Your memories you can choose who sees each one. Nothing you saved is ever deleted when you leave a group.</p>`
+      : `<h3>Who can read what you share</h3>
   ${readersForm}
   <h3>People on this Atrium</h3>
-  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === 'everyone' ? ' To stop someone without blocking them, choose “Only people I approve” above and untick them.' : ''}</p>
+  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === 'everyone' ? ' To stop someone without blocking them, choose “Only people I approve” above and untick them.' : ''}</p>`
+  }
   ${peopleHere}
 </section>
 <section aria-labelledby="reads">
@@ -800,7 +898,7 @@ ${questionsSection(form, input.memories)}
 </section>
 <section aria-labelledby="name">
   <h2 id="name">${input.photosOn === false ? 'Your name' : 'Your name and photo'}</h2>
-  <p>Everyone on this Atrium, and their assistants, know you by this name.</p>
+  <p>Everyone ${home ? 'in your groups' : 'on this Atrium'}, and their assistants, know you by this name.</p>
   <form method="post" action="/account/name" class="inline">
     ${formToken(form)}
     <input name="name" aria-label="Your name" required maxlength="100" autocomplete="name" value="${escapeHtml(member.displayName)}">
@@ -826,9 +924,29 @@ ${questionsSection(form, input.memories)}
     <button type="submit" class="danger">Block</button>
   </form>
 </section>
+${home ? deleteAccountSection(form, member) : ''}
 <p class="hint">Member since ${day(member.createdAt)}.</p>
 </main>`,
   });
+}
+
+/** Deleting the whole account, in a home: with the password, after saying what goes. */
+function deleteAccountSection(form: string, member: Member): string {
+  return `<section aria-labelledby="delete-account">
+  <h2 id="delete-account">Delete your account</h2>
+  <p>Everything of yours goes for good: every memory, your assistants’ connections and your photo. You leave every group. Your username is never given to anyone else. Download your memories first if you want to keep them.</p>
+  <details class="more"><summary>Delete my account</summary>
+  <form method="post" action="/account/delete" class="stack" data-password data-member="${escapeHtml(member.id)}">
+    ${formToken(form)}
+    <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
+    <div>
+      <label for="delete-password">Your password</label>
+      <input id="delete-password" name="password" type="password" autocomplete="current-password" required data-hash="current">
+    </div>
+    <div><button type="submit" class="danger">Delete my account for good</button></div>
+  </form>
+  </details>
+</section>`;
 }
 
 /** The member's own photo: shown beside their name to the people on this Atrium. */

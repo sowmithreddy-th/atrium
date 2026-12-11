@@ -422,3 +422,49 @@ describe('administrators and members', { timeout: 30_000 }, () => {
     expect(await atrium.sessions.authenticate(session.token)).toBe(RAVI);
   });
 });
+
+describe('a forgotten password, with the recovery key', () => {
+  it('opens the lock with the new password and signs every browser out', async () => {
+    const first = await derivePasswordKey(PASSWORD, MOM);
+    const { key } = await atrium.accounts.setPassword(MOM, first);
+    if (!key) throw new Error('no key');
+    const [kept] = await atrium.remember(MOM, ['Loves gardening'], key);
+    await atrium.setPlacement(MOM, kept?.status === 'stored' ? kept.memory.id : '', 'private', key);
+    const recoveryKey = await atrium.vaults.newRecoveryKey(key);
+    const session = await atrium.sessions.startFor(MOM, key);
+
+    const next = await derivePasswordKey('new words for mom', MOM);
+    const recovered = await atrium.accounts.recover('mom', recoveryKey, next);
+
+    expect(recovered.member).toBe(MOM);
+    expect(await atrium.sessions.authenticate(session.token)).toBeUndefined();
+    const { key: opened } = await atrium.accounts.unlock({ username: 'mom', password: next });
+    const [memory] = await atrium.listMemories(MOM, {}, opened);
+    expect(memory?.text).toBe('Loves gardening');
+    expect((await failure(atrium.accounts.unlock({ username: 'mom', password: first }))).code).toBe(
+      'forbidden',
+    );
+  });
+
+  it('refuses a wrong key, an unknown username and a card alike, and counts towards the lock', async () => {
+    const { key } = await atrium.accounts.setPassword(MOM, await derivePasswordKey(PASSWORD, MOM));
+    if (!key) throw new Error('no key');
+    await atrium.vaults.newRecoveryKey(key);
+    const next = await derivePasswordKey('new words for mom', MOM);
+    const wrongKey = 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA';
+
+    for (const username of ['mom', 'nobody']) {
+      const error = await failure(atrium.accounts.recover(username, wrongKey, next));
+      expect([error.code, error.message]).toEqual([
+        'forbidden',
+        'That recovery key does not match this username.',
+      ]);
+    }
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await failure(atrium.accounts.recover('mom', wrongKey, next));
+    }
+    expect((await failure(atrium.accounts.recover('mom', wrongKey, next))).code).toBe(
+      'rate_limited',
+    );
+  });
+});

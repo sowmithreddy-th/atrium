@@ -39,6 +39,12 @@ export interface AuthorizationRequest {
   readonly state?: string | undefined;
 }
 
+/** Where clients that registered themselves (RFC 7591) are kept. */
+export interface ClientBook {
+  add(client: RegisteredClient): Promise<void>;
+  get(id: string): Promise<RegisteredClient | undefined>;
+}
+
 export interface TokenSet {
   readonly accessToken: string;
   readonly refreshToken: string;
@@ -60,8 +66,14 @@ export function createConnections(deps: {
   vaults: Vaults;
   /** Named in every code and token, when a service routes them (see `routedSecret`). */
   route?: string | undefined;
+  /** Where registered clients are kept, when not in this store (a service shares one place). */
+  clients?: ClientBook | undefined;
 }) {
   const { store, now, unlock, vaults, route } = deps;
+  const book: ClientBook = deps.clients ?? {
+    add: (client) => store.addClient(client),
+    get: (id) => store.getClient(id),
+  };
 
   /** A copy of the member's key for a credential, locked by its token; none without a key. */
   const copyFor = async (key: OpenKey | undefined, token: string) =>
@@ -183,11 +195,11 @@ export function createConnections(deps: {
         redirectUris: input.redirectUris,
         createdAt: now(),
       };
-      await store.addClient(client);
+      await book.add(client);
       return client;
     },
 
-    getClient: (id: string) => store.getClient(id),
+    getClient: (id: string) => book.get(id),
 
     /** Records a sign-in in progress and returns its id, which the sign-in page carries. */
     async begin(request: AuthorizationRequest): Promise<string> {

@@ -12,6 +12,7 @@ import {
   type OpenKey,
 } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
+import type { HomeHosting } from '../home.js';
 import type { AccountHosting } from '../hosted-accounts.js';
 import { readForm } from '../problems.js';
 import type { Announcement } from '../updates.js';
@@ -69,8 +70,10 @@ export function createAccountRoutes(options: {
   photos?: boolean;
   /** When people sign in with an account kept elsewhere; see `hosted-accounts.ts`. */
   accounts?: AccountHosting | undefined;
+  /** This server is one person's home (see home.ts): the service's pages sign them up and in. */
+  home?: HomeHosting | undefined;
 }) {
-  const { atrium, sessions, publicUrl, accounts } = options;
+  const { atrium, sessions, publicUrl, accounts, home } = options;
   const photosOn = options.photos !== false;
   const app = new Hono<WebEnv>();
   const signedIn = sessions.signedIn();
@@ -93,6 +96,9 @@ export function createAccountRoutes(options: {
     if (accounts) {
       return c.redirect(accounts.signInUrl(next, new URL(c.req.url)), 303);
     }
+    if (home) {
+      return c.redirect(home.links.signIn(next), 303);
+    }
     return page(c, signInPage({ serverName: atrium.serverName, next }));
   });
 
@@ -111,6 +117,16 @@ export function createAccountRoutes(options: {
         error instanceof AtriumError &&
         (error.code === 'forbidden' || error.code === 'rate_limited')
       ) {
+        if (home) {
+          // The service's sign-in page says what went wrong, by a word, never the details.
+          return c.redirect(
+            home.links.signIn(next, {
+              error: error.code === 'rate_limited' ? 'locked' : 'wrong',
+              ...(username ? { username } : {}),
+            }),
+            303,
+          );
+        }
         const again = signInPage({
           serverName: atrium.serverName,
           next,
@@ -126,6 +142,8 @@ export function createAccountRoutes(options: {
   app.get('/', signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
+    // In a home, the people are those in the person's groups now, kept up to date as cards first.
+    const groupPeople = home ? await home.network.people(member.id) : undefined;
     const [
       memories,
       access,
@@ -163,14 +181,16 @@ export function createAccountRoutes(options: {
       atrium.peopleToAsk(member.id),
       atrium.listMemories(member.id, { replaced: 'only' }, c.var.key),
       atrium.closedAnnouncement(member.id),
-      photosOn ? atrium.photoVersions() : undefined,
+      photosOn ? photoVersionsFor(member.id) : undefined,
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : undefined;
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
-    const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
+    const names = Object.fromEntries(
+      [...everyone, ...(groupPeople ?? [])].map((other) => [other.id, other.displayName]),
+    );
     // An invitation nobody has opened yet is not a person to show or ask.
-    const others = everyone
+    const others = (groupPeople ?? everyone)
       .filter((other) => other.id !== member.id && !isStandIn(other.id))
       .map((other) => other.id);
     const members = member.admin
@@ -207,9 +227,32 @@ export function createAccountRoutes(options: {
         device: deviceOf(c.req.header('user-agent')),
         ...(members === undefined ? {} : { members }),
         ...readStatus(c.req.query()),
+        ...(home ? { home: await homeView() } : {}),
       }),
     );
   });
+
+  /** What a home's pages show of its groups. */
+  async function homeView() {
+    if (!home) {
+      throw new Error('Not a home.');
+    }
+    return { service: home.service, groups: await home.groups(), groupsUrl: home.links.groups };
+  }
+
+  /** Which people have a photo, and its version; in a home, those of the people in its groups too. */
+  async function photoVersionsFor(member: Member['id']) {
+    const own = await atrium.photoVersions();
+    if (!home) {
+      return own;
+    }
+    const all = new Map(await home.photoVersions());
+    const mine = own.get(member);
+    if (mine) {
+      all.set(member, mine);
+    }
+    return all;
+  }
 
   /** A form action: checks the form token, runs it, and returns to the page with its result. */
   const act = (
@@ -255,12 +298,113 @@ export function createAccountRoutes(options: {
       await atrium.sessions.end(c.var.session);
       sessions.clear(c);
       return c.redirect(
-        accounts ? accounts.signOutUrl(new URL(c.req.url)) : '/account/sign-in',
+        accounts
+          ? accounts.signOutUrl(new URL(c.req.url))
+          : home
+            ? home.links.front
+            : '/account/sign-in',
         303,
       );
     }
     return back(c, 'error=expired', 'add');
   });
+
+  if (home) {
+    /**
+     * A new person's first visit: the service's sign-up page checked the name, the username and
+     * that a person sent it, and sends it here, to the home of that username. Only an empty home
+     * takes it, so a username is had once.
+     */
+    app.post('/create', async (c) => {
+      const form = await formFields(c);
+      const username = (form.username ?? '').trim().toLowerCase();
+      const name = (form.name ?? '').trim();
+      const again = (error: string) =>
+        c.redirect(home.links.signUp({ error, username, name }), 303);
+      if (username !== home.username) {
+        return again('invalid');
+      }
+      if ((await atrium.listMembers()).some((member) => !member.elsewhere)) {
+        return again('taken');
+      }
+      let member: Member;
+      try {
+        member = await atrium.addMember({ handle: username, displayName: name });
+      } catch (error) {
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return again('invalid');
+        }
+        throw error;
+      }
+      try {
+        const { key } = await atrium.accounts.setPassword(member.id, form.password ?? '');
+        await sessions.start(c, member.id, key);
+      } catch (error) {
+        // Nothing half made stays: the username is free again for the next try.
+        await atrium.removeMember(member.id);
+        if (error instanceof AtriumError && error.code === 'invalid') {
+          return again('password');
+        }
+        throw error;
+      }
+      return c.redirect('/account', 303);
+    });
+
+    /** A forgotten password: the recovery key opens the home for a new one (core `recover`). */
+    app.post('/forgot', async (c) => {
+      const form = await formFields(c);
+      const username = (form.username ?? '').trim().toLowerCase();
+      try {
+        const { member, key } = await atrium.accounts.recover(
+          username,
+          form.recovery ?? '',
+          form.password ?? '',
+        );
+        await sessions.start(c, member, key);
+        return c.redirect('/account', 303);
+      } catch (error) {
+        if (error instanceof AtriumError) {
+          const word =
+            error.code === 'rate_limited'
+              ? 'locked'
+              : error.code === 'invalid'
+                ? 'password'
+                : error.code === 'forbidden'
+                  ? 'wrong'
+                  : undefined;
+          if (word) {
+            return c.redirect(home.links.forgot({ error: word, username }), 303);
+          }
+        }
+        throw error;
+      }
+    });
+
+    /**
+     * Deletes the account when its person asks, with their password: they leave every group,
+     * and everything of theirs goes, for good.
+     */
+    app.post('/delete', signedIn, async (c) => {
+      const form = await formFields(c);
+      if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
+        return back(c, 'error=expired', 'password');
+      }
+      try {
+        await atrium.accounts.unlock({ username: home.username, password: form.password ?? '' });
+      } catch (error) {
+        if (
+          error instanceof AtriumError &&
+          (error.code === 'forbidden' || error.code === 'rate_limited')
+        ) {
+          return back(c, `error=${problemFor(error)}`, 'password');
+        }
+        throw error;
+      }
+      sessions.clear(c);
+      await home.deleteHome();
+      return c.redirect(`${home.links.front}?done=deleted`, 303);
+    });
+  }
 
   app.post(
     '/memories',
@@ -334,6 +478,7 @@ export function createAccountRoutes(options: {
         page: Number.parseInt(query.page ?? '1', 10) || 1,
         ...(notice ? { notice } : {}),
         ...(problem ? { problem } : {}),
+        ...(home && placement === 'shared' ? { groups: (await homeView()).groups } : {}),
       }),
     );
   });
@@ -404,6 +549,29 @@ export function createAccountRoutes(options: {
       return fail(error instanceof AtriumError ? 'import-unreadable' : problemFor(error));
     }
   });
+
+  if (home) {
+    // Who sees one shared memory: everyone in the person's groups, or only the groups ticked.
+    app.post(
+      '/memories/:id/audience',
+      signedIn,
+      act('memories', async (c, form) => {
+        let groups: string[] | undefined;
+        if (form.audience !== 'everyone') {
+          const mine = new Set((await home.groups()).map((group) => group.name));
+          groups = Object.keys(form)
+            .filter((field) => field.startsWith('group:'))
+            .map((field) => field.slice('group:'.length))
+            .filter((name) => mine.has(name));
+          if (groups.length === 0) {
+            return 'error=audience-none';
+          }
+        }
+        await atrium.setAudience(c.var.member.id, c.req.param('id') ?? '', groups);
+        return 'done=audience-saved';
+      }),
+    );
+  }
 
   app.post(
     '/memories/:id/placement',
@@ -493,7 +661,12 @@ export function createAccountRoutes(options: {
     }
     let photo: Awaited<ReturnType<typeof atrium.photo>>;
     try {
-      photo = await atrium.photo(atrium.personId(c.req.param('handle') ?? ''));
+      const person = atrium.personId(c.req.param('handle') ?? '');
+      // In a home, everyone else's photo is kept in their own home, and shown while you share a group.
+      photo =
+        home && person !== c.var.member.id
+          ? await home.photoOf(person)
+          : await atrium.photo(person);
     } catch {
       photo = undefined;
     }

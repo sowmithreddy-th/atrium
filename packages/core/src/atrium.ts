@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Placement, PlacementReason, Relation } from '@atrium-ai/filter';
 import { createAccounts } from './accounts.js';
-import { createConnections } from './connections.js';
+import { type ClientBook, createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
 import {
   type Access,
@@ -93,6 +93,8 @@ export interface AtriumOptions {
   readonly route?: string | undefined;
   /** The people beyond this store, on a service that keeps each person apart. */
   readonly network?: Network | undefined;
+  /** Where registered clients are kept, when a service shares one place for every store. */
+  readonly clients?: ClientBook | undefined;
 }
 
 export type RememberResult =
@@ -648,6 +650,7 @@ export function createAtrium(options: AtriumOptions) {
       unlock: accounts.unlock,
       vaults,
       route: options.route,
+      clients: options.clients,
     }),
 
     /** Members signed in to the web page; see `sessions.ts`. */

@@ -9,11 +9,13 @@ export {
   createAtrium,
   type ImportSummary,
   LIMITS,
+  type Network,
   type Placer,
   type RememberResult,
 } from './atrium.js';
 export {
   type AuthorizationRequest,
+  type ClientBook,
   CONNECTION_TTL,
   challengeOf,
   type TokenSet,
@@ -85,6 +87,7 @@ export {
   TIPS_IT,
 } from './questions.js';
 export { rankByQuestion } from './rank.js';
+export { routedSecret, routeOf } from './secrets.js';
 export { SESSION_TTL, type StartedSession } from './sessions.js';
 export type { AtriumStore } from './store.js';
 export {

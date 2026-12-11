@@ -2,6 +2,7 @@ import { type Atrium, AtriumError } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
+import type { HomeHosting } from '../home.js';
 import type { AccountHosting } from '../hosted-accounts.js';
 import { readForm } from '../problems.js';
 import type { WebSessions } from '../web/session.js';
@@ -19,6 +20,8 @@ export interface OAuthOptions {
   readonly sessions?: WebSessions | undefined;
   /** When people sign in with an account kept elsewhere; see `hosted-accounts.ts`. */
   readonly accounts?: AccountHosting | undefined;
+  /** This server is one person's home (see home.ts): its service's page signs them in. */
+  readonly home?: HomeHosting | undefined;
 }
 
 export const MCP_PATH = '/mcp';
@@ -61,9 +64,14 @@ export function createOAuthRoutes({
   publicUrl,
   sessions,
   accounts,
+  home,
 }: OAuthOptions) {
   const app = new Hono();
   const resource = resourceUrl(publicUrl);
+  /** Where someone signs in first, when that happens elsewhere: the account service, or a home's. */
+  const elsewhere = (accounts || home) && sessions ? sessions : undefined;
+  const signInFirst = (next: string, c: Context) =>
+    accounts ? accounts.signInUrl(next, new URL(c.req.url)) : (home?.links.signIn(next) ?? next);
 
   // Assistants' servers call these, and browser-based MCP tools may too.
   const open = cors({ origin: '*', allowMethods: ['GET', 'POST'], maxAge: 600 });
@@ -120,6 +128,13 @@ export function createOAuthRoutes({
     if (parsed.data.resource !== undefined && parsed.data.resource !== resource) {
       return fail('invalid_target');
     }
+    // A home keeps the request once its person is known, so they sign in before it begins: begun
+    // first, it would be kept in a home that is not theirs.
+    const signedInHome = home && sessions ? await sessions.current(c) : null;
+    if (home && !signedInHome) {
+      const url = new URL(c.req.url);
+      return c.redirect(signInFirst(`${url.pathname}${url.search}`, c), 303);
+    }
     const requestId = await atrium.connections.begin({
       clientId,
       clientName: resolved.client.name,
@@ -128,6 +143,14 @@ export function createOAuthRoutes({
       resource,
       state,
     });
+    if (signedInHome) {
+      return page(
+        c,
+        consentFor(requestId, resolved.client.name, redirectUri, {
+          signedInAs: signedInHome.member,
+        }),
+      );
+    }
     if (accounts && sessions) {
       // The member signs in through their account, which brings them back to answer.
       return c.redirect(
@@ -138,19 +161,16 @@ export function createOAuthRoutes({
     return page(c, consentFor(requestId, resolved.client.name, redirectUri));
   });
 
-  if (accounts && sessions) {
+  if (elsewhere) {
     app.get('/oauth/consent', async (c) => {
       const requestId = c.req.query('request') ?? '';
       const pending = await atrium.connections.pending(requestId);
       if (!pending) {
         return page(c, errorPage('This sign-in has expired or was already answered.'), 400);
       }
-      const signedIn = await sessions.current(c);
+      const signedIn = await elsewhere.current(c);
       if (!signedIn) {
-        return c.redirect(
-          accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)),
-          303,
-        );
+        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`, c), 303);
       }
       return page(
         c,
@@ -173,13 +193,10 @@ export function createOAuthRoutes({
       await atrium.connections.deny(requestId);
       return redirect(c, pending.redirectUri, { error: 'access_denied', ...reply });
     }
-    if (accounts && sessions) {
-      const signedIn = await sessions.current(c);
+    if (elsewhere) {
+      const signedIn = await elsewhere.current(c);
       if (!signedIn) {
-        return c.redirect(
-          accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)),
-          303,
-        );
+        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`, c), 303);
       }
       const { code } = await atrium.connections.approveAs(
         requestId,

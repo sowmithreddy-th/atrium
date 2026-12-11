@@ -29,6 +29,10 @@ export function returnPath(value: unknown): string {
       ? `/oauth/consent?request=${request}`
       : '/account';
   }
+  // An assistant's sign-in that starts only once the person is known (a home; see home.ts).
+  if (path === '/oauth/authorize' && query !== undefined && query.length <= 4_000) {
+    return `/oauth/authorize?${new URLSearchParams(query).toString()}`;
+  }
   if (!RETURN_PATHS.has(path)) return '/account';
   const done = query === undefined ? undefined : new URLSearchParams(query).get('done');
   return done && NOTICE_WORD.test(done) ? `${path}?done=${done}` : path;
@@ -40,8 +44,13 @@ export function returnPath(value: unknown): string {
  * HTTPS). Every form carries a token derived from the session, and forms another site started are
  * refused. Pages carry no scripts.
  */
-export function createWebSessions(options: { atrium: Atrium; publicUrl?: string | undefined }) {
-  const { atrium, publicUrl } = options;
+export function createWebSessions(options: {
+  atrium: Atrium;
+  publicUrl?: string | undefined;
+  /** Where signing in happens, when not on this server's own page (a home's service). */
+  signInUrl?: ((next: string) => string) | undefined;
+}) {
+  const { atrium, publicUrl, signInUrl } = options;
 
   /**
    * HTTPS if this request came that way, or came to the public address, which is HTTPS behind a
@@ -102,6 +111,9 @@ export function createWebSessions(options: { atrium: Atrium; publicUrl?: string 
         clear(c);
         const done = c.req.query('done');
         const to = returnPath(done ? `${back}?done=${done}` : back);
+        if (signInUrl) {
+          return c.redirect(signInUrl(to), 303);
+        }
         return c.redirect(
           to === '/account'
             ? '/account/sign-in'
