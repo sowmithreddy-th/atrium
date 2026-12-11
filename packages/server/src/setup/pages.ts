@@ -1,8 +1,8 @@
-import { PASSWORD_LENGTH } from '@atrium-ai/core';
+import { HANDLE_RULES, PASSWORD_LENGTH } from '@atrium-ai/core';
 import { modelFields } from '../admin/pages.js';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings } from '../settings.js';
-import { STYLE } from '../web/ui.js';
+import { HANDLE_PATTERN, STYLE } from '../web/ui.js';
 
 export interface SetupView {
   /**
@@ -129,7 +129,7 @@ ${codeSection}
     </div>
     <div>
       <label for="handle">Username</label>
-      <input id="handle" name="handle" required maxlength="64" value="${value('handle')}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <input id="handle" name="handle" required maxlength="64" value="${value('handle')}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}">
     </div>
   </div>
   <div>

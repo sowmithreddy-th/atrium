@@ -539,7 +539,9 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(noLetters.page).toContain('Their name has no letters a to z');
     expect(noLetters.page).toContain('value="李雷"');
     const badHandle = await invite(admin, { name: 'Ravi', handle: 'a b' });
-    expect(badHandle.page).toContain('up to 64, and start and end with a letter or number');
+    expect(badHandle.page).toContain('with no two dots, dashes or underscores in a row');
+    const doubled = await invite(admin, { name: 'Ravi', handle: 'ravi..k' });
+    expect(doubled.page).toContain('with no two dots, dashes or underscores in a row');
     expect(badHandle.page).toContain('value="a b"');
     const longName = await invite(admin, { name: 'x'.repeat(101), handle: 'long' });
     expect(longName.page).toContain('Use a name of 1 to 100 characters.');

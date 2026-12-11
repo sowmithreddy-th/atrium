@@ -46,7 +46,14 @@ export {
   passwordKeySalt,
   passwordProblem,
 } from './passwords.js';
-export { InvalidPersonIdError, isPersonId, type PersonId, parsePersonId } from './person-id.js';
+export {
+  HANDLE_RULES,
+  handleProblem,
+  InvalidPersonIdError,
+  isPersonId,
+  type PersonId,
+  parsePersonId,
+} from './person-id.js';
 export { cleanPhoto, PHOTO_MAX_BYTES, type Photo } from './photo.js';
 export {
   type ImportedMemory,

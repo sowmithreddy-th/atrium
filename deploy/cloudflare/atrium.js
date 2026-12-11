@@ -10615,6 +10615,13 @@ function parsePersonId(input2) {
   return { handle, server, id: `${handle}@${server}` };
 }
 __name(parsePersonId, "parsePersonId");
+var CHOSEN_HANDLE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+var HANDLE_RULES = "Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64. They start and end with a letter or number, with no two dots, dashes or underscores in a row.";
+function handleProblem(handle) {
+  const value = handle.trim().toLowerCase();
+  return value.length <= 64 && CHOSEN_HANDLE.test(value) ? void 0 : HANDLE_RULES;
+}
+__name(handleProblem, "handleProblem");
 
 // ../core/dist/photo.js
 import { createHash as createHash4 } from "node:crypto";
@@ -11605,7 +11612,7 @@ function createAtrium(options) {
       }
     } catch {
     }
-    throw new AtriumError("invalid", "Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64, and start and end with a letter or number.");
+    throw new AtriumError("invalid", HANDLE_RULES);
   }
   __name(ownId, "ownId");
   async function keepAnAdmin() {
@@ -11636,6 +11643,9 @@ function createAtrium(options) {
     /** Adds a member. Only the server's administrator should be able to call this. */
     async addMember(input2) {
       const id = ownId(input2.handle);
+      if (handleProblem(id.slice(0, id.lastIndexOf("@")))) {
+        throw new AtriumError("invalid", HANDLE_RULES);
+      }
       const displayName = displayNameOf(input2.displayName);
       const member = { id, displayName, admin: input2.admin === true, createdAt: now() };
       if (!await store.addMember(member)) {
@@ -11662,6 +11672,9 @@ function createAtrium(options) {
       }
       const displayName = displayNameOf(input2.name);
       const id = ownId(input2.handle.trim());
+      if (id !== member.id && handleProblem(id.slice(0, id.lastIndexOf("@")))) {
+        throw new AtriumError("invalid", HANDLE_RULES);
+      }
       const moved = await store.changeIdBeforeJoining(member.id, id);
       if (moved === "taken") {
         throw new AtriumError("invalid", `The username ${id.slice(0, id.lastIndexOf("@"))} is taken. Choose another.`);
@@ -35547,6 +35560,7 @@ function shortList(items, shown) {
   return `<ul class="items">${items.slice(0, shown).join("")}</ul><details class="more list-more"><summary><span class="when-closed">Show ${rest} more</span><span class="when-open">Show less</span></summary><ul class="items">${items.slice(shown).join("")}</ul></details>`;
 }
 __name(shortList, "shortList");
+var HANDLE_PATTERN = "[A-Za-z0-9]+([._\\-][A-Za-z0-9]+)*";
 function avatar(id, name, photos, size = "small") {
   const version2 = photos?.get(id);
   const large = size === "large" ? " large" : "";
@@ -36524,7 +36538,7 @@ function joinPage(input2) {
   </div>
   <div>
     <label for="username">Your username</label>
-    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]([A-Za-z0-9._\\-]{0,62}[A-Za-z0-9])?" title="Letters a to z, numbers, dots, dashes and underscores, starting and ending with a letter or number" value="${escapeHtml(input2.values?.username ?? handle)}">
+    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input2.values?.username ?? handle)}">
     <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input2.serverName)}. Change it now if you like: it stays once you join.</p>
   </div>
   ${newPasswordFields()}` : `<h1>Welcome to Atrium, ${escapeHtml(input2.member.displayName)}</h1>
@@ -105363,7 +105377,7 @@ ${codeSection}
     </div>
     <div>
       <label for="handle">Username</label>
-      <input id="handle" name="handle" required maxlength="64" value="${value("handle")}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <input id="handle" name="handle" required maxlength="64" value="${value("handle")}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}">
     </div>
   </div>
   <div>
@@ -105464,7 +105478,11 @@ function createSetupRoutes(host) {
     try {
       member = parsePersonId(`${handle}@${serverName}`).id;
     } catch {
-      return again("Usernames use lowercase letters, numbers, dots, dashes and underscores, and start and end with a letter or number.");
+      return again(HANDLE_RULES);
+    }
+    const badHandle = handleProblem(handle);
+    if (badHandle) {
+      return again(badHandle);
     }
     const password = form.password ?? "";
     if (password !== (form.confirm ?? "")) {

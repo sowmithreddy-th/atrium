@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { parsePersonId, passwordProblem } from '@atrium-ai/core';
+import { HANDLE_RULES, handleProblem, parsePersonId, passwordProblem } from '@atrium-ai/core';
 import { Hono } from 'hono';
 import type { ModelCheck } from '../model.js';
 import { checkServerName, type ModelSettings, publicOrigin, readModelForm } from '../settings.js';
@@ -141,9 +141,11 @@ export function createSetupRoutes(host: SetupHost) {
     try {
       member = parsePersonId(`${handle}@${serverName}`).id;
     } catch {
-      return again(
-        'Usernames use lowercase letters, numbers, dots, dashes and underscores, and start and end with a letter or number.',
-      );
+      return again(HANDLE_RULES);
+    }
+    const badHandle = handleProblem(handle);
+    if (badHandle) {
+      return again(badHandle);
     }
     const password = form.password ?? '';
     if (password !== (form.confirm ?? '')) {

@@ -39,3 +39,20 @@ export function isPersonId(input: string): input is PersonId {
     return false;
   }
 }
+
+/**
+ * What a newly chosen username must also be: no two dots, dashes or underscores in a row, which
+ * read as a typing slip (`priya..k`). Applied only when one is chosen, never to read an address,
+ * so a username made before this rule keeps working.
+ */
+const CHOSEN_HANDLE = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+
+/** The sentence every page shows for a username that cannot be used. */
+export const HANDLE_RULES =
+  'Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64. They start and end with a letter or number, with no two dots, dashes or underscores in a row.';
+
+/** Undefined when `handle` can be chosen as a new username here; otherwise the rules in words. */
+export function handleProblem(handle: string): string | undefined {
+  const value = handle.trim().toLowerCase();
+  return value.length <= 64 && CHOSEN_HANDLE.test(value) ? undefined : HANDLE_RULES;
+}

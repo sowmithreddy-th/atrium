@@ -13,7 +13,7 @@ import {
   type SavedVia,
   type StoredPlacement,
 } from './model.js';
-import { type PersonId, parsePersonId } from './person-id.js';
+import { HANDLE_RULES, handleProblem, type PersonId, parsePersonId } from './person-id.js';
 import { cleanPhoto, type Photo } from './photo.js';
 import { type ImportedMemory, readMemoriesFile } from './portable.js';
 import { ANSWER_LENGTH, answerText, findQuestion, splitAnswer } from './questions.js';
@@ -242,10 +242,7 @@ export function createAtrium(options: AtriumOptions) {
     } catch {
       // Said below.
     }
-    throw new AtriumError(
-      'invalid',
-      'Usernames use lowercase letters, numbers, dots, dashes and underscores, up to 64, and start and end with a letter or number.',
-    );
+    throw new AtriumError('invalid', HANDLE_RULES);
   }
 
   async function keepAnAdmin() {
@@ -284,6 +281,9 @@ export function createAtrium(options: AtriumOptions) {
       admin?: boolean | undefined;
     }): Promise<Member> {
       const id = ownId(input.handle);
+      if (handleProblem(id.slice(0, id.lastIndexOf('@')))) {
+        throw new AtriumError('invalid', HANDLE_RULES);
+      }
       const displayName = displayNameOf(input.displayName);
       const member: Member = { id, displayName, admin: input.admin === true, createdAt: now() };
       if (!(await store.addMember(member))) {
@@ -312,6 +312,10 @@ export function createAtrium(options: AtriumOptions) {
       }
       const displayName = displayNameOf(input.name);
       const id = ownId(input.handle.trim());
+      // Keeping the username they were given is always allowed, even one from before this rule.
+      if (id !== member.id && handleProblem(id.slice(0, id.lastIndexOf('@')))) {
+        throw new AtriumError('invalid', HANDLE_RULES);
+      }
       const moved = await store.changeIdBeforeJoining(member.id, id);
       if (moved === 'taken') {
         throw new AtriumError(

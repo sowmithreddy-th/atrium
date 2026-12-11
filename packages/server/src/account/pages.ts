@@ -3,6 +3,7 @@ import {
   type AccountEvent,
   type Block,
   type Connection,
+  HANDLE_RULES,
   LIMITS,
   MEMORIES_FILE_LIMIT,
   type Member,
@@ -23,6 +24,7 @@ import {
   day,
   formError,
   formToken,
+  HANDLE_PATTERN,
   STYLE,
   shortList,
 } from '../web/ui.js';
@@ -458,7 +460,7 @@ export function joinPage(input: {
   </div>
   <div>
     <label for="username">Your username</label>
-    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]([A-Za-z0-9._\\-]{0,62}[A-Za-z0-9])?" title="Letters a to z, numbers, dots, dashes and underscores, starting and ending with a letter or number" value="${escapeHtml(input.values?.username ?? handle)}">
+    <input id="username" name="username" required maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input.values?.username ?? handle)}">
     <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input.serverName)}. Change it now if you like: it stays once you join.</p>
   </div>
   ${newPasswordFields()}`
