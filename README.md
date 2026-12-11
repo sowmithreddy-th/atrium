@@ -21,9 +21,6 @@ is sorted as it is saved, so health, money and passwords never reach anyone else
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
 
-> **Early release.** Atrium works end to end, from setup to ChatGPT and Claude, but it is young:
-> expect changes before version 1.0, and [keep a backup](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#back-it-up).
-
 ## Our vision
 
 Every AI assistant is being built to know one person. But people don't live alone: most of what
