@@ -557,6 +557,8 @@ export function accountPage(input: {
   hasPassword: boolean;
   /** Their own lock on their private memories. */
   lock?: LockState;
+  /** The account page, when their password is kept by an account for every Atrium they are in. */
+  accountUrl?: string;
   /** Links made for them and used, newest first. */
   signIns?: readonly AccountEvent[];
   /** Whether the member hid the getting-started steps. */
@@ -699,8 +701,11 @@ export function accountPage(input: {
     input.photos,
   );
   const reads = readsSection({ answered: input.answered });
-  const password = input.hasPassword
-    ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
+  const password = input.accountUrl
+    ? `<p>Your password and recovery key are on your Atrium account, the same for every Atrium you are in.</p>
+  <p><a href="${escapeHtml(input.accountUrl)}">Open your account</a></p>`
+    : input.hasPassword
+      ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
@@ -711,7 +716,7 @@ export function accountPage(input: {
     ${newPasswordFields()}
     <div><button type="submit">Change password</button></div>
   </form>`
-    : `<p>Choose a password to sign in with your username instead of an access key.</p>
+      : `<p>Choose a password to sign in with your username instead of an access key.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">

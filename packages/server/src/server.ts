@@ -4,6 +4,7 @@ import {
   AtriumError,
   type AtriumStore,
   createAtrium,
+  type Member,
   type OpenKey,
   type Placer,
   parsePersonId,
@@ -13,6 +14,7 @@ import type { Hosting, ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
 import type { Encryption } from './encryption.js';
+import { HANDOFF_TTL } from './hosted-accounts.js';
 import type { ModelCheck } from './model.js';
 import { problem } from './problems.js';
 import {
@@ -24,7 +26,8 @@ import {
 } from './settings.js';
 import { createSetupRoutes, newSetupCode } from './setup/routes.js';
 import { type AnnouncementSites, createUpdateCheck, type UpdateCheck } from './updates.js';
-import { createWebSessions } from './web/session.js';
+import { continuePage } from './web/continue.js';
+import { createWebSessions, page, returnPath } from './web/session.js';
 
 /** When an administrator last downloaded the encryption key. */
 const KEY_SAVED = 'key_saved_at';
@@ -215,38 +218,7 @@ export async function createServer(options: ServerOptions) {
       build();
     },
     checkModel: options.checkModel,
-    async finish(input) {
-      await saveSettings(store, {
-        ...(input.serverName ? { serverName: input.serverName } : {}),
-        ...(input.publicUrl ? { publicUrl: input.publicUrl } : {}),
-        ...(input.model ? { model: input.model } : {}),
-      });
-      settings = await readSettings(store, config.environment);
-      if (input.model) {
-        placer = options.createPlacer(input.model);
-      }
-      build();
-      if (!atrium) {
-        return { problem: 'The server still needs a name and a model.' };
-      }
-      try {
-        const member = await atrium.addMember({
-          handle: input.handle,
-          displayName: input.displayName,
-          admin: true,
-        });
-        const { key } = await atrium.accounts.setPassword(member.id, input.password);
-        if (key) {
-          madeKeys.set(member.id, key);
-        }
-        return { member: member.id };
-      } catch (error) {
-        if (error instanceof AtriumError && error.code === 'invalid') {
-          return { problem: `The username ${input.handle} is taken. Choose another.` };
-        }
-        throw error;
-      }
-    },
+    finish,
     async signIn(c, member) {
       if (atrium) {
         const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
@@ -259,6 +231,135 @@ export async function createServer(options: ServerOptions) {
       }
     },
   });
+
+  /** Saves the settings the setup page chose and adds the first administrator. */
+  async function finish(input: {
+    serverName?: string | undefined;
+    publicUrl?: string | undefined;
+    model?: ModelSettings | undefined;
+    handle: string;
+    displayName: string;
+    password: string;
+  }): Promise<{ member: string } | { problem: string }> {
+    await saveSettings(store, {
+      ...(input.serverName ? { serverName: input.serverName } : {}),
+      ...(input.publicUrl ? { publicUrl: input.publicUrl } : {}),
+      ...(input.model ? { model: input.model } : {}),
+    });
+    settings = await readSettings(store, config.environment);
+    if (input.model) {
+      placer = options.createPlacer(input.model);
+    }
+    build();
+    if (!atrium) {
+      return { problem: 'The server still needs a name and a model.' };
+    }
+    try {
+      const member = await atrium.addMember({
+        handle: input.handle,
+        displayName: input.displayName,
+        admin: true,
+      });
+      const { key } = await atrium.accounts.setPassword(member.id, input.password);
+      if (key) {
+        madeKeys.set(member.id, key);
+      }
+      return { member: member.id };
+    } catch (error) {
+      if (error instanceof AtriumError && error.code === 'invalid') {
+        return { problem: `The username ${input.handle} is taken. Choose another.` };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Sign-ins handed over by the account service (see `hosted-accounts.ts`): a code it got for a
+   * member, used once by their browser within two minutes. Held only in memory: a code lost to a
+   * restart sends the browser through the account service again, which makes another.
+   */
+  const handoffs = new Map<
+    string,
+    { member: Member['id']; key: OpenKey | undefined; until: number }
+  >();
+  const accountDoors = options.hosted?.accounts
+    ? {
+        /** Sets up a new Atrium with its first administrator, whose password the account holds. */
+        async setUp(input: { displayName: string; handle: string; password: string }) {
+          if (await hasAdmin()) {
+            return { problem: 'This Atrium is already set up.' };
+          }
+          const made = await finish(input);
+          if ('member' in made) {
+            madeKeys.delete(parsePersonId(made.member).id);
+          }
+          return made;
+        },
+
+        /**
+         * Signs a member in for their browser: a code for `/account/continue`, or undefined when
+         * the password does not match (they left, or were removed).
+         */
+        async handOff(handle: string, password: string): Promise<string | undefined> {
+          if (!atrium) {
+            return undefined;
+          }
+          try {
+            const { member, key } = await atrium.accounts.unlock({ username: handle, password });
+            const now = Date.now();
+            for (const [code, held] of handoffs) {
+              if (held.until <= now) handoffs.delete(code);
+            }
+            const code = randomBytes(32).toString('base64url');
+            handoffs.set(code, { member, key, until: now + HANDOFF_TTL });
+            return code;
+          } catch (error) {
+            if (
+              error instanceof AtriumError &&
+              (error.code === 'forbidden' || error.code === 'rate_limited')
+            ) {
+              return undefined;
+            }
+            throw error;
+          }
+        },
+
+        /**
+         * Someone with an invitation joins with their account: their name and username, and the
+         * password the account keeps for them here. `gone` when the invitation expired or was used.
+         */
+        async acceptInvite(
+          token: string,
+          input: { name: string; handle: string; password: string },
+        ): Promise<{ member: string } | { problem: string } | 'gone'> {
+          if (!atrium) {
+            return 'gone';
+          }
+          try {
+            await atrium.chooseOwnName(token, { name: input.name, handle: input.handle });
+            const { member } = await atrium.accounts.useLink(token, input.password);
+            return { member };
+          } catch (error) {
+            if (error instanceof AtriumError && error.code === 'invalid') {
+              return { problem: error.message };
+            }
+            if (
+              error instanceof AtriumError &&
+              (error.code === 'not_found' || error.code === 'forbidden')
+            ) {
+              return 'gone';
+            }
+            throw error;
+          }
+        },
+
+        /** Who an invitation is for, while it can still be used: what the join page shows. */
+        async invitation(token: string) {
+          const member = atrium ? await atrium.accounts.peekLink(token) : undefined;
+          return member ? { name: member.displayName } : undefined;
+        },
+      }
+    : undefined;
 
   build();
 
@@ -275,6 +376,23 @@ export async function createServer(options: ServerOptions) {
     await next();
   });
   server.route('/setup', setup);
+  if (accountDoors) {
+    server.get('/account/continue', async (c) => {
+      const held = handoffs.get(c.req.query('code') ?? '');
+      handoffs.delete(c.req.query('code') ?? '');
+      const next = returnPath(c.req.query('next'));
+      if (!atrium || !held || held.until <= Date.now()) {
+        // An old or used code: through the account service once more.
+        return c.redirect(`/account/sign-in?next=${encodeURIComponent(next)}`, 303);
+      }
+      const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
+      await sessions.start(c, held.member, held.key);
+      // A page, not a redirect: this request may be the end of a chain another site started (an
+      // assistant's sign-in, a link in an email), where browsers hold back a SameSite=Strict cookie
+      // until a page of this site starts the next request.
+      return page(c, continuePage(next));
+    });
+  }
   server.all('*', (c) => {
     if (app) {
       return app.fetch(c.req.raw);
@@ -311,5 +429,7 @@ export async function createServer(options: ServerOptions) {
     get serverName() {
       return atrium?.serverName;
     },
+    /** Doors for the service that keeps people's accounts; only when `hosted.accounts` is set. */
+    accounts: accountDoors,
   };
 }

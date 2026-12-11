@@ -182,7 +182,17 @@ export function createApp(options: AppOptions) {
       userAgent: `Atrium/${version} (+https://github.com/sowmithreddy-th/atrium)`,
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });
-    app.route('/', createOAuthRoutes({ atrium, clients, policy, publicUrl }));
+    app.route(
+      '/',
+      createOAuthRoutes({
+        atrium,
+        clients,
+        policy,
+        publicUrl,
+        sessions,
+        accounts: control.hosted()?.accounts,
+      }),
+    );
   }
 
   app.get('/', (c) => c.redirect('/account', 302));
@@ -194,9 +204,13 @@ export function createApp(options: AppOptions) {
       publicUrl,
       announcement: () => control.updates()?.announcement,
       photos: options.photos !== false,
+      accounts: control.hosted()?.accounts,
     }),
   );
-  app.route('/join', createJoinRoutes({ atrium, sessions, publicUrl }));
+  app.route(
+    '/join',
+    createJoinRoutes({ atrium, sessions, publicUrl, accounts: control.hosted()?.accounts }),
+  );
   app.route(
     '/admin',
     createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }),

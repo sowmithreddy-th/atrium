@@ -22,6 +22,13 @@ const NOTICE_WORD = /^[a-z][a-z-]{0,39}$/;
 export function returnPath(value: unknown): string {
   if (typeof value !== 'string') return '/account';
   const [path = '', query] = value.split('?', 2);
+  // An assistant's sign-in, where the account service signed the browser in (see oauth/routes.ts).
+  if (path === '/oauth/consent') {
+    const request = query === undefined ? null : new URLSearchParams(query).get('request');
+    return request && /^[A-Za-z0-9_-]{20,100}$/.test(request)
+      ? `/oauth/consent?request=${request}`
+      : '/account';
+  }
   if (!RETURN_PATHS.has(path)) return '/account';
   const done = query === undefined ? undefined : new URLSearchParams(query).get('done');
   return done && NOTICE_WORD.test(done) ? `${path}?done=${done}` : path;

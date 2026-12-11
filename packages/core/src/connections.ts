@@ -137,6 +137,30 @@ export function createConnections(deps: {
   }
 
   /** The sign-in in progress, or undefined once it expired or was answered. */
+  /** Turns an approved request into a code for the member, holding a copy of their key. */
+  async function issueCode(
+    id: string,
+    member: PersonId,
+    key: OpenKey | undefined,
+  ): Promise<string> {
+    const credential = await take(id, 'request');
+    const code = secret();
+    await store.addCredentials([
+      {
+        hash: hash(code),
+        kind: 'code',
+        data: {
+          ...credential.data,
+          member,
+          connection: randomUUID(),
+          ...(await copyFor(key, code)),
+        },
+        expiresAt: later(CONNECTION_TTL.code),
+      },
+    ]);
+    return code;
+  }
+
   async function pending(id: string): Promise<AuthorizationRequest | undefined> {
     const found = await store.findCredential(hash(id), 'request');
     if (!found || found.usedAt || found.expiresAt <= now()) {
@@ -204,22 +228,26 @@ export function createConnections(deps: {
         );
       }
       const { member, key } = await unlock(proof);
-      const credential = await take(id, 'request');
-      const code = secret();
-      await store.addCredentials([
-        {
-          hash: hash(code),
-          kind: 'code',
-          data: {
-            ...credential.data,
-            member,
-            connection: randomUUID(),
-            ...(await copyFor(key, code)),
-          },
-          expiresAt: later(CONNECTION_TTL.code),
-        },
-      ]);
-      return { request, code };
+      return { request, code: await issueCode(id, member, key) };
+    },
+
+    /**
+     * The member approves while signed in already, with the key their session holds: where their
+     * password is kept by an account elsewhere (a hosted Atrium), so the consent page never asks it.
+     */
+    async approveAs(
+      id: string,
+      member: PersonId,
+      key: OpenKey | undefined,
+    ): Promise<{ request: AuthorizationRequest; code: string }> {
+      const request = await pending(id);
+      if (!request) {
+        throw new AtriumError(
+          'not_found',
+          'This sign-in has expired. Start again from the assistant.',
+        );
+      }
+      return { request, code: await issueCode(id, member, key) };
     },
 
     /** The member declines. Returns where to send them back, or undefined if it had expired. */

@@ -422,9 +422,9 @@ describe('administration', { timeout: 30_000 }, () => {
     const pattern = /pattern="([^"]+)"/.exec(page)?.[1] ?? '';
     const allowed = new RegExp(`^(?:${pattern})$`, 'v');
     expect(['Sasha', 'sasha.k', 'a', 'sasha.k_2'].every((name) => allowed.test(name))).toBe(true);
-    expect(['sasha smith', '-sasha', 'sasha.', 'sa@sha', 'sasha-k'].some((name) => allowed.test(name))).toBe(
-      false,
-    );
+    expect(
+      ['sasha smith', '-sasha', 'sasha.', 'sa@sha', 'sasha-k'].some((name) => allowed.test(name)),
+    ).toBe(false);
 
     const fields = { password: PASSWORD, confirm: PASSWORD };
     const taken = await sasha.post(path, { ...fields, name: 'Sasha Smith', username: 'ravi' });

@@ -1,6 +1,7 @@
 import { type Atrium, AtriumError, type Member } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import type { AccountHosting } from '../hosted-accounts.js';
 import type { ModelCheck } from '../model.js';
 import type { ModelSettings, ServerSettings } from '../settings.js';
 import { readModelForm } from '../settings.js';
@@ -56,6 +57,8 @@ export interface Hosting {
   readonly name: string;
   /** Deletes this whole Atrium for good: every member, memory and setting, and its key. */
   deleteAtrium(): Promise<void>;
+  /** When people sign in with one account the service keeps for every Atrium they are in. */
+  readonly accounts?: AccountHosting | undefined;
 }
 
 type Section = 'invite' | 'people' | 'server' | 'key';
@@ -108,6 +111,7 @@ export function createAdminRoutes(options: {
         encryption: control.encryption(),
         updates: control.updates(),
         hosted: control.hosted()?.name,
+        accountsElsewhere: control.hosted()?.accounts !== undefined,
         photos: options.photos === false ? undefined : await atrium.photoVersions(),
         origin: origin(c),
         ...status,
@@ -158,7 +162,16 @@ export function createAdminRoutes(options: {
 
   async function showLink(c: Context<WebEnv>, member: Member, invitation: boolean) {
     const { token, expiresAt } = await atrium.accounts.createLink(member.id, c.var.member.id);
-    return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
+    return page(
+      c,
+      linkPage({
+        member,
+        url: `${origin(c)}/join/${token}`,
+        expiresAt,
+        invitation,
+        accounts: control.hosted()?.accounts !== undefined,
+      }),
+    );
   }
 
   // A hosted family can end their Atrium for good: everyone's memories, accounts and its key.
@@ -181,8 +194,11 @@ export function createAdminRoutes(options: {
     '/invite',
     act('invite', async (c, form) => {
       const name = (form.name ?? '').trim();
-      const typedHandle = (form.handle ?? '').trim();
-      const handle = typedHandle.toLowerCase() || handleFromName(name);
+      // With accounts kept by the service, the person brings their own username when they join;
+      // until then the invitation holds a stand-in nobody else can choose (see `invitedHandle`).
+      const accounts = control.hosted()?.accounts !== undefined;
+      const typedHandle = accounts ? '' : (form.handle ?? '').trim();
+      const handle = accounts ? invitedHandle() : typedHandle.toLowerCase() || handleFromName(name);
       // A refused invitation comes back with what was typed, beside its message.
       const again = (message: string) =>
         render(c, { message, typed: { name, handle: typedHandle } }, 400);
@@ -215,7 +231,16 @@ export function createAdminRoutes(options: {
     '/members/:handle/link',
     act('people', async (c) => {
       const member = await target(c);
-      return showLink(c, member, !(await atrium.accounts.hasPassword(member.id)));
+      const joined = await atrium.accounts.hasPassword(member.id);
+      if (joined && control.hosted()?.accounts) {
+        // Their password belongs to their account, which resets it.
+        return render(
+          c,
+          { message: `${member.displayName} resets their password on their own Atrium account.` },
+          400,
+        );
+      }
+      return showLink(c, member, !joined);
     }),
   );
 
@@ -341,6 +366,16 @@ export function createAdminRoutes(options: {
   );
 
   return app;
+}
+
+/**
+ * The username an invitation holds until its person joins with their own account: `invited.`
+ * and eight random letters and digits. The person's own username replaces it when they join.
+ */
+export function invitedHandle(): string {
+  const letters = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `invited.${[...bytes].map((byte) => letters[byte % letters.length]).join('')}`;
 }
 
 /** A username made from a name: "Mary Jane" becomes "mary.jane". Empty if nothing is left. */

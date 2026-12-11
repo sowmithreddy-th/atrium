@@ -32,12 +32,27 @@ export function consentPage(input: {
   loopback: boolean;
   error?: string;
   username?: string;
+  /** Already signed in through their account: no password is asked. */
+  signedInAs?: { id: string; displayName: string };
 }): Page {
   const client = escapeHtml(input.clientName);
   const warning = input.loopback
     ? `<p class="warning">You will be sent back to a program on this computer. Allow only if you started this from ${client} yourself.</p>`
     : `<p>After you answer, you will return to <strong>${escapeHtml(input.returnTo)}</strong>.</p>`;
   const error = input.error ? `<p class="error" role="alert">${escapeHtml(input.error)}</p>` : '';
+  const who = input.signedInAs
+    ? `<p>You are signed in as <strong>${escapeHtml(input.signedInAs.displayName)}</strong> (${escapeHtml(input.signedInAs.id.slice(0, input.signedInAs.id.lastIndexOf('@')))}).</p>`
+    : undefined;
+  const fields =
+    who ??
+    `<label for="username">Your username</label>
+  <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.username ?? '')}"${input.username ? '' : ' autofocus'}>
+  <label for="password" class="spaced">Your password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input.username ? ' autofocus' : ''}>
+  <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
+  <details><summary>Use an access key instead</summary>
+  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" aria-label="Access key">
+  </details>`;
   return layout(
     `Connect ${input.clientName} to Atrium`,
     `<h1>Connect ${client} to your Atrium</h1>
@@ -50,14 +65,7 @@ export function consentPage(input: {
 ${warning}
 <form method="post" action="/oauth/authorize" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
   <input type="hidden" name="request" value="${escapeHtml(input.requestId)}">
-  <label for="username">Your username</label>
-  <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.username ?? '')}"${input.username ? '' : ' autofocus'}>
-  <label for="password" class="spaced">Your password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input.username ? ' autofocus' : ''}>
-  <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
-  <details><summary>Use an access key instead</summary>
-  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" aria-label="Access key">
-  </details>
+  ${fields}
   ${error}
   <div class="actions">
     <button type="submit" name="decision" value="allow" class="primary">Allow</button>

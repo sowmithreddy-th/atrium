@@ -2,7 +2,9 @@ import { type Atrium, AtriumError } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
+import type { AccountHosting } from '../hosted-accounts.js';
 import { readForm } from '../problems.js';
+import type { WebSessions } from '../web/session.js';
 import type { ClientResolver } from './clients.js';
 import { consentPage, errorPage } from './page.js';
 import { assistantForRedirect, type ClientPolicy, isLoopback } from './policy.js';
@@ -13,6 +15,10 @@ export interface OAuthOptions {
   readonly policy: ClientPolicy;
   /** This server's public origin, such as `https://atrium.example`; the OAuth issuer. */
   readonly publicUrl: string;
+  /** The web sessions, for a member already signed in through their account. */
+  readonly sessions?: WebSessions | undefined;
+  /** When people sign in with an account kept elsewhere; see `hosted-accounts.ts`. */
+  readonly accounts?: AccountHosting | undefined;
 }
 
 export const MCP_PATH = '/mcp';
@@ -48,7 +54,14 @@ const registration = z.object({
  * The OAuth 2.1 authorization server for the MCP connector: discovery (RFC 9728, RFC 8414), the
  * sign-in page, the token endpoint with PKCE, revocation (RFC 7009) and registration (RFC 7591).
  */
-export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthOptions) {
+export function createOAuthRoutes({
+  atrium,
+  clients,
+  policy,
+  publicUrl,
+  sessions,
+  accounts,
+}: OAuthOptions) {
   const app = new Hono();
   const resource = resourceUrl(publicUrl);
 
@@ -115,8 +128,38 @@ export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthO
       resource,
       state,
     });
+    if (accounts && sessions) {
+      // The member signs in through their account, which brings them back to answer.
+      return c.redirect(
+        accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)),
+        303,
+      );
+    }
     return page(c, consentFor(requestId, resolved.client.name, redirectUri));
   });
+
+  if (accounts && sessions) {
+    app.get('/oauth/consent', async (c) => {
+      const requestId = c.req.query('request') ?? '';
+      const pending = await atrium.connections.pending(requestId);
+      if (!pending) {
+        return page(c, errorPage('This sign-in has expired or was already answered.'), 400);
+      }
+      const signedIn = await sessions.current(c);
+      if (!signedIn) {
+        return c.redirect(
+          accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)),
+          303,
+        );
+      }
+      return page(
+        c,
+        consentFor(requestId, pending.clientName, pending.redirectUri, {
+          signedInAs: signedIn.member,
+        }),
+      );
+    });
+  }
 
   app.post('/oauth/authorize', async (c) => {
     const form = await readForm(c);
@@ -129,6 +172,21 @@ export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthO
     if (form.decision !== 'allow') {
       await atrium.connections.deny(requestId);
       return redirect(c, pending.redirectUri, { error: 'access_denied', ...reply });
+    }
+    if (accounts && sessions) {
+      const signedIn = await sessions.current(c);
+      if (!signedIn) {
+        return c.redirect(
+          accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)),
+          303,
+        );
+      }
+      const { code } = await atrium.connections.approveAs(
+        requestId,
+        signedIn.member.id,
+        await atrium.vaults.withToken(signedIn.token),
+      );
+      return redirect(c, pending.redirectUri, { code, ...reply });
     }
     const text = (name: string) => (typeof form[name] === 'string' ? form[name].trim() : '');
     const key = text('key');
@@ -250,9 +308,14 @@ export function createOAuthRoutes({ atrium, clients, policy, publicUrl }: OAuthO
     requestId: string,
     clientName: string,
     redirectUri: string,
-    again: { error?: string; username?: string | undefined } = {},
+    again: {
+      error?: string;
+      username?: string | undefined;
+      signedInAs?: { id: string; displayName: string } | undefined;
+    } = {},
   ) {
     return consentPage({
+      ...(again.signedInAs ? { signedInAs: again.signedInAs } : {}),
       requestId,
       clientName,
       serverName: atrium.serverName,

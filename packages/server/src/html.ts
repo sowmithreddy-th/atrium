@@ -73,6 +73,8 @@ export function renderPage(input: {
   passwordForms?: boolean;
   /** The page's script sends requests back to this server (an import in parts). */
   sendsRequests?: boolean;
+  /** Trusted markup for the head, such as a refresh; never anything a person typed. */
+  head?: string;
 }): Page {
   const nonce = randomBytes(16).toString('base64');
   const html = `<!doctype html>
@@ -82,7 +84,7 @@ export function renderPage(input: {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(input.title)}</title>
-<link rel="icon" href="${TAB_ICON}">
+${input.head ?? ''}<link rel="icon" href="${TAB_ICON}">
 <style nonce="${nonce}">${BASE_STYLE}${input.style}</style>
 </head>
 <body>
