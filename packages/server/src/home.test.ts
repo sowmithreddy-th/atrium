@@ -11,7 +11,7 @@ import {
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
-import type { HomeHosting, HomeLinks } from './home.js';
+import type { HomeGroups, HomeHosting, HomeLinks } from './home.js';
 import { createServer } from './server.js';
 
 const DOMAIN = 'atrium.example';
@@ -32,6 +32,7 @@ const links: HomeLinks = {
   front: '/',
   signIn: (next, problem) =>
     `/sign-in?${new URLSearchParams({ next, ...(problem ?? {}) }).toString()}`,
+  signUpFor: (next) => `/sign-up?${new URLSearchParams({ next }).toString()}`,
   signUp: (problem) => `/sign-up?${new URLSearchParams(problem).toString()}`,
   forgot: (problem) => `/forgot?${new URLSearchParams(problem).toString()}`,
   groups: '/groups',
@@ -49,6 +50,7 @@ async function home(username: string, options: { groups?: string[] } = {}) {
   stores.push(store);
   const deleted: string[] = [];
   const clients = new Map<string, RegisteredClient>();
+  const groups = fakeGroups(username, options.groups ?? []);
   const network: Network = {
     people: async () => [] as Member[],
     sharedGroups: async () => [],
@@ -63,7 +65,7 @@ async function home(username: string, options: { groups?: string[] } = {}) {
       add: async (client) => void clients.set(client.id, client),
       get: async (id) => clients.get(id),
     },
-    groups: async () => (options.groups ?? []).map((name) => ({ name, title: name.toUpperCase() })),
+    groups,
     photoOf: async () => undefined,
     photoVersions: async () => new Map(),
     deleteHome: async () => void deleted.push(username),
@@ -86,7 +88,152 @@ async function home(username: string, options: { groups?: string[] } = {}) {
     home: hosting,
     log: () => {},
   });
-  return { server, store, deleted, clients };
+  return { server, store, deleted, clients, groups };
+}
+
+/**
+ * The service's groups, for one home: kept here in memory, with one other person in each, so the
+ * pages can be driven. The real ones are in packages/cloudflare.
+ */
+function fakeGroups(
+  username: string,
+  names: string[],
+): HomeGroups & { state: Map<string, FakeGroup> } {
+  const state = new Map<string, FakeGroup>(
+    names.map((name) => [
+      name,
+      {
+        title: name.toUpperCase(),
+        createdAt: new Date('2026-12-01'),
+        people: new Map([
+          ['ravi', { name: 'Ravi', admin: true, shares: true, joinedAt: new Date('2026-12-01') }],
+          [
+            username,
+            { name: 'Priya', admin: false, shares: true, joinedAt: new Date('2026-12-02') },
+          ],
+        ]),
+        invites: new Set<string>(),
+      },
+    ]),
+  );
+  const mine = (name: string) => {
+    const group = state.get(name);
+    const me = group?.people.get(username);
+    return group && me ? { group, me } : undefined;
+  };
+  const summary = (name: string, group: FakeGroup) => ({
+    name,
+    title: group.title,
+    members: group.people.size,
+    shares: group.people.get(username)?.shares ?? false,
+    admin: group.people.get(username)?.admin ?? false,
+  });
+  const asAdmin = (name: string) => {
+    const found = mine(name);
+    if (!found) return 'gone' as const;
+    return found.me.admin ? found : ('admin' as const);
+  };
+  return {
+    state,
+    list: async () =>
+      [...state].filter(([name]) => mine(name)).map(([name, group]) => summary(name, group)),
+    view: async (name) => {
+      const found = mine(name);
+      if (!found) return undefined;
+      return {
+        ...summary(name, found.group),
+        createdAt: found.group.createdAt,
+        people: [...found.group.people].map(([who, person]) => ({
+          username: who,
+          name: person.name,
+          admin: person.admin,
+          joinedAt: person.joinedAt,
+        })),
+      };
+    },
+    start: async (name, title) => {
+      if (state.has(name)) return 'taken';
+      state.set(name, {
+        title,
+        createdAt: new Date(),
+        people: new Map([
+          [username, { name: 'Priya', admin: true, shares: true, joinedAt: new Date() }],
+        ]),
+        invites: new Set(),
+      });
+      return undefined;
+    },
+    invite: async (name) => {
+      const found = asAdmin(name);
+      if (typeof found === 'string') return found;
+      const token = `atg_${randomBytes(24).toString('base64url')}`;
+      found.group.invites.add(token);
+      return token;
+    },
+    invitation: async (name, token) => {
+      const group = state.get(name);
+      if (group?.people.has(username)) {
+        return { name, title: group.title, people: [], member: true };
+      }
+      if (!group?.invites.has(token)) return undefined;
+      return {
+        name,
+        title: group.title,
+        people: [...group.people.values()].map((person) => person.name),
+        member: group.people.has(username),
+      };
+    },
+    join: async (name, token, shares) => {
+      const group = state.get(name);
+      if (!group?.invites.delete(token)) return 'gone';
+      group.people.set(username, { name: 'Priya', admin: false, shares, joinedAt: new Date() });
+      return undefined;
+    },
+    share: async (name, on) => {
+      const found = mine(name);
+      if (!found) return 'gone';
+      found.me.shares = on;
+      return undefined;
+    },
+    leave: async (name) => {
+      const found = mine(name);
+      if (!found) return 'gone';
+      found.group.people.delete(username);
+      return undefined;
+    },
+    remove: async (name, who) => {
+      const found = asAdmin(name);
+      if (typeof found === 'string') return found;
+      return found.group.people.delete(who) ? undefined : 'gone';
+    },
+    makeAdmin: async (name, who) => {
+      const found = asAdmin(name);
+      if (typeof found === 'string') return found;
+      const person = found.group.people.get(who);
+      if (!person) return 'gone';
+      person.admin = true;
+      return undefined;
+    },
+    rename: async (name, title) => {
+      const found = asAdmin(name);
+      if (typeof found === 'string') return found;
+      found.group.title = title;
+      return undefined;
+    },
+    end: async (name) => {
+      const found = asAdmin(name);
+      if (typeof found === 'string') return found;
+      state.delete(name);
+      return undefined;
+    },
+  };
+}
+
+interface FakeGroup {
+  title: string;
+  createdAt: Date;
+  people: Map<string, { name: string; admin: boolean; shares: boolean; joinedAt: Date }>;
+  invites: Set<string>;
 }
 
 /** A browser with its own cookie jar. */
@@ -318,5 +465,113 @@ describe('a home', () => {
     const body = (await tokens.json()) as { access_token: string; refresh_token: string };
     expect(routeOf(body.access_token)).toBe('priya');
     expect(routeOf(body.refresh_token)).toBe('priya');
+  });
+});
+
+describe('a home’s groups', () => {
+  it('starts a group, checks its address, and lists it', async () => {
+    const { b, groups } = await signedUp('priya');
+    const form = await formToken(await b.go('/groups'));
+    const bad = await b.post('/groups', { form, title: 'The Sharmas', name: 'Bad Name!' });
+    expect(bad.status).toBe(400);
+    expect(await bad.text()).toContain('Use lowercase letters');
+
+    const made = await b.post('/groups', { form, title: 'The Sharmas', name: 'sharmas' });
+    expect(made.headers.get('location')).toBe('/g/sharmas?done=started');
+    expect(groups.state.get('sharmas')?.people.get('priya')?.admin).toBe(true);
+    const again = await b.post('/groups', { form, title: 'Others', name: 'sharmas' });
+    expect(await again.text()).toContain('That address is taken');
+    expect(await (await b.go('/groups')).text()).toContain('The Sharmas');
+  });
+
+  it('shows one group only to its members, never whether others share', async () => {
+    const { b, groups } = await signedUp('priya', { groups: ['family'] });
+    const ravi = groups.state.get('family')?.people.get('ravi');
+    if (!ravi) throw new Error('no ravi');
+    const before = await (await b.go('/g/family')).text();
+    expect(before).toContain('Ravi');
+    expect(before).toContain('You share with this group');
+    expect(before).not.toContain('Make an invitation link');
+    ravi.shares = false;
+    const after = await (await b.go('/g/family')).text();
+    const strip = (html: string) =>
+      html.replace(/name="form" value="[^"]+"/g, '').replace(/nonce[^>]+/g, '');
+    expect(strip(after)).toBe(strip(before));
+    expect((await b.go('/g/strangers')).status).toBe(404);
+  });
+
+  it('turns sharing off and on, and leaves without deleting anything', async () => {
+    const { b, groups, store } = await signedUp('priya', { groups: ['family'] });
+    const accountForm = await formToken(await b.go('/account'));
+    await b.post('/account/memories', { form: accountForm, statements: 'Loves jazz' });
+    const form = await formToken(await b.go('/g/family'));
+    const off = await b.post('/g/family/sharing', { form, on: 'off' });
+    expect(off.headers.get('location')).toBe('/g/family?done=sharing-off');
+    expect(groups.state.get('family')?.people.get('priya')?.shares).toBe(false);
+    await b.post('/g/family/sharing', { form, on: 'on' });
+    expect(groups.state.get('family')?.people.get('priya')?.shares).toBe(true);
+
+    const left = await b.post('/g/family/leave', { form });
+    expect(left.headers.get('location')).toBe('/groups?done=left');
+    expect(groups.state.get('family')?.people.has('priya')).toBe(false);
+    expect(await store.listMemories('priya@atrium.example' as PersonId)).toHaveLength(1);
+  });
+
+  it('lets only administrators invite, remove and end', async () => {
+    const { b, groups } = await signedUp('priya', { groups: ['family'] });
+    const form = await formToken(await b.go('/g/family'));
+    const where = async (path: string, fields: Record<string, string> = {}) =>
+      (await b.post(path, { form, ...fields })).headers.get('location');
+    expect(await where('/g/family/invite')).toBe('/g/family?error=admin');
+    expect(await where('/g/family/remove', { person: 'ravi' })).toBe('/g/family?error=admin');
+    const me = groups.state.get('family')?.people.get('priya');
+    if (!me) throw new Error('not in it');
+    me.admin = true;
+    const invited = await b.post('/g/family/invite', { form });
+    expect(invited.status).toBe(200);
+    expect(await invited.text()).toMatch(
+      /value="https:\/\/atrium\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
+    );
+    await where('/g/family/remove', { person: 'ravi' });
+    expect(groups.state.get('family')?.people.has('ravi')).toBe(false);
+    expect(await where('/g/family/end')).toBe('/groups?done=ended');
+  });
+
+  it('joins with an invitation once, naming who will see what was shared', async () => {
+    const { server, groups } = await home('priya');
+    const token = 'atg_aaaaaaaaaaaaaaaaaaaaaaaa';
+    groups.state.set('family', {
+      title: 'The Sharmas',
+      createdAt: new Date(),
+      people: new Map([
+        ['ravi', { name: 'Ravi', admin: true, shares: true, joinedAt: new Date() }],
+      ]),
+      invites: new Set([token]),
+    });
+    const b = browser(server);
+    const path = `/g/family/join?invite=${token}`;
+    // Signed out: to make an account, and back here after.
+    const out = await b.go(path);
+    expect(out.headers.get('location')).toBe(`/sign-up?${new URLSearchParams({ next: path })}`);
+    const made = await b.post('/account/create', {
+      username: 'priya',
+      name: 'Priya',
+      password: keyFor('priya'),
+      next: path,
+    });
+    expect(made.headers.get('location')).toBe(path);
+
+    const html = await (await b.go(path)).text();
+    expect(html).toContain('Join The Sharmas');
+    expect(html).toContain('1 person is in it: Ravi.');
+    expect(html).toContain('will see the memories you have already shared');
+    const form = /name="form" value="([^"]+)"/.exec(html)?.[1] ?? '';
+    // Left unticked: in, but sharing nothing with them.
+    const joined = await b.post('/g/family/join', { form, invite: token });
+    expect(joined.headers.get('location')).toBe('/g/family?done=joined');
+    expect(groups.state.get('family')?.people.get('priya')?.shares).toBe(false);
+    // Opening it again goes to the group; the link itself is used up.
+    expect((await b.go(path)).headers.get('location')).toBe('/g/family');
+    expect((await b.post('/g/family/join', { form, invite: token })).status).toBe(404);
   });
 });

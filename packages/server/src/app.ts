@@ -17,6 +17,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import { createAccountRoutes, createJoinRoutes } from './account/routes.js';
 import { createAdminRoutes, type ServerControl } from './admin/routes.js';
+import { createGroupRoutes } from './groups/routes.js';
 import type { HomeHosting } from './home.js';
 import { handleMcpRequest } from './mcp.js';
 import { createClientResolver } from './oauth/clients.js';
@@ -236,6 +237,9 @@ export function createApp(options: AppOptions) {
       home,
     }),
   );
+  if (home) {
+    app.route('/', createGroupRoutes({ home, sessions, publicUrl }));
+  }
   // A home is joined through the service's groups, and nobody administers it.
   if (!home) {
     app.route(

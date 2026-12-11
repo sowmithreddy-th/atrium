@@ -33,6 +33,16 @@ export function returnPath(value: unknown): string {
   if (path === '/oauth/authorize' && query !== undefined && query.length <= 4_000) {
     return `/oauth/authorize?${new URLSearchParams(query).toString()}`;
   }
+  // A home's groups (see groups/routes.ts): the list, one group, and an invitation into one.
+  if (path === '/groups') return path;
+  const group = /^\/g\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\/join)?$/.exec(path);
+  if (group) {
+    if (!group[2]) return path;
+    const invite = query === undefined ? null : new URLSearchParams(query).get('invite');
+    return invite && /^atg_[A-Za-z0-9_-]{20,100}$/.test(invite)
+      ? `${path}?invite=${invite}`
+      : `/g/${group[1]}`;
+  }
   if (!RETURN_PATHS.has(path)) return '/account';
   const done = query === undefined ? undefined : new URLSearchParams(query).get('done');
   return done && NOTICE_WORD.test(done) ? `${path}?done=${done}` : path;
@@ -103,14 +113,21 @@ export function createWebSessions(options: {
     keep(c, session.token);
   }
 
-  /** Requires a signed-in member; otherwise sends them to sign in and back. */
-  const signedIn = (back: '/account' | '/admin' = '/account') =>
+  /**
+   * Requires a signed-in member; otherwise sends them to sign in and back: to `back`, or with
+   * `'here'`, to the page they asked for (a GET; a form goes back to its page without its query).
+   */
+  const signedIn = (back: '/account' | '/admin' | 'here' = '/account') =>
     createMiddleware<WebEnv>(async (c, next) => {
       const session = await current(c);
       if (!session) {
         clear(c);
         const done = c.req.query('done');
-        const to = returnPath(done ? `${back}?done=${done}` : back);
+        const url = new URL(c.req.url);
+        const to =
+          back === 'here'
+            ? returnPath(c.req.method === 'GET' ? `${url.pathname}${url.search}` : url.pathname)
+            : returnPath(done ? `${back}?done=${done}` : back);
         if (signInUrl) {
           return c.redirect(signInUrl(to), 303);
         }

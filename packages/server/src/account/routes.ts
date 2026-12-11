@@ -237,7 +237,11 @@ export function createAccountRoutes(options: {
     if (!home) {
       throw new Error('Not a home.');
     }
-    return { service: home.service, groups: await home.groups(), groupsUrl: home.links.groups };
+    return {
+      service: home.service,
+      groups: await home.groups.list(),
+      groupsUrl: home.links.groups,
+    };
   }
 
   /** Which people have a photo, and its version; in a home, those of the people in its groups too. */
@@ -319,8 +323,17 @@ export function createAccountRoutes(options: {
       const form = await formFields(c);
       const username = (form.username ?? '').trim().toLowerCase();
       const name = (form.name ?? '').trim();
+      const next = returnPath(form.next);
       const again = (error: string) =>
-        c.redirect(home.links.signUp({ error, username, name }), 303);
+        c.redirect(
+          home.links.signUp({
+            error,
+            username,
+            name,
+            ...(next !== '/account' ? { next } : {}),
+          }),
+          303,
+        );
       if (username !== home.username) {
         return again('invalid');
       }
@@ -347,7 +360,7 @@ export function createAccountRoutes(options: {
         }
         throw error;
       }
-      return c.redirect('/account', 303);
+      return c.redirect(next, 303);
     });
 
     /** A forgotten password: the recovery key opens the home for a new one (core `recover`). */
@@ -558,7 +571,7 @@ export function createAccountRoutes(options: {
       act('memories', async (c, form) => {
         let groups: string[] | undefined;
         if (form.audience !== 'everyone') {
-          const mine = new Set((await home.groups()).map((group) => group.name));
+          const mine = new Set((await home.groups.list()).map((group) => group.name));
           groups = Object.keys(form)
             .filter((field) => field.startsWith('group:'))
             .map((field) => field.slice('group:'.length))

@@ -15,8 +15,8 @@ export interface HomeHosting {
   readonly network: Network;
   /** Where assistants that registered themselves are kept: one place for every home. */
   readonly clients: ClientBook;
-  /** The groups the person is in now, for choosing who sees a memory. */
-  groups(): Promise<ReadonlyArray<{ readonly name: string; readonly title: string }>>;
+  /** The groups the person is in, and what they can do in them. */
+  readonly groups: HomeGroups;
   /** Another person's photo, while the two share a group; undefined otherwise. */
   photoOf(person: PersonId): Promise<Photo | undefined>;
   /** The versions of the photos of everyone the person shares a group with. */
@@ -30,13 +30,90 @@ export interface HomeHosting {
   readonly links: HomeLinks;
 }
 
+/** A group as the list of the person's groups shows it. */
+export interface GroupSummary {
+  /** Its name, in its address (`/g/<name>`); never given to another group. */
+  readonly name: string;
+  /** What its people call it, such as "The Sharmas". */
+  readonly title: string;
+  readonly members: number;
+  /** Whether the person shares with this group. */
+  readonly shares: boolean;
+  readonly admin: boolean;
+}
+
+/** Someone in a group, as its members see them: never whether they share, which is their own. */
+export interface GroupMember {
+  readonly username: string;
+  readonly name: string;
+  readonly admin: boolean;
+  readonly joinedAt: Date;
+}
+
+/** One group, as one of its members sees it. */
+export interface GroupView extends GroupSummary {
+  readonly createdAt: Date;
+  /** Everyone in it, the person too, longest-standing first. */
+  readonly people: readonly GroupMember[];
+}
+
+/** An invitation into a group, as the person opening it sees it before they join. */
+export interface GroupInvitation {
+  readonly name: string;
+  readonly title: string;
+  /** Who is in it now: the people who would see what the person has shared. */
+  readonly people: readonly string[];
+  /** Already a member: the link is not used up by opening it again. */
+  readonly member: boolean;
+}
+
+/**
+ * What went wrong with a group, by a word: `taken` (the name was had before), `name` (not a
+ * name a group can have), `gone` (the group, the invitation or the person is no longer there),
+ * `admin` (only its administrators can), `busy` (it could not be reached; nothing changed).
+ */
+export type GroupProblem = 'taken' | 'name' | 'gone' | 'admin' | 'busy';
+
+/**
+ * The person's groups, kept by the service. Each acts as the home's own person; the service checks
+ * every rule (members only, administrators only, invitations once) in the group's own place.
+ */
+export interface HomeGroups {
+  /** The groups the person is in now. */
+  list(): Promise<readonly GroupSummary[]>;
+  /** One group the person is in, or undefined. */
+  view(name: string): Promise<GroupView | undefined>;
+  /** Starts a group with the person as its administrator. */
+  start(name: string, title: string): Promise<GroupProblem | undefined>;
+  /** A new invitation link's secret, for one person, for 7 days. */
+  invite(name: string): Promise<string | GroupProblem>;
+  /** What an invitation leads to, while it can still be used. */
+  invitation(name: string, token: string): Promise<GroupInvitation | undefined>;
+  /** Joins with an invitation, sharing with the group or not. */
+  join(name: string, token: string, shares: boolean): Promise<GroupProblem | undefined>;
+  /** Turns sharing with the group on or off. */
+  share(name: string, on: boolean): Promise<GroupProblem | undefined>;
+  /** Leaves the group. Nothing of the person's is deleted. */
+  leave(name: string): Promise<GroupProblem | undefined>;
+  /** For an administrator: takes someone else out of the group. */
+  remove(name: string, username: string): Promise<GroupProblem | undefined>;
+  /** For an administrator: makes someone else an administrator too. */
+  makeAdmin(name: string, username: string): Promise<GroupProblem | undefined>;
+  /** For an administrator: what the group is called. */
+  rename(name: string, title: string): Promise<GroupProblem | undefined>;
+  /** For an administrator: ends the group for everyone. Nobody's memories are deleted. */
+  end(name: string): Promise<GroupProblem | undefined>;
+}
+
 export interface HomeLinks {
   /** The service's front page. */
   readonly front: string;
   /** The sign-in page, returning to `next` (a path here); `problem` names what went wrong. */
   signIn(next: string, problem?: { error: string; username?: string }): string;
+  /** The sign-up page, returning to `next` (a path here) once the account is made. */
+  signUpFor(next: string): string;
   /** The sign-up page, after a problem. */
-  signUp(problem: { error: string; username?: string; name?: string }): string;
+  signUp(problem: { error: string; username?: string; name?: string; next?: string }): string;
   /** The forgotten-password page, after a problem. */
   forgot(problem: { error: string; username?: string }): string;
   /** The person's groups. */
