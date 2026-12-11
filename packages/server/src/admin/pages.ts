@@ -1,4 +1,4 @@
-import type { Member, MemberAccount } from '@atrium-ai/core';
+import { isStandIn, type Member, type MemberAccount } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings, type ServerSettings } from '../settings.js';
 import type { UpdateStatus } from '../updates.js';
@@ -24,6 +24,7 @@ export const NOTICES = {
   'made-admin': 'Done. They can now open this page.',
   'admin-removed': 'Done. They are no longer an administrator.',
   'member-removed': 'Removed, with everything that was theirs.',
+  'invitation-cancelled': 'The invitation is cancelled; its link no longer works.',
   'photo-removed': 'Their photo is removed. They can choose another.',
   'signed-out': 'Signed out everywhere. Their keys and connected assistants no longer work.',
   'address-saved': 'Saved. Links and assistant sign-in now use this address.',
@@ -136,6 +137,16 @@ function peopleList(
   const items = accounts.map((account) => {
     const { member } = account;
     const base = `/admin/members/${encodeURIComponent(handleOf(member))}`;
+    if (isStandIn(member.id)) {
+      // An invitation nobody has opened yet: a link, not a person.
+      const status = account.linkExpiresAt
+        ? `Made ${day(member.createdAt)}; the link works until ${day(account.linkExpiresAt)}`
+        : `Made ${day(member.createdAt)}; the link has run out`;
+      const cancel = confirmed(form, `${base}/remove`, 'Cancel', 'Cancel this invitation', {
+        question: 'Cancel this invitation? Its link stops working.',
+      });
+      return `<li><span class="who"><span class="item-text">Invite link, not used yet<span class="meta">${status}</span></span></span><span class="row-actions">${action(form, `${base}/link`, 'New link')}${cancel}</span></li>`;
+    }
     const self = member.id === me.id;
     const badges = [
       member.admin ? '<span class="badge">Administrator</span>' : '',
@@ -409,7 +420,7 @@ export function adminPage(input: {
   /** A model that did not pass its check: what was typed (never the key), and why. */
   modelTry?: ModelTry | undefined;
   /** What was typed into a form that was refused, shown again with its message. */
-  typed?: { name?: string; handle?: string; publicUrl?: string } | undefined;
+  typed?: { publicUrl?: string } | undefined;
   notice?: Notice;
   problem?: Problem;
   message?: string;
@@ -436,26 +447,11 @@ ${keyReminder(input.encryption)}
 ${newerNotice(input.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
-  <p>${input.accountsElsewhere ? 'Add a person and send them a link. When they open it, they sign in to their Atrium account, or make one, and join with their own username. Nothing here lets you read their memories.' : 'Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories.'}</p>
+  <p>Make a link and send it to the person you are inviting, in a private message. ${input.accountsElsewhere ? 'They sign in to their Atrium account, or make one, and join with their own name and username.' : 'They choose their own name, username and password when they open it; you never see the password.'} Nothing here lets you read their memories.</p>
   ${settings.publicUrl ? '' : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
-    <div class="grid-2">
-      <div>
-        <label for="name">Name</label>
-        <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off" value="${escapeHtml(typed?.name ?? '')}">
-      </div>
-      ${
-        input.accountsElsewhere
-          ? ''
-          : `<div>
-        <label for="handle">Username <span class="meta">Optional</span></label>
-        <input id="handle" name="handle" maxlength="30" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? '')}"${typed?.handle !== undefined ? ' autofocus' : ''}>
-      </div>`
-      }
-    </div>
-    <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it.${input.accountsElsewhere ? '' : ` The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? '')}. Left empty, it is made from the name.`}</p>
-    <div><button type="submit" class="primary">Create invitation link</button></div>
+    <div><button type="submit" class="primary">Create invite link</button></div>
   </form>
 </section>
 <section aria-labelledby="people">
@@ -477,6 +473,9 @@ export function linkPage(input: {
   /** People join with an account the service keeps, bringing their own username. */
   accounts?: boolean;
 }): Page {
+  if (input.invitation && isStandIn(input.member.id)) {
+    return invitationLinkPage(input);
+  }
   const name = escapeHtml(input.member.displayName);
   return renderPage({
     title: `A link for ${input.member.displayName}`,
@@ -566,6 +565,31 @@ export function notAdminPage(): Page {
 <h1>Administrators only</h1>
 <p>This page is for whoever runs Atrium.</p>
 <p><a href="/account">Go to your page</a></p>
+</section></main>`,
+  });
+}
+
+/** A new invitation's link: for whoever the administrator sends it to. */
+function invitationLinkPage(input: {
+  url: string;
+  expiresAt: Date;
+  accounts?: boolean | undefined;
+}): Page {
+  return renderPage({
+    title: 'Your invite link',
+    style: STYLE,
+    formsStayHere: true,
+    body: `<main class="page narrow"><section>
+<h1>Send this link to the person you are inviting</h1>
+<p>${
+      input.accounts
+        ? 'They open it, sign in to their Atrium account or make one, and join with their own name and username.'
+        : 'They open it, choose their name, username and password, and land on their own page.'
+    }</p>
+${copyBox('link', 'Link', input.url, { share: 'Here is your link to join our Atrium:' })}
+${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
+<p class="hint">It works once, until ${day(input.expiresAt)}, for whoever opens it first, so send it only to them, in a private message. When they join, you see them under People.</p>
+<p><a href="/admin#people">Back to administration</a></p>
 </section></main>`,
   });
 }

@@ -47,13 +47,13 @@ function service(options: { perDay?: number } = {}) {
   /** Each Atrium: who is in it with which password, and its open invitations. */
   const families = new Map<
     string,
-    { members: Map<string, string>; invites: Map<string, string>; admin: string }
+    { members: Map<string, string>; invites: Set<string>; admin: string }
   >();
   const codes = new Map<string, string>();
   const family = (name: string): FamilyDoor => ({
     claim: async () => {
       if (families.has(name)) return false;
-      families.set(name, { members: new Map(), invites: new Map(), admin: '' });
+      families.set(name, { members: new Map(), invites: new Set(), admin: '' });
       return true;
     },
     setUp: async (_name, input) => {
@@ -69,10 +69,7 @@ function service(options: { perDay?: number } = {}) {
       codes.set(code, `${handle}@${name}`);
       return code;
     },
-    invitation: async (token) => {
-      const invited = families.get(name)?.invites.get(token);
-      return invited ? { name: invited } : undefined;
-    },
+    invitation: async (token) => families.get(name)?.invites.has(token) === true,
     acceptInvite: async (token, input) => {
       const group = families.get(name);
       if (!group?.invites.has(token)) return 'gone';
@@ -202,12 +199,12 @@ describe('the service’s own site', () => {
     await priya.send('/start', { name: 'college' });
     const { person: ravi } = await signedUp(deps, 'ravi', 'Ravi');
     // Ravi starts in his own group, then is invited to both of Priya's.
-    families.get('smith')?.invites.set('atl_smithinvite0123456789abcdef', 'Ravi K');
-    families.get('college')?.invites.set('atl_collegeinvite0123456789abcd', 'Ravi');
+    families.get('smith')?.invites.add('atl_smithinvite0123456789abcdef');
+    families.get('college')?.invites.add('atl_collegeinvite0123456789abcd');
 
     const invited = await ravi.send('/join?group=smith&invite=atl_smithinvite0123456789abcdef');
     const page = await invited.text();
-    expect(page).toContain('You were invited as <strong>Ravi K</strong>');
+    expect(page).toContain('You will join as <strong>Ravi</strong>');
     expect(page).toContain('your username <strong>ravi</strong>');
     const joined = await ravi.send('/join', {
       group: 'smith',
@@ -232,7 +229,7 @@ describe('the service’s own site', () => {
     const { deps, families } = service();
     const { person: priya } = await signedUp(deps, 'priya');
     await priya.send('/start', { name: 'smith' });
-    families.get('smith')?.invites.set('atl_smithinvite0123456789abcdef', 'Sasha');
+    families.get('smith')?.invites.add('atl_smithinvite0123456789abcdef');
     const join = '/join?group=smith&invite=atl_smithinvite0123456789abcdef';
 
     const stranger = browser(deps);

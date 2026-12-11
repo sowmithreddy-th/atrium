@@ -5,6 +5,8 @@ import {
   handleProblem,
   InvalidPersonIdError,
   isPersonId,
+  isStandIn,
+  newStandInHandle,
   parsePersonId,
 } from './person-id.js';
 
@@ -72,6 +74,16 @@ describe('handleProblem: a username being chosen', () => {
     expect(handleProblem('admin')).toBe(HANDLE_RESERVED);
     expect(handleProblem('Support')).toBe(HANDLE_RESERVED);
     expect(handleProblem('mom')).toBeUndefined();
+  });
+
+  it('keeps an invitation’s stand-in usernames for invitations', () => {
+    const standIn = newStandInHandle();
+    expect(standIn).toMatch(/^invited\.[a-z2-9]{8}$/);
+    expect(isStandIn(standIn)).toBe(true);
+    expect(isStandIn(`${standIn}@smith`)).toBe(true);
+    expect(isStandIn('priya')).toBe(false);
+    expect(handleProblem(standIn)).toBe(HANDLE_RESERVED);
+    expect(handleProblem('invited')).toBeUndefined();
   });
 
   it('never stops an address chosen before the rule from being read', () => {

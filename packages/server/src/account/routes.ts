@@ -2,6 +2,7 @@ import {
   type Atrium,
   AtriumError,
   findQuestion,
+  isStandIn,
   LIMITS,
   MEMORIES_FILE_LIMIT,
   MEMORIES_FORMAT_VERSION,
@@ -168,8 +169,13 @@ export function createAccountRoutes(options: {
     const announcement = current && current.id !== closed ? current : undefined;
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
     const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
-    const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
-    const members = member.admin ? everyone.length : undefined;
+    // An invitation nobody has opened yet is not a person to show or ask.
+    const others = everyone
+      .filter((other) => other.id !== member.id && !isStandIn(other.id))
+      .map((other) => other.id);
+    const members = member.admin
+      ? everyone.filter((other) => !isStandIn(other.id)).length
+      : undefined;
     return page(
       c,
       accountPage({

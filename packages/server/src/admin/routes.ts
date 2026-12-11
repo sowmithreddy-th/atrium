@@ -1,4 +1,4 @@
-import { type Atrium, AtriumError, type Member } from '@atrium-ai/core';
+import { type Atrium, AtriumError, isStandIn, type Member } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { AccountHosting } from '../hosted-accounts.js';
@@ -97,7 +97,7 @@ export function createAdminRoutes(options: {
       problem?: Problem;
       message?: string;
       modelTry?: ModelTry;
-      typed?: { name?: string; handle?: string; publicUrl?: string };
+      typed?: { publicUrl?: string };
     },
     code: 200 | 400 = 200,
   ) {
@@ -192,39 +192,8 @@ export function createAdminRoutes(options: {
 
   app.post(
     '/invite',
-    act('invite', async (c, form) => {
-      const name = (form.name ?? '').trim();
-      // With accounts kept by the service, the person brings their own username when they join;
-      // until then the invitation holds a stand-in nobody else can choose (see `invitedHandle`).
-      const accounts = control.hosted()?.accounts !== undefined;
-      const typedHandle = accounts ? '' : (form.handle ?? '').trim();
-      const handle = accounts ? invitedHandle() : typedHandle.toLowerCase() || handleFromName(name);
-      // A refused invitation comes back with what was typed, beside its message.
-      const again = (message: string) =>
-        render(c, { message, typed: { name, handle: typedHandle } }, 400);
-      if (!name) {
-        return again('Give the person’s name.');
-      }
-      if (!handle) {
-        return again(
-          'Their name has no letters a to z to make a username from. Choose one for them.',
-        );
-      }
-      let member: Member;
-      try {
-        member = await atrium.addMember({ handle, displayName: name });
-      } catch (error) {
-        if (error instanceof AtriumError && error.code === 'invalid') {
-          return again(
-            error.message.endsWith('is already a member.')
-              ? `The username ${handle} is taken. Choose another.`
-              : error.message,
-          );
-        }
-        throw error;
-      }
-      return showLink(c, member, true);
-    }),
+    // A link, and nothing to type: whoever opens it chooses their own name and username.
+    act('invite', async (c) => showLink(c, await atrium.invite(), true)),
   );
 
   app.post(
@@ -278,7 +247,7 @@ export function createAdminRoutes(options: {
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
       await atrium.removeMember(member.id);
-      return 'done=member-removed';
+      return isStandIn(member.id) ? 'done=invitation-cancelled' : 'done=member-removed';
     }),
   );
 
@@ -366,28 +335,6 @@ export function createAdminRoutes(options: {
   );
 
   return app;
-}
-
-/**
- * The username an invitation holds until its person joins with their own account: `invited.`
- * and eight random letters and digits. The person's own username replaces it when they join.
- */
-export function invitedHandle(): string {
-  const letters = 'abcdefghijkmnpqrstuvwxyz23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return `invited.${[...bytes].map((byte) => letters[byte % letters.length]).join('')}`;
-}
-
-/** A username made from a name: "Mary Jane" becomes "mary.jane". Empty if nothing is left. */
-export function handleFromName(name: string): string {
-  return name
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '.')
-    .replace(/^\.+|\.+$/g, '')
-    .slice(0, 30)
-    .replace(/\.+$/, '');
 }
 
 function back(c: Context, query: string, section: Section) {

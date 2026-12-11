@@ -273,7 +273,6 @@ export function joinPage(
   input: {
     profile: Profile;
     group: string;
-    invitedName: string;
     invite: string;
     error?: string | undefined;
   },
@@ -282,7 +281,7 @@ export function joinPage(
     title: `Join ${input.group}`,
     body: `<main class="page narrow"><section>
 <h1>Join ${escapeHtml(input.group)}’s Atrium</h1>
-<p>You were invited as <strong>${escapeHtml(input.invitedName)}</strong>. You will join as <strong>${escapeHtml(input.profile.name)}</strong>, with your username <strong>${escapeHtml(input.profile.username)}</strong>.</p>
+<p>You will join as <strong>${escapeHtml(input.profile.name)}</strong>, with your username <strong>${escapeHtml(input.profile.username)}</strong>. Everyone on this Atrium, and their assistants, know you by them.</p>
 ${error(input.error)}
 <form method="post" action="/join" class="stack">
   <input type="hidden" name="group" value="${escapeHtml(input.group)}">

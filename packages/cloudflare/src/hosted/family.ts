@@ -114,8 +114,8 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
     return (await this.#doors())?.handOff(handle, password);
   }
 
-  async invitation(token: string): Promise<{ name: string } | undefined> {
-    return (await this.#doors())?.invitation(token);
+  async invitation(token: string): Promise<boolean> {
+    return (await (await this.#doors())?.invitation(token)) ?? false;
   }
 
   async acceptInvite(

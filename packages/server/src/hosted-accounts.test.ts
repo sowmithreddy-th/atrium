@@ -110,7 +110,7 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
     expect(join.headers.get('location')).toBe(`${ACCOUNTS}/join?group=smith&invite=atl_something`);
   });
 
-  it('invites by name; the person joins with their own username and the password their account keeps', async () => {
+  it('invites with a link; the person joins with their own username and the password their account keeps', async () => {
     const { server, doors } = await hostedServer();
     const admin = keyFor('priya');
     await doors.setUp({ displayName: 'Priya', handle: 'priya', password: admin });
@@ -123,12 +123,13 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
     const made = await get('/admin/invite', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ form, name: 'Ravi Kumar' }).toString(),
+      body: new URLSearchParams({ form }).toString(),
     });
     const link = await made.text();
-    expect(link).toContain('joins with their own username');
+    expect(link).toContain('join with their own name and username');
     const token = /\/join\/(atl_[A-Za-z0-9_-]+)/.exec(link)?.[1] ?? '';
-    expect(await doors.invitation(token)).toEqual({ name: 'Ravi Kumar' });
+    expect(await doors.invitation(token)).toBe(true);
+    expect(await doors.invitation('atl_not-a-real-invitation-token')).toBe(false);
 
     const ravi = keyFor('ravi.k');
     expect(
@@ -154,7 +155,7 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
       await get('/admin/invite', {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ form, name: 'Another Priya' }).toString(),
+        body: new URLSearchParams({ form }).toString(),
       })
     ).text();
     const token = /\/join\/(atl_[A-Za-z0-9_-]+)/.exec(link)?.[1] ?? '';

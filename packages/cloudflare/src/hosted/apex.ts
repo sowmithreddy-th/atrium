@@ -47,7 +47,8 @@ export interface FamilyDoor {
     input: { displayName: string; handle: string; password: string },
   ): Promise<{ member: string } | { problem: string }>;
   handOff(handle: string, password: string): Promise<string | undefined>;
-  invitation(token: string): Promise<{ name: string } | undefined>;
+  /** Whether an invitation can still be used. */
+  invitation(token: string): Promise<boolean>;
   acceptInvite(
     token: string,
     input: { name: string; handle: string; password: string },
@@ -378,7 +379,6 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
         joinPage(service, where, {
           profile: signedIn.profile,
           group,
-          invitedName: invitation.name,
           invite,
         }),
       );
@@ -415,7 +415,6 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
           joinPage(service, where, {
             profile: signedIn.profile,
             group,
-            invitedName: invitation.name,
             invite,
             error: joined.problem,
           }),

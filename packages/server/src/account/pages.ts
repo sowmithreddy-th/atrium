@@ -4,6 +4,7 @@ import {
   type Block,
   type Connection,
   HANDLE_RULES,
+  isStandIn,
   LIMITS,
   MEMORIES_FILE_LIMIT,
   type Member,
@@ -445,23 +446,25 @@ export function joinPage(input: {
   values?: { name: string; username: string };
 }): Page {
   const handle = input.member.id.slice(0, input.member.id.lastIndexOf('@'));
+  // A new invitation holds stand-ins: they choose their own name and username, from empty boxes.
+  const fresh = isStandIn(input.member.id);
   const site = input.origin
     ? ` at <strong>${escapeHtml(input.origin.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</strong>`
     : '';
   const joinAt = `/join/${escapeHtml(encodeURIComponent(input.token))}`;
   const head = input.firstJoin
     ? `<h1>Welcome to Atrium</h1>
-<p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Check your name and username, then choose a password to finish.</p>
+<p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. ${fresh ? 'Choose your name and username' : 'Check your name and username'}, then choose a password to finish.</p>
 <form method="post" action="${joinAt}" class="stack" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
   <div>
     <label for="name">Your name</label>
-    <input id="name" name="name" required maxlength="100" autocomplete="name" value="${escapeHtml(input.values?.name ?? input.member.displayName)}">
+    <input id="name" name="name" required maxlength="100" autocomplete="name" value="${escapeHtml(input.values?.name ?? (fresh ? '' : input.member.displayName))}" placeholder="Priya Sharma">
     <p class="hint">Everyone on this Atrium, and their assistants, know you by this. You can change it later on your page.</p>
   </div>
   <div>
     <label for="username">Your username</label>
-    <input id="username" name="username" required maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input.values?.username ?? handle)}">
-    <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input.serverName)}. Change it now if you like: it stays once you join.</p>
+    <input id="username" name="username" required maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="${HANDLE_PATTERN}" title="${escapeHtml(HANDLE_RULES)}" value="${escapeHtml(input.values?.username ?? (fresh ? '' : handle))}" placeholder="priya">
+    <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input.serverName)}. ${fresh ? 'It stays once you join.' : 'Change it now if you like: it stays once you join.'}</p>
   </div>
   ${newPasswordFields()}`
     : `<h1>Welcome to Atrium, ${escapeHtml(input.member.displayName)}</h1>

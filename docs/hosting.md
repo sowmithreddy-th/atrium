@@ -20,8 +20,8 @@ Cloudflare account, Docker or a model key of their own:
   signs it in. Passwords, recovery keys and assistants' sign-ins all go the same way (the server's
   `hosted-accounts.ts`).
 - **Starting an Atrium**: a signed-in person picks a name; they become its administrator. **Joining**:
-  the administrator types only a name and sends the link; whoever opens it signs in or makes an
-  account and joins with their own username.
+  the administrator makes a link, with nothing to type, and sends it; whoever opens it signs in or
+  makes an account and joins with their own name and username.
 - `https://<name>.<domain>` is that group's whole Atrium: the same server as everywhere else, in its
   own Durable Object (`FamilyAtrium`, `idFromName(<name>)`), with its own SQLite database and its own
   encryption key in KV (`family:<name>`). Groups share only the code and the model's bill.

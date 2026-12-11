@@ -2,7 +2,6 @@ import type { PersonId, Placer } from '@atrium-ai/core';
 import { SqliteStore } from '@atrium-ai/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { keyReminder } from './admin/pages.js';
-import { handleFromName } from './admin/routes.js';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import { type Encryption, keyIn } from './encryption.js';
 import { checkModel, describeModelError } from './model.js';
@@ -338,20 +337,31 @@ describe('administration', { timeout: 30_000 }, () => {
     return { server, admin };
   }
 
-  async function invite(admin: Browser, fields: Record<string, string>) {
-    const response = await admin.submit('/admin', '/admin/invite', fields);
+  async function invite(admin: Browser) {
+    const response = await admin.submit('/admin', '/admin/invite');
     const page = await response.text();
     const link = /value="(http:\/\/localhost\/join\/[^"]+)"/.exec(page)?.[1] ?? '';
     return { response, page, path: link.slice(BASE.length) };
   }
 
+  /** An invitation, opened by Mom, who joins as mom. */
+  async function momJoins(server: { fetch: Fetch }, admin: Browser) {
+    const { path } = await invite(admin);
+    await new Browser(server).post(path, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+      name: 'Mom',
+      username: 'mom',
+    });
+  }
+
   it('invites someone who chooses their own password', async () => {
     const { server, admin } = await setUp();
-    const { page, path } = await invite(admin, { name: 'Mom', handle: '' });
+    const { page, path } = await invite(admin);
 
-    expect(page).toContain('Send this link to Mom');
-    expect(page).toContain('Their username is <strong>mom</strong> for now');
-    expect(page).toContain('They can change it, and their name, when they open the link.');
+    // Nothing to type: the link is for whoever the administrator sends it to.
+    expect(page).toContain('Send this link to the person you are inviting');
+    expect(page).toContain('They open it, choose their name, username and password');
     expect(path).toMatch(/^\/join\/atl_/);
     // One press copies the link, and on a phone one more sends it in any app.
     expect(page).toContain('data-copy="link"');
@@ -364,14 +374,25 @@ describe('administration', { timeout: 30_000 }, () => {
     // Opening the link, as a chat app's preview does, uses nothing up.
     expect((await mom.get(path)).status).toBe(200);
     const welcome = await (await mom.get(path)).text();
-    expect(welcome).toContain('Check your name and username');
+    // Their name and username are theirs to choose: the boxes start empty.
+    expect(welcome).toContain('Choose your name and username');
     expect(welcome).toContain(
-      'name="name" required maxlength="100" autocomplete="name" value="Mom"',
+      'name="name" required maxlength="100" autocomplete="name" value="" placeholder="Priya Sharma"',
     );
+    expect(welcome).not.toContain('invited.');
+    // The stand-in username is never theirs to keep.
+    const kept = await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom' });
+    expect(kept.status).toBe(400);
+    expect(await kept.text()).toContain('Choose your username.');
     // Before choosing a password, Mom is told where she will sign in afterwards.
     expect(welcome).toContain('You sign in with this at <strong>localhost</strong>');
 
-    const joined = await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    const joined = await mom.post(path, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+      name: 'Mom',
+      username: 'mom',
+    });
     expect(joined.headers.get('location')).toBe('/account?done=welcome');
     const own = await (await mom.get('/account?done=welcome')).text();
     expect(own).toContain('Welcome to Atrium');
@@ -406,15 +427,21 @@ describe('administration', { timeout: 30_000 }, () => {
 
   it('lets the person choose their own name and username when they join', async () => {
     const { server, admin } = await setUp();
-    const { path } = await invite(admin, { name: 'Mom', handle: '' });
-    await invite(admin, { name: 'Ravi', handle: 'ravi' });
+    const { path } = await invite(admin);
+    const ravi = await invite(admin);
+    await new Browser(server).post(ravi.path, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+      name: 'Ravi',
+      username: 'ravi',
+    });
     const sasha = new Browser(server);
 
     const page = await (await sasha.get(path)).text();
-    // Both are filled in with what the administrator gave, and both can be changed.
-    expect(page).toContain('value="Mom"');
-    expect(page).toMatch(/<input id="username" name="username" required[^>]*value="mom">/);
-    expect(page).not.toContain('readonly value="mom"');
+    expect(page).toMatch(
+      /<input id="username" name="username" required[^>]*value="" placeholder="priya">/,
+    );
+    expect(page).not.toContain('readonly value=');
     // The page makes the password key for the username typed, not the one the link was made with.
     expect(page).toContain('data-username="username" data-server="smith-family"');
     expect(page).not.toContain('data-member=');
@@ -439,8 +466,8 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(await invalid.text()).toContain('Usernames use lowercase letters');
     const noName = await sasha.post(path, { ...fields, name: '  ', username: 'sasha' });
     expect(await noName.text()).toContain('Use a name of 1 to 100 characters.');
-    // Nothing changed yet: the link still works, for the same person.
-    expect((await store.listMembers()).map((member) => member.id)).toContain('mom@smith-family');
+    // Nothing changed yet: the link still works.
+    expect((await new Browser(server).get(path)).status).toBe(200);
 
     const joined = await sasha.post(path, { ...fields, name: ' Sasha Smith ', username: 'Sasha' });
     expect(joined.headers.get('location')).toBe('/account?done=welcome');
@@ -469,8 +496,13 @@ describe('administration', { timeout: 30_000 }, () => {
 
   it('keeps the username once someone has joined: a reset link changes neither name', async () => {
     const { server, admin } = await setUp();
-    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
-    await new Browser(server).post(path, { password: PASSWORD, confirm: PASSWORD });
+    const { path } = await invite(admin);
+    await new Browser(server).post(path, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+      name: 'Mom',
+      username: 'mom',
+    });
 
     const reset = await (await admin.submit('/admin', '/admin/members/mom/link')).text();
     expect(reset).toContain('Their username is <strong>mom</strong>.');
@@ -494,9 +526,9 @@ describe('administration', { timeout: 30_000 }, () => {
 
   it('lets a member change their name on their page, but not their username', async () => {
     const { server, admin } = await setUp();
-    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { path } = await invite(admin);
     const mom = new Browser(server);
-    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom', username: 'mom' });
 
     const page = await (await mom.get('/account')).text();
     expect(page).toContain('<h2 id="name">Your name and photo</h2>');
@@ -520,41 +552,53 @@ describe('administration', { timeout: 30_000 }, () => {
     );
   });
 
-  it('refuses a taken username and keeps the people list honest', async () => {
-    const { admin } = await setUp();
-    await invite(admin, { name: 'Mom', handle: 'mom' });
-    const taken = await invite(admin, { name: 'Another Mom', handle: 'mom' });
-
-    expect(taken.response.status).toBe(400);
-    expect(taken.page).toContain('The username mom is taken');
-    // What was typed comes back, so nothing has to be typed twice.
-    expect(taken.page).toContain('value="Another Mom"');
-    expect(taken.page).toMatch(/id="handle"[^>]*value="mom" autofocus/);
+  it('lists invitations as links, not people, until someone joins, and cancels one', async () => {
+    const { server, admin } = await setUp();
+    const first = await invite(admin);
+    await invite(admin);
     const people = await (await admin.get('/admin')).text();
-    expect(people).toContain('Invited; the link works until');
-    // Someone who has not joined has nothing to sign out of.
-    expect(people).not.toContain('/admin/members/mom/sign-out');
+    expect(people).toContain('Create invite link');
+    expect(people).not.toContain('id="handle"');
+    expect(people.match(/Invite link, not used yet/g)).toHaveLength(2);
+    expect(people).toContain('the link works until');
+    // An invitation has no name, address or sign-in to show.
+    expect(people).not.toContain('Invited person');
+    expect(people).not.toMatch(/<span class="meta">invited\.[a-z0-9]+@/);
 
-    const noLetters = await invite(admin, { name: '李雷', handle: '' });
-    expect(noLetters.page).toContain('Their name has no letters a to z');
-    expect(noLetters.page).toContain('value="李雷"');
-    const badHandle = await invite(admin, { name: 'Ravi', handle: 'a b' });
-    expect(badHandle.page).toContain('with no two dots or underscores in a row');
-    const doubled = await invite(admin, { name: 'Ravi', handle: 'ravi..k' });
-    expect(doubled.page).toContain('with no two dots or underscores in a row');
-    expect(badHandle.page).toContain('value="a b"');
-    const dashed = await invite(admin, { name: 'Ravi', handle: 'ravi-k' });
-    expect(dashed.page).toContain('up to 30');
-    const reserved = await invite(admin, { name: 'Ravi', handle: 'admin' });
-    expect(reserved.page).toContain('That username is reserved.');
-    const longName = await invite(admin, { name: 'x'.repeat(101), handle: 'long' });
-    expect(longName.page).toContain('Use a name of 1 to 100 characters.');
+    // Nobody else can see an invitation, or ask about it.
+    const mom = new Browser(server);
+    await mom.post(first.path, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+      name: 'Mom',
+      username: 'mom',
+    });
+    const after = await (await admin.get('/admin')).text();
+    expect(after.match(/Invite link, not used yet/g)).toHaveLength(1);
+    expect(after).toContain('mom@smith-family');
+    const momPage = await (await mom.get('/account')).text();
+    expect(momPage).toContain('Priya');
+    expect(momPage).not.toContain('Invited person');
+    expect(momPage).not.toContain('invited.');
+
+    // Cancelling ends the link.
+    const standIn = /\/admin\/members\/(invited\.[a-z0-9]+)\/remove/.exec(after)?.[1] ?? '';
+    const cancelled = await admin.submit('/admin', `/admin/members/${standIn}/remove`);
+    expect(cancelled.headers.get('location')).toBe('/admin?done=invitation-cancelled#people');
+    const gone = await (await admin.get('/admin?done=invitation-cancelled')).text();
+    expect(gone).toContain('The invitation is cancelled');
+    expect(gone).not.toContain('Invite link, not used yet');
   });
 
   it('sends a reset link that ends the old password', async () => {
     const { server, admin } = await setUp();
-    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
-    await new Browser(server).post(path, { password: PASSWORD, confirm: PASSWORD });
+    const { path } = await invite(admin);
+    await new Browser(server).post(path, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+      name: 'Mom',
+      username: 'mom',
+    });
 
     const reset = await admin.submit('/admin', '/admin/members/mom/link');
     const page = await reset.text();
@@ -577,9 +621,9 @@ describe('administration', { timeout: 30_000 }, () => {
 
   it('shows the person every reset link, so an administrator cannot secretly sign in as them', async () => {
     const { server, admin } = await setUp();
-    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { path } = await invite(admin);
     const mom = new Browser(server);
-    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom', username: 'mom' });
     // Joining with the invitation is not a reset: no warning, only the history.
     let page = await (await mom.get('/account')).text();
     expect(page).not.toContain('Your password was changed with a reset link');
@@ -609,12 +653,13 @@ describe('administration', { timeout: 30_000 }, () => {
   });
 
   it('puts only an action’s own message where the person acted, never a standing warning', async () => {
-    const { admin } = await setUp();
+    const { server, admin } = await setUp();
     // A standing warning, such as the encryption key's, is drawn without the mark, so it stays put.
     expect(keyReminder({ source: 'file' })).toContain('<p class="notice alert" role="alert">');
     expect(keyReminder({ source: 'file' })).not.toContain('data-result');
-    const { response } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { response } = await invite(admin);
     expect(response.status).toBe(200);
+    await momJoins(server, admin);
     const done = await admin.submit('/admin', '/admin/members/mom/sign-out');
     const after = await (await admin.get(done.headers.get('location') ?? '')).text();
     expect(after).toMatch(/<p class="notice" role="status" data-result>Signed out everywhere\./);
@@ -651,9 +696,9 @@ describe('administration', { timeout: 30_000 }, () => {
     // The administrator's own page, right after setup: their lock is open, and asks for a recovery key.
     expect(await (await admin.get('/account')).text()).toContain('Make your recovery key');
 
-    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { path } = await invite(admin);
     const mom = new Browser(server);
-    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom', username: 'mom' });
     let page = await (await mom.get('/account')).text();
     // It is the first getting-started step, and its own reminder waits until the steps are hidden.
     expect(page).toContain('<strong>Make your recovery key</strong>');
@@ -722,8 +767,8 @@ describe('administration', { timeout: 30_000 }, () => {
   });
 
   it('makes and removes administrators, but never the last one', async () => {
-    const { admin } = await setUp();
-    await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { server, admin } = await setUp();
+    await momJoins(server, admin);
 
     await admin.submit('/admin', '/admin/members/mom/admin', { admin: 'true' });
     expect((await store.listMembers()).filter((member) => member.admin)).toHaveLength(2);
@@ -735,8 +780,8 @@ describe('administration', { timeout: 30_000 }, () => {
   });
 
   it('removes a member with what was theirs', async () => {
-    const { admin } = await setUp();
-    await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { server, admin } = await setUp();
+    await momJoins(server, admin);
 
     const removed = await admin.submit('/admin', '/admin/members/mom/remove');
     expect(removed.headers.get('location')).toBe('/admin?done=member-removed#people');
@@ -825,9 +870,9 @@ describe('administration', { timeout: 30_000 }, () => {
     const saved = await admin.submit('/admin', '/admin/key/saved');
     expect(saved.headers.get('location')).toBe('/admin?done=key-saved#key');
 
-    const { path } = await invite(admin, { name: 'Mom', handle: '' });
+    const { path } = await invite(admin);
     const mom = new Browser(server);
-    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom', username: 'mom' });
     const refused = await mom.post('/admin/key', {});
     expect(refused.status).toBe(403);
     expect(await refused.text()).not.toContain(key);
@@ -851,9 +896,9 @@ describe('administration', { timeout: 30_000 }, () => {
       );
     expect((await api(key)).status).toBe(200);
 
-    const { path } = await invite(admin, { name: 'Mom', handle: 'mom' });
+    const { path } = await invite(admin);
     const mom = new Browser(server);
-    await mom.post(path, { password: PASSWORD, confirm: PASSWORD });
+    await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom', username: 'mom' });
     const momKey = /value="(atr_[^"]+)"/.exec(
       await (await mom.submit('/account', '/account/keys')).text(),
     )?.[1];
@@ -910,12 +955,6 @@ describe('administration', { timeout: 30_000 }, () => {
 });
 
 describe('pieces', () => {
-  it('makes usernames from names', () => {
-    expect(handleFromName('Mary Jane')).toBe('mary.jane');
-    expect(handleFromName('  José Ñúñez ')).toBe('jose.nunez');
-    expect(handleFromName('李')).toBe('');
-  });
-
   it('says plainly when the model’s server cannot be reached', async () => {
     const checked = await checkModel({
       provider: 'openai',

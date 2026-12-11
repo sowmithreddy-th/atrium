@@ -4,6 +4,7 @@ import {
   AtriumError,
   type AtriumStore,
   createAtrium,
+  isStandIn,
   type Member,
   type OpenKey,
   type Placer,
@@ -353,10 +354,10 @@ export async function createServer(options: ServerOptions) {
           }
         },
 
-        /** Who an invitation is for, while it can still be used: what the join page shows. */
-        async invitation(token: string) {
+        /** Whether an invitation can still be used. */
+        async invitation(token: string): Promise<boolean> {
           const member = atrium ? await atrium.accounts.peekLink(token) : undefined;
-          return member ? { name: member.displayName } : undefined;
+          return member !== undefined && isStandIn(member.id);
         },
       }
     : undefined;

@@ -108,5 +108,29 @@ export const HANDLE_RESERVED = 'That username is reserved. Choose another.';
 export function handleProblem(handle: string): string | undefined {
   const value = handle.trim().toLowerCase();
   if (value.length > HANDLE_MAX || !CHOSEN_HANDLE.test(value)) return HANDLE_RULES;
-  return RESERVED_HANDLES.has(value) ? HANDLE_RESERVED : undefined;
+  return RESERVED_HANDLES.has(value) || value.startsWith(STAND_IN_PREFIX)
+    ? HANDLE_RESERVED
+    : undefined;
+}
+
+/**
+ * An invitation is a place held for someone who has not joined yet: it carries a stand-in username,
+ * `invited.` and eight random letters, and a stand-in name, until its person chooses their own
+ * (nobody can choose a username starting `invited.`). Nobody else is shown it or can ask about it.
+ */
+const STAND_IN_PREFIX = 'invited.';
+
+/** The name an invitation carries until its person chooses their own. */
+export const STAND_IN_NAME = 'Invited person';
+
+/** A new stand-in username for an invitation. */
+export function newStandInHandle(): string {
+  const letters = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `${STAND_IN_PREFIX}${[...bytes].map((byte) => letters[byte % letters.length]).join('')}`;
+}
+
+/** Whether a username, or a member's address, is an invitation's stand-in: nobody has joined there. */
+export function isStandIn(handleOrId: string): boolean {
+  return handleOrId.toLowerCase().startsWith(STAND_IN_PREFIX);
 }

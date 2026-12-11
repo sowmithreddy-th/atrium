@@ -13,7 +13,15 @@ import {
   type SavedVia,
   type StoredPlacement,
 } from './model.js';
-import { HANDLE_RULES, handleProblem, type PersonId, parsePersonId } from './person-id.js';
+import {
+  HANDLE_RULES,
+  handleProblem,
+  isStandIn,
+  newStandInHandle,
+  type PersonId,
+  parsePersonId,
+  STAND_IN_NAME,
+} from './person-id.js';
 import { cleanPhoto, type Photo } from './photo.js';
 import { type ImportedMemory, readMemoriesFile } from './portable.js';
 import { ANSWER_LENGTH, answerText, findQuestion, splitAnswer } from './questions.js';
@@ -174,7 +182,9 @@ export function createAtrium(options: AtriumOptions) {
 
   /** The members who may read `subject`'s shared memories. */
   async function readersOfMember(subject: PersonId): Promise<Member[]> {
-    const others = (await store.listMembers()).filter((member) => member.id !== subject);
+    const others = (await store.listMembers()).filter(
+      (member) => member.id !== subject && !isStandIn(member.id),
+    );
     const allowed = await Promise.all(others.map((member) => mayRead(member.id, subject)));
     return others.filter((_, index) => allowed[index]);
   }
@@ -275,6 +285,24 @@ export function createAtrium(options: AtriumOptions) {
     serverName,
 
     /** Adds a member. Only the server's administrator should be able to call this. */
+    /**
+     * A new invitation: a place for someone not yet known, with a stand-in name and username they
+     * replace with their own when they open the link (see `isStandIn`).
+     */
+    async invite(): Promise<Member> {
+      for (;;) {
+        const member: Member = {
+          id: ownId(newStandInHandle()),
+          displayName: STAND_IN_NAME,
+          admin: false,
+          createdAt: now(),
+        };
+        if (await store.addMember(member)) {
+          return member;
+        }
+      }
+    },
+
     async addMember(input: {
       handle: string;
       displayName: string;
@@ -313,9 +341,15 @@ export function createAtrium(options: AtriumOptions) {
       }
       const displayName = displayNameOf(input.name);
       const id = ownId(input.handle.trim());
-      // Keeping the username they were given is always allowed, even one from before this rule.
+      if (isStandIn(id)) {
+        throw new AtriumError('invalid', 'Choose your username.');
+      }
+      // Keeping the username they were given is allowed, even one from before this rule; never an
+      // invitation's stand-in, which is not theirs.
       const problem =
-        id === member.id ? undefined : handleProblem(id.slice(0, id.lastIndexOf('@')));
+        id === member.id && !isStandIn(id)
+          ? undefined
+          : handleProblem(id.slice(0, id.lastIndexOf('@')));
       if (problem) {
         throw new AtriumError('invalid', problem);
       }
@@ -423,7 +457,9 @@ export function createAtrium(options: AtriumOptions) {
 
     /** The members the actor may ask about: everyone whose shared memories they can read. */
     async peopleToAsk(actor: PersonId): Promise<Member[]> {
-      const others = (await store.listMembers()).filter((member) => member.id !== actor);
+      const others = (await store.listMembers()).filter(
+        (member) => member.id !== actor && !isStandIn(member.id),
+      );
       const allowed = await Promise.all(others.map((member) => mayRead(actor, member.id)));
       return others.filter((_, index) => allowed[index]);
     },

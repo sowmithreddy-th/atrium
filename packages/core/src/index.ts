@@ -55,8 +55,11 @@ export {
   handleProblem,
   InvalidPersonIdError,
   isPersonId,
+  isStandIn,
+  newStandInHandle,
   type PersonId,
   parsePersonId,
+  STAND_IN_NAME,
 } from './person-id.js';
 export { cleanPhoto, PHOTO_MAX_BYTES, type Photo } from './photo.js';
 export {
