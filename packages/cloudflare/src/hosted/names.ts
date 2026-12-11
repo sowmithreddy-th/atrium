@@ -45,7 +45,8 @@ export const SHORTEST_NAME = 3;
 export const LONGEST_NAME = 30;
 
 export function checkFamilyName(input: string): { name: string } | { problem: string } {
-  const name = input.trim().toLowerCase();
+  // "Smith Family" is read as smith-family, as Slack and Notion read a workspace's name.
+  const name = input.trim().toLowerCase().replace(/\s+/g, '-');
   if (!name) {
     return { problem: 'Choose a name for your Atrium.' };
   }

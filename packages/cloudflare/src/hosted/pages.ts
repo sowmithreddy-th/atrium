@@ -10,6 +10,8 @@ export interface Service {
   readonly robotCheck?: string | undefined;
   readonly privacyUrl?: string | undefined;
   readonly termsUrl?: string | undefined;
+  /** Facts a family may save each month (the fair-use limit). */
+  readonly monthlyFacts: number;
 }
 
 const TURNSTILE = 'https://challenges.cloudflare.com';
@@ -62,13 +64,13 @@ export function signupPage(
     ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>`
     : '';
   const page = renderPage({
-    title: `Give your AI assistants your family’s memory · ${service.name}`,
+    title: `Your AI assistant, knowing your family and friends · ${service.name}`,
     style: STYLE + HOSTED_STYLE,
     formsStayHere: true,
     passwordForms: false,
     body: `<main class="page narrow">
-<header><div><h1>Give your AI assistants your family’s memory</h1>
-<p>Ask ChatGPT, Claude, Gemini or Perplexity for a birthday gift for your mum, a dinner everyone will eat, or a trip that suits the whole family, and it can check what each of them has shared: their tastes, their plans, what they’ve been through. Private things like health and money stay with the person who said them.</p></div></header>
+<header><div><h1>Your AI assistant, knowing your family and friends</h1>
+<p>Ask ChatGPT, Claude, Gemini or Perplexity for a gift for a friend, a dinner everyone at the table will eat, or a group trip, and it can check what each person has shared: their sizes, their dislikes, what they already own, what they’ve been through. No group texts, no spoiled surprises, no remembering it all yourself.</p></div></header>
 ${error}
 <section aria-labelledby="start">
   <h2 id="start" class="visually-hidden">Choose a name</h2>
@@ -76,7 +78,7 @@ ${error}
     <div>
       <label for="name">Your Atrium’s name</label>
       <div class="address"><input id="name" name="name" required minlength="3" maxlength="30" value="${escapeHtml(input.name ?? '')}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off" autofocus><span>.${escapeHtml(service.domain)}</span></div>
-      <p class="hint">It becomes your Atrium’s address and the end of everyone’s username there, so it cannot change later.</p>
+      <p class="hint">3 to 30 letters, numbers and dashes. Everyone’s username will end with it, like priya@smith-family.${escapeHtml(service.domain)}, so it can’t be changed later.</p>
     </div>
     ${robot}
     <div><button type="submit" class="primary">Create your Atrium</button></div>
@@ -86,16 +88,16 @@ ${error}
 <section aria-labelledby="how">
   <h2 id="how">How it works</h2>
   <ol>
-    <li>Pick a name for your family’s Atrium.</li>
-    <li>Invite your family with a link.</li>
+    <li>Pick a name for your group’s Atrium.</li>
+    <li>Invite your family or friends with a link.</li>
     <li>Each person connects the AI assistant they already use.</li>
   </ol>
 </section>
 <section aria-labelledby="what">
   <h2 id="what">What you get</h2>
   <ul>
-    <li><strong>Nothing to set up.</strong> ${escapeHtml(service.name)} runs it and pays for the model that checks what is safe to share. It is free for now, with a fair limit on facts saved each month.</li>
-    <li><strong>Private by default.</strong> A model sorts each fact: everyday ones are shared with the people you allow, health, money and other private things stay yours.</li>
+    <li><strong>Nothing to set up.</strong> ${escapeHtml(service.name)} runs it and pays for the model that checks what is safe to share. It is free for now, for up to ${service.monthlyFacts.toLocaleString('en-US')} facts a month per group.</li>
+    <li><strong>Private stays private.</strong> A model sorts each fact as it is saved: everyday things are shared with your group, private ones like health and money stay with you. Those are locked with your own password, so nobody else in your group can read them, not even its administrator, and they are stored so that ${escapeHtml(service.name)} can’t open them either. You can see where each fact went and move it.</li>
     <li><strong>Yours to take.</strong> Each person can download their memories any time, and you can delete your whole Atrium from its administration page. Atrium is open source, so you can also run it yourself.</li>
   </ul>
 </section>

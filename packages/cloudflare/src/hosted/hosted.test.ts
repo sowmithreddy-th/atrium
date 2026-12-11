@@ -24,6 +24,7 @@ const placer: Placer = {
 describe('family names', () => {
   it('takes a plain name, in lowercase', () => {
     expect(checkFamilyName(' Smith-Family ')).toEqual({ name: 'smith-family' });
+    expect(checkFamilyName('Smith  Family')).toEqual({ name: 'smith-family' });
   });
 
   it.each([
@@ -202,7 +203,13 @@ describe('starting an Atrium', () => {
     const plain = await front(new Request('https://families.example/'), env);
     expect(plain.status).toBe(200);
     expect(plain.headers.get('content-security-policy')).not.toContain('challenges.cloudflare.com');
-    const page = signupPage({ name: 'Test', domain: 'families.example', robotCheck: 'site-key' });
+    const page = signupPage({
+      name: 'Test',
+      domain: 'families.example',
+      robotCheck: 'site-key',
+      monthlyFacts: 3000,
+    });
+    expect(page.html).toContain('up to 3,000 facts a month');
     expect(page.csp).toContain('frame-src https://challenges.cloudflare.com');
     expect(page.html).toContain('data-sitekey="site-key"');
   });

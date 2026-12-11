@@ -35,6 +35,7 @@ export function serviceOf(env: HostedEnv): Service {
     robotCheck: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY : undefined,
     privacyUrl: env.HOSTED_PRIVACY_URL || undefined,
     termsUrl: env.HOSTED_TERMS_URL || undefined,
+    monthlyFacts: count(env.HOSTED_MONTHLY_FACTS, DEFAULT_MONTHLY_FACTS),
   };
 }
 
