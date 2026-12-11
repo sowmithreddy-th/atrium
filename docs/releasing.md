@@ -100,15 +100,15 @@ notes with both commands; say in the notes when `compose.yaml` changed, so peopl
 
 ## Announcements
 
-To tell everyone on every Atrium about something, such as Clonaar's app, put `announcement.json` at
+To tell everyone on every Atrium about something, put `announcement.json` at
 the root of this repository and push it to `main`:
 
 ```json
 {
-  "id": "clonaar-launch",
-  "text": "The makers of Atrium made Clonaar: connect your Atrium with your friends' groups.",
-  "url": "https://clonaar.com/?from=atrium",
-  "android": "https://play.google.com/store/apps/details?id=ai.clonar.app&referrer=utm_source%3Datrium",
+  "id": "first-news",
+  "text": "One or two sentences, up to 300 characters.",
+  "url": "https://<the makers' site>/?from=atrium",
+  "android": "https://play.google.com/store/apps/details?id=<app id>&referrer=utm_source%3Datrium",
   "ios": "https://apps.apple.com/app/id<app id>?ct=atrium"
 }
 ```
@@ -116,10 +116,10 @@ the root of this repository and push it to `main`:
 The **Announcement** workflow puts it into the newest release's `latest.json` at once, with no new
 release, and every Atrium that checks for new versions shows it within a day. Members see it on their
 own page until they close it; on a phone the button leads to that phone's store. `android` and
-`ios` are optional, so add them when the app is in each store. Change `id` to show a changed
+`ios` are optional: links to an app in each store, shown on that kind of phone. Change `id` to show a changed
 announcement again to people who closed the last one; keep it to fix a typo. Delete the file and push
-to take it down. Links may only lead to clonaar.com, play.google.com and apps.apple.com
-(`ANNOUNCEMENT_SITES` in `packages/server/src/updates.ts`); the workflow refuses anything else, and
+to take it down. Links may only lead to the makers' own site, play.google.com and apps.apple.com
+(`ANNOUNCEMENT_SITES` in `packages/server/src/updates.ts`, each host written as its SHA-256); the workflow refuses anything else, and
 an Atrium would hide it. `?from=atrium`, Google Play's `referrer` and the App Store's `ct` count
 visits and installs from Atrium without saying who anyone is.
 

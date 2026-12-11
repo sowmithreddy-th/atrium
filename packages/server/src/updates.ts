@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { AtriumStore } from '@atrium-ai/core';
 
 /**
@@ -7,7 +8,7 @@ import type { AtriumStore } from '@atrium-ai/core';
  * downloads of release files, so the daily count of this file is how many Atriums were used that
  * day. Administrators can turn it off on the administration page, or with `ATRIUM_UPDATE_CHECK=off`.
  *
- * The same file can carry one announcement from Atrium's makers, such as a new app. Members see it on
+ * The same file can carry one announcement from Atrium's makers. Members see it on
  * their page until they close it. Its links may only lead to the sites in `ANNOUNCEMENT_SITES`, so
  * nobody who gains control of the file can send people anywhere else; turning the check off stops it.
  */
@@ -18,12 +19,29 @@ export const LATEST_URL =
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10_000;
 
-/** Where an announcement's links may lead: the makers' site and the two app stores. */
-export const ANNOUNCEMENT_SITES = {
-  url: ['clonaar.com', 'www.clonaar.com'],
-  android: ['play.google.com'],
-  ios: ['apps.apple.com'],
-} as const;
+/**
+ * Where an announcement's links may lead, each host written as the SHA-256 of its name: `url` the
+ * makers' own site, `android` play.google.com, `ios` apps.apple.com. `siteHash` makes one.
+ */
+export const ANNOUNCEMENT_SITES: AnnouncementSites = {
+  url: [
+    '50a456168524f931230ce4de19ed719ecdf3c69c6cf098e8b45a4d5b60b7cd64',
+    '6189058f72c462d2e7058ccd98afd82446b264fcc323bd838e1eeaf6e53d9520',
+  ],
+  android: ['8e08d6d89d17a98111aa2a58b3c467be830d624ed246792d63ba20575a79ea55'],
+  ios: ['3bbd7c83445a9c06df0b615ad21407572f4960068bd41cdcc63da3b03961a464'],
+};
+
+export interface AnnouncementSites {
+  readonly url: readonly string[];
+  readonly android: readonly string[];
+  readonly ios: readonly string[];
+}
+
+/** How a host is written in `ANNOUNCEMENT_SITES`. */
+export function siteHash(host: string): string {
+  return createHash('sha256').update(host.toLowerCase()).digest('hex');
+}
 
 /** One announcement from Atrium's makers, shown to every member until they close it. */
 export interface Announcement {
@@ -74,6 +92,8 @@ export async function createUpdateCheck(options: {
   fetch?: typeof fetch | undefined;
   now?: () => number;
   url?: string;
+  /** For tests: where announcements may link instead of `ANNOUNCEMENT_SITES`. */
+  sites?: AnnouncementSites | undefined;
 }): Promise<UpdateCheck> {
   const { store, version } = options;
   const now = options.now ?? Date.now;
@@ -83,7 +103,7 @@ export async function createUpdateCheck(options: {
   let checkedAt = Number(saved[NAMES.checkedAt] ?? 0) || 0;
   let newest = saved[NAMES.newest];
   let url = saved[NAMES.url];
-  let announcement = readAnnouncement(parseJson(saved[NAMES.announcement]));
+  let announcement = readAnnouncement(parseJson(saved[NAMES.announcement]), options.sites);
   let running: Promise<void> | undefined;
 
   async function check(): Promise<void> {
@@ -100,7 +120,10 @@ export async function createUpdateCheck(options: {
       }
       const body: unknown = await response.json();
       // Taken down when the file no longer carries one, so an announcement can be withdrawn.
-      announcement = readAnnouncement((body as { announcement?: unknown } | null)?.announcement);
+      announcement = readAnnouncement(
+        (body as { announcement?: unknown } | null)?.announcement,
+        options.sites,
+      );
       await store.putSettings({
         [NAMES.announcement]: announcement ? JSON.stringify(announcement) : null,
       });
@@ -167,14 +190,14 @@ function parseJson(value: string | undefined): unknown {
   }
 }
 
-/** A link to one of `sites`, over https, or undefined. */
+/** A link to one of `sites` (hashed hosts), over https, or undefined. */
 function siteLink(value: unknown, sites: readonly string[]): string | undefined {
   if (typeof value !== 'string' || value.length > 500) {
     return undefined;
   }
   try {
     const link = new URL(value);
-    return link.protocol === 'https:' && sites.includes(link.hostname) && !link.username
+    return link.protocol === 'https:' && sites.includes(siteHash(link.hostname)) && !link.username
       ? link.href
       : undefined;
   } catch {
@@ -183,12 +206,15 @@ function siteLink(value: unknown, sites: readonly string[]): string | undefined 
 }
 
 /** The announcement in `latest.json`, if it is whole and every link leads where it may. */
-export function readAnnouncement(value: unknown): Announcement | undefined {
+export function readAnnouncement(
+  value: unknown,
+  sites: AnnouncementSites = ANNOUNCEMENT_SITES,
+): Announcement | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
   const { id, text, url, android, ios } = value as Record<string, unknown>;
-  const page = siteLink(url, ANNOUNCEMENT_SITES.url);
+  const page = siteLink(url, sites.url);
   if (
     typeof id !== 'string' ||
     !/^[a-z0-9-]{1,64}$/.test(id) ||
@@ -200,9 +226,8 @@ export function readAnnouncement(value: unknown): Announcement | undefined {
     return undefined;
   }
   // A store link that is there but leads elsewhere spoils the whole announcement, not just itself.
-  const googlePlay =
-    android === undefined ? undefined : siteLink(android, ANNOUNCEMENT_SITES.android);
-  const appStore = ios === undefined ? undefined : siteLink(ios, ANNOUNCEMENT_SITES.ios);
+  const googlePlay = android === undefined ? undefined : siteLink(android, sites.android);
+  const appStore = ios === undefined ? undefined : siteLink(ios, sites.ios);
   if ((android !== undefined && !googlePlay) || (ios !== undefined && !appStore)) {
     return undefined;
   }

@@ -88,7 +88,7 @@ export const LIMITS = {
   statementLength: 1_000,
   answerSize: 25,
   labelLength: 60,
-  /** People asked about in one question, as Clonaar's ask_people: a dinner or a trip for a group. */
+  /** People asked about in one question: a dinner or a trip for a group. */
   peoplePerAsk: 6,
 } as const;
 

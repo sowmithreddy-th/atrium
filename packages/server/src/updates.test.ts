@@ -10,6 +10,7 @@ import {
   isNewer,
   LATEST_URL,
   readAnnouncement,
+  siteHash,
 } from './updates.js';
 
 let store: SqliteStore;
@@ -20,12 +21,17 @@ let clock: number;
 const latest = (version: string, url = `https://github.com/x/atrium/releases/tag/v${version}`) =>
   Response.json({ version, url });
 
-const CLONAAR = {
-  id: 'clonaar-launch',
-  text: 'The makers of Atrium made Clonaar.',
-  url: 'https://clonaar.com/?from=atrium',
-  android:
-    'https://play.google.com/store/apps/details?id=ai.clonar.app&referrer=utm_source%3Datrium',
+// The makers' real site is not named here; tests allow makers.example in its place.
+const SITES = {
+  url: [siteHash('makers.example')],
+  android: [siteHash('play.google.com')],
+  ios: [siteHash('apps.apple.com')],
+};
+const NEWS = {
+  id: 'makers-news',
+  text: 'News from the makers of Atrium.',
+  url: 'https://makers.example/?from=atrium',
+  android: 'https://play.google.com/store/apps/details?id=example.app&referrer=utm_source%3Datrium',
   ios: 'https://apps.apple.com/app/id123?ct=atrium',
 };
 const withAnnouncement = (announcement: unknown) => () =>
@@ -50,7 +56,7 @@ beforeEach(async () => {
 afterEach(() => store.close());
 
 const check = (allowed = true, version = '1.0.0') =>
-  createUpdateCheck({ store, version, allowed, fetch: fakeFetch, now: () => clock });
+  createUpdateCheck({ store, version, allowed, fetch: fakeFetch, now: () => clock, sites: SITES });
 
 describe('the daily check for a newer version', () => {
   it('asks GitHub for one file, and sends nothing of its own', async () => {
@@ -146,12 +152,12 @@ describe('the daily check for a newer version', () => {
   });
 
   it('keeps the makers’ announcement, and takes it down when the file no longer has one', async () => {
-    answer = withAnnouncement(CLONAAR);
+    answer = withAnnouncement(NEWS);
     const updates = await check();
     await updates.due();
-    expect(updates.status().announcement).toEqual(CLONAAR);
+    expect(updates.status().announcement).toEqual(NEWS);
     // Remembered across restarts, like the version.
-    expect((await check()).status().announcement).toEqual(CLONAAR);
+    expect((await check()).status().announcement).toEqual(NEWS);
 
     answer = () => latest('9.0.0');
     clock += CHECK_EVERY_MS;
@@ -161,7 +167,7 @@ describe('the daily check for a newer version', () => {
   });
 
   it('shows no announcement once the check is turned off', async () => {
-    answer = withAnnouncement(CLONAAR);
+    answer = withAnnouncement(NEWS);
     const updates = await check();
     await updates.due();
     await updates.turn(false);
@@ -169,26 +175,26 @@ describe('the daily check for a newer version', () => {
   });
 
   it('refuses an announcement with any link leading anywhere but the makers’ site and the stores', () => {
-    expect(readAnnouncement(CLONAAR)).toEqual(CLONAAR);
-    expect(readAnnouncement({ ...CLONAAR, android: undefined, ios: undefined })).toEqual({
-      id: CLONAAR.id,
-      text: CLONAAR.text,
-      url: CLONAAR.url,
+    expect(readAnnouncement(NEWS, SITES)).toEqual(NEWS);
+    expect(readAnnouncement({ ...NEWS, android: undefined, ios: undefined }, SITES)).toEqual({
+      id: NEWS.id,
+      text: NEWS.text,
+      url: NEWS.url,
     });
     for (const bad of [
       { url: 'https://evil.example/' },
-      { url: 'http://clonaar.com/' },
-      { url: 'https://clonaar.com.evil.example/' },
-      { url: 'https://user@clonaar.com/' },
+      { url: 'http://makers.example/' },
+      { url: 'https://makers.example.evil.example/' },
+      { url: 'https://user@makers.example/' },
       { android: 'https://evil.example/app' },
       { ios: 'https://play.google.com/store' },
       { id: 'Has Spaces' },
       { text: '' },
       { text: 'x'.repeat(301) },
     ]) {
-      expect(readAnnouncement({ ...CLONAAR, ...bad })).toBeUndefined();
+      expect(readAnnouncement({ ...NEWS, ...bad }, SITES)).toBeUndefined();
     }
-    expect(readAnnouncement('clonaar')).toBeUndefined();
+    expect(readAnnouncement('news', SITES)).toBeUndefined();
   });
 
   it('compares versions, with a pre-release before its release', () => {
@@ -227,7 +233,7 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
       checkModel: async (model) => ({ model }),
       fetch: fakeFetch,
       log: (line) => lines.push(line),
-      updates: { allowed },
+      updates: { allowed, sites: SITES },
       background: (work) => background.push(work),
     });
     await server.announce('http://localhost');
@@ -315,7 +321,7 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
   });
 
   it('shows the makers’ announcement on each member’s page until they close it', async () => {
-    answer = withAnnouncement(CLONAAR);
+    answer = withAnnouncement(NEWS);
     const { send, setUp } = await start();
     await setUp();
     await send('/account');
@@ -324,10 +330,10 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
 
     let page = await (await send('/account')).text();
     expect(page).toContain('From the makers of Atrium');
-    expect(page).toContain('The makers of Atrium made Clonaar.');
+    expect(page).toContain('News from the makers of Atrium.');
     // On a computer: the page first, both stores beside it; no link says where it came from.
     expect(page).toContain(
-      'href="https://clonaar.com/?from=atrium" target="_blank" rel="noopener noreferrer">Learn more',
+      'href="https://makers.example/?from=atrium" target="_blank" rel="noopener noreferrer">Learn more',
     );
     expect(page).toContain('>Google Play</a>');
     expect(page).toContain('>App Store</a>');
@@ -344,7 +350,7 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     );
 
     const form = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
-    const closed = await send('/account/announcement/close', { form, announcement: CLONAAR.id });
+    const closed = await send('/account/announcement/close', { form, announcement: NEWS.id });
     expect(closed.headers.get('location')).toContain('done=announcement-closed');
     page = await (await send('/account')).text();
     expect(page).not.toContain('From the makers of Atrium');

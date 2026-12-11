@@ -255,7 +255,7 @@ function updatesSection(
     return '';
   }
   const what =
-    'Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else. The same file can carry one announcement from them, such as a new app; each person here sees it on their own page until they close it. Its links can only lead to the makers’ site and the two app stores. Turning this off stops both.';
+    'Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else. The same file can carry one announcement from them; each person here sees it on their own page until they close it. Its links can only lead to a few sites fixed in Atrium’s code. Turning this off stops both.';
   const label = (on: boolean, note: string, attributes = '') =>
     `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? ' checked' : ''}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`;
   const newer = updates.newer

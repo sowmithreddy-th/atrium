@@ -489,10 +489,10 @@ describe('everyone on the same Atrium', () => {
     const { atrium } = setup();
     await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
     await expect(atrium.closedAnnouncement(MOM)).resolves.toBeUndefined();
-    await atrium.closeAnnouncement(MOM, 'clonaar-launch');
-    await expect(atrium.closedAnnouncement(MOM)).resolves.toBe('clonaar-launch');
-    await atrium.closeAnnouncement(MOM, 'clonaar-ios');
-    await expect(atrium.closedAnnouncement(MOM)).resolves.toBe('clonaar-ios');
+    await atrium.closeAnnouncement(MOM, 'makers-news');
+    await expect(atrium.closedAnnouncement(MOM)).resolves.toBe('makers-news');
+    await atrium.closeAnnouncement(MOM, 'makers-news-2');
+    await expect(atrium.closedAnnouncement(MOM)).resolves.toBe('makers-news-2');
     expect((await rejection(atrium.closeAnnouncement(MOM, 'Not an id'))).code).toBe('invalid');
   });
 

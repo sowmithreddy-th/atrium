@@ -23,7 +23,7 @@ import {
   saveSettings,
 } from './settings.js';
 import { createSetupRoutes, newSetupCode } from './setup/routes.js';
-import { createUpdateCheck, type UpdateCheck } from './updates.js';
+import { type AnnouncementSites, createUpdateCheck, type UpdateCheck } from './updates.js';
 import { createWebSessions } from './web/session.js';
 
 /** When an administrator last downloaded the encryption key. */
@@ -51,7 +51,14 @@ export interface ServerOptions {
    * The daily check for a newer version (see updates.ts). Left out, as in tests, nothing is checked.
    * `allowed` is false when `ATRIUM_UPDATE_CHECK=off`.
    */
-  readonly updates?: { readonly allowed: boolean; readonly url?: string } | undefined;
+  readonly updates?:
+    | {
+        readonly allowed: boolean;
+        readonly url?: string;
+        /** For tests: where announcements may link. */
+        readonly sites?: AnnouncementSites;
+      }
+    | undefined;
   /** Keeps work going after a response is sent: `waitUntil` on Cloudflare. */
   readonly background?: ((work: Promise<void>) => void) | undefined;
 }
@@ -86,6 +93,7 @@ export async function createServer(options: ServerOptions) {
         allowed: options.updates.allowed,
         fetch: options.fetch,
         ...(options.updates.url ? { url: options.updates.url } : {}),
+        ...(options.updates.sites ? { sites: options.updates.sites } : {}),
       })
     : undefined;
   const background = options.background ?? ((work: Promise<void>) => void work);

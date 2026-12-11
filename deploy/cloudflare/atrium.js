@@ -11411,7 +11411,7 @@ var LIMITS = {
   statementLength: 1e3,
   answerSize: 25,
   labelLength: 60,
-  /** People asked about in one question, as Clonaar's ask_people: a dinner or a trip for a group. */
+  /** People asked about in one question: a dinner or a trip for a group. */
   peoplePerAsk: 6
 };
 var ANSWER_FACTS = 5;
@@ -37409,7 +37409,7 @@ function updatesSection(form, updates, cloudflare) {
   if (!updates) {
     return "";
   }
-  const what = "Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else. The same file can carry one announcement from them, such as a new app; each person here sees it on their own page until they close it. Its links can only lead to the makers\u2019 site and the two app stores. Turning this off stops both.";
+  const what = "Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else. The same file can carry one announcement from them; each person here sees it on their own page until they close it. Its links can only lead to a few sites fixed in Atrium\u2019s code. Turning this off stops both.";
   const label = /* @__PURE__ */ __name((on, note, attributes = "") => `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? " checked" : ""}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`, "label");
   const newer = updates.newer ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>` : "";
   const control = updates.fixed ? `<div class="switch-row">${label(false, "Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server\u2019s environment; change it there.", " disabled")}</div>` : `<form method="post" action="/admin/settings/updates#updates" class="switch-row" data-switch>
@@ -105240,14 +105240,22 @@ function suggestedAddress(url2) {
 __name(suggestedAddress, "suggestedAddress");
 
 // ../server/dist/updates.js
+import { createHash as createHash6 } from "node:crypto";
 var LATEST_URL = "https://github.com/sowmithreddy-th/atrium/releases/latest/download/latest.json";
 var CHECK_EVERY_MS = 24 * 60 * 60 * 1e3;
 var TIMEOUT_MS = 1e4;
 var ANNOUNCEMENT_SITES = {
-  url: ["clonaar.com", "www.clonaar.com"],
-  android: ["play.google.com"],
-  ios: ["apps.apple.com"]
+  url: [
+    "50a456168524f931230ce4de19ed719ecdf3c69c6cf098e8b45a4d5b60b7cd64",
+    "6189058f72c462d2e7058ccd98afd82446b264fcc323bd838e1eeaf6e53d9520"
+  ],
+  android: ["8e08d6d89d17a98111aa2a58b3c467be830d624ed246792d63ba20575a79ea55"],
+  ios: ["3bbd7c83445a9c06df0b615ad21407572f4960068bd41cdcc63da3b03961a464"]
 };
+function siteHash(host) {
+  return createHash6("sha256").update(host.toLowerCase()).digest("hex");
+}
+__name(siteHash, "siteHash");
 var NAMES2 = {
   off: "update_check_off",
   announcement: "update_announcement",
@@ -105264,7 +105272,7 @@ async function createUpdateCheck(options) {
   let checkedAt = Number(saved[NAMES2.checkedAt] ?? 0) || 0;
   let newest = saved[NAMES2.newest];
   let url2 = saved[NAMES2.url];
-  let announcement = readAnnouncement(parseJson(saved[NAMES2.announcement]));
+  let announcement = readAnnouncement(parseJson(saved[NAMES2.announcement]), options.sites);
   let running;
   async function check2() {
     checkedAt = now();
@@ -105278,7 +105286,7 @@ async function createUpdateCheck(options) {
         return;
       }
       const body = await response.json();
-      announcement = readAnnouncement(body?.announcement);
+      announcement = readAnnouncement(body?.announcement, options.sites);
       await store.putSettings({
         [NAMES2.announcement]: announcement ? JSON.stringify(announcement) : null
       });
@@ -105347,23 +105355,23 @@ function siteLink(value, sites) {
   }
   try {
     const link2 = new URL(value);
-    return link2.protocol === "https:" && sites.includes(link2.hostname) && !link2.username ? link2.href : void 0;
+    return link2.protocol === "https:" && sites.includes(siteHash(link2.hostname)) && !link2.username ? link2.href : void 0;
   } catch {
     return void 0;
   }
 }
 __name(siteLink, "siteLink");
-function readAnnouncement(value) {
+function readAnnouncement(value, sites = ANNOUNCEMENT_SITES) {
   if (typeof value !== "object" || value === null) {
     return void 0;
   }
   const { id, text: text5, url: url2, android, ios } = value;
-  const page3 = siteLink(url2, ANNOUNCEMENT_SITES.url);
+  const page3 = siteLink(url2, sites.url);
   if (typeof id !== "string" || !/^[a-z0-9-]{1,64}$/.test(id) || typeof text5 !== "string" || text5.trim() === "" || text5.length > 300 || !page3) {
     return void 0;
   }
-  const googlePlay = android === void 0 ? void 0 : siteLink(android, ANNOUNCEMENT_SITES.android);
-  const appStore = ios === void 0 ? void 0 : siteLink(ios, ANNOUNCEMENT_SITES.ios);
+  const googlePlay = android === void 0 ? void 0 : siteLink(android, sites.android);
+  const appStore = ios === void 0 ? void 0 : siteLink(ios, sites.ios);
   if (android !== void 0 && !googlePlay || ios !== void 0 && !appStore) {
     return void 0;
   }
@@ -105418,7 +105426,8 @@ async function createServer(options) {
     version: options.version,
     allowed: options.updates.allowed,
     fetch: options.fetch,
-    ...options.updates.url ? { url: options.updates.url } : {}
+    ...options.updates.url ? { url: options.updates.url } : {},
+    ...options.updates.sites ? { sites: options.updates.sites } : {}
   }) : void 0;
   const background = options.background ?? ((work) => void work);
   let atrium;
