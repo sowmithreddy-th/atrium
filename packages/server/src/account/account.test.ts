@@ -844,6 +844,31 @@ describe('the page', () => {
     });
   });
 
+  it('stops someone reading at once when they are removed after switching to approval', async () => {
+    const mom = await signedIn('mom');
+    await signedIn('ravi');
+    await mom.submit('/account/memories', { statements: 'Loves gardening' });
+    await expect(atrium.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
+      memories: [{ text: 'Loves gardening' }],
+    });
+
+    // The page's own form: Ravi reads her now, so he is listed ticked, and kept.
+    await mom.submit('/account/readers', {
+      readers: 'approved',
+      choosing: '1',
+      'keep:ravi@home.example': '1',
+    });
+    await expect(atrium.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
+      memories: [{ text: 'Loves gardening' }],
+    });
+    await mom.submit('/account/people/ravi%40home.example/remove');
+
+    await expect(atrium.ask('ravi@home.example', { about: 'mom' })).rejects.toMatchObject({
+      code: 'not_available',
+    });
+    expect(await mom.page()).not.toContain('Reads you');
+  });
+
   it('shows how many questions what a member shares answered, never who asked or what', async () => {
     const mom = await signedIn('mom');
     const ravi = await signedIn('ravi');
