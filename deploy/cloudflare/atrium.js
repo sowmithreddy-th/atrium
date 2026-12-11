@@ -35200,6 +35200,24 @@ var PAGE_SCRIPT = `(() => {
       form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
     });
   }
+  // Menus ("\u22EF"): one open at a time, closed by a press outside or Escape.
+  const menus = [...document.querySelectorAll('details.person-more')];
+  for (const menu of menus) {
+    menu.addEventListener('toggle', () => {
+      if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
+    });
+  }
+  document.addEventListener('click', (event) => {
+    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const menu of menus) {
+      if (!menu.open) continue;
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
   for (const form of document.querySelectorAll('form[data-switch]')) {
     const save = form.querySelector('[data-switch-save]');
     if (save) save.hidden = true;
@@ -35571,11 +35589,18 @@ var STYLE = `
   details.more { margin-top: 2px; }
   /* The last press of a two-step action, so it never looks like the press that opened it. */
   details > form > button.danger { background: var(--danger); border-color: var(--danger); color: var(--panel); }
-  /* A person's other actions: one column of equal buttons under "More". */
-  .person-more > summary { display: inline-block; }
-  .person-more > .stack { gap: 8px; margin-top: 0; }
-  .person-more[open] > .stack { min-width: min(240px, 100%); }
-  .person-more > .stack button, .person-more > .stack summary { display: block; width: 100%; text-align: left; }
+  /* A person's other actions: a "\u22EF" button opening a small menu over the page, as on a list of
+     people in Slack, Google or GitHub. It closes on a press outside it or Escape (page script). */
+  .person-more > summary { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 32px; padding: 0; border: 0; border-radius: 8px; font-size: 20px; line-height: 1; letter-spacing: 1px; }
+  .person-more > summary:hover, .person-more[open] > summary { background: var(--line); }
+  .person-more[open] > summary { margin-bottom: 0; }
+  .person-more > .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 220px; display: flex; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+  .person-more .menu form { margin: 0; }
+  .person-more .menu button, .person-more .menu summary { display: block; width: 100%; text-align: left; border: 0; border-radius: 6px; background: none; padding: 9px 10px; font-size: 14px; font-weight: 500; color: var(--ink); }
+  .person-more .menu button:hover, .person-more .menu summary:hover { background: var(--line); }
+  .person-more .menu details[data-confirm] > summary { color: var(--danger); }
+  /* Without the page's script, the last press of a confirmation opens in the menu: keep it red. */
+  .person-more .menu details > form > button.danger { background: var(--danger); color: var(--panel); margin-top: 4px; }
   details.list-more .when-open, details.list-more[open] > summary .when-closed { display: none; }
   details.list-more[open] > summary .when-open { display: inline; }
   /* Drawn as a link, with a finger-sized place to press. */
@@ -37731,7 +37756,7 @@ function peopleList(form, me, accounts, photos, elsewhere = false) {
     const signOut = !account.hasPassword || elsewhere ? "" : confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
       question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`
     });
-    const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, "Remove photo", "Remove their photo", { question: `Remove ${member.displayName}\u2019s photo? They can choose another.` }) : ""}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
+    const more = self2 ? "" : `<details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(member.displayName)}" title="More">\u22EF</summary><div class="menu">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, "Remove photo", "Remove their photo", { question: `Remove ${member.displayName}\u2019s photo? They can choose another.` }) : ""}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
     return `<li><span class="who">${avatar(member.id, member.displayName, photos)}<span class="item-text">${escapeHtml(member.displayName)}${badges}${address ? `<span class="meta">${address}</span>` : ""}<span class="meta">${statusOf(account)}</span></span></span><span class="row-actions">${link2}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN2);

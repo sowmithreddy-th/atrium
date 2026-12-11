@@ -32,11 +32,18 @@ export const STYLE = `
   details.more { margin-top: 2px; }
   /* The last press of a two-step action, so it never looks like the press that opened it. */
   details > form > button.danger { background: var(--danger); border-color: var(--danger); color: var(--panel); }
-  /* A person's other actions: one column of equal buttons under "More". */
-  .person-more > summary { display: inline-block; }
-  .person-more > .stack { gap: 8px; margin-top: 0; }
-  .person-more[open] > .stack { min-width: min(240px, 100%); }
-  .person-more > .stack button, .person-more > .stack summary { display: block; width: 100%; text-align: left; }
+  /* A person's other actions: a "⋯" button opening a small menu over the page, as on a list of
+     people in Slack, Google or GitHub. It closes on a press outside it or Escape (page script). */
+  .person-more > summary { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 32px; padding: 0; border: 0; border-radius: 8px; font-size: 20px; line-height: 1; letter-spacing: 1px; }
+  .person-more > summary:hover, .person-more[open] > summary { background: var(--line); }
+  .person-more[open] > summary { margin-bottom: 0; }
+  .person-more > .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 220px; display: flex; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+  .person-more .menu form { margin: 0; }
+  .person-more .menu button, .person-more .menu summary { display: block; width: 100%; text-align: left; border: 0; border-radius: 6px; background: none; padding: 9px 10px; font-size: 14px; font-weight: 500; color: var(--ink); }
+  .person-more .menu button:hover, .person-more .menu summary:hover { background: var(--line); }
+  .person-more .menu details[data-confirm] > summary { color: var(--danger); }
+  /* Without the page's script, the last press of a confirmation opens in the menu: keep it red. */
+  .person-more .menu details > form > button.danger { background: var(--danger); color: var(--panel); margin-top: 4px; }
   details.list-more .when-open, details.list-more[open] > summary .when-closed { display: none; }
   details.list-more[open] > summary .when-open { display: inline; }
   /* Drawn as a link, with a finger-sized place to press. */

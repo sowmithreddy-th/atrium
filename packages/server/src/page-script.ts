@@ -78,6 +78,24 @@ export const PAGE_SCRIPT = `(() => {
       form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
     });
   }
+  // Menus ("⋯"): one open at a time, closed by a press outside or Escape.
+  const menus = [...document.querySelectorAll('details.person-more')];
+  for (const menu of menus) {
+    menu.addEventListener('toggle', () => {
+      if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
+    });
+  }
+  document.addEventListener('click', (event) => {
+    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const menu of menus) {
+      if (!menu.open) continue;
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
   for (const form of document.querySelectorAll('form[data-switch]')) {
     const save = form.querySelector('[data-switch-save]');
     if (save) save.hidden = true;

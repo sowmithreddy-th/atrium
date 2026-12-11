@@ -175,7 +175,7 @@ function peopleList(
           });
     const more = self
       ? ''
-      : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, 'Remove photo', 'Remove their photo', { question: `Remove ${member.displayName}’s photo? They can choose another.` }) : ''}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
+      : `<details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(member.displayName)}" title="More">⋯</summary><div class="menu">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, 'Remove photo', 'Remove their photo', { question: `Remove ${member.displayName}’s photo? They can choose another.` }) : ''}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
     return `<li><span class="who">${avatar(member.id, member.displayName, photos)}<span class="item-text">${escapeHtml(member.displayName)}${badges}${address ? `<span class="meta">${address}</span>` : ''}<span class="meta">${statusOf(account)}</span></span></span><span class="row-actions">${link}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN);
