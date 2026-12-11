@@ -365,7 +365,9 @@ export function createAtrium(options: AtriumOptions) {
         const now_ = now();
         // Approved first, then the switch, so nobody kept loses access in between.
         for (const reader of await readersOfMember(actor)) {
+          // Unticked means "ask first": an approval left from an earlier switch goes too.
           if (keep && !keep.includes(reader.id)) {
+            await store.deleteAccess(actor, reader.id);
             continue;
           }
           const existing = await store.getAccess(actor, reader.id);

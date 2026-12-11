@@ -11621,6 +11621,7 @@ function createAtrium(options) {
         const now_ = now();
         for (const reader of await readersOfMember(actor)) {
           if (keep && !keep.includes(reader.id)) {
+            await store.deleteAccess(actor, reader.id);
             continue;
           }
           const existing = await store.getAccess(actor, reader.id);

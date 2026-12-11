@@ -443,7 +443,7 @@ describe('everyone on the same Atrium', () => {
     await atrium.remember(MOM, ['Is getting back into gardening']);
     await atrium.approve(MOM, 'ravi');
 
-    await atrium.setReaders(MOM, 'approved', []);
+    await atrium.setReaders(MOM, 'approved', [RAVI]);
 
     expect((await atrium.ask(RAVI, { about: 'mom' })).memories).toHaveLength(1);
     expect((await rejection(atrium.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
@@ -470,6 +470,15 @@ describe('everyone on the same Atrium', () => {
     await atrium.setReaders(MOM, 'approved', [RAVI]);
     expect((await atrium.ask(RAVI, { about: 'mom' })).memories).toHaveLength(1);
     expect((await rejection(atrium.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
+
+    // Unticked on a later switch, an approval left from before goes too: he must ask first.
+    await atrium.setReaders(MOM, 'everyone');
+    await atrium.setReaders(MOM, 'approved', [UNCLE]);
+    expect((await rejection(atrium.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
+    expect((await atrium.ask(UNCLE, { about: 'mom' })).memories).toHaveLength(1);
+    await atrium.remove(MOM, 'uncle');
+    await atrium.setReaders(MOM, 'everyone');
+    await atrium.setReaders(MOM, 'approved', [RAVI]);
 
     // Saving the same choice again approves nobody new.
     await atrium.setReaders(MOM, 'approved');
