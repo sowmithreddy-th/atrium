@@ -105,7 +105,8 @@ set the setup code with `pnpm exec wrangler secret put ATRIUM_SETUP_CODE`.
 ### On a hosting service
 
 The repository includes a [Render](https://render.com) blueprint, `render.yaml`: one web service
-with a 1 GB disk for the database. Create a Blueprint from the repository, then open the service's
+running the released Docker image, with a 1 GB disk for the database. It costs Render's Starter
+price, a few dollars a month; Render's free plan has no disk, so it would lose everything on restart. Create a Blueprint from the repository, then open the service's
 logs for the setup code and open `/setup` on its address. Render gives the service an HTTPS address
 such as `https://atrium-x1y2.onrender.com`; put it in the setup page's web address, or use your own
 domain. Any service that runs a Docker image with a persistent disk mounted at `/data` works the same
@@ -231,7 +232,7 @@ from [Start it](#start-it).
 To stay on one version instead of the newest, put `ATRIUM_VERSION=0.1` (that version with its fixes)
 or an exact version such as `ATRIUM_VERSION=0.1.0` in `.env`.
 
-On a hosting service, redeploy the service from its dashboard.
+On a hosting service, redeploy the service from its dashboard, so it downloads the newest image.
 
 ## What leaves your server
 
