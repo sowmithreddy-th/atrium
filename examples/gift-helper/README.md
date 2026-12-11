@@ -4,7 +4,7 @@
 chose to share. It gives Claude two tools backed by Atrium:
 
 - `list_people`: who the user may read, so "Mom" can be matched to `mom@family.example`.
-- `ask_about_person`: what that person shared, best match to the question first.
+- `ask_about_person`: what that person shared that bears on the question (its own tool, made over the HTTP API; the connector's is `ask_about_people`).
 
 Ask it for a gift idea and it looks the person up before answering, says which shared fact each
 suggestion comes from, and never sees what the person kept private.

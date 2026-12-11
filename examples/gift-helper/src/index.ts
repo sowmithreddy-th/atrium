@@ -32,7 +32,7 @@ const listPeople = betaZodTool({
 const askAboutPerson = betaZodTool({
   name: 'ask_about_person',
   description:
-    'Returns what a person chose to share about themselves, best match to the question first. ' +
+    'Returns what a person chose to share about themselves that bears on the question. ' +
     'Use it before suggesting anything for that person. It returns nothing they kept private.',
   inputSchema: z.object({
     person: z.string().describe('Their handle or address, such as mom or mom@family.example'),
@@ -40,7 +40,7 @@ const askAboutPerson = betaZodTool({
   }),
   run: async ({ person, question }) => {
     try {
-      const answer = await atrium.ask(person, { question, limit: 10 });
+      const answer = await atrium.ask(person, { question });
       return JSON.stringify({
         person: answer.about.displayName,
         shared: answer.memories.map((memory) => memory.text),
