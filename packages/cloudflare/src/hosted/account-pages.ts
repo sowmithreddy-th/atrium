@@ -293,6 +293,18 @@ ${error(input.error)}
   });
 }
 
+/** Signing out, asked first when the request did not come from one of the service's pages. */
+export function signOutPage(service: Service, where: Where, input: { profile: Profile }): Page {
+  return apexPage(service, where, {
+    title: 'Sign out',
+    body: `<main class="page narrow"><section>
+<h1>Sign out of ${escapeHtml(service.name)}?</h1>
+<p>You are signed in as <strong>${escapeHtml(input.profile.username)}</strong>. Signing out here signs this browser out of every Atrium you opened with it.</p>
+<form method="post" action="/sign-out" class="row"><button type="submit" class="primary">Sign out</button><a href="/">Stay signed in</a></form>
+</section></main>`,
+  });
+}
+
 /** A page with one message and a way on. */
 export function messagePage(
   service: Service,

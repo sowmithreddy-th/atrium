@@ -174,6 +174,22 @@ export function createApp(options: AppOptions) {
   });
   app.route('/v1/admin', admin);
 
+  // With accounts kept by a service, a form here may end on the account's site (signing out
+  // continues there), so pages that keep forms on this site let them go there too: browsers check
+  // form-action on every redirect a form's answer makes.
+  app.use('*', async (c, next) => {
+    await next();
+    const accounts = control.hosted()?.accounts;
+    const csp = c.res.headers.get('content-security-policy');
+    if (accounts && csp?.includes("form-action 'self'")) {
+      const site = new URL(accounts.accountUrl(new URL(c.req.url))).origin;
+      c.res.headers.set(
+        'content-security-policy',
+        csp.replace("form-action 'self'", `form-action 'self' ${site}`),
+      );
+    }
+  });
+
   if (publicUrl) {
     const policy = options.clientPolicy ?? DEFAULT_CLIENT_POLICY;
     const clients = createClientResolver({

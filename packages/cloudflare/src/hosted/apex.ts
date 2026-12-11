@@ -9,6 +9,7 @@ import {
   messagePage,
   recoveryKeyPage,
   signInPage,
+  signOutPage,
   type Where,
 } from './account-pages.js';
 import { checkFamilyName } from './names.js';
@@ -220,6 +221,23 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
         return wrong(result.error, result.kind === 'locked' ? 429 : 401);
       }
       return keep(username, result.ok, then ?? '/');
+    }
+
+    case 'GET /sign-out': {
+      // Arriving from "Sign out" in one of this service's Atriums: every address under the domain
+      // is one of them, so a request the browser marks same-site signs out as the button asked.
+      // From anywhere else (a link on another site, or on this computer, where each Atrium's
+      // localhost address counts as another site) it asks first, so a link cannot sign anyone out.
+      if (!signedIn) {
+        return redirect('/');
+      }
+      const site = request.headers.get('sec-fetch-site');
+      if (site === 'same-site' || site === 'same-origin') {
+        await signedIn.door.signOut(signedIn.token);
+        await endInGroups(signedIn.door, [await accountSessionId(signedIn.token)]);
+        return forget('/');
+      }
+      return show(signOutPage(service, where, { profile: signedIn.profile }));
     }
 
     case 'POST /sign-out': {

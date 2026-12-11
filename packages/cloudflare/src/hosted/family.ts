@@ -175,6 +175,7 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
           joinUrl: (token, here) =>
             `${apexOrigin(here, service.domain)}/join?${new URLSearchParams({ group: name, invite: token })}`,
           accountUrl: (here) => `${apexOrigin(here, service.domain)}/account`,
+          signOutUrl: (here) => `${apexOrigin(here, service.domain)}/sign-out`,
         },
       },
       photos: env.HOSTED_PHOTOS === 'on',

@@ -18,6 +18,12 @@ export interface AccountHosting {
   joinUrl(token: string, here: URL): string;
   /** The account's own page: the password, the recovery key and every Atrium they are in. */
   accountUrl(here: URL): string;
+  /**
+   * Where signing out here continues: the account signs this browser out, of itself and of every
+   * Atrium it opened. Signing out of one Atrium alone would not last, since the account signs the
+   * browser straight back in the next time it opens a page here.
+   */
+  signOutUrl(here: URL): string;
 }
 
 /** What a hand-off from the account service gives: who signs in, and the key it opened. */

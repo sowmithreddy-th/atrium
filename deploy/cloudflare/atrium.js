@@ -37054,7 +37054,7 @@ function createAccountRoutes(options) {
     if (sessions.checkFormToken(c.var.session, form.form ?? "")) {
       await atrium.sessions.end(c.var.session);
       sessions.clear(c);
-      return c.redirect("/account/sign-in", 303);
+      return c.redirect(accounts ? accounts.signOutUrl(new URL(c.req.url)) : "/account/sign-in", 303);
     }
     return back(c, "error=expired", "add");
   });
@@ -49646,6 +49646,15 @@ function createApp(options) {
     return c.json({ revoked });
   });
   app.route("/v1/admin", admin);
+  app.use("*", async (c, next) => {
+    await next();
+    const accounts = control.hosted()?.accounts;
+    const csp = c.res.headers.get("content-security-policy");
+    if (accounts && csp?.includes("form-action 'self'")) {
+      const site = new URL(accounts.accountUrl(new URL(c.req.url))).origin;
+      c.res.headers.set("content-security-policy", csp.replace("form-action 'self'", `form-action 'self' ${site}`));
+    }
+  });
   if (publicUrl) {
     const policy = options.clientPolicy ?? DEFAULT_CLIENT_POLICY;
     const clients = createClientResolver({

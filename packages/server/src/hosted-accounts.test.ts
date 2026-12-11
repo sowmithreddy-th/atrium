@@ -19,6 +19,7 @@ const accounts: AccountHosting = {
   signInUrl: (next) => `${ACCOUNTS}/continue?group=smith&next=${encodeURIComponent(next)}`,
   joinUrl: (token) => `${ACCOUNTS}/join?group=smith&invite=${token}`,
   accountUrl: () => `${ACCOUNTS}/account`,
+  signOutUrl: () => `${ACCOUNTS}/sign-out`,
 };
 
 /** A password the account keeps for its person here: a random password key. */
@@ -97,6 +98,38 @@ describe('an Atrium whose people sign in with an account kept elsewhere', () => 
     expect(page).not.toContain('Recovery key');
     const admin = await (await get('/admin')).text();
     expect(admin).toContain('Priya');
+  });
+
+  it('signs out through the account, since the account would sign the browser straight back in', async () => {
+    const { server, doors } = await hostedServer();
+    const password = keyFor('priya');
+    await doors.setUp({ displayName: 'Priya', handle: 'priya', password });
+    const get = browser(server);
+    await get(`/account/continue?code=${await doors.handOff('priya', password, 'laptop')}`);
+    const page = await get('/account');
+    // Its forms may end on the account's site, where signing out continues.
+    expect(page.headers.get('content-security-policy')).toContain(`form-action 'self' ${ACCOUNTS}`);
+    const form = /name="form" value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
+    const out = await get('/account/sign-out', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ form }).toString(),
+    });
+    expect(out.headers.get('location')).toBe(`${ACCOUNTS}/sign-out`);
+    expect((await get('/account')).status).toBe(303);
+  });
+
+  it('ends the sessions the account names when it signs a browser out', async () => {
+    const { server, doors } = await hostedServer();
+    const password = keyFor('priya');
+    await doors.setUp({ displayName: 'Priya', handle: 'priya', password });
+    const laptop = browser(server);
+    const phone = browser(server);
+    await laptop(`/account/continue?code=${await doors.handOff('priya', password, 'laptop')}`);
+    await phone(`/account/continue?code=${await doors.handOff('priya', password, 'phone')}`);
+    expect(await doors.signOutVia(['laptop'])).toBe(1);
+    expect((await laptop('/account')).status).toBe(303);
+    expect((await phone('/account')).status).toBe(200);
   });
 
   it('sends sign-in, password changes and invitations to the account service', async () => {

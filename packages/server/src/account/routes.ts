@@ -254,7 +254,10 @@ export function createAccountRoutes(options: {
     if (sessions.checkFormToken(c.var.session, form.form ?? '')) {
       await atrium.sessions.end(c.var.session);
       sessions.clear(c);
-      return c.redirect('/account/sign-in', 303);
+      return c.redirect(
+        accounts ? accounts.signOutUrl(new URL(c.req.url)) : '/account/sign-in',
+        303,
+      );
     }
     return back(c, 'error=expired', 'add');
   });

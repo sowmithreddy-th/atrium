@@ -295,6 +295,30 @@ describe('the service’s own site', () => {
     );
   });
 
+  it('signs out when sent from one of its Atriums, and asks first when sent from anywhere else', async () => {
+    const { deps, signedInVia } = service();
+    const { person } = await signedUp(deps, 'priya');
+    await person.send('/start', { name: 'smith' });
+    const cookie = person.cookie();
+    const arrive = (site: string) =>
+      apex(new Request(`${SITE}/sign-out`, { headers: { cookie, 'sec-fetch-site': site } }), deps);
+
+    // A link on another site cannot sign anyone out: it asks.
+    const asked = await arrive('cross-site');
+    expect(asked.status).toBe(200);
+    expect(await asked.text()).toContain('Sign out of Test Cloud?');
+    expect(signedInVia.get('smith')?.size).toBe(1);
+
+    // "Sign out" in an Atrium arrives same-site: signed out of the account and of the Atrium.
+    const out = await arrive('same-site');
+    expect(out.headers.get('location')).toBe('/');
+    expect(out.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(signedInVia.get('smith')?.size).toBe(0);
+    expect(
+      await (await apex(new Request(`${SITE}/`, { headers: { cookie } }), deps)).text(),
+    ).toContain('Create your account');
+  });
+
   it('signs every other browser out of its Atriums when the password changes', async () => {
     const { deps, signedInVia } = service();
     const { person, password } = await signedUp(deps, 'priya');
