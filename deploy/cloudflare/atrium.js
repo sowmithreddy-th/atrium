@@ -105110,7 +105110,7 @@ ${codeSection}
     body: `<main class="page">
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input2.error ? `<p class="notice alert" role="alert">${escapeHtml(input2.error)}</p>` : ""}
-<form method="post" action="/setup" data-busy-text="Checking the model\u2026 this can take a minute" data-password data-username="handle" ${input2.fixedServerName ? `data-server="${escapeHtml(input2.fixedServerName)}"` : 'data-server-field="serverName"'}>
+<form method="post" action="/setup" data-busy-text="${input2.fixedModel ? "Setting up your Atrium\u2026" : "Checking the model\u2026 this can take a minute"}" data-password data-username="handle" ${input2.fixedServerName ? `data-server="${escapeHtml(input2.fixedServerName)}"` : 'data-server-field="serverName"'}>
 ${codeSection}
 <section aria-labelledby="server">
   <h2 id="server">This Atrium</h2>

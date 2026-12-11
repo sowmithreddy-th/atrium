@@ -104,7 +104,7 @@ ${codeSection}
     body: `<main class="page">
 <header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
-<form method="post" action="/setup" data-busy-text="Checking the model… this can take a minute" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
+<form method="post" action="/setup" data-busy-text="${input.fixedModel ? 'Setting up your Atrium…' : 'Checking the model… this can take a minute'}" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
 ${codeSection}
 <section aria-labelledby="server">
   <h2 id="server">This Atrium</h2>

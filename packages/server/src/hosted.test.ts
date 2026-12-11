@@ -89,6 +89,7 @@ describe('a hosted Atrium', { timeout: 30_000 }, () => {
     expect(page).toContain('Filled in from your sign-up');
     expect(page).toContain('included with Test Cloud');
     expect(page).not.toContain('name="apiKey"');
+    expect(page).toContain('data-busy-text="Setting up your Atrium…"');
 
     const done = await admin.post('/setup', {
       code: CODE,
