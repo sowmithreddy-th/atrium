@@ -200,5 +200,7 @@ export interface AtriumStore {
   deleteWebSession(hash: string): Promise<boolean>;
   /** Ends every web session of a member. Returns how many. */
   deleteWebSessionsOf(member: PersonId): Promise<number>;
+  /** Ends the sessions that came from these sign-ins elsewhere (see `WebSession.via`). */
+  deleteWebSessionsVia(via: readonly string[]): Promise<number>;
   deleteExpiredWebSessions(before: Date): Promise<void>;
 }

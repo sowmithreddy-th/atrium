@@ -385,6 +385,26 @@ describe('connected assistants', () => {
     await expect(store.deleteWebSession('h')).resolves.toBe(false);
   });
 
+  it('ends the web sessions that came from a sign-in elsewhere', async () => {
+    const store = await memoryStore();
+    await store.addMember({ id: MOM, displayName: 'Mom', createdAt: new Date(0) });
+    const at = {
+      member: MOM,
+      createdAt: new Date(0),
+      lastUsedAt: new Date(0),
+      expiresAt: new Date(9e12),
+    };
+    await store.addWebSession({ ...at, hash: 'laptop', via: 'account-1' });
+    await store.addWebSession({ ...at, hash: 'phone', via: 'account-2' });
+    await store.addWebSession({ ...at, hash: 'own', via: undefined });
+
+    await expect(store.findWebSession('laptop')).resolves.toMatchObject({ via: 'account-1' });
+    await expect(store.deleteWebSessionsVia(['account-1', 'gone'])).resolves.toBe(1);
+    await expect(store.findWebSession('laptop')).resolves.toBeUndefined();
+    await expect(store.findWebSession('phone')).resolves.toBeDefined();
+    await expect(store.findWebSession('own')).resolves.toBeDefined();
+  });
+
   it('keeps registered clients', async () => {
     const store = await memoryStore();
     const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });

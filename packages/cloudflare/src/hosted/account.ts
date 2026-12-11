@@ -121,6 +121,14 @@ async function sha256(value: string): Promise<string> {
   return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(value))));
 }
 
+/**
+ * The id of an account's sign-in, from its token: what each Atrium it opened remembers, so signing
+ * out of the account signs that browser out of them too. The token cannot be found from it.
+ */
+export function accountSessionId(token: string): Promise<string> {
+  return sha256(token);
+}
+
 /** The words for a wrong password; the same whether the username exists or not. */
 export const WRONG_PASSWORD = 'That username and password do not match.';
 
@@ -354,6 +362,11 @@ export class Account {
       throw new AccountError('Your password is not right.', 'wrong');
     }
     this.delete();
+  }
+
+  /** The ids of every sign-in the account has now, current or not (see `accountSessionId`). */
+  sessionIds(): string[] {
+    return [...this.storage.list('session:')].map(([id]) => id.slice('session:'.length));
   }
 
   /** Deletes the account for good; its username is never given to anyone else. */

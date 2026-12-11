@@ -1,5 +1,5 @@
 import { handleProblem, PASSWORD_PROBLEMS } from '@atrium-ai/core';
-import type { Membership, Profile, Result } from './account.js';
+import { accountSessionId, type Membership, type Profile, type Result } from './account.js';
 import {
   accountPage,
   forgotPage,
@@ -26,6 +26,8 @@ export interface AccountDoor {
   signIn(passwordKey: string): Promise<Result<string>>;
   session(token: string): Promise<Profile | undefined>;
   signOut(token: string): Promise<void>;
+  /** The ids of every sign-in the account has now (see `accountSessionId`). */
+  sessionIds(): Promise<string[]>;
   groups(): Promise<Membership[]>;
   newCredential(host: string): Promise<Result<string>>;
   addGroup(token: string, name: string, credential: string): Promise<Result<null>>;
@@ -46,7 +48,10 @@ export interface FamilyDoor {
     name: string,
     input: { displayName: string; handle: string; password: string },
   ): Promise<{ member: string } | { problem: string }>;
-  handOff(handle: string, password: string): Promise<string | undefined>;
+  /** A one-time code signing a browser in there; `via` is the account sign-in it came from. */
+  handOff(handle: string, password: string, via: string): Promise<string | undefined>;
+  /** Signs out the browsers whose account sign-ins these were. */
+  signOutVia(via: readonly string[]): Promise<number>;
   /** Whether an invitation can still be used. */
   invitation(token: string): Promise<boolean>;
   acceptInvite(
@@ -220,6 +225,8 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
     case 'POST /sign-out': {
       if (signedIn) {
         await signedIn.door.signOut(signedIn.token);
+        // Out of every Atrium this browser opened through the account, too.
+        await endInGroups(signedIn.door, [await accountSessionId(signedIn.token)]);
       }
       const then = thenPath(form.then);
       return forget(then ? `/sign-in?then=${encodeURIComponent(then)}` : '/');
@@ -238,10 +245,14 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
       if (handleProblem(username)) {
         return again('That recovery key does not match this username.');
       }
-      const result = await deps.account(username).recover(form.recovery ?? '', form.password ?? '');
+      const door = deps.account(username);
+      const before = await door.sessionIds();
+      const result = await door.recover(form.recovery ?? '', form.password ?? '');
       if ('error' in result) {
         return again(result.error, result.kind === 'locked' ? 429 : 400);
       }
+      // Whoever was signed in before, in the account and every Atrium, is signed out.
+      await endInGroups(door, before);
       return keep(username, result.ok, '/');
     }
 
@@ -255,6 +266,7 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
       if ((form.password ?? '') !== (form.confirm ?? '')) {
         return showAccount(signedIn, { error: PASSWORD_PROBLEMS.mismatch }, 400);
       }
+      const before = await signedIn.door.sessionIds();
       const result = await signedIn.door.changePassword(
         signedIn.token,
         form.current ?? '',
@@ -263,6 +275,9 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
       if ('error' in result) {
         return showAccount(signedIn, { error: result.error }, 400);
       }
+      // Every other browser is signed out of the account, so of every Atrium too. This one opens
+      // them again through its new sign-in.
+      await endInGroups(signedIn.door, before);
       return keep(signedIn.profile.username, result.ok, '/account?done=password');
     }
 
@@ -470,14 +485,24 @@ export async function apex(request: Request, deps: ApexDeps): Promise<Response> 
     );
   }
 
+  /** Signs these account sign-ins out of every Atrium the account is in. */
+  async function endInGroups(door: AccountDoor, via: readonly string[]) {
+    if (via.length === 0) return;
+    const groups = await door.groups();
+    // One Atrium that cannot be reached does not stop the others; its sessions end on their own.
+    await Promise.allSettled(groups.map((group) => deps.family(group.name).signOutVia(via)));
+  }
+
   /** Signs the browser in to an Atrium the person is in, and opens `next` there. */
   async function enter(
-    who: { profile: Profile; door: AccountDoor },
+    who: { profile: Profile; door: AccountDoor; token: string },
     group: string,
     credential: string,
     next: string,
   ) {
-    const code = await deps.family(group).handOff(who.profile.username, credential);
+    const code = await deps
+      .family(group)
+      .handOff(who.profile.username, credential, await accountSessionId(who.token));
     if (!code) {
       // Removed from it, or it was deleted: it leaves their list.
       await who.door.removeGroup(group);

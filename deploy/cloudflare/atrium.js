@@ -11123,7 +11123,7 @@ function createSessions(deps) {
      * with their password. Given their opened key, the session keeps a copy of it, locked by the
      * session's token, so their private memories open on their page.
      */
-    async startFor(member, key) {
+    async startFor(member, key, via) {
       const at = now();
       await store.deleteExpiredWebSessions(at);
       const token = SESSION_PREFIX + secret();
@@ -11133,7 +11133,8 @@ function createSessions(deps) {
         createdAt: at,
         lastUsedAt: at,
         expiresAt: expiry({ createdAt: at }, at),
-        vault: key && key.member === member ? await key.copyFor("session", token) : void 0
+        vault: key && key.member === member ? await key.copyFor("session", token) : void 0,
+        via
       };
       await store.addWebSession(session);
       return { token, member, expiresAt: session.expiresAt };
@@ -11156,6 +11157,10 @@ function createSessions(deps) {
         await store.touchWebSession(session.hash, at, expiry(session, at));
       }
       return session.member;
+    },
+    /** Ends every session that came from these sign-ins elsewhere. */
+    endVia(via) {
+      return via.length > 0 ? store.deleteWebSessionsVia(via) : Promise.resolve(0);
     },
     /** Ends a session. Ending one that already ended is not an error. */
     async end(token) {
@@ -35074,8 +35079,8 @@ function createWebSessions(options) {
     deleteCookie(c, cookieName(c), { path: "/", secure: isSecure(c) });
   }
   __name(clear, "clear");
-  async function start2(c, member, key) {
-    const session = await atrium.sessions.startFor(member, key);
+  async function start2(c, member, key, via) {
+    const session = await atrium.sessions.startFor(member, key, via);
     keep(c, session.token);
   }
   __name(start2, "start");
@@ -106099,7 +106104,11 @@ async function createServer(options) {
      * Signs a member in for their browser: a code for `/account/continue`, or undefined when
      * the password does not match (they left, or were removed).
      */
-    async handOff(handle, password) {
+    /**
+     * A one-time code that signs a browser in here, for someone whose account opened this
+     * Atrium; `via` names the account's sign-in, so signing out there ends this one too.
+     */
+    async handOff(handle, password, via) {
       if (!atrium) {
         return void 0;
       }
@@ -106111,7 +106120,7 @@ async function createServer(options) {
             handoffs.delete(code3);
         }
         const code2 = randomBytes4(32).toString("base64url");
-        handoffs.set(code2, { member, key, until: now + HANDOFF_TTL });
+        handoffs.set(code2, { member, key, until: now + HANDOFF_TTL, via });
         return code2;
       } catch (error62) {
         if (error62 instanceof AtriumError && (error62.code === "forbidden" || error62.code === "rate_limited")) {
@@ -106142,6 +106151,10 @@ async function createServer(options) {
         throw error62;
       }
     },
+    /** Signs out the browsers whose account sign-ins these were. */
+    async signOutVia(via) {
+      return atrium ? atrium.sessions.endVia(via) : 0;
+    },
     /** Whether an invitation can still be used. */
     async invitation(token) {
       const member = atrium ? await atrium.accounts.peekLink(token) : void 0;
@@ -106170,7 +106183,7 @@ async function createServer(options) {
         return c.redirect(`/account/sign-in?next=${encodeURIComponent(next)}`, 303);
       }
       const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
-      await sessions.start(c, held.member, held.key);
+      await sessions.start(c, held.member, held.key, held.via);
       return page(c, continuePage(next));
     });
   }
@@ -106480,6 +106493,11 @@ var MIGRATIONS = [
     version TEXT NOT NULL,
     data TEXT NOT NULL
   ) STRICT;
+  `,
+  // The sign-in elsewhere a web session came from (a hosted account's), so signing out there ends it.
+  `
+  ALTER TABLE web_sessions ADD COLUMN via TEXT;
+  CREATE INDEX web_sessions_by_via ON web_sessions (via);
   `
 ];
 
@@ -106887,8 +106905,8 @@ var SqlStore = class _SqlStore {
     this.#db.prepare("DELETE FROM credentials WHERE expires_at < ?").run(before.getTime());
   }
   async addWebSession(session) {
-    this.#db.prepare(`INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault)
-         VALUES (?, ?, ?, ?, ?, ?)`).run(session.hash, session.member, session.createdAt.getTime(), session.lastUsedAt.getTime(), session.expiresAt.getTime(), session.vault ?? null);
+    this.#db.prepare(`INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault, via)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`).run(session.hash, session.member, session.createdAt.getTime(), session.lastUsedAt.getTime(), session.expiresAt.getTime(), session.vault ?? null, session.via ?? null);
   }
   async setWebSessionVault(hash3, vault) {
     this.#db.prepare("UPDATE web_sessions SET vault = ? WHERE hash = ?").run(vault ?? null, hash3);
@@ -106902,6 +106920,14 @@ var SqlStore = class _SqlStore {
   }
   async deleteWebSession(hash3) {
     return this.#db.prepare("DELETE FROM web_sessions WHERE hash = ?").run(hash3).changes === 1;
+  }
+  async deleteWebSessionsVia(via) {
+    let count3 = 0;
+    const statement = this.#db.prepare("DELETE FROM web_sessions WHERE via = ?");
+    for (const id of via) {
+      count3 += statement.run(id).changes;
+    }
+    return count3;
   }
   async deleteWebSessionsOf(member) {
     return this.#db.prepare("DELETE FROM web_sessions WHERE member = ?").run(member).changes;
@@ -107086,7 +107112,8 @@ function toWebSession(row) {
     createdAt: new Date(row.created_at),
     lastUsedAt: new Date(row.last_used_at),
     expiresAt: new Date(row.expires_at),
-    vault: row.vault ?? void 0
+    vault: row.vault ?? void 0,
+    via: row.via ?? void 0
   };
 }
 __name(toWebSession, "toWebSession");

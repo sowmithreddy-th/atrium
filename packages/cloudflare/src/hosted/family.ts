@@ -110,8 +110,12 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
     return doors ? doors.setUp(input) : { problem: 'This Atrium no longer exists.' };
   }
 
-  async handOff(handle: string, password: string): Promise<string | undefined> {
-    return (await this.#doors())?.handOff(handle, password);
+  async handOff(handle: string, password: string, via?: string): Promise<string | undefined> {
+    return (await this.#doors())?.handOff(handle, password, via);
+  }
+
+  async signOutVia(via: string[]): Promise<number> {
+    return (await (await this.#doors())?.signOutVia(via)) ?? 0;
   }
 
   async invitation(token: string): Promise<boolean> {
@@ -235,6 +239,9 @@ export class HostedAccount extends DurableObject<HostedEnv> {
   }
   signOut(token: string) {
     return this.#account().signOut(token);
+  }
+  sessionIds() {
+    return this.#account().sessionIds();
   }
   groups() {
     return this.#account().groups();

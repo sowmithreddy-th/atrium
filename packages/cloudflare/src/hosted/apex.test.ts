@@ -26,6 +26,7 @@ function service(options: { perDay?: number } = {}) {
       signIn: (key) => attempt(() => it.signIn(key)),
       session: (token) => it.session(token),
       signOut: (token) => it.signOut(token),
+      sessionIds: async () => it.sessionIds(),
       groups: async () => it.groups(),
       newCredential: (host) => attempt(() => it.newCredential(host)),
       addGroup: (token, name, credential) =>
@@ -50,6 +51,8 @@ function service(options: { perDay?: number } = {}) {
     { members: Map<string, string>; invites: Set<string>; admin: string }
   >();
   const codes = new Map<string, string>();
+  /** Each group's signed-in browsers, by the account sign-in they came from. */
+  const signedInVia = new Map<string, Set<string>>();
   const family = (name: string): FamilyDoor => ({
     claim: async () => {
       if (families.has(name)) return false;
@@ -63,11 +66,20 @@ function service(options: { perDay?: number } = {}) {
       group.admin = input.handle;
       return { member: `${input.handle}@${name}.atrium.example` };
     },
-    handOff: async (handle, password) => {
+    handOff: async (handle, password, via) => {
       if (families.get(name)?.members.get(handle) !== password) return undefined;
       const code = `code-${codes.size}`;
       codes.set(code, `${handle}@${name}`);
+      const live = signedInVia.get(name) ?? new Set<string>();
+      live.add(via);
+      signedInVia.set(name, live);
       return code;
+    },
+    signOutVia: async (via) => {
+      const live = signedInVia.get(name);
+      let count = 0;
+      for (const id of via) if (live?.delete(id)) count += 1;
+      return count;
     },
     invitation: async (token) => families.get(name)?.invites.has(token) === true,
     acceptInvite: async (token, input) => {
@@ -90,7 +102,7 @@ function service(options: { perDay?: number } = {}) {
     allow: async () => left-- > 0,
     human: async () => true,
   };
-  return { deps, families, codes };
+  return { deps, families, codes, signedInVia };
 }
 
 /** A browser on the service's site: one cookie, and a page script that prepares passwords. */
@@ -258,6 +270,49 @@ describe('the service’s own site', () => {
     const right = await person.send('/sign-in', { username: 'Priya', password });
     expect(right.status).toBe(303);
     expect(right.headers.get('location')).toBe('/');
+  });
+
+  it('signs a browser out of its Atriums when it signs out of the account', async () => {
+    const { deps, signedInVia } = service();
+    const { person } = await signedUp(deps, 'priya');
+    await person.send('/start', { name: 'smith' });
+    const laptop = signedInVia.get('smith');
+    expect(laptop?.size).toBe(1);
+    // Another browser opens the same Atrium.
+    const phone = browser(deps);
+    await phone.send('/sign-in', {
+      username: 'priya',
+      password: passwordFor('priya', 'priya password'),
+    });
+    await phone.send('/continue?group=smith');
+    expect(signedInVia.get('smith')?.size).toBe(2);
+
+    await person.send('/sign-out', {});
+    // Only the laptop's sign-in ended there; the phone stays in.
+    expect(signedInVia.get('smith')?.size).toBe(1);
+    expect((await phone.send('/continue?group=smith')).headers.get('location')).toContain(
+      'smith.atrium.example/account/continue',
+    );
+  });
+
+  it('signs every other browser out of its Atriums when the password changes', async () => {
+    const { deps, signedInVia } = service();
+    const { person, password } = await signedUp(deps, 'priya');
+    await person.send('/start', { name: 'smith' });
+    const phone = browser(deps);
+    await phone.send('/sign-in', { username: 'priya', password });
+    await phone.send('/continue?group=smith');
+    expect(signedInVia.get('smith')?.size).toBe(2);
+
+    const next = passwordFor('priya', 'a new one');
+    await person.send('/account/password', { current: password, password: next, confirm: next });
+    expect(signedInVia.get('smith')?.size).toBe(0);
+    // This browser opens it again through its new sign-in; the phone has to sign in.
+    expect((await person.send('/continue?group=smith')).status).toBe(303);
+    expect(signedInVia.get('smith')?.size).toBe(1);
+    expect((await phone.send('/continue?group=smith')).headers.get('location')).toMatch(
+      /^\/sign-in/,
+    );
   });
 
   it('refuses forms sent from another site', async () => {

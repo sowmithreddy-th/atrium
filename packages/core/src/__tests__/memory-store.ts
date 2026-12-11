@@ -456,6 +456,16 @@ export class InMemoryStore implements AtriumStore {
   async deleteWebSession(hash: string) {
     return this.webSessions.delete(hash);
   }
+  async deleteWebSessionsVia(via: readonly string[]) {
+    let count = 0;
+    for (const [hash, session] of this.webSessions) {
+      if (session.via !== undefined && via.includes(session.via)) {
+        this.webSessions.delete(hash);
+        count += 1;
+      }
+    }
+    return count;
+  }
   async deleteWebSessionsOf(member: PersonId) {
     let count = 0;
     for (const [hash, session] of this.webSessions) {

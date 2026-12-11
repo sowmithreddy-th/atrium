@@ -281,7 +281,7 @@ export async function createServer(options: ServerOptions) {
    */
   const handoffs = new Map<
     string,
-    { member: Member['id']; key: OpenKey | undefined; until: number }
+    { member: Member['id']; key: OpenKey | undefined; until: number; via: string | undefined }
   >();
   const accountDoors = options.hosted?.accounts
     ? {
@@ -301,7 +301,11 @@ export async function createServer(options: ServerOptions) {
          * Signs a member in for their browser: a code for `/account/continue`, or undefined when
          * the password does not match (they left, or were removed).
          */
-        async handOff(handle: string, password: string): Promise<string | undefined> {
+        /**
+         * A one-time code that signs a browser in here, for someone whose account opened this
+         * Atrium; `via` names the account's sign-in, so signing out there ends this one too.
+         */
+        async handOff(handle: string, password: string, via?: string): Promise<string | undefined> {
           if (!atrium) {
             return undefined;
           }
@@ -312,7 +316,7 @@ export async function createServer(options: ServerOptions) {
               if (held.until <= now) handoffs.delete(code);
             }
             const code = randomBytes(32).toString('base64url');
-            handoffs.set(code, { member, key, until: now + HANDOFF_TTL });
+            handoffs.set(code, { member, key, until: now + HANDOFF_TTL, via });
             return code;
           } catch (error) {
             if (
@@ -354,6 +358,11 @@ export async function createServer(options: ServerOptions) {
           }
         },
 
+        /** Signs out the browsers whose account sign-ins these were. */
+        async signOutVia(via: readonly string[]): Promise<number> {
+          return atrium ? atrium.sessions.endVia(via) : 0;
+        },
+
         /** Whether an invitation can still be used. */
         async invitation(token: string): Promise<boolean> {
           const member = atrium ? await atrium.accounts.peekLink(token) : undefined;
@@ -387,7 +396,7 @@ export async function createServer(options: ServerOptions) {
         return c.redirect(`/account/sign-in?next=${encodeURIComponent(next)}`, 303);
       }
       const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
-      await sessions.start(c, held.member, held.key);
+      await sessions.start(c, held.member, held.key, held.via);
       // A page, not a redirect: this request may be the end of a chain another site started (an
       // assistant's sign-in, a link in an email), where browsers hold back a SameSite=Strict cookie
       // until a page of this site starts the next request.

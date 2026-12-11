@@ -776,8 +776,8 @@ export class SqlStore implements AtriumStore {
   async addWebSession(session: WebSession) {
     this.#db
       .prepare(
-        `INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault, via)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         session.hash,
@@ -786,6 +786,7 @@ export class SqlStore implements AtriumStore {
         session.lastUsedAt.getTime(),
         session.expiresAt.getTime(),
         session.vault ?? null,
+        session.via ?? null,
       );
   }
 
@@ -808,6 +809,15 @@ export class SqlStore implements AtriumStore {
 
   async deleteWebSession(hash: string) {
     return this.#db.prepare('DELETE FROM web_sessions WHERE hash = ?').run(hash).changes === 1;
+  }
+
+  async deleteWebSessionsVia(via: readonly string[]) {
+    let count = 0;
+    const statement = this.#db.prepare('DELETE FROM web_sessions WHERE via = ?');
+    for (const id of via) {
+      count += statement.run(id).changes;
+    }
+    return count;
   }
 
   async deleteWebSessionsOf(member: PersonId) {
@@ -1032,5 +1042,6 @@ function toWebSession(row: Row): WebSession {
     lastUsedAt: new Date(row.last_used_at as number),
     expiresAt: new Date(row.expires_at as number),
     vault: (row.vault as string | null) ?? undefined,
+    via: (row.via as string | null) ?? undefined,
   };
 }

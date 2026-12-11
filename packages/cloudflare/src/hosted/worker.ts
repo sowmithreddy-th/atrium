@@ -29,7 +29,8 @@ export default {
           return {
             claim: async (claimed) => (await stub.claim(claimed)) !== 'taken',
             setUp: (claimed, input) => stub.setUp(claimed, input),
-            handOff: (handle, password) => stub.handOff(handle, password),
+            handOff: (handle, password, via) => stub.handOff(handle, password, via),
+            signOutVia: (via) => stub.signOutVia([...via]),
             invitation: (token) => stub.invitation(token),
             acceptInvite: (token, input) => stub.acceptInvite(token, input),
           };

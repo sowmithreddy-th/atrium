@@ -89,8 +89,8 @@ export function createWebSessions(options: { atrium: Atrium; publicUrl?: string 
   }
 
   /** Signs a member in on this browser, ending nothing else. */
-  async function start(c: Context, member: Member['id'], key?: OpenKey) {
-    const session = await atrium.sessions.startFor(member, key);
+  async function start(c: Context, member: Member['id'], key?: OpenKey, via?: string) {
+    const session = await atrium.sessions.startFor(member, key, via);
     keep(c, session.token);
   }
 
