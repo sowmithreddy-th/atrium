@@ -61,6 +61,7 @@ export const MEMBER_COLUMNS = [
   'password_hash',
   'guide_hidden_at',
   'readers',
+  'announcement_closed',
 ] as const;
 
 /** Every column that names a member, as [table, column]; a test checks this against the tables. */
@@ -170,6 +171,19 @@ export class SqlStore implements AtriumStore {
     this.#db
       .prepare('UPDATE members SET guide_hidden_at = coalesce(guide_hidden_at, ?) WHERE id = ?')
       .run(at.getTime(), id);
+  }
+
+  async closeAnnouncement(id: PersonId, announcement: string) {
+    this.#db
+      .prepare('UPDATE members SET announcement_closed = ? WHERE id = ?')
+      .run(announcement, id);
+  }
+
+  async closedAnnouncement(id: PersonId) {
+    const row = this.#db.prepare('SELECT announcement_closed FROM members WHERE id = ?').get(id) as
+      | { announcement_closed: string | null }
+      | undefined;
+    return row?.announcement_closed ?? undefined;
   }
 
   async getReaders(id: PersonId): Promise<Readers> {

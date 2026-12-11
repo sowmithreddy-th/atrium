@@ -3,10 +3,11 @@
 // Needs the GitHub CLI and GH_TOKEN; used by .github/workflows/release.yml.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeLatest } from './latest.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
@@ -31,16 +32,11 @@ const pythonVersion = read('python/pyproject.toml').match(/^version = "([^"]+)"/
 
 const serverTag = `@atrium-ai/server@${version('packages/server')}`;
 
-// What each Atrium's daily check downloads (packages/server/src/updates.ts): the newest version and
-// its release page. GitHub counts its downloads, which is how many Atriums are in use each day.
-mkdirSync(path.join(root, 'dist'), { recursive: true });
-writeFileSync(
-  path.join(root, 'dist/latest.json'),
-  `${JSON.stringify({
-    version: version('packages/server'),
-    url: `https://github.com/${repository}/releases/tag/${encodeURIComponent(serverTag)}`,
-  })}\n`,
-);
+// What each Atrium's daily check downloads, with the makers' announcement if there is one.
+writeLatest({
+  version: version('packages/server'),
+  url: `https://github.com/${repository}/releases/tag/${encodeURIComponent(serverTag)}`,
+});
 
 const releases = [
   {

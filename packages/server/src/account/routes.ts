@@ -12,6 +12,7 @@ import {
 } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { readForm } from '../problems.js';
+import type { Announcement } from '../updates.js';
 import {
   formFields,
   noStore,
@@ -22,6 +23,7 @@ import {
   type WebEnv,
   type WebSessions,
 } from '../web/session.js';
+import { deviceOf } from './announcement.js';
 import { keyPage } from './assistants.js';
 import { recoveryKeyPage } from './lock.js';
 import {
@@ -59,6 +61,8 @@ export function createAccountRoutes(options: {
   atrium: Atrium;
   sessions: WebSessions;
   publicUrl?: string | undefined;
+  /** The makers' current announcement, while the server checks for new versions. */
+  announcement?: () => Announcement | undefined;
 }) {
   const { atrium, sessions, publicUrl } = options;
   const app = new Hono<WebEnv>();
@@ -122,6 +126,7 @@ export function createAccountRoutes(options: {
       readersOf,
       canAsk,
       replaced,
+      closed,
     ] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -139,7 +144,10 @@ export function createAccountRoutes(options: {
       atrium.readersOf(member.id),
       atrium.peopleToAsk(member.id),
       atrium.listMemories(member.id, { replaced: 'only' }, c.var.key),
+      atrium.closedAnnouncement(member.id),
     ]);
+    const current = options.announcement?.();
+    const announcement = current && current.id !== closed ? current : undefined;
     // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
     const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
     const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
@@ -167,6 +175,8 @@ export function createAccountRoutes(options: {
         signIns,
         lock: { status: lockStatus, opened: c.var.key !== undefined, hasRecoveryKey },
         guideHidden,
+        announcement,
+        device: deviceOf(c.req.header('user-agent')),
         ...(members === undefined ? {} : { members }),
         ...readStatus(c.req.query()),
       }),
@@ -192,6 +202,15 @@ export function createAccountRoutes(options: {
         return back(c, `error=${problemFor(error)}`, section, to);
       }
     };
+
+  app.post(
+    '/announcement/close',
+    signedIn,
+    act('start', async (c, form) => {
+      await atrium.closeAnnouncement(c.var.member.id, form.announcement ?? '');
+      return 'done=announcement-closed';
+    }),
+  );
 
   app.post(
     '/guide/hide',

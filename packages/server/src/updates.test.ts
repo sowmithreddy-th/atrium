@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import { loadConfig } from './config.js';
 import { createServer } from './server.js';
-import { CHECK_EVERY_MS, createUpdateCheck, isNewer, LATEST_URL } from './updates.js';
+import {
+  CHECK_EVERY_MS,
+  createUpdateCheck,
+  isNewer,
+  LATEST_URL,
+  readAnnouncement,
+} from './updates.js';
 
 let store: SqliteStore;
 let asked: { url: string; init: RequestInit | undefined }[];
@@ -13,6 +19,21 @@ let clock: number;
 
 const latest = (version: string, url = `https://github.com/x/atrium/releases/tag/v${version}`) =>
   Response.json({ version, url });
+
+const CLONAAR = {
+  id: 'clonaar-launch',
+  text: 'The makers of Atrium made Clonaar.',
+  url: 'https://clonaar.com/?from=atrium',
+  android:
+    'https://play.google.com/store/apps/details?id=ai.clonar.app&referrer=utm_source%3Datrium',
+  ios: 'https://apps.apple.com/app/id123?ct=atrium',
+};
+const withAnnouncement = (announcement: unknown) => () =>
+  Response.json({
+    version: '9.0.0',
+    url: 'https://github.com/x/atrium/releases/tag/v9.0.0',
+    announcement,
+  });
 
 const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   asked.push({ url: String(input), init });
@@ -124,6 +145,52 @@ describe('the daily check for a newer version', () => {
     expect(asked).toHaveLength(0);
   });
 
+  it('keeps the makers’ announcement, and takes it down when the file no longer has one', async () => {
+    answer = withAnnouncement(CLONAAR);
+    const updates = await check();
+    await updates.due();
+    expect(updates.status().announcement).toEqual(CLONAAR);
+    // Remembered across restarts, like the version.
+    expect((await check()).status().announcement).toEqual(CLONAAR);
+
+    answer = () => latest('9.0.0');
+    clock += CHECK_EVERY_MS;
+    await updates.due();
+    expect(updates.status().announcement).toBeUndefined();
+    expect((await check()).status().announcement).toBeUndefined();
+  });
+
+  it('shows no announcement once the check is turned off', async () => {
+    answer = withAnnouncement(CLONAAR);
+    const updates = await check();
+    await updates.due();
+    await updates.turn(false);
+    expect(updates.status().announcement).toBeUndefined();
+  });
+
+  it('refuses an announcement with any link leading anywhere but the makers’ site and the stores', () => {
+    expect(readAnnouncement(CLONAAR)).toEqual(CLONAAR);
+    expect(readAnnouncement({ ...CLONAAR, android: undefined, ios: undefined })).toEqual({
+      id: CLONAAR.id,
+      text: CLONAAR.text,
+      url: CLONAAR.url,
+    });
+    for (const bad of [
+      { url: 'https://evil.example/' },
+      { url: 'http://clonaar.com/' },
+      { url: 'https://clonaar.com.evil.example/' },
+      { url: 'https://user@clonaar.com/' },
+      { android: 'https://evil.example/app' },
+      { ios: 'https://play.google.com/store' },
+      { id: 'Has Spaces' },
+      { text: '' },
+      { text: 'x'.repeat(301) },
+    ]) {
+      expect(readAnnouncement({ ...CLONAAR, ...bad })).toBeUndefined();
+    }
+    expect(readAnnouncement('clonaar')).toBeUndefined();
+  });
+
   it('compares versions, with a pre-release before its release', () => {
     expect(isNewer('0.2.0', '0.1.9')).toBe(true);
     expect(isNewer('0.10.0', '0.9.0')).toBe(true);
@@ -166,12 +233,13 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     await server.announce('http://localhost');
     const code = (lines.find((line) => line.startsWith('Setup code: ')) ?? '').slice(12);
     let cookie = '';
-    const send = async (path: string, form?: Record<string, string>) => {
+    const send = async (path: string, form?: Record<string, string>, userAgent?: string) => {
       const response = await server.fetch(
         new Request(`http://localhost${path}`, {
           method: form ? 'POST' : 'GET',
           headers: {
             ...(cookie ? { cookie } : {}),
+            ...(userAgent ? { 'user-agent': userAgent } : {}),
             ...(form
               ? {
                   'content-type': 'application/x-www-form-urlencoded',
@@ -244,6 +312,42 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     expect(page).toContain('<input type="checkbox" role="switch" name="on" value="true">');
     const on = await send('/admin/settings/updates', { form, on: 'true' });
     expect(on.headers.get('location')).toContain('done=updates-on');
+  });
+
+  it('shows the makers’ announcement on each member’s page until they close it', async () => {
+    answer = withAnnouncement(CLONAAR);
+    const { send, setUp } = await start();
+    await setUp();
+    await send('/account');
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) Chrome/143.0 Mobile Safari/537.36';
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari/604.1';
+
+    let page = await (await send('/account')).text();
+    expect(page).toContain('From the makers of Atrium');
+    expect(page).toContain('The makers of Atrium made Clonaar.');
+    // On a computer: the page first, both stores beside it; no link says where it came from.
+    expect(page).toContain(
+      'href="https://clonaar.com/?from=atrium" target="_blank" rel="noopener noreferrer">Learn more',
+    );
+    expect(page).toContain('>Google Play</a>');
+    expect(page).toContain('>App Store</a>');
+    // On a phone: that phone's store.
+    const android = await (await send('/account', undefined, ANDROID)).text();
+    expect(android).toContain('Get it on Google Play');
+    expect(android).not.toContain('App Store');
+    const iphone = await (await send('/account', undefined, IPHONE)).text();
+    expect(iphone).toContain('Download on the App Store');
+    expect(iphone).not.toContain('Google Play');
+    // The administrator sees what everyone is shown.
+    expect(await (await send('/admin')).text()).toContain(
+      'Shown to everyone here until they close it',
+    );
+
+    const form = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
+    const closed = await send('/account/announcement/close', { form, announcement: CLONAAR.id });
+    expect(closed.headers.get('location')).toContain('done=announcement-closed');
+    page = await (await send('/account')).text();
+    expect(page).not.toContain('From the makers of Atrium');
   });
 
   it('says it is set in the environment when ATRIUM_UPDATE_CHECK=off', async () => {

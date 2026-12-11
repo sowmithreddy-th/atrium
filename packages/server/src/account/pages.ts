@@ -12,6 +12,7 @@ import {
   splitAnswer,
 } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
+import type { Announcement } from '../updates.js';
 import {
   action,
   banner,
@@ -24,6 +25,7 @@ import {
   STYLE,
   shortList,
 } from '../web/ui.js';
+import { ANNOUNCEMENT_STYLE, announcementCard, type Device } from './announcement.js';
 import { assistantsSection, KEY_STYLE } from './assistants.js';
 import {
   LOCK_STYLE,
@@ -44,6 +46,7 @@ import { resetWarning, signInHistory } from './sign-in-history.js';
 export const NOTICES = {
   welcome: 'Welcome to Atrium. Start by connecting the assistant you already use.',
   'guide-hidden': 'The getting-started steps are hidden.',
+  'announcement-closed': 'Closed. It will not show again.',
   'recovery-key-saved':
     'Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.',
   'memory-shared': 'Shared. The people who can read what you share can now read it.',
@@ -541,6 +544,10 @@ export function accountPage(input: {
   signIns?: readonly AccountEvent[];
   /** Whether the member hid the getting-started steps. */
   guideHidden?: boolean;
+  /** The makers' announcement, unless this member closed it. */
+  announcement?: Announcement | undefined;
+  /** Which phone the page was opened on, for the announcement's store link. */
+  device?: Device;
   /** For an administrator: how many people the server has. */
   members?: number;
   /** For tests; the "last 14 days" end here. */
@@ -702,7 +709,8 @@ export function accountPage(input: {
       KEY_STYLE +
       QUESTIONS_STYLE +
       SAVES_STYLE +
-      LOCK_STYLE,
+      LOCK_STYLE +
+      ANNOUNCEMENT_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -711,6 +719,7 @@ export function accountPage(input: {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${welcome ? keepAddress(input.origin ?? '', member) : statusBanner(input)}
+${!welcome && input.announcement ? announcementCard(form, input.announcement, input.device ?? 'other') : ''}
 ${resetWarning(member, input.signIns ?? [], input.now ?? new Date())}
 ${input.lock && !(recoveryKey && guideShowing(start)) ? lockNotice(form, member.id, input.lock) : ''}
 ${overview(start)}

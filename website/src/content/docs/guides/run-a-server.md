@@ -244,3 +244,9 @@ no names, no memories, no numbers. GitHub, like any website, sees the internet a
 comes from, and counts how often the file is downloaded; that count is how the people who make
 Atrium know how many Atriums are in use. Turn it off under **Server** on the administration page, or
 with `ATRIUM_UPDATE_CHECK=off`.
+
+The same file can carry one announcement from the people who make Atrium, such as a new app of
+theirs. Everyone on your Atrium then sees it on their own page, marked **From the makers of
+Atrium**, until they close it. Its links can only lead to clonaar.com and the Google Play and App
+Store pages of their app, and open without telling those sites which Atrium you came from. Turning
+the check off stops announcements too.

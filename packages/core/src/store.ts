@@ -44,6 +44,10 @@ export interface AtriumStore {
   hideGuide(id: PersonId, at: Date): Promise<void>;
   /** Whether a member hid the getting-started steps on their page. */
   guideHidden(id: PersonId): Promise<boolean>;
+  /** Records that a member closed the announcement with this id. */
+  closeAnnouncement(id: PersonId, announcement: string): Promise<void>;
+  /** The id of the announcement a member last closed, if any. */
+  closedAnnouncement(id: PersonId): Promise<string | undefined>;
   /** Who may read a member's shared memories; `everyone` unless they chose otherwise. */
   getReaders(id: PersonId): Promise<Readers>;
   setReaders(id: PersonId, readers: Readers): Promise<void>;

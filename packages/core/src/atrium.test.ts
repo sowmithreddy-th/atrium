@@ -485,6 +485,17 @@ describe('everyone on the same Atrium', () => {
     expect((await atrium.readersOf(MOM)).map((m) => m.id)).toEqual([RAVI]);
   });
 
+  it('remembers which announcement a member closed, so the next one shows again', async () => {
+    const { atrium } = setup();
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    await expect(atrium.closedAnnouncement(MOM)).resolves.toBeUndefined();
+    await atrium.closeAnnouncement(MOM, 'clonaar-launch');
+    await expect(atrium.closedAnnouncement(MOM)).resolves.toBe('clonaar-launch');
+    await atrium.closeAnnouncement(MOM, 'clonaar-ios');
+    await expect(atrium.closedAnnouncement(MOM)).resolves.toBe('clonaar-ios');
+    expect((await rejection(atrium.closeAnnouncement(MOM, 'Not an id'))).code).toBe('invalid');
+  });
+
   it('is ended by a block, either way', async () => {
     const { atrium } = setup();
     for (const handle of ['mom', 'ravi']) {

@@ -24,6 +24,7 @@ export class InMemoryStore implements AtriumStore {
   readonly vaults = new Map<PersonId, VaultRecord>();
   readonly guidesHidden = new Set<PersonId>();
   readonly readers = new Map<PersonId, Readers>();
+  readonly closed = new Map<PersonId, string>();
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
@@ -72,6 +73,11 @@ export class InMemoryStore implements AtriumStore {
     this.members.delete(from);
     this.members.set(to, { ...member, id: to });
     if (this.guidesHidden.delete(from)) this.guidesHidden.add(to);
+    const closed = this.closed.get(from);
+    if (closed !== undefined) {
+      this.closed.delete(from);
+      this.closed.set(to, closed);
+    }
     const readers = this.readers.get(from);
     if (readers) {
       this.readers.delete(from);
@@ -111,6 +117,12 @@ export class InMemoryStore implements AtriumStore {
   async guideHidden(id: PersonId) {
     return this.guidesHidden.has(id);
   }
+  async closeAnnouncement(id: PersonId, announcement: string) {
+    if (this.members.has(id)) this.closed.set(id, announcement);
+  }
+  async closedAnnouncement(id: PersonId) {
+    return this.closed.get(id);
+  }
   async getReaders(id: PersonId) {
     return this.readers.get(id) ?? 'everyone';
   }
@@ -123,6 +135,7 @@ export class InMemoryStore implements AtriumStore {
     }
     this.guidesHidden.delete(id);
     this.readers.delete(id);
+    this.closed.delete(id);
     const mine = (owner: PersonId) => owner === id;
     for (const [key, owner] of this.tokens) if (mine(owner)) this.tokens.delete(key);
     this.vaults.delete(id);

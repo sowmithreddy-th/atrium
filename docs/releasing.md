@@ -98,6 +98,31 @@ the private half as this repository's secret `CLOUDFLARE_REPO_KEY`.
 Nothing updates a server on its own. The server's GitHub release carries `compose.yaml` itself and
 notes with both commands; say in the notes when `compose.yaml` changed, so people download it again.
 
+## Announcements
+
+To tell everyone on every Atrium about something, such as Clonaar's app, put `announcement.json` at
+the root of this repository and push it to `main`:
+
+```json
+{
+  "id": "clonaar-launch",
+  "text": "The makers of Atrium made Clonaar: connect your Atrium with your friends' groups.",
+  "url": "https://clonaar.com/?from=atrium",
+  "android": "https://play.google.com/store/apps/details?id=ai.clonar.app&referrer=utm_source%3Datrium",
+  "ios": "https://apps.apple.com/app/id<app id>?ct=atrium"
+}
+```
+
+The **Announcement** workflow puts it into the newest release's `latest.json` at once, with no new
+release, and every Atrium that checks for new versions shows it within a day. Members see it on their
+own page until they close it; on a phone the button leads to that phone's store. `android` and
+`ios` are optional, so add them when the app is in each store. Change `id` to show a changed
+announcement again to people who closed the last one; keep it to fix a typo. Delete the file and push
+to take it down. Links may only lead to clonaar.com, play.google.com and apps.apple.com
+(`ANNOUNCEMENT_SITES` in `packages/server/src/updates.ts`); the workflow refuses anything else, and
+an Atrium would hide it. `?from=atrium`, Google Play's `referrer` and the App Store's `ct` count
+visits and installs from Atrium without saying who anyone is.
+
 ## Checking a release before it happens
 
 CI checks on every change what a release would publish:

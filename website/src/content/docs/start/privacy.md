@@ -19,7 +19,8 @@ This page says, in plain words, what happens to what you tell Atrium. The
   the same answer, so blocking someone is invisible to them.
 - **It never sends anything about you home.** No names, no memories, no usage data, and no account
   with us. Atrium is a program you run, not a service we host. Its one request of its own is the
-  daily check for a new version, described below, and you can turn it off.
+  daily check for a new version, described below, which can also bring an announcement from the
+  people who make Atrium, and you can turn it off.
 
 ## What you can always do
 
@@ -44,6 +45,12 @@ no names, no memories, no numbers. GitHub, like any website, sees the internet a
 comes from, and counts how often the file is downloaded; that count is how the people who make
 Atrium know how many Atriums are in use. Turn it off under **Server** on the administration page, or
 with `ATRIUM_UPDATE_CHECK=off`.
+
+The same file can carry one announcement from the people who make Atrium, such as a new app of
+theirs. Everyone on your Atrium then sees it on their own page, marked **From the makers of
+Atrium**, until they close it. Its links can only lead to clonaar.com and the Google Play and App
+Store pages of their app, and open without telling those sites which Atrium you came from. Turning
+the check off stops announcements too.
 
 ## Your private facts have their own lock
 

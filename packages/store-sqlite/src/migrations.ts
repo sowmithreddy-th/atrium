@@ -163,4 +163,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE memories ADD COLUMN replaced_by TEXT;
   ALTER TABLE memories ADD COLUMN replaced_at INTEGER;
   `,
+  // The announcement from Atrium's makers a member closed, by its id: the next one shows again.
+  `
+  ALTER TABLE members ADD COLUMN announcement_closed TEXT;
+  `,
 ];

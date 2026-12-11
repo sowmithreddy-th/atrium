@@ -344,6 +344,19 @@ export function createAtrium(options: AtriumOptions) {
     /** Whether the member hid the getting-started steps on their page. */
     guideHidden: (member: PersonId): Promise<boolean> => store.guideHidden(member),
 
+    /** Closes an announcement from Atrium's makers on the member's page; the next one shows again. */
+    async closeAnnouncement(member: PersonId, announcement: string): Promise<void> {
+      await requireMember(member);
+      if (!/^[a-z0-9-]{1,64}$/.test(announcement)) {
+        throw new AtriumError('invalid', 'That is not an announcement.');
+      }
+      await store.closeAnnouncement(member, announcement);
+    },
+
+    /** The id of the announcement the member last closed, if any. */
+    closedAnnouncement: (member: PersonId): Promise<string | undefined> =>
+      store.closedAnnouncement(member),
+
     /** Who may read the member's shared memories. */
     readers: (member: PersonId): Promise<Readers> => store.getReaders(member),
 

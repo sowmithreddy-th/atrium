@@ -119,7 +119,7 @@ sequenceDiagram
 
 - **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as
   ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
-- **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure.
+- **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure, apart from a daily check for a new version that carries nothing about anyone. That check can also bring an announcement from the people who make Atrium, shown once to each person, and you can turn it off.
 
 ## Stay up to date
 

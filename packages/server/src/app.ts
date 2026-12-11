@@ -180,7 +180,15 @@ export function createApp(options: AppOptions) {
   }
 
   app.get('/', (c) => c.redirect('/account', 302));
-  app.route('/account', createAccountRoutes({ atrium, sessions, publicUrl }));
+  app.route(
+    '/account',
+    createAccountRoutes({
+      atrium,
+      sessions,
+      publicUrl,
+      announcement: () => control.updates()?.announcement,
+    }),
+  );
   app.route('/join', createJoinRoutes({ atrium, sessions, publicUrl }));
   app.route('/admin', createAdminRoutes({ atrium, sessions, control }));
 

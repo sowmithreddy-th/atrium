@@ -9514,11 +9514,11 @@ function createAccounts(deps) {
     if (!token.startsWith(LINK_PREFIX)) {
       return void 0;
     }
-    const link = await store.findSignInLink(hash(token));
-    if (!link || link.usedAt || link.expiresAt <= now()) {
+    const link2 = await store.findSignInLink(hash(token));
+    if (!link2 || link2.usedAt || link2.expiresAt <= now()) {
       return void 0;
     }
-    return store.getMember(link.member);
+    return store.getMember(link2.member);
   }
   __name(linkMember, "linkMember");
   async function signIn(proof) {
@@ -11605,6 +11605,16 @@ function createAtrium(options) {
     },
     /** Whether the member hid the getting-started steps on their page. */
     guideHidden: /* @__PURE__ */ __name((member) => store.guideHidden(member), "guideHidden"),
+    /** Closes an announcement from Atrium's makers on the member's page; the next one shows again. */
+    async closeAnnouncement(member, announcement) {
+      await requireMember(member);
+      if (!/^[a-z0-9-]{1,64}$/.test(announcement)) {
+        throw new AtriumError("invalid", "That is not an announcement.");
+      }
+      await store.closeAnnouncement(member, announcement);
+    },
+    /** The id of the announcement the member last closed, if any. */
+    closedAnnouncement: /* @__PURE__ */ __name((member) => store.closedAnnouncement(member), "closedAnnouncement"),
     /** Who may read the member's shared memories. */
     readers: /* @__PURE__ */ __name((member) => store.getReaders(member), "readers"),
     /**
@@ -35426,14 +35436,47 @@ function notFoundPage() {
 }
 __name(notFoundPage, "notFoundPage");
 
+// ../server/dist/account/announcement.js
+function deviceOf(userAgent) {
+  if (!userAgent) {
+    return "other";
+  }
+  if (/Android/i.test(userAgent)) {
+    return "android";
+  }
+  return /iPhone|iPad|iPod/i.test(userAgent) ? "ios" : "other";
+}
+__name(deviceOf, "deviceOf");
+var link = /* @__PURE__ */ __name((href, label, primary) => `<a class="button${primary ? " primary" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`, "link");
+function announcementCard(form, announcement, device) {
+  const store = device === "android" && announcement.android ? link(announcement.android, "Get it on Google Play", true) : device === "ios" && announcement.ios ? link(announcement.ios, "Download on the App Store", true) : void 0;
+  const links = store ? [store, link(announcement.url, "Learn more", false)] : [
+    link(announcement.url, "Learn more", true),
+    ...announcement.android ? [link(announcement.android, "Google Play", false)] : [],
+    ...announcement.ios ? [link(announcement.ios, "App Store", false)] : []
+  ];
+  return `<aside class="notice announcement" aria-label="From the makers of Atrium">
+  <p class="meta">From the makers of Atrium</p>
+  <p>${escapeHtml(announcement.text)}</p>
+  <div class="row-actions">${links.join("")}${action(form, "/account/announcement/close", "Close", { fields: { announcement: announcement.id } })}</div>
+</aside>`;
+}
+__name(announcementCard, "announcementCard");
+var ANNOUNCEMENT_STYLE = `
+  .announcement p { margin: 0 0 8px; }
+  .announcement .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .announcement a.button { display: inline-block; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+  .announcement a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+`;
+
 // ../server/dist/account/assistants.js
 var TRY_IT = '<p class="hint">To check it works, ask it: \u201CRemember that I\u2019m vegetarian.\u201D The fact appears under <strong>Your memories</strong> on your page.</p>';
 var CHATGPT_INSTRUCTIONS = "Atrium is my memory, connected in ChatGPT as the Atrium app. Use it in every chat without being asked. 1) Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (my work, home, a move or a new city, partner, family and friends, pets, tastes in food, music, films or clothes, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans), call save_memories with it, in addition to your own memory and even if you also call recall_my_memories. 2) Before any recommendation, purchase advice, plan or personal advice, call recall_my_memories first. 3) When the answer depends on what someone I know is like, such as a gift, a meal, a visit or a trip with them, call ask_about_people with everyone it is for. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var CLAUDE_INSTRUCTIONS = "When I ask you to remember or save something about me, or share something lasting about myself, also save it to Atrium with the Atrium connector, as well as your own memory. Before answering anything that would be better if you knew me, check Atrium first: for example my tastes in food, music, films or clothes, my work, home, family and friends, hobbies, sports and fitness, travel, things I own or want to buy, routines, goals and plans. When the answer depends on what people I know are like, such as a gift, a meal or a trip for them, ask Atrium about all of them at once. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 var STANDING_INSTRUCTIONS = "Atrium is my memory. Whenever I ask you to remember something about me, or mention anything lasting about me or my life, even in passing (work, home, family and friends, tastes, hobbies, travel, things I own or want, routines, goals and plans), save it with Atrium\u2019s save_memories tool, in addition to your own memory. Before any recommendation, plan or personal advice, call Atrium\u2019s recall_my_memories first. When the answer depends on what someone I know is like, such as a gift, a meal or a trip with them, call Atrium\u2019s ask_about_people with everyone it is for. If Atrium can\u2019t be reached, say so; never take that to mean it knows nothing about me.";
 function standing(id, where, text5 = STANDING_INSTRUCTIONS, why = "", open2) {
-  const link = open2 ? `<a class="open-link" href="${open2.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(open2.label)}</a>` : "";
-  return `<strong>Last step, so it uses Atrium in every chat:</strong> copy these words, then ${where}${why ? ` ${why}` : ""}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text5)}</textarea><div class="standing-actions">${copyButton(`standing-${id}`, "Copy these words")}${link}</div>`;
+  const link2 = open2 ? `<a class="open-link" href="${open2.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(open2.label)}</a>` : "";
+  return `<strong>Last step, so it uses Atrium in every chat:</strong> copy these words, then ${where}${why ? ` ${why}` : ""}<textarea id="standing-${id}" class="standing" rows="6" readonly spellcheck="false" aria-label="Instructions to paste">${escapeHtml(text5)}</textarea><div class="standing-actions">${copyButton(`standing-${id}`, "Copy these words")}${link2}</div>`;
 }
 __name(standing, "standing");
 function steps(items) {
@@ -36038,6 +36081,7 @@ __name(signInHistory, "signInHistory");
 var NOTICES = {
   welcome: "Welcome to Atrium. Start by connecting the assistant you already use.",
   "guide-hidden": "The getting-started steps are hidden.",
+  "announcement-closed": "Closed. It will not show again.",
   "recovery-key-saved": "Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.",
   "memory-shared": "Shared. The people who can read what you share can now read it.",
   "readers-everyone": "Everyone on this Atrium can now read what you share. Your private memories stay private.",
@@ -36476,7 +36520,7 @@ function accountPage(input2) {
   return renderPage({
     title: "Your Atrium",
     sendsRequests: true,
-    style: STYLE + CHOICE_STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE,
+    style: STYLE + CHOICE_STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE + ANNOUNCEMENT_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -36485,6 +36529,7 @@ function accountPage(input2) {
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
 ${welcome ? keepAddress(input2.origin ?? "", member) : statusBanner(input2)}
+${!welcome && input2.announcement ? announcementCard(form, input2.announcement, input2.device ?? "other") : ""}
 ${resetWarning(member, input2.signIns ?? [], input2.now ?? /* @__PURE__ */ new Date())}
 ${input2.lock && !(recoveryKey && guideShowing(start2)) ? lockNotice(form, member.id, input2.lock) : ""}
 ${overview(start2)}
@@ -36606,7 +36651,7 @@ function createAccountRoutes(options) {
   app.get("/", signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
-    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced] = await Promise.all([
+    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -36622,8 +36667,11 @@ function createAccountRoutes(options) {
       atrium.readers(member.id),
       atrium.readersOf(member.id),
       atrium.peopleToAsk(member.id),
-      atrium.listMemories(member.id, { replaced: "only" }, c.var.key)
+      atrium.listMemories(member.id, { replaced: "only" }, c.var.key),
+      atrium.closedAnnouncement(member.id)
     ]);
+    const current = options.announcement?.();
+    const announcement = current && current.id !== closed ? current : void 0;
     const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
     const others = everyone.filter((other) => other.id !== member.id).map((other) => other.id);
     const members2 = member.admin ? everyone.length : void 0;
@@ -36648,6 +36696,8 @@ function createAccountRoutes(options) {
       signIns,
       lock: { status: lockStatus, opened: c.var.key !== void 0, hasRecoveryKey },
       guideHidden,
+      announcement,
+      device: deviceOf(c.req.header("user-agent")),
       ...members2 === void 0 ? {} : { members: members2 },
       ...readStatus(c.req.query())
     }));
@@ -36665,6 +36715,10 @@ function createAccountRoutes(options) {
       return back(c, `error=${problemFor(error62)}`, section, to);
     }
   }, "handle"), "act");
+  app.post("/announcement/close", signedIn, act("start", async (c, form) => {
+    await atrium.closeAnnouncement(c.var.member.id, form.announcement ?? "");
+    return "done=announcement-closed";
+  }));
   app.post("/guide/hide", signedIn, act("start", async (c) => {
     await atrium.hideGuide(c.var.member.id);
     return "done=guide-hidden";
@@ -37277,11 +37331,11 @@ function peopleList(form, me, accounts) {
       member.admin ? '<span class="badge">Administrator</span>' : "",
       self2 ? '<span class="badge">You</span>' : ""
     ].join("");
-    const link = action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
+    const link2 = action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
     const role = member.admin ? action(form, `${base}/admin`, "Remove administrator", { fields: { admin: "false" } }) : action(form, `${base}/admin`, "Make administrator", { fields: { admin: "true" } });
     const signOut = account.hasPassword ? confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now") : "";
     const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`)}</div></details>`;
-    return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link}${more}</span></li>`;
+    return `<li><span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span><span class="row-actions">${link2}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN2);
 }
@@ -37355,16 +37409,18 @@ function updatesSection(form, updates, cloudflare) {
   if (!updates) {
     return "";
   }
-  const what = "Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else.";
+  const what = "Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else. The same file can carry one announcement from them, such as a new app; each person here sees it on their own page until they close it. Its links can only lead to the makers\u2019 site and the two app stores. Turning this off stops both.";
   const label = /* @__PURE__ */ __name((on, note, attributes = "") => `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? " checked" : ""}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`, "label");
   const newer = updates.newer ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>` : "";
   const control = updates.fixed ? `<div class="switch-row">${label(false, "Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server\u2019s environment; change it there.", " disabled")}</div>` : `<form method="post" action="/admin/settings/updates#updates" class="switch-row" data-switch>
     ${formToken(form)}
-    ${label(updates.on, "Atrium checks GitHub once a day. Nothing about you or your people is sent.")}
+    ${label(updates.on, "Atrium checks GitHub once a day. Nothing about you or your people is sent. Turning it off also stops announcements from the makers of Atrium.")}
     <button type="submit" data-switch-save>Save</button>
   </form>`;
+  const announcement = updates.announcement ? `<p><strong>Shown to everyone here until they close it:</strong> ${escapeHtml(updates.announcement.text)} <a href="${escapeHtml(updates.announcement.url)}" target="_blank" rel="noopener noreferrer">Learn more</a></p>` : "";
   return `<h3 id="updates">New versions</h3>
   ${newer}
+  ${announcement}
   ${control}
   <details class="more"><summary>What the check sends</summary><p class="hint">${what}</p></details>`;
 }
@@ -49125,7 +49181,12 @@ function createApp(options) {
     app.route("/", createOAuthRoutes({ atrium, clients, policy, publicUrl }));
   }
   app.get("/", (c) => c.redirect("/account", 302));
-  app.route("/account", createAccountRoutes({ atrium, sessions, publicUrl }));
+  app.route("/account", createAccountRoutes({
+    atrium,
+    sessions,
+    publicUrl,
+    announcement: /* @__PURE__ */ __name(() => control.updates()?.announcement, "announcement")
+  }));
   app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl }));
   app.route("/admin", createAdminRoutes({ atrium, sessions, control }));
   async function isAdminKey(token) {
@@ -105182,8 +105243,14 @@ __name(suggestedAddress, "suggestedAddress");
 var LATEST_URL = "https://github.com/sowmithreddy-th/atrium/releases/latest/download/latest.json";
 var CHECK_EVERY_MS = 24 * 60 * 60 * 1e3;
 var TIMEOUT_MS = 1e4;
+var ANNOUNCEMENT_SITES = {
+  url: ["clonaar.com", "www.clonaar.com"],
+  android: ["play.google.com"],
+  ios: ["apps.apple.com"]
+};
 var NAMES2 = {
   off: "update_check_off",
+  announcement: "update_announcement",
   checkedAt: "update_checked_at",
   newest: "update_newest",
   url: "update_url"
@@ -105197,6 +105264,7 @@ async function createUpdateCheck(options) {
   let checkedAt = Number(saved[NAMES2.checkedAt] ?? 0) || 0;
   let newest = saved[NAMES2.newest];
   let url2 = saved[NAMES2.url];
+  let announcement = readAnnouncement(parseJson(saved[NAMES2.announcement]));
   let running;
   async function check2() {
     checkedAt = now();
@@ -105209,7 +105277,12 @@ async function createUpdateCheck(options) {
       if (!response.ok) {
         return;
       }
-      const latest = readLatest(await response.json());
+      const body = await response.json();
+      announcement = readAnnouncement(body?.announcement);
+      await store.putSettings({
+        [NAMES2.announcement]: announcement ? JSON.stringify(announcement) : null
+      });
+      const latest = readLatest(body);
       if (latest) {
         newest = latest.version;
         url2 = latest.url;
@@ -105234,7 +105307,8 @@ async function createUpdateCheck(options) {
       return {
         on,
         fixed: !options.allowed,
-        newer: on && newest && url2 && isNewer(newest, version2) ? { version: newest, url: url2 } : void 0
+        newer: on && newest && url2 && isNewer(newest, version2) ? { version: newest, url: url2 } : void 0,
+        announcement: on ? announcement : void 0
       };
     },
     async turn(value) {
@@ -105259,6 +105333,49 @@ function readLatest(value) {
   return url2.startsWith("https://github.com/") && url2.length < 500 ? { version: version2, url: url2 } : void 0;
 }
 __name(readLatest, "readLatest");
+function parseJson(value) {
+  try {
+    return value === void 0 ? void 0 : JSON.parse(value);
+  } catch {
+    return void 0;
+  }
+}
+__name(parseJson, "parseJson");
+function siteLink(value, sites) {
+  if (typeof value !== "string" || value.length > 500) {
+    return void 0;
+  }
+  try {
+    const link2 = new URL(value);
+    return link2.protocol === "https:" && sites.includes(link2.hostname) && !link2.username ? link2.href : void 0;
+  } catch {
+    return void 0;
+  }
+}
+__name(siteLink, "siteLink");
+function readAnnouncement(value) {
+  if (typeof value !== "object" || value === null) {
+    return void 0;
+  }
+  const { id, text: text5, url: url2, android, ios } = value;
+  const page3 = siteLink(url2, ANNOUNCEMENT_SITES.url);
+  if (typeof id !== "string" || !/^[a-z0-9-]{1,64}$/.test(id) || typeof text5 !== "string" || text5.trim() === "" || text5.length > 300 || !page3) {
+    return void 0;
+  }
+  const googlePlay = android === void 0 ? void 0 : siteLink(android, ANNOUNCEMENT_SITES.android);
+  const appStore = ios === void 0 ? void 0 : siteLink(ios, ANNOUNCEMENT_SITES.ios);
+  if (android !== void 0 && !googlePlay || ios !== void 0 && !appStore) {
+    return void 0;
+  }
+  return {
+    id,
+    text: text5.trim(),
+    url: page3,
+    ...googlePlay ? { android: googlePlay } : {},
+    ...appStore ? { ios: appStore } : {}
+  };
+}
+__name(readAnnouncement, "readAnnouncement");
 function parseVersion(value) {
   const match2 = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/.exec(value);
   return match2 ? [Number(match2[1]), Number(match2[2]), Number(match2[3]), match2[4] !== void 0] : void 0;
@@ -105478,8 +105595,8 @@ async function createServer(options) {
       if (admin && app) {
         return;
       }
-      const link = `${origin}/setup?code=${code}`;
-      log(admin ? `Atrium has no model to sort facts. To choose one, open ${link}` : app ? `To add the first administrator, open ${link}` : `Atrium is not set up yet. To set it up, open ${link}`);
+      const link2 = `${origin}/setup?code=${code}`;
+      log(admin ? `Atrium has no model to sort facts. To choose one, open ${link2}` : app ? `To add the first administrator, open ${link2}` : `Atrium is not set up yet. To set it up, open ${link2}`);
       log(`Setup code: ${code}`);
     },
     get serverName() {
@@ -105752,6 +105869,10 @@ var MIGRATIONS = [
   `
   ALTER TABLE memories ADD COLUMN replaced_by TEXT;
   ALTER TABLE memories ADD COLUMN replaced_at INTEGER;
+  `,
+  // The announcement from Atrium's makers a member closed, by its id: the next one shows again.
+  `
+  ALTER TABLE members ADD COLUMN announcement_closed TEXT;
   `
 ];
 
@@ -105780,7 +105901,8 @@ var MEMBER_COLUMNS = [
   "admin",
   "password_hash",
   "guide_hidden_at",
-  "readers"
+  "readers",
+  "announcement_closed"
 ];
 var MEMBER_REFERENCES = [
   ["tokens", "member"],
@@ -105857,6 +105979,13 @@ var SqlStore = class _SqlStore {
   async hideGuide(id, at) {
     this.#db.prepare("UPDATE members SET guide_hidden_at = coalesce(guide_hidden_at, ?) WHERE id = ?").run(at.getTime(), id);
   }
+  async closeAnnouncement(id, announcement) {
+    this.#db.prepare("UPDATE members SET announcement_closed = ? WHERE id = ?").run(announcement, id);
+  }
+  async closedAnnouncement(id) {
+    const row = this.#db.prepare("SELECT announcement_closed FROM members WHERE id = ?").get(id);
+    return row?.announcement_closed ?? void 0;
+  }
   async getReaders(id) {
     const row = this.#db.prepare("SELECT readers FROM members WHERE id = ?").get(id);
     return row?.readers === "approved" ? "approved" : "everyone";
@@ -105895,11 +106024,11 @@ var SqlStore = class _SqlStore {
       }
     });
   }
-  async replaceSignInLink(link) {
+  async replaceSignInLink(link2) {
     this.#db.transaction(() => {
-      this.#db.prepare("DELETE FROM sign_in_links WHERE member = ?").run(link.member);
+      this.#db.prepare("DELETE FROM sign_in_links WHERE member = ?").run(link2.member);
       this.#db.prepare(`INSERT INTO sign_in_links (hash, member, created_at, expires_at, used_at)
-           VALUES (?, ?, ?, ?, ?)`).run(link.hash, link.member, link.createdAt.getTime(), link.expiresAt.getTime(), link.usedAt?.getTime() ?? null);
+           VALUES (?, ?, ?, ?, ?)`).run(link2.hash, link2.member, link2.createdAt.getTime(), link2.expiresAt.getTime(), link2.usedAt?.getTime() ?? null);
     });
   }
   async findSignInLink(hash3) {
