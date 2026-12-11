@@ -21,12 +21,8 @@ is sorted as it is saved, so health, money and passwords never reach anyone else
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
 
-> **Status:** early development. The design is settled and the packages below are being built in the open.
-> Nothing is ready for production use yet.
-
-> **To run your own Atrium, you do not need this repository.** Press the **Deploy to Cloudflare**
-> button under [Run it](#run-it), or use Docker. Do not fork this repository or import it into
-> Cloudflare: it is the source code, and Cloudflare cannot deploy it.
+> **Early release.** Atrium works end to end, from setup to ChatGPT and Claude, but it is young:
+> expect changes before version 1.0, and [keep a backup](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#back-it-up).
 
 ## Our vision
 
@@ -75,15 +71,15 @@ and when the filter is unsure, it chooses the more private placement.
 - **Find the right gift.** "Find Mom a birthday gift under $200 that she would really enjoy." Ideas from
   what she shared, like her short walks and her Agatha Christie novels, each with the reason it suits her.
 
-How someone decides is the part that helps most, so each person can answer ten short questions about
-it: a recent choice and what tipped it, what wins when two things they care about pull apart, a rule
-of thumb they go by. Atrium keeps the reason with each answer. When your assistant uses one, it says
-which part the person shared and which part is its guess from it, and it never guesses their money
-choices, their feelings or what is happening in their life; for those, it suggests asking them.
+Most useful of all is how someone decides. Each person can answer ten short questions about it, such
+as a recent choice and what tipped it, or a rule of thumb they go by. When your assistant draws on
+one, it says what the person shared and what it is guessing from that. It never guesses their money
+choices, their feelings or what is going on in their life; for those, it suggests you ask them.
 
 In every case your assistant reads only what each person chose to share, and only if you are on
-their Atrium (or they approved you, if they chose to approve their readers). Atrium does not speak for anyone: your assistant uses what they shared, and they can see every
-read.
+their Atrium (or, if they chose to approve each reader, once they have approved you). Atrium speaks
+for no one: your assistant uses what they shared, and they can see how often it is used, never who
+asked.
 
 ## How it is different
 
@@ -112,76 +108,50 @@ sequenceDiagram
     A->>A: count one more answer for Mom (never who asked)
 ```
 
-- **Permission first.** A person's shared facts are read only by the people on their Atrium, the
-  family or friends invited there, or only by those they approve if they choose. Private ones are
-  never sent. Looking someone up leaves no trace: they see only how many questions what they share
-  answered, never who asked or what, so a surprise stays a surprise.
-
+- **Permission first.** A person's shared facts are read only by the family or friends on their
+  Atrium, or only by those they approve, if they choose that. Private facts are never sent. Looking
+  someone up leaves no trace: they see how many questions their facts answered, never who asked or
+  what, so a surprise stays a surprise.
 - **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as
   ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
-- **Runs where you run it.** Atrium is self-hosted. It sends nothing anywhere you did not configure, apart from a daily check for a new version that carries nothing about anyone. That check can also bring an announcement from the people who make Atrium, shown once to each person, and you can turn it off.
-
-## Stay up to date
-
-If Atrium is useful to you, **star it** — it helps other people find it. To hear about each new
-version, choose **Watch → Custom → Releases** at the top of this page, and GitHub will tell you when
-one is published.
+- **Runs where you run it.** Atrium is self-hosted and sends nothing anywhere you did not set up,
+  except a once-a-day check for a new version that carries nothing about anyone. That check can also
+  bring a short note from the people who make Atrium, which each person can close; turning the check
+  off stops both.
 
 ## Run it
 
-Free, on your own Cloudflare account, with nothing to install:
+You don't need to download or fork this repository to run Atrium: it is the source code. Pick one
+of these instead.
+
+**Free, on Cloudflare.** Press the button, connect a GitHub account when Cloudflare asks, make up a
+setup code and press **Deploy**. Your Atrium is up in a couple of minutes, updates itself every week
+and needs no payment card.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium-cloudflare)
 
-You need free [Cloudflare](https://dash.cloudflare.com/sign-up) and
-[GitHub](https://github.com/signup) accounts. Neither asks for a payment card.
+The [step-by-step guide](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#on-cloudflare-free) shows every screen, including what to do if
+Cloudflare shows you a list of repositories.
 
-1. **Press the button** and sign in to Cloudflare, or sign up. A new account first asks you to
-   choose a name for your `workers.dev` address.
-2. **Connect GitHub.** Under **Git account**, choose **New GitHub connection** (not GitLab). On
-   GitHub, pick your account, choose **All repositories**, and press **Install & Authorize**.
-   If Cloudflare then shows a list of repositories to import, do not pick one. Press the button
-   again; GitHub is connected now, so it opens the right form:
-
-   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/atrium-cloudflare)
-
-3. **Fill in the form.** Keep the name `atrium` (if your GitHub already has a repository called
-   `atrium`, choose another, such as `atrium-family`). Leave **KEYS** on **create new**. In
-   **ATRIUM_SETUP_CODE**, make up a code of at least 12 characters, such as `blue-river-lamp-42`,
-   and write it down. **Switch Preview builds off**: it is on at first, and would put up test copies
-   of your Atrium. Leave **Cloudflare Access** off: it would stop ChatGPT and Claude reaching it.
-4. **Press Deploy** and wait a minute or two, until it says **Success**.
-5. **Open your Atrium.** Its address ends in `.workers.dev`, such as
-   `https://atrium.your-name.workers.dev`. It is in the last lines on the screen, and always in the
-   [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**, then your project.
-   Open it in a new browser tab, so the Cloudflare page stays open behind it.
-6. **Set it up.** Type your setup code, give your Atrium a name, choose the model that sorts facts
-   and paste its key, and create your own account. Then invite your family from the administration
-   page.
-
-[Run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/#on-cloudflare-free) has
-more detail. Or run it with Docker, on any computer:
+**On any computer, with Docker.** In an empty folder:
 
 ```sh
-mkdir atrium
-cd atrium
 curl -fsSLO https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml
 docker compose up --detach
 docker compose logs atrium
 ```
 
-(In Windows PowerShell, type `curl.exe` instead of `curl`.) To update later, run
-`docker compose pull` and `docker compose up --detach` in the same folder.
+The last command shows the link to your setup page. (In Windows PowerShell, type `curl.exe`
+instead of `curl`.)
 
-The log shows a link to a setup page. It asks for a name, the model that sorts facts and your own
-account; then you invite people from the administration page with a link, and each chooses their
-own name, username and password. Members connect ChatGPT, Claude, Gemini or Perplexity with their username and
-password. The [quick start](https://sowmithreddy-th.github.io/atrium/start/quick-start/)
-walks through it.
-
-To run it on a hosting service instead:
+**On a hosting service,** such as Render, for a few dollars a month:
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sowmithreddy-th/atrium)
+
+However you run it, setup asks for a name, the model that sorts facts and your own account. Then you
+invite people with a link, and each connects ChatGPT, Claude, Gemini or Perplexity with their own
+username and password. The [quick start](https://sowmithreddy-th.github.io/atrium/start/quick-start/)
+walks through it, and [Run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/) covers HTTPS, backups and updates.
 
 ## Packages
 
@@ -201,6 +171,12 @@ share what should stay private, and the
 describes the design and how it was tested.
 
 What comes next is in the [roadmap](docs/roadmap.md).
+
+## Stay up to date
+
+If Atrium is useful to you, **star it** — it helps other people find it. To hear about each new
+version, choose **Watch → Custom → Releases** at the top of this page, and GitHub will tell you when
+one is published.
 
 ## Development
 
