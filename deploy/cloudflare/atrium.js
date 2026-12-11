@@ -10425,6 +10425,25 @@ function createConnections(deps) {
     return taken.credential;
   }
   __name(take, "take");
+  async function issueCode(id, member, key) {
+    const credential = await take(id, "request");
+    const code = secret();
+    await store.addCredentials([
+      {
+        hash: hash(code),
+        kind: "code",
+        data: {
+          ...credential.data,
+          member,
+          connection: randomUUID(),
+          ...await copyFor(key, code)
+        },
+        expiresAt: later(CONNECTION_TTL.code)
+      }
+    ]);
+    return code;
+  }
+  __name(issueCode, "issueCode");
   async function pending(id) {
     const found = await store.findCredential(hash(id), "request");
     if (!found || found.usedAt || found.expiresAt <= now()) {
@@ -10479,22 +10498,18 @@ function createConnections(deps) {
         throw new AtriumError("not_found", "This sign-in has expired. Start again from the assistant.");
       }
       const { member, key } = await unlock2(proof);
-      const credential = await take(id, "request");
-      const code = secret();
-      await store.addCredentials([
-        {
-          hash: hash(code),
-          kind: "code",
-          data: {
-            ...credential.data,
-            member,
-            connection: randomUUID(),
-            ...await copyFor(key, code)
-          },
-          expiresAt: later(CONNECTION_TTL.code)
-        }
-      ]);
-      return { request, code };
+      return { request, code: await issueCode(id, member, key) };
+    },
+    /**
+     * The member approves while signed in already, with the key their session holds: where their
+     * password is kept by an account elsewhere (a hosted Atrium), so the consent page never asks it.
+     */
+    async approveAs(id, member, key) {
+      const request = await pending(id);
+      if (!request) {
+        throw new AtriumError("not_found", "This sign-in has expired. Start again from the assistant.");
+      }
+      return { request, code: await issueCode(id, member, key) };
     },
     /** The member declines. Returns where to send them back, or undefined if it had expired. */
     async deny(id) {
@@ -34976,6 +34991,10 @@ function returnPath(value) {
   if (typeof value !== "string")
     return "/account";
   const [path4 = "", query] = value.split("?", 2);
+  if (path4 === "/oauth/consent") {
+    const request = query === void 0 ? null : new URLSearchParams(query).get("request");
+    return request && /^[A-Za-z0-9_-]{20,100}$/.test(request) ? `/oauth/consent?request=${request}` : "/account";
+  }
   if (!RETURN_PATHS.has(path4))
     return "/account";
   const done = query === void 0 ? void 0 : new URLSearchParams(query).get("done");
@@ -35459,7 +35478,7 @@ function renderPage(input2) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(input2.title)}</title>
-<link rel="icon" href="${TAB_ICON}">
+${input2.head ?? ""}<link rel="icon" href="${TAB_ICON}">
 <style nonce="${nonce}">${BASE_STYLE}${input2.style}</style>
 </head>
 <body>
@@ -36729,7 +36748,8 @@ function accountPage(input2) {
     actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, "Unblock")
   })), "You have not blocked anyone.", names, input2.photos);
   const reads = readsSection({ answered: input2.answered });
-  const password = input2.hasPassword ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
+  const password = input2.accountUrl ? `<p>Your password and recovery key are on your Atrium account, the same for every Atrium you are in.</p>
+  <p><a href="${escapeHtml(input2.accountUrl)}">Open your account</a></p>` : input2.hasPassword ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
   <form method="post" action="/account/password" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
     <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
@@ -36864,16 +36884,22 @@ __name(photoForm, "photoForm");
 
 // ../server/dist/account/routes.js
 function createAccountRoutes(options) {
-  const { atrium, sessions, publicUrl } = options;
+  const { atrium, sessions, publicUrl, accounts } = options;
   const photosOn = options.photos !== false;
   const app = new Hono3();
   const signedIn = sessions.signedIn();
   app.use(noStore);
   app.use(sameSiteForms);
+  if (accounts) {
+    app.on("POST", ["/unlock", "/start-again", "/password", "/recovery-key", "/sign-in"], (c) => c.redirect(accounts.accountUrl(new URL(c.req.url)), 303));
+  }
   app.get("/sign-in", async (c) => {
     const next = returnPath(c.req.query("next"));
     if (await sessions.current(c)) {
       return c.redirect(next, 303);
+    }
+    if (accounts) {
+      return c.redirect(accounts.signInUrl(next, new URL(c.req.url)), 303);
     }
     return page(c, signInPage({ serverName: atrium.serverName, next }));
   });
@@ -36947,7 +36973,7 @@ function createAccountRoutes(options) {
       keys,
       hasPassword,
       signIns,
-      lock: { status: lockStatus, opened: c.var.key !== void 0, hasRecoveryKey },
+      ...accounts ? { accountUrl: accounts.accountUrl(new URL(c.req.url)) } : { lock: { status: lockStatus, opened: c.var.key !== void 0, hasRecoveryKey } },
       guideHidden,
       announcement,
       device: deviceOf(c.req.header("user-agent")),
@@ -37271,10 +37297,13 @@ function createAccountRoutes(options) {
 }
 __name(createAccountRoutes, "createAccountRoutes");
 function createJoinRoutes(options) {
-  const { atrium, sessions, publicUrl } = options;
+  const { atrium, sessions, publicUrl, accounts } = options;
   const app = new Hono3();
   app.use(noStore);
   app.use(sameSiteForms);
+  if (accounts) {
+    app.all("/:token", (c) => c.redirect(accounts.joinUrl(c.req.param("token"), new URL(c.req.url)), 303));
+  }
   app.get("/:token", async (c) => {
     const token = c.req.param("token");
     const member = await atrium.accounts.peekLink(token);
@@ -37632,7 +37661,7 @@ function statusOf(account) {
   return "Their invitation link has run out. Make a new one to send them.";
 }
 __name(statusOf, "statusOf");
-function peopleList(form, me, accounts, photos) {
+function peopleList(form, me, accounts, photos, elsewhere = false) {
   const items = accounts.map((account) => {
     const { member } = account;
     const base = `/admin/members/${encodeURIComponent(handleOf(member))}`;
@@ -37641,13 +37670,14 @@ function peopleList(form, me, accounts, photos) {
       member.admin ? '<span class="badge">Administrator</span>' : "",
       self2 ? '<span class="badge">You</span>' : ""
     ].join("");
-    const link2 = action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
+    const link2 = elsewhere && account.hasPassword ? "" : action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
+    const address = elsewhere && !account.hasPassword ? "" : escapeHtml(member.id);
     const role = member.admin ? action(form, `${base}/admin`, "Remove administrator", { fields: { admin: "false" } }) : action(form, `${base}/admin`, "Make administrator", { fields: { admin: "true" } });
     const signOut = account.hasPassword ? confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
       question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`
     }) : "";
     const more = self2 ? "" : `<details class="person-more"><summary class="plain">More</summary><div class="stack">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, "Remove photo", "Remove their photo", { question: `Remove ${member.displayName}\u2019s photo? They can choose another.` }) : ""}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
-    return `<li><span class="who">${avatar(member.id, member.displayName, photos)}<span class="item-text">${escapeHtml(member.displayName)}${badges}<span class="meta">${escapeHtml(member.id)}</span><span class="meta">${statusOf(account)}</span></span></span><span class="row-actions">${link2}${more}</span></li>`;
+    return `<li><span class="who">${avatar(member.id, member.displayName, photos)}<span class="item-text">${escapeHtml(member.displayName)}${badges}${address ? `<span class="meta">${address}</span>` : ""}<span class="meta">${statusOf(account)}</span></span></span><span class="row-actions">${link2}${more}</span></li>`;
   });
   return shortList(items, PEOPLE_SHOWN2);
 }
@@ -37810,7 +37840,7 @@ ${keyReminder(input2.encryption)}
 ${newerNotice(input2.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
-  <p>Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories.</p>
+  <p>${input2.accountsElsewhere ? "Add a person and send them a link. When they open it, they sign in to their Atrium account, or make one, and join with their own username. Nothing here lets you read their memories." : "Add a person and send them a link. When they open it, they can change the name and username you give, and they choose their own password; you never see it, and nothing here lets you read their memories."}</p>
   ${settings.publicUrl ? "" : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
@@ -37819,19 +37849,19 @@ ${newerNotice(input2.updates)}
         <label for="name">Name</label>
         <input id="name" name="name" required maxlength="100" placeholder="Priya Sharma" autocomplete="off" value="${escapeHtml(typed?.name ?? "")}">
       </div>
-      <div>
+      ${input2.accountsElsewhere ? "" : `<div>
         <label for="handle">Username <span class="meta">Optional</span></label>
         <input id="handle" name="handle" maxlength="30" placeholder="priya" autocomplete="off" autocapitalize="none" spellcheck="false" value="${escapeHtml(typed?.handle ?? "")}"${typed?.handle !== void 0 ? " autofocus" : ""}>
-      </div>
+      </div>`}
     </div>
-    <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it. The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? "")}. Left empty, it is made from the name.</p>
+    <p class="hint">Use the name everyone knows them by, not what you call them: everyone on this Atrium sees it.${input2.accountsElsewhere ? "" : ` The username is how others find them: priya becomes priya@${escapeHtml(settings.serverName ?? "")}. Left empty, it is made from the name.`}</p>
     <div><button type="submit" class="primary">Create invitation link</button></div>
   </form>
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People (${input2.accounts.length})</h2>
-  <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
-  ${peopleList(form, input2.me, input2.accounts, input2.photos)}
+  <p>${input2.accountsElsewhere ? "Everyone here signs in with their own Atrium account; someone who forgot their password resets it there." : "Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it."}</p>
+  ${peopleList(form, input2.me, input2.accounts, input2.photos, input2.accountsElsewhere === true)}
 </section>
 ${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl, input2.hosted)}
 ${keySection(form, input2.encryption)}
@@ -37847,13 +37877,13 @@ function linkPage(input2) {
     formsStayHere: true,
     body: `<main class="page narrow"><section>
 <h1>Send this link to ${name}</h1>
-<p>${input2.invitation ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
+<p>${input2.invitation && input2.accounts ? `${name} opens it, signs in to their Atrium account or makes one, and joins with their own username.` : input2.invitation ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
 ${copyBox("link", "Link", input2.url, {
-      share: input2.invitation ? "Here is your link to join our Atrium. Open it to choose your password:" : "Here is your link to choose a new Atrium password:"
+      share: input2.invitation && input2.accounts ? "Here is your link to join our Atrium:" : input2.invitation ? "Here is your link to join our Atrium. Open it to choose your password:" : "Here is your link to choose a new Atrium password:"
     })}
 ${onlyThisComputer(input2.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium\u2019s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ""}
-<p class="hint">It works once, until ${day(input2.expiresAt)}. Whoever opens it can set ${name}\u2019s password, so send it only to them, in a private message.</p>
-<p>${input2.invitation ? `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong> for now. They can change it, and their name, when they open the link.` : `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.`}</p>
+<p class="hint">It works once, until ${day(input2.expiresAt)}. ${input2.accounts ? `Whoever opens it joins as ${name}` : `Whoever opens it can set ${name}\u2019s password`}, so send it only to them, in a private message.</p>
+<p>${input2.accounts ? "" : input2.invitation ? `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong> for now. They can change it, and their name, when they open the link.` : `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.`}</p>
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`
   });
@@ -37927,6 +37957,7 @@ function createAdminRoutes(options) {
       encryption: control.encryption(),
       updates: control.updates(),
       hosted: control.hosted()?.name,
+      accountsElsewhere: control.hosted()?.accounts !== void 0,
       photos: options.photos === false ? void 0 : await atrium.photoVersions(),
       origin: origin(c),
       ...status
@@ -37963,7 +37994,13 @@ function createAdminRoutes(options) {
   __name(target, "target");
   async function showLink(c, member, invitation) {
     const { token, expiresAt } = await atrium.accounts.createLink(member.id, c.var.member.id);
-    return page(c, linkPage({ member, url: `${origin(c)}/join/${token}`, expiresAt, invitation }));
+    return page(c, linkPage({
+      member,
+      url: `${origin(c)}/join/${token}`,
+      expiresAt,
+      invitation,
+      accounts: control.hosted()?.accounts !== void 0
+    }));
   }
   __name(showLink, "showLink");
   app.post("/delete-atrium", async (c) => {
@@ -37981,8 +38018,9 @@ function createAdminRoutes(options) {
   });
   app.post("/invite", act("invite", async (c, form) => {
     const name = (form.name ?? "").trim();
-    const typedHandle = (form.handle ?? "").trim();
-    const handle = typedHandle.toLowerCase() || handleFromName(name);
+    const accounts = control.hosted()?.accounts !== void 0;
+    const typedHandle = accounts ? "" : (form.handle ?? "").trim();
+    const handle = accounts ? invitedHandle() : typedHandle.toLowerCase() || handleFromName(name);
     const again = /* @__PURE__ */ __name((message) => render(c, { message, typed: { name, handle: typedHandle } }, 400), "again");
     if (!name) {
       return again("Give the person\u2019s name.");
@@ -38003,7 +38041,11 @@ function createAdminRoutes(options) {
   }));
   app.post("/members/:handle/link", act("people", async (c) => {
     const member = await target(c);
-    return showLink(c, member, !await atrium.accounts.hasPassword(member.id));
+    const joined = await atrium.accounts.hasPassword(member.id);
+    if (joined && control.hosted()?.accounts) {
+      return render(c, { message: `${member.displayName} resets their password on their own Atrium account.` }, 400);
+    }
+    return showLink(c, member, !joined);
   }));
   app.post("/members/:handle/admin", act("people", async (c, form) => {
     const member = await target(c, { notSelf: true });
@@ -38080,6 +38122,12 @@ function createAdminRoutes(options) {
   return app;
 }
 __name(createAdminRoutes, "createAdminRoutes");
+function invitedHandle() {
+  const letters = "abcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `invited.${[...bytes].map((byte) => letters[byte % letters.length]).join("")}`;
+}
+__name(invitedHandle, "invitedHandle");
 function handleFromName(name) {
   return name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 30).replace(/\.+$/, "");
 }
@@ -49127,6 +49175,15 @@ function consentPage(input2) {
   const client = escapeHtml(input2.clientName);
   const warning = input2.loopback ? `<p class="warning">You will be sent back to a program on this computer. Allow only if you started this from ${client} yourself.</p>` : `<p>After you answer, you will return to <strong>${escapeHtml(input2.returnTo)}</strong>.</p>`;
   const error62 = input2.error ? `<p class="error" role="alert">${escapeHtml(input2.error)}</p>` : "";
+  const who2 = input2.signedInAs ? `<p>You are signed in as <strong>${escapeHtml(input2.signedInAs.displayName)}</strong> (${escapeHtml(input2.signedInAs.id.slice(0, input2.signedInAs.id.lastIndexOf("@")))}).</p>` : void 0;
+  const fields = who2 ?? `<label for="username">Your username</label>
+  <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input2.username ?? "")}"${input2.username ? "" : " autofocus"}>
+  <label for="password" class="spaced">Your password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input2.username ? " autofocus" : ""}>
+  <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
+  <details><summary>Use an access key instead</summary>
+  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_\u2026" aria-label="Access key">
+  </details>`;
   return layout(`Connect ${input2.clientName} to Atrium`, `<h1>Connect ${client} to your Atrium</h1>
 <p>${client} is asking to use your account on <strong>${escapeHtml(input2.serverName)}</strong>. It will be able to:</p>
 <ul>
@@ -49137,14 +49194,7 @@ function consentPage(input2) {
 ${warning}
 <form method="post" action="/oauth/authorize" data-password data-username="username" data-server="${escapeHtml(input2.serverName)}">
   <input type="hidden" name="request" value="${escapeHtml(input2.requestId)}">
-  <label for="username">Your username</label>
-  <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input2.username ?? "")}"${input2.username ? "" : " autofocus"}>
-  <label for="password" class="spaced">Your password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input2.username ? " autofocus" : ""}>
-  <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
-  <details><summary>Use an access key instead</summary>
-  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_\u2026" aria-label="Access key">
-  </details>
+  ${fields}
   ${error62}
   <div class="actions">
     <button type="submit" name="decision" value="allow" class="primary">Allow</button>
@@ -49188,7 +49238,7 @@ var registration = external_exports.object({
   grant_types: external_exports.array(external_exports.enum(["authorization_code", "refresh_token"])).optional(),
   response_types: external_exports.array(external_exports.literal("code")).optional()
 });
-function createOAuthRoutes({ atrium, clients, policy, publicUrl }) {
+function createOAuthRoutes({ atrium, clients, policy, publicUrl, sessions, accounts }) {
   const app = new Hono3();
   const resource = resourceUrl(publicUrl);
   const open2 = cors({ origin: "*", allowMethods: ["GET", "POST"], maxAge: 600 });
@@ -49246,8 +49296,27 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl }) {
       resource,
       state: state2
     });
+    if (accounts && sessions) {
+      return c.redirect(accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)), 303);
+    }
     return page2(c, consentFor(requestId, resolved.client.name, redirectUri));
   });
+  if (accounts && sessions) {
+    app.get("/oauth/consent", async (c) => {
+      const requestId = c.req.query("request") ?? "";
+      const pending = await atrium.connections.pending(requestId);
+      if (!pending) {
+        return page2(c, errorPage("This sign-in has expired or was already answered."), 400);
+      }
+      const signedIn = await sessions.current(c);
+      if (!signedIn) {
+        return c.redirect(accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)), 303);
+      }
+      return page2(c, consentFor(requestId, pending.clientName, pending.redirectUri, {
+        signedInAs: signedIn.member
+      }));
+    });
+  }
   app.post("/oauth/authorize", async (c) => {
     const form = await readForm(c);
     const requestId = typeof form.request === "string" ? form.request : "";
@@ -49259,6 +49328,14 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl }) {
     if (form.decision !== "allow") {
       await atrium.connections.deny(requestId);
       return redirect(c, pending.redirectUri, { error: "access_denied", ...reply });
+    }
+    if (accounts && sessions) {
+      const signedIn = await sessions.current(c);
+      if (!signedIn) {
+        return c.redirect(accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)), 303);
+      }
+      const { code } = await atrium.connections.approveAs(requestId, signedIn.member.id, await atrium.vaults.withToken(signedIn.token));
+      return redirect(c, pending.redirectUri, { code, ...reply });
     }
     const text5 = /* @__PURE__ */ __name((name) => typeof form[name] === "string" ? form[name].trim() : "", "text");
     const key = text5("key");
@@ -49346,6 +49423,7 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl }) {
   });
   function consentFor(requestId, clientName, redirectUri, again = {}) {
     return consentPage({
+      ...again.signedInAs ? { signedInAs: again.signedInAs } : {},
       requestId,
       clientName,
       serverName: atrium.serverName,
@@ -49536,7 +49614,14 @@ function createApp(options) {
       userAgent: `Atrium/${version2} (+https://github.com/sowmithreddy-th/atrium)`,
       ...options.fetch ? { fetch: options.fetch } : {}
     });
-    app.route("/", createOAuthRoutes({ atrium, clients, policy, publicUrl }));
+    app.route("/", createOAuthRoutes({
+      atrium,
+      clients,
+      policy,
+      publicUrl,
+      sessions,
+      accounts: control.hosted()?.accounts
+    }));
   }
   app.get("/", (c) => c.redirect("/account", 302));
   app.route("/account", createAccountRoutes({
@@ -49544,9 +49629,10 @@ function createApp(options) {
     sessions,
     publicUrl,
     announcement: /* @__PURE__ */ __name(() => control.updates()?.announcement, "announcement"),
-    photos: options.photos !== false
+    photos: options.photos !== false,
+    accounts: control.hosted()?.accounts
   }));
-  app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl }));
+  app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl, accounts: control.hosted()?.accounts }));
   app.route("/admin", createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }));
   async function isAdminKey(token) {
     const id = token ? await atrium.authenticate(token) : void 0;
@@ -105336,6 +105422,9 @@ __name(describeModelError, "describeModelError");
 // ../server/dist/server.js
 import { randomBytes as randomBytes4 } from "node:crypto";
 
+// ../server/dist/hosted-accounts.js
+var HANDOFF_TTL = 2 * 6e4;
+
 // ../server/dist/setup/routes.js
 import { timingSafeEqual as timingSafeEqual4 } from "node:crypto";
 
@@ -105768,6 +105857,22 @@ function isNewer(candidate, current) {
 }
 __name(isNewer, "isNewer");
 
+// ../server/dist/web/continue.js
+function continuePage(next) {
+  const to = escapeHtml(next);
+  const content = renderPage({
+    title: "Signing you in",
+    style: STYLE,
+    head: `<meta http-equiv="refresh" content="0;url=${to}">`,
+    body: `<main class="page narrow"><section>
+<h1>Signing you in\u2026</h1>
+<p><a href="${to}">Continue</a></p>
+</section></main>`
+  });
+  return content;
+}
+__name(continuePage, "continuePage");
+
 // ../server/dist/server.js
 var KEY_SAVED = "key_saved_at";
 async function createServer(options) {
@@ -105898,38 +106003,7 @@ async function createServer(options) {
       build();
     },
     checkModel: options.checkModel,
-    async finish(input2) {
-      await saveSettings(store, {
-        ...input2.serverName ? { serverName: input2.serverName } : {},
-        ...input2.publicUrl ? { publicUrl: input2.publicUrl } : {},
-        ...input2.model ? { model: input2.model } : {}
-      });
-      settings = await readSettings(store, config2.environment);
-      if (input2.model) {
-        placer = options.createPlacer(input2.model);
-      }
-      build();
-      if (!atrium) {
-        return { problem: "The server still needs a name and a model." };
-      }
-      try {
-        const member = await atrium.addMember({
-          handle: input2.handle,
-          displayName: input2.displayName,
-          admin: true
-        });
-        const { key } = await atrium.accounts.setPassword(member.id, input2.password);
-        if (key) {
-          madeKeys.set(member.id, key);
-        }
-        return { member: member.id };
-      } catch (error62) {
-        if (error62 instanceof AtriumError && error62.code === "invalid") {
-          return { problem: `The username ${input2.handle} is taken. Choose another.` };
-        }
-        throw error62;
-      }
-    },
+    finish,
     async signIn(c, member) {
       if (atrium) {
         const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
@@ -105940,6 +106014,105 @@ async function createServer(options) {
       }
     }
   });
+  async function finish(input2) {
+    await saveSettings(store, {
+      ...input2.serverName ? { serverName: input2.serverName } : {},
+      ...input2.publicUrl ? { publicUrl: input2.publicUrl } : {},
+      ...input2.model ? { model: input2.model } : {}
+    });
+    settings = await readSettings(store, config2.environment);
+    if (input2.model) {
+      placer = options.createPlacer(input2.model);
+    }
+    build();
+    if (!atrium) {
+      return { problem: "The server still needs a name and a model." };
+    }
+    try {
+      const member = await atrium.addMember({
+        handle: input2.handle,
+        displayName: input2.displayName,
+        admin: true
+      });
+      const { key } = await atrium.accounts.setPassword(member.id, input2.password);
+      if (key) {
+        madeKeys.set(member.id, key);
+      }
+      return { member: member.id };
+    } catch (error62) {
+      if (error62 instanceof AtriumError && error62.code === "invalid") {
+        return { problem: `The username ${input2.handle} is taken. Choose another.` };
+      }
+      throw error62;
+    }
+  }
+  __name(finish, "finish");
+  const handoffs = /* @__PURE__ */ new Map();
+  const accountDoors = options.hosted?.accounts ? {
+    /** Sets up a new Atrium with its first administrator, whose password the account holds. */
+    async setUp(input2) {
+      if (await hasAdmin()) {
+        return { problem: "This Atrium is already set up." };
+      }
+      const made = await finish(input2);
+      if ("member" in made) {
+        madeKeys.delete(parsePersonId(made.member).id);
+      }
+      return made;
+    },
+    /**
+     * Signs a member in for their browser: a code for `/account/continue`, or undefined when
+     * the password does not match (they left, or were removed).
+     */
+    async handOff(handle, password) {
+      if (!atrium) {
+        return void 0;
+      }
+      try {
+        const { member, key } = await atrium.accounts.unlock({ username: handle, password });
+        const now = Date.now();
+        for (const [code3, held] of handoffs) {
+          if (held.until <= now)
+            handoffs.delete(code3);
+        }
+        const code2 = randomBytes4(32).toString("base64url");
+        handoffs.set(code2, { member, key, until: now + HANDOFF_TTL });
+        return code2;
+      } catch (error62) {
+        if (error62 instanceof AtriumError && (error62.code === "forbidden" || error62.code === "rate_limited")) {
+          return void 0;
+        }
+        throw error62;
+      }
+    },
+    /**
+     * Someone with an invitation joins with their account: their name and username, and the
+     * password the account keeps for them here. `gone` when the invitation expired or was used.
+     */
+    async acceptInvite(token, input2) {
+      if (!atrium) {
+        return "gone";
+      }
+      try {
+        await atrium.chooseOwnName(token, { name: input2.name, handle: input2.handle });
+        const { member } = await atrium.accounts.useLink(token, input2.password);
+        return { member };
+      } catch (error62) {
+        if (error62 instanceof AtriumError && error62.code === "invalid") {
+          return { problem: error62.message };
+        }
+        if (error62 instanceof AtriumError && (error62.code === "not_found" || error62.code === "forbidden")) {
+          return "gone";
+        }
+        throw error62;
+      }
+    },
+    /** Who an invitation is for, while it can still be used: what the join page shows. */
+    async invitation(token) {
+      const member = atrium ? await atrium.accounts.peekLink(token) : void 0;
+      return member ? { name: member.displayName } : void 0;
+    }
+  } : void 0;
   build();
   const server = new Hono3();
   server.get("/healthz", (c) => c.json({ status: "ok" }));
@@ -105953,6 +106126,19 @@ async function createServer(options) {
     await next();
   });
   server.route("/setup", setup);
+  if (accountDoors) {
+    server.get("/account/continue", async (c) => {
+      const held = handoffs.get(c.req.query("code") ?? "");
+      handoffs.delete(c.req.query("code") ?? "");
+      const next = returnPath(c.req.query("next"));
+      if (!atrium || !held || held.until <= Date.now()) {
+        return c.redirect(`/account/sign-in?next=${encodeURIComponent(next)}`, 303);
+      }
+      const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
+      await sessions.start(c, held.member, held.key);
+      return page(c, continuePage(next));
+    });
+  }
   server.all("*", (c) => {
     if (app) {
       return app.fetch(c.req.raw);
@@ -105977,7 +106163,9 @@ async function createServer(options) {
     },
     get serverName() {
       return atrium?.serverName;
-    }
+    },
+    /** Doors for the service that keeps people's accounts; only when `hosted.accounts` is set. */
+    accounts: accountDoors
   };
 }
 __name(createServer, "createServer");

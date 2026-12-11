@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { checkModel, createPlacer, createServer, loadConfig } from '@atrium-ai/server';
 import server from '@atrium-ai/server/package.json' with { type: 'json' };
 import { openStore } from '../open-store.js';
+import { Account, attempt } from './account.js';
 import { meteredPlacer } from './meter.js';
 import { deletedAtriumPage, noAtriumPage, respond } from './pages.js';
 import {
@@ -62,12 +63,10 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
       const url = new URL(request.url);
       return respond(noAtriumPage(service, apexOrigin(url, service.domain)), 404);
     }
-    this.#server ??= this.#start(name, String(kv.get(CODE)));
     let running: Server;
     try {
-      running = await this.#server;
+      running = await this.#running(name);
     } catch (error) {
-      this.#server = undefined;
       console.error(error);
       return new Response('This Atrium could not start. Please try again in a minute.\n', {
         status: 503,
@@ -75,6 +74,56 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
       });
     }
     return running.fetch(request);
+  }
+
+  /** The server, started on first use. */
+  async #running(name: string): Promise<Server> {
+    this.#server ??= this.#start(name, String(this.ctx.storage.kv.get(CODE)));
+    try {
+      return await this.#server;
+    } catch (error) {
+      this.#server = undefined;
+      throw error;
+    }
+  }
+
+  /** The doors the account service uses (see the server's `hosted-accounts.ts`). */
+  async #doors() {
+    const kv = this.ctx.storage.kv;
+    const name = kv.get(NAME);
+    if (kv.get(DELETED) || typeof name !== 'string') {
+      return undefined;
+    }
+    const doors = (await this.#running(name)).accounts;
+    if (!doors) {
+      throw new Error('A hosted Atrium runs with accounts kept by the service.');
+    }
+    return doors;
+  }
+
+  /** Sets up a just-claimed Atrium with its first administrator. */
+  async setUp(
+    _name: string,
+    input: { displayName: string; handle: string; password: string },
+  ): Promise<{ member: string } | { problem: string }> {
+    const doors = await this.#doors();
+    return doors ? doors.setUp(input) : { problem: 'This Atrium no longer exists.' };
+  }
+
+  async handOff(handle: string, password: string): Promise<string | undefined> {
+    return (await this.#doors())?.handOff(handle, password);
+  }
+
+  async invitation(token: string): Promise<{ name: string } | undefined> {
+    return (await this.#doors())?.invitation(token);
+  }
+
+  async acceptInvite(
+    token: string,
+    input: { name: string; handle: string; password: string },
+  ): Promise<{ member: string } | { problem: string } | 'gone'> {
+    const doors = await this.#doors();
+    return doors ? doors.acceptInvite(token, input) : 'gone';
   }
 
   async #start(name: string, code: string): Promise<Server> {
@@ -113,7 +162,17 @@ export class FamilyAtrium extends DurableObject<HostedEnv> {
         }),
       checkModel: (model) => checkModel(model, { timeoutMs: config.modelTimeoutMs }),
       setupCode: code,
-      hosted: { name: service.name, deleteAtrium: () => this.#delete(name) },
+      hosted: {
+        name: service.name,
+        deleteAtrium: () => this.#delete(name),
+        accounts: {
+          signInUrl: (next, here) =>
+            `${apexOrigin(here, service.domain)}/continue?${new URLSearchParams({ group: name, next })}`,
+          joinUrl: (token, here) =>
+            `${apexOrigin(here, service.domain)}/join?${new URLSearchParams({ group: name, invite: token })}`,
+          accountUrl: (here) => `${apexOrigin(here, service.domain)}/account`,
+        },
+      },
       photos: env.HOSTED_PHOTOS === 'on',
       background: (work) => this.ctx.waitUntil(work),
     });
@@ -144,5 +203,74 @@ export class SignupLimit extends DurableObject<HostedEnv> {
     kv.put('day', today);
     kv.put('count', used + 1);
     return true;
+  }
+}
+
+/**
+ * One person's account (see `account.ts`), in its own Durable Object, `idFromName(<username>)`:
+ * a username is taken once, for everyone, because only one object can ever hold it.
+ */
+export class HostedAccount extends DurableObject<HostedEnv> {
+  #account(): Account {
+    const kv = this.ctx.storage.kv;
+    return new Account(
+      {
+        get: (key) => kv.get(key),
+        put: (key, value) => kv.put(key, value),
+        delete: (key) => void kv.delete(key),
+        list: (prefix) => kv.list({ prefix }),
+      },
+      serviceOf(this.env).domain,
+    );
+  }
+
+  create(input: { username: string; name: string; passwordKey: string }) {
+    return attempt(() => this.#account().create(input));
+  }
+  signIn(passwordKey: string) {
+    return attempt(() => this.#account().signIn(passwordKey));
+  }
+  session(token: string) {
+    return this.#account().session(token);
+  }
+  signOut(token: string) {
+    return this.#account().signOut(token);
+  }
+  groups() {
+    return this.#account().groups();
+  }
+  newCredential(host: string) {
+    return attempt(() => this.#account().newCredential(host));
+  }
+  addGroup(token: string, name: string, credential: string) {
+    return attempt(async () => {
+      await this.#account().addGroup(token, name, credential);
+      return null;
+    });
+  }
+  credential(token: string, name: string) {
+    return attempt(async () => (await this.#account().credential(token, name)) ?? null);
+  }
+  removeGroup(name: string) {
+    this.#account().removeGroup(name);
+  }
+  hasRecoveryKey() {
+    return this.#account().hasRecoveryKey();
+  }
+  makeRecoveryKey(token: string) {
+    return attempt(() => this.#account().makeRecoveryKey(token));
+  }
+  changePassword(token: string, current: string, next: string) {
+    return attempt(() => this.#account().changePassword(token, current, next));
+  }
+  recover(recoveryKey: string, next: string) {
+    return attempt(() => this.#account().recover(recoveryKey, next));
+  }
+  remove(token: string, passwordKey: string) {
+    return attempt(() =>
+      this.#account()
+        .remove(token, passwordKey)
+        .then(() => null),
+    );
   }
 }

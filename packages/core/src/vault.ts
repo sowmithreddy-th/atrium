@@ -227,7 +227,8 @@ export function isMembersOwn(value: string): boolean {
 }
 
 /** The recovery key as people write it down: eight groups of four, such as `7KQ2-…`. */
-function newRecoveryKey(): string {
+/** A new recovery key: 32 letters and digits in groups of four, shown to its person once. */
+export function newRecoveryKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(RECOVERY_BYTES));
   let bits = 0;
   let value = 0;

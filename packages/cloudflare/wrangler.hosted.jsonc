@@ -1,7 +1,8 @@
 {
-  // Atrium run for families (packages/cloudflare/src/hosted): the front page at HOSTED_DOMAIN
-  // starts a family's Atrium, and <name>.HOSTED_DOMAIN is that family's server, each in its own
-  // Durable Object with its own database and key. Needs the Workers Paid plan.
+  // Atrium run for families and friends (packages/cloudflare/src/hosted): HOSTED_DOMAIN is the
+  // service's site, where each person has one account for every Atrium they are in, and
+  // <name>.HOSTED_DOMAIN is one group's Atrium, each in its own Durable Object with its own
+  // database and key. Needs the Workers Paid plan.
   //
   // Before deploying: set HOSTED_DOMAIN, add the two routes below for it, and set the secrets
   //   wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc
@@ -32,11 +33,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "FAMILIES", "class_name": "FamilyAtrium" },
-      { "name": "SIGNUPS", "class_name": "SignupLimit" }
+      { "name": "SIGNUPS", "class_name": "SignupLimit" },
+      { "name": "ACCOUNTS", "class_name": "HostedAccount" }
     ]
   },
   // Each family's encryption key, apart from its database.
   "kv_namespaces": [{ "binding": "KEYS" }],
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyAtrium", "SignupLimit"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["FamilyAtrium", "SignupLimit"] },
+    { "tag": "v2", "new_sqlite_classes": ["HostedAccount"] }
+  ],
   "dev": { "port": 8788 }
 }

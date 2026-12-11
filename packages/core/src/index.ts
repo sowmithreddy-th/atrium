@@ -39,12 +39,14 @@ export type {
 export { READERS } from './model.js';
 export {
   derivePasswordKey,
+  hashPasswordKey,
   isPasswordKey,
   PASSWORD_KEY_ROUNDS,
   PASSWORD_LENGTH,
   PASSWORD_PROBLEMS,
   passwordKeySalt,
   passwordProblem,
+  verifyPassword,
 } from './passwords.js';
 export {
   HANDLE_MAX,
@@ -85,6 +87,7 @@ export type { AtriumStore } from './store.js';
 export {
   type CopyHolder,
   isMembersOwn,
+  newRecoveryKey,
   normalizeRecoveryKey,
   OpenKey,
   type VaultRecord,

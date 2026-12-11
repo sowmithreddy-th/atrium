@@ -1,10 +1,12 @@
-import type { FamilyAtrium, SignupLimit } from './family.js';
+import type { FamilyAtrium, HostedAccount, SignupLimit } from './family.js';
 import type { Service } from './pages.js';
 
 /** The hosted service's settings; see wrangler.hosted.jsonc. */
 export interface HostedEnv {
   readonly FAMILIES: DurableObjectNamespace<FamilyAtrium>;
   readonly SIGNUPS: DurableObjectNamespace<SignupLimit>;
+  /** One account per person, `idFromName(<username>)`. */
+  readonly ACCOUNTS: DurableObjectNamespace<HostedAccount>;
   /** Each family's encryption key, under `family:<name>`, apart from its database. */
   readonly KEYS: KVNamespace;
   readonly HOSTED_DOMAIN: string;
@@ -17,7 +19,7 @@ export interface HostedEnv {
   readonly OPENAI_API_KEY?: string;
   /** Facts a family may save each month. */
   readonly HOSTED_MONTHLY_FACTS?: string;
-  /** New Atriums one internet address may start a day. */
+  /** New accounts, and new Atriums, one internet address may make a day. */
   readonly HOSTED_SIGNUPS_PER_DAY?: string;
   /**
    * "on" lets members add a photo. Leave it off until uploaded pictures are checked for known
