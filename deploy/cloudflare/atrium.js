@@ -35458,11 +35458,11 @@ function hostedSteps(connector, publicUrl) {
       })
     ])}<p class="hint">On a work plan, an administrator may need to allow custom MCP servers first. If your menus still say <strong>Apps</strong>, open <strong>Apps</strong>, then <strong>Advanced settings</strong>, turn on <strong>Developer mode</strong> and choose <strong>Create</strong>.</p>`,
     claude: `${steps([
-      "On <strong>claude.ai</strong>, open <strong>Customize</strong>, then <strong>Connectors</strong>. Press <strong>+ Add</strong>, then <strong>Add custom connector</strong>.",
+      "On <strong>claude.ai</strong>, open the menu, then <strong>Plugins</strong>. Press <strong>Add</strong>, then <strong>Add custom connector</strong>.",
       `Paste this address and press <strong>Continue</strong>, then <strong>Add</strong>.${address("claude")}`,
       `If it shows <strong>Connect</strong>, press it. ${signIn}`,
-      "In a chat, press <strong>+</strong>, then <strong>Connectors</strong>, and turn Atrium on.",
-      standing("claude", "open <strong>Settings</strong>, paste them into the instructions Claude follows in every chat (<strong>Instructions for Claude</strong>, called personal preferences in older menus) and save.", CLAUDE_INSTRUCTIONS, "Without it, Claude opens Atrium only when a message seems to need it, and a plain \u201Cremember that\u2026\u201D stays in Claude\u2019s own memory instead of Atrium. When Claude asks to use Atrium, choose <strong>Always allow</strong>.", { url: "https://claude.ai/new#settings/personalization", label: "Open Claude\u2019s settings" })
+      "In a chat, press <strong>+</strong>, then <strong>Plugins</strong>, then <strong>Connectors</strong>, and turn Atrium on.",
+      standing("claude", "open <strong>Settings</strong>, then <strong>Your Claude</strong>, and paste them into <strong>Instructions</strong>.", CLAUDE_INSTRUCTIONS, "Without it, Claude opens Atrium only when a message seems to need it, and a plain \u201Cremember that\u2026\u201D stays in Claude\u2019s own memory instead of Atrium. When Claude asks to use Atrium, choose <strong>Always allow</strong>.", { url: "https://claude.ai/new#settings/personalization", label: "Open Claude\u2019s settings" })
     ])}${portNote}<p class="hint">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under <strong>Organization settings</strong>, then <strong>Connectors</strong>, and you press <strong>Connect</strong>.</p>`,
     gemini: `${steps([
       "On <strong>gemini.google.com</strong>, open <strong>Settings</strong>, then <strong>Connected Apps</strong>.",

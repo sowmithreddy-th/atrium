@@ -58,11 +58,10 @@ On a work plan, an administrator may need to allow custom MCP servers first. If 
 </TabItem>
 <TabItem label="Claude">
 
-1. On **claude.ai**, open **Customize**, then **Connectors**. Press **+ Add**, then **Add custom
-   connector**.
+1. On **claude.ai**, open the menu, then **Plugins**. Press **Add**, then **Add custom connector**.
 2. Paste the address from your Atrium page and press **Continue**, then **Add**.
 3. If it shows **Connect**, press it. Atrium's sign-in page opens. Sign in and choose **Allow**.
-4. In a chat, press **+**, then **Connectors**, and turn Atrium on.
+4. In a chat, press **+**, then **Plugins**, then **Connectors**, and turn Atrium on.
 
 The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it under
 **Organization settings**, then **Connectors**, and members press **Connect**. Claude only reaches
@@ -135,12 +134,12 @@ For the others:
 
 When the assistant asks before it uses Atrium the first time, choose **Always allow**.
 
-After an Atrium update, if the assistant says a tool was not found, it is still using the tools it saw when you connected. Start a new chat; a chat that was already open keeps the old tools. If it still says so in ChatGPT, open **Settings → Plugins → Atrium**, choose **Uninstall**, and add it again. Paste the instructions above again too.
+After an Atrium update, if the assistant says a tool was not found, it is still using the tools it saw when you connected. In Claude, open **Plugins**, press **⋯** beside Atrium and choose **Refresh tools list**. In ChatGPT, start a new chat; a chat that was already open keeps the old tools. If it still says so, open ChatGPT's **Settings → Plugins → Atrium**, choose **Uninstall**, and add it again. Paste the instructions above again too.
 
 | Assistant   | Where to paste it                                                                                                 |
 | ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| ChatGPT     | **Settings**, then **Personalization**, then **Custom instructions**                                              |
-| Claude      | **Settings**, the instructions Claude follows in every chat (**Instructions for Claude**, or personal preferences) |
+| ChatGPT     | **Settings**, then **Personalization**, then **Edit** under **Custom instructions**                               |
+| Claude      | **Settings**, then **Your Claude**, then **Instructions**                                                         |
 | Gemini      | **Settings**, then **Personal Intelligence**, then **Instructions for Gemini**, then **Add**                      |
 | Perplexity  | **Settings**, then **Personalization**, custom instructions                                                       |
 
