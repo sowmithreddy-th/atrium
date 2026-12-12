@@ -8,7 +8,7 @@ import {
   TIPS_IT,
 } from '@atrium-ai/core';
 import { escapeHtml } from '../html.js';
-import { action, formToken, shortList } from '../web/ui.js';
+import { action, formToken } from '../web/ui.js';
 import { reasonText } from './placement.js';
 
 export const QUESTIONS_STYLE = `
@@ -19,6 +19,13 @@ export const QUESTIONS_STYLE = `
   .placed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
   .placed form { display: inline; }
   .placed button { padding: 6px 12px; }
+  .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
+  .now .said { margin: 0 0 8px; font-weight: 600; }
+  .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+  .now textarea { min-height: 88px; }
+  .answer-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .answer-actions .skip { font-weight: 600; }
 `;
 
 /** The member's current answer to each question they answered, by question id. */
@@ -42,6 +49,8 @@ function answerForm(
   form: string,
   question: Question,
   current: { answer: string; reason?: string } | undefined,
+  /** Beside Save: Skip, or Back when changing an answer. */
+  beside: string,
 ): string {
   const id = `q-${question.id}`;
   const fields = question.options
@@ -62,22 +71,17 @@ function answerForm(
   return `<form method="post" action="/account/questions/${escapeHtml(question.id)}" class="stack" data-busy-text="Saving your answer…">
   ${formToken(form)}
   ${fields}
-  <div><button type="submit" class="primary">Save answer</button></div>
+  <div class="answer-actions"><button type="submit" class="primary">Save answer</button>${beside}</div>
 </form>`;
 }
 
-/** How many questions show before "Show more". */
-const QUESTIONS_SHOWN = 3;
-
-/** Each group's heading, anchor and why it is asked. */
-const GROUPS: Readonly<Record<QuestionGroup, { id: string; title: string; why: string }>> = {
+/** Each group's name, and why it is asked. */
+const GROUPS: Readonly<Record<QuestionGroup, { title: string; why: string }>> = {
   likes: {
-    id: 'likes',
     title: 'What you like',
-    why: 'What your family and friends most often ask their assistant about you: gifts, food, places, what to recommend.',
+    why: 'What family and friends most often ask their assistant about you: gifts, food, places, what to recommend.',
   },
   decides: {
-    id: 'decide',
     title: 'How you decide',
     why: 'When someone asks their assistant how you would choose, a real answer beats a guess.',
   },
@@ -87,45 +91,94 @@ const GROUPS: Readonly<Record<QuestionGroup, { id: string; title: string; why: s
  * Where an answer went and why, with the button to move it, as on a memory. A shared answer can be
  * read by the people who may read the member; a private one says why the filter kept it.
  */
-function placed(form: string, memory: Memory, section: string): string {
+function placed(form: string, memory: Memory): string {
   const path = `/account/memories/${encodeURIComponent(memory.id)}/placement`;
+  const fields = { section: 'questions' };
   if (memory.placement === 'shared') {
-    return `<span class="placed"><span class="meta"><strong>Shared</strong>: the people who can read you can see this answer.</span>${action(form, path, 'Make private', { fields: { placement: 'private', section } })}</span>`;
+    return `<span class="placed"><span class="meta"><strong>Shared</strong>: the people who can read you can see this answer.</span>${action(form, path, 'Make private', { fields: { ...fields, placement: 'private' } })}</span>`;
   }
-  return `<span class="placed"><span class="meta"><strong>Private</strong>: ${escapeHtml(reasonText(memory))}</span>${action(form, path, 'Share', { fields: { placement: 'shared', section } })}</span>`;
+  return `<span class="placed"><span class="meta"><strong>Private</strong>: ${escapeHtml(reasonText(memory))}</span>${action(form, path, 'Share', { fields: { ...fields, placement: 'shared' } })}</span>`;
 }
 
-/** The page section of one group of questions: the ones still to answer first, three shown. */
-function groupSection(
+/** Which question the page asks: one chosen to change, else the next unanswered after one skipped or saved. */
+export interface QuestionView {
+  /** A question to show, answered or not: "Change" on an answer. */
+  readonly q?: string | undefined;
+  /** The question just skipped or answered: the next unanswered one after it is asked. */
+  readonly after?: string | undefined;
+  /** The last answer was just saved: said in the card, where the page lands, not only at the top. */
+  readonly saved?: boolean;
+  /** The last answer held something never kept, such as a password, and was not saved. */
+  readonly refused?: boolean;
+}
+
+/** The first question not answered yet, starting after `after` and going round. */
+function nextUnanswered(answered: ReadonlySet<string>, after: string | undefined) {
+  const start = QUESTIONS.findIndex((question) => question.id === after) + 1;
+  for (let step = 0; step < QUESTIONS.length; step += 1) {
+    const question = QUESTIONS[(start + step) % QUESTIONS.length];
+    if (question && !answered.has(question.id)) {
+      return question;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The questions on the members' page, asked one at a time as a chat would: the question, its answer
+ * box, Save and Skip. Saving or skipping brings the next one not answered yet; what was answered
+ * waits folded below, each with where it went and a way to change it. Plain links and forms, so it
+ * works without JavaScript.
+ */
+export function questionsSection(
   form: string,
-  group: QuestionGroup,
-  answers: ReturnType<typeof currentAnswers>,
+  memories: readonly Memory[],
+  view: QuestionView = {},
 ): string {
-  const { id, title, why } = GROUPS[group];
-  const questions = QUESTIONS.filter((question) => question.group === group);
-  const answered = questions.filter((question) => answers.has(question.id)).length;
-  const ordered = [
-    ...questions.filter((question) => !answers.has(question.id)),
-    ...questions.filter((question) => answers.has(question.id)),
-  ];
+  const answers = currentAnswers(memories);
+  const answeredIds = new Set(answers.keys());
+  const chosen = view.q ? QUESTIONS.find((question) => question.id === view.q) : undefined;
+  const asked = chosen ?? nextUnanswered(answeredIds, view.after);
+  const done = answeredIds.size;
+  const left = QUESTIONS.length - done;
+
+  let now: string;
+  if (asked) {
+    const current = answers.get(asked.id);
+    const following = nextUnanswered(answeredIds, asked.id);
+    // Changing an answer goes back to the questions still to answer; a new question can be skipped.
+    const skip = current
+      ? '<a class="skip" href="/account#questions">Back</a>'
+      : following && following.id !== asked.id
+        ? `<a class="skip" href="/account?after=${encodeURIComponent(asked.id)}#questions">Skip</a>`
+        : '<span class="meta">The last one left</span>';
+    const said = view.saved
+      ? '<p class="said" role="status">Saved. Next question:</p>'
+      : view.refused
+        ? '<p class="said" role="status">That answer was not saved: it held something Atrium never keeps, such as a password or an ID number.</p>'
+        : '';
+    now = `<div class="now">
+  ${said}<p class="eyebrow">${GROUPS[asked.group].title}</p>
+  <p class="question-text">${escapeHtml(asked.text)}</p>
+  <p class="meta">${GROUPS[asked.group].why}</p>
+  ${answerForm(form, asked, current, skip)}
+</div>`;
+  } else {
+    now = `<div class="now"><p class="question-text">You have answered every question.</p><p class="meta">Change any answer below; a new one replaces the old.</p></div>`;
+  }
+
+  const ordered = QUESTIONS.filter((question) => answers.has(question.id));
   const items = ordered.map((question) => {
     const current = answers.get(question.id);
-    const shown = current
-      ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory, id)}`
-      : '<span class="meta">Not answered yet</span>';
-    return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? 'Change your answer' : 'Answer'}</summary>${answerForm(form, question, current)}</details></span></li>`;
+    if (!current) return '';
+    return `<li><span class="item-text">${escapeHtml(question.text)}<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory)}</span><span class="row-actions"><a href="/account?q=${encodeURIComponent(question.id)}#questions">Change</a></span></li>`;
   });
-  return `<section aria-labelledby="${id}">
-  <h2 id="${id}">${title}</h2>
-  <p>${why} Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
-  <p class="meta">${answered === 0 ? `${questions.length} questions` : `${answered} of ${questions.length} answered`}</p>
-  ${shortList(items, QUESTIONS_SHOWN)}
-</section>`;
-}
 
-/** The two question sections of the members' page: "What you like", then "How you decide". */
-export function questionsSection(form: string, memories: readonly Memory[]): string {
-  const answers = currentAnswers(memories);
-  return `${groupSection(form, 'likes', answers)}
-${groupSection(form, 'decides', answers)}`;
+  return `<section aria-labelledby="questions">
+  <h2 id="questions">Questions for you</h2>
+  <p>Each answer helps your family's and friends' assistants know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
+  <p class="meta">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>
+  ${now}
+  ${items.length > 0 ? `<details class="more"><summary>Your answers (${items.length})</summary><ul class="items">${items.join('')}</ul></details>` : ''}
+</section>`;
 }

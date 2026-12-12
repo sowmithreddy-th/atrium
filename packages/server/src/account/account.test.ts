@@ -351,8 +351,7 @@ describe('the page', () => {
     );
     for (const id of [
       'add',
-      'likes',
-      'decide',
+      'questions',
       'memories',
       'people',
       'reads',
@@ -414,78 +413,103 @@ describe('the page', () => {
     expect(after).toContain('Lives in Pune');
   });
 
-  it('asks what you like, and an answer returns to that section', async () => {
+  it('asks one question at a time: save or skip brings the next one not answered', async () => {
     const browser = await signedIn('mom');
-    const page = await browser.page();
-    expect(page.indexOf('<h2 id="likes">What you like</h2>')).toBeGreaterThan(0);
-    expect(page.indexOf('id="likes"')).toBeLessThan(page.indexOf('id="decide"'));
-    expect(page).toContain('href="#likes"');
+    const section = (page: string) =>
+      page.slice(page.indexOf('id="questions"'), page.indexOf('id="memories"'));
+    const first = section(await browser.page());
+    expect(first).toContain('id="questions">Questions for you</h2>');
+    expect(first).toContain('20 questions');
+    expect(first).toContain('What food do you love — and what won&#39;t you eat?');
+    // Only one question's answer box is on the page.
+    expect(first.match(/action="\/account\/questions\//g)).toHaveLength(1);
 
+    // Skip asks the next one, and nothing is saved.
+    const skipped = section(await (await browser.get('/account?after=food_love_avoid')).text());
+    expect(skipped).not.toContain('What food do you love');
+    expect(skipped).toContain('What would you rather not be given');
+    expect(await atrium.listMemories('mom@home.example')).toHaveLength(0);
+
+    // Saving returns to the questions, asking the one after it.
     const saved = await browser.submit('/account/questions/never_gift', {
       answer: 'Scented candles, I have a cupboard full',
     });
-    expect(saved.headers.get('location')).toBe('/account?saved=1.0.0#likes');
-    const after = await browser.page();
-    const likes = after.slice(after.indexOf('id="likes"'), after.indexOf('id="decide"'));
-    expect(likes).toContain('Scented candles, I have a cupboard full');
-    expect(likes).toContain('1 of 10 answered');
+    expect(saved.headers.get('location')).toBe('/account?saved=1.0.0&after=never_gift#questions');
+    const after = section(await (await browser.get(saved.headers.get('location') ?? '')).text());
+    expect(after).toContain('Saved. Next question:');
+    expect(after).toContain('1 of 20 answered');
+    expect(after).not.toContain('<p class="question-text">What would you rather not be given');
     expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
       'What would you rather not be given — or already have too much of? Scented candles, I have a cupboard full',
     ]);
-    // The answer says where it went, and the same button as a memory moves it, back to this section.
-    expect(likes).toContain(
+    // The answer waits folded below, says where it went, and its button returns here.
+    expect(after).toContain('<summary>Your answers (1)</summary>');
+    expect(after).toContain('Scented candles, I have a cupboard full');
+    expect(after).toContain(
       '<strong>Shared</strong>: the people who can read you can see this answer.',
     );
     const [memory] = await atrium.listMemories('mom@home.example');
     const moved = await browser.submit(`/account/memories/${memory?.id}/placement`, {
       placement: 'private',
-      section: 'likes',
+      section: 'questions',
     });
-    expect(moved.headers.get('location')).toBe('/account?done=memory-private#likes');
-    const now = await browser.page();
-    expect(now.slice(now.indexOf('id="likes"'), now.indexOf('id="decide"'))).toContain(
-      '<strong>Private</strong>: You chose this.',
-    );
-    // A long list's toggle reads "Show less" while open.
-    expect(now).toContain(
-      '<span class="when-closed">Show 7 more</span><span class="when-open">Show less</span>',
-    );
+    expect(moved.headers.get('location')).toBe('/account?done=memory-private#questions');
+    expect(section(await browser.page())).toContain('<strong>Private</strong>: You chose this.');
   });
 
-  it('answers a How you decide question, then changes the answer', async () => {
+  it('changes an answer from the list, keeps a reason, and refuses what is never stored', async () => {
     const browser = await signedIn('mom');
-    expect(await browser.page()).toContain('How you decide');
-
     const first = await browser.submit('/account/questions/pick_gift_kind', {
       answer: 'An experience',
       reason: 'I have enough things',
     });
-    expect(first.headers.get('location')).toBe('/account?saved=1.0.0#decide');
-    expect(await browser.page()).toContain('An experience, because I have enough things');
-    // Three questions show; the rest wait behind "Show more", the answered one last.
-    const decide = (page: string) =>
-      page.slice(page.indexOf('id="decide"'), page.indexOf('id="memories"'));
-    const section = decide(await browser.page());
-    expect(section).toContain('1 of 10 answered');
-    expect(section).toContain('<span class="when-closed">Show 7 more</span>');
-    const shown = section.slice(0, section.indexOf('Show 7 more'));
-    expect(shown).not.toContain('The best gift for you');
-    expect(section.indexOf('The best gift for you')).toBeGreaterThan(
-      section.lastIndexOf('Not answered yet'),
+    expect(first.headers.get('location')).toBe(
+      '/account?saved=1.0.0&after=pick_gift_kind#questions',
     );
+    const page = await browser.page();
+    expect(page).toContain('An experience, because I have enough things');
+    expect(page).toContain('href="/account?q=pick_gift_kind#questions">Change</a>');
 
+    // "Change" asks that question again, with the answer filled in and Back instead of Skip.
+    const change = await (await browser.get('/account?q=pick_gift_kind')).text();
+    expect(change).toContain('value="An experience" required checked');
+    expect(change).toContain('<a class="skip" href="/account#questions">Back</a>');
     await browser.submit('/account/questions/pick_gift_kind', { answer: 'A surprise' });
-    const memories = await atrium.listMemories('mom@home.example');
-    expect(memories.map((memory) => memory.text)).toEqual([
+    expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
       'The best gift for you — something useful, an experience, or a surprise? A surprise',
     ]);
 
     const refused = await browser.submit('/account/questions/rule_of_thumb', {
       answer: 'My PIN opens everything',
     });
-    expect(refused.headers.get('location')).toBe('/account?saved=0.0.1#decide');
+    expect(refused.headers.get('location')).toBe(
+      '/account?saved=0.0.1&after=rule_of_thumb#questions',
+    );
+    expect(await (await browser.get(refused.headers.get('location') ?? '')).text()).toContain(
+      'That answer was not saved: it held something Atrium never keeps',
+    );
     const missing = await browser.submit('/account/questions/nope', { answer: 'x' });
-    expect(missing.headers.get('location')).toBe('/account?error=not_found#decide');
+    expect(missing.headers.get('location')).toBe('/account?error=not_found#questions');
+  });
+
+  it('says so when every question is answered, and a last one cannot be skipped', async () => {
+    const browser = await signedIn('mom');
+    const { QUESTIONS } = await import('@atrium-ai/core');
+    const [last, ...rest] = [...QUESTIONS].reverse();
+    for (const question of rest) {
+      await browser.submit(`/account/questions/${question.id}`, {
+        answer: question.options?.[0] ?? 'Something ordinary',
+      });
+    }
+    const one = await browser.page();
+    expect(one).toContain(`<p class="question-text">${last?.text.replace("'", '&#39;')}`);
+    expect(one).toContain('The last one left');
+    await browser.submit(`/account/questions/${last?.id}`, {
+      answer: last?.options?.[0] ?? 'Something ordinary',
+    });
+    const all = await browser.page();
+    expect(all).toContain('You have answered every question.');
+    expect(all).toContain('All 20 answered');
   });
 
   it('downloads every memory with its placement, and only the member’s own', async () => {

@@ -140,7 +140,9 @@ answer to it.
 
 ## Questions on the page
 
-Members can answer twenty questions on their page at `/account`, in two groups. **What you like**
+Members can answer twenty questions on their page at `/account`, under **Questions for you**,
+asked one at a time with Save and Skip; saving or skipping brings the next one not answered yet,
+and earlier answers fold away below, each with a way to change it. The questions come in two groups. **What you like**
 asks what people most often want to know about someone, such as "What would you rather not be
 given — or already have too much of?". **How you decide** asks how they choose, such as "Buying
 something big — do you research for weeks, or decide fast?". Each answer is kept as one memory

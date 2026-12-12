@@ -1,7 +1,6 @@
 import {
   type Atrium,
   AtriumError,
-  findQuestion,
   isStandIn,
   LIMITS,
   MEMORIES_FILE_LIMIT,
@@ -46,8 +45,7 @@ import { ANSWER_DAYS } from './reads.js';
 type Section =
   | 'start'
   | 'add'
-  | 'likes'
-  | 'decide'
+  | 'questions'
   | 'memories'
   | 'people'
   | 'assistants'
@@ -212,6 +210,13 @@ export function createAccountRoutes(options: {
         device: deviceOf(c.req.header('user-agent')),
         ...(members === undefined ? {} : { members }),
         ...readStatus(c.req.query()),
+        questions: {
+          q: c.req.query('q')?.slice(0, 64),
+          after: c.req.query('after')?.slice(0, 64),
+          saved:
+            c.req.query('after') !== undefined && /^[01]\.[01]\.0/.test(c.req.query('saved') ?? ''),
+          refused: c.req.query('after') !== undefined && c.req.query('saved') === '0.0.1',
+        },
         ...(home ? { home: await homeView() } : {}),
       }),
     );
@@ -426,23 +431,22 @@ export function createAccountRoutes(options: {
   app.post(
     '/questions/:id',
     signedIn,
-    act(
-      (c) => (findQuestion(c.req.param('id') ?? '')?.group === 'likes' ? 'likes' : 'decide'),
-      async (c, form) => {
-        const result = await atrium.answerQuestion(
-          c.var.member.id,
-          c.req.param('id') ?? '',
-          { answer: form.answer, reason: form.reason },
-          c.var.key,
-        );
-        if (result.status === 'refused') {
-          return 'saved=0.0.1';
-        }
-        const counts = result.memory.placement === 'shared' ? '1.0.0' : '0.1.0';
-        // An answer that changed an earlier fact says so, as a save does.
-        return `saved=${counts}${result.status === 'stored' && result.replaces ? '.0.1' : ''}`;
-      },
-    ),
+    act('questions', async (c, form) => {
+      const result = await atrium.answerQuestion(
+        c.var.member.id,
+        c.req.param('id') ?? '',
+        { answer: form.answer, reason: form.reason },
+        c.var.key,
+      );
+      // The page then asks the next question not answered yet.
+      const next = `&after=${encodeURIComponent(c.req.param('id') ?? '')}`;
+      if (result.status === 'refused') {
+        return `saved=0.0.1${next}`;
+      }
+      const counts = result.memory.placement === 'shared' ? '1.0.0' : '0.1.0';
+      // An answer that changed an earlier fact says so, as a save does.
+      return `saved=${counts}${result.status === 'stored' && result.replaces ? '.0.1' : ''}${next}`;
+    }),
   );
 
   // Everything the member keeps, as a file they can take with them.
@@ -569,8 +573,7 @@ export function createAccountRoutes(options: {
     signedIn,
     act(
       // A button beside a question's answer returns to that question's section.
-      (_c, form) =>
-        form.section === 'likes' || form.section === 'decide' ? form.section : 'memories',
+      (_c, form) => (form.section === 'questions' ? 'questions' : 'memories'),
       async (c, form) => {
         const placement = form.placement;
         if (placement !== 'shared' && placement !== 'private') {

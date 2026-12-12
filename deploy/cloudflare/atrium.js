@@ -36296,8 +36296,7 @@ __name(tiles, "tiles");
 var SECTIONS = [
   ["assistants", "Assistants"],
   ["add", "Add"],
-  ["likes", "What you like"],
-  ["decide", "How you decide"],
+  ["questions", "Questions"],
   ["memories", "Memories"],
   ["people", "People"],
   ["reads", "Questions answered"],
@@ -36373,6 +36372,13 @@ var QUESTIONS_STYLE = `
   .placed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
   .placed form { display: inline; }
   .placed button { padding: 6px 12px; }
+  .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
+  .now .said { margin: 0 0 8px; font-weight: 600; }
+  .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+  .now textarea { min-height: 88px; }
+  .answer-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .answer-actions .skip { font-weight: 600; }
 `;
 function currentAnswers(memories) {
   const answers = /* @__PURE__ */ new Map();
@@ -36389,7 +36395,7 @@ function currentAnswers(memories) {
   return answers;
 }
 __name(currentAnswers, "currentAnswers");
-function answerForm(form, question, current) {
+function answerForm(form, question, current, beside) {
   const id = `q-${question.id}`;
   const fields = question.options ? `<fieldset class="picks"><legend class="visually-hidden">Your answer</legend>${question.options.map((option) => `<label><input type="radio" name="answer" value="${escapeHtml(option)}" required${current?.answer === option ? " checked" : ""}>${escapeHtml(option)}</label>`).join("")}</fieldset>
   <div>
@@ -36402,56 +36408,76 @@ function answerForm(form, question, current) {
   return `<form method="post" action="/account/questions/${escapeHtml(question.id)}" class="stack" data-busy-text="Saving your answer\u2026">
   ${formToken(form)}
   ${fields}
-  <div><button type="submit" class="primary">Save answer</button></div>
+  <div class="answer-actions"><button type="submit" class="primary">Save answer</button>${beside}</div>
 </form>`;
 }
 __name(answerForm, "answerForm");
-var QUESTIONS_SHOWN = 3;
 var GROUPS = {
   likes: {
-    id: "likes",
     title: "What you like",
-    why: "What your family and friends most often ask their assistant about you: gifts, food, places, what to recommend."
+    why: "What family and friends most often ask their assistant about you: gifts, food, places, what to recommend."
   },
   decides: {
-    id: "decide",
     title: "How you decide",
     why: "When someone asks their assistant how you would choose, a real answer beats a guess."
   }
 };
-function placed(form, memory, section) {
+function placed(form, memory) {
   const path4 = `/account/memories/${encodeURIComponent(memory.id)}/placement`;
+  const fields = { section: "questions" };
   if (memory.placement === "shared") {
-    return `<span class="placed"><span class="meta"><strong>Shared</strong>: the people who can read you can see this answer.</span>${action(form, path4, "Make private", { fields: { placement: "private", section } })}</span>`;
+    return `<span class="placed"><span class="meta"><strong>Shared</strong>: the people who can read you can see this answer.</span>${action(form, path4, "Make private", { fields: { ...fields, placement: "private" } })}</span>`;
   }
-  return `<span class="placed"><span class="meta"><strong>Private</strong>: ${escapeHtml(reasonText(memory))}</span>${action(form, path4, "Share", { fields: { placement: "shared", section } })}</span>`;
+  return `<span class="placed"><span class="meta"><strong>Private</strong>: ${escapeHtml(reasonText(memory))}</span>${action(form, path4, "Share", { fields: { ...fields, placement: "shared" } })}</span>`;
 }
 __name(placed, "placed");
-function groupSection(form, group, answers) {
-  const { id, title, why } = GROUPS[group];
-  const questions = QUESTIONS.filter((question) => question.group === group);
-  const answered = questions.filter((question) => answers.has(question.id)).length;
-  const ordered = [
-    ...questions.filter((question) => !answers.has(question.id)),
-    ...questions.filter((question) => answers.has(question.id))
-  ];
+function nextUnanswered(answered, after) {
+  const start2 = QUESTIONS.findIndex((question) => question.id === after) + 1;
+  for (let step = 0; step < QUESTIONS.length; step += 1) {
+    const question = QUESTIONS[(start2 + step) % QUESTIONS.length];
+    if (question && !answered.has(question.id)) {
+      return question;
+    }
+  }
+  return void 0;
+}
+__name(nextUnanswered, "nextUnanswered");
+function questionsSection(form, memories, view = {}) {
+  const answers = currentAnswers(memories);
+  const answeredIds = new Set(answers.keys());
+  const chosen = view.q ? QUESTIONS.find((question) => question.id === view.q) : void 0;
+  const asked = chosen ?? nextUnanswered(answeredIds, view.after);
+  const done = answeredIds.size;
+  const left = QUESTIONS.length - done;
+  let now;
+  if (asked) {
+    const current = answers.get(asked.id);
+    const following = nextUnanswered(answeredIds, asked.id);
+    const skip = current ? '<a class="skip" href="/account#questions">Back</a>' : following && following.id !== asked.id ? `<a class="skip" href="/account?after=${encodeURIComponent(asked.id)}#questions">Skip</a>` : '<span class="meta">The last one left</span>';
+    const said = view.saved ? '<p class="said" role="status">Saved. Next question:</p>' : view.refused ? '<p class="said" role="status">That answer was not saved: it held something Atrium never keeps, such as a password or an ID number.</p>' : "";
+    now = `<div class="now">
+  ${said}<p class="eyebrow">${GROUPS[asked.group].title}</p>
+  <p class="question-text">${escapeHtml(asked.text)}</p>
+  <p class="meta">${GROUPS[asked.group].why}</p>
+  ${answerForm(form, asked, current, skip)}
+</div>`;
+  } else {
+    now = `<div class="now"><p class="question-text">You have answered every question.</p><p class="meta">Change any answer below; a new one replaces the old.</p></div>`;
+  }
+  const ordered = QUESTIONS.filter((question) => answers.has(question.id));
   const items = ordered.map((question) => {
     const current = answers.get(question.id);
-    const shown = current ? `<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory, id)}` : '<span class="meta">Not answered yet</span>';
-    return `<li><span class="item-text">${escapeHtml(question.text)}${shown}<details class="more"><summary>${current ? "Change your answer" : "Answer"}</summary>${answerForm(form, question, current)}</details></span></li>`;
+    if (!current)
+      return "";
+    return `<li><span class="item-text">${escapeHtml(question.text)}<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory)}</span><span class="row-actions"><a href="/account?q=${encodeURIComponent(question.id)}#questions">Change</a></span></li>`;
   });
-  return `<section aria-labelledby="${id}">
-  <h2 id="${id}">${title}</h2>
-  <p>${why} Answer any you like; each is placed shared or private like any memory, and a new answer replaces the old one.</p>
-  <p class="meta">${answered === 0 ? `${questions.length} questions` : `${answered} of ${questions.length} answered`}</p>
-  ${shortList(items, QUESTIONS_SHOWN)}
+  return `<section aria-labelledby="questions">
+  <h2 id="questions">Questions for you</h2>
+  <p>Each answer helps your family's and friends' assistants know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
+  <p class="meta">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>
+  ${now}
+  ${items.length > 0 ? `<details class="more"><summary>Your answers (${items.length})</summary><ul class="items">${items.join("")}</ul></details>` : ""}
 </section>`;
-}
-__name(groupSection, "groupSection");
-function questionsSection(form, memories) {
-  const answers = currentAnswers(memories);
-  return `${groupSection(form, "likes", answers)}
-${groupSection(form, "decides", answers)}`;
 }
 __name(questionsSection, "questionsSection");
 
@@ -37113,7 +37139,7 @@ ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.p
     <div><button type="submit" class="primary">Save</button></div>
   </form>
 </section>
-${questionsSection(form, input2.memories)}
+${questionsSection(form, input2.memories, input2.questions)}
 <section aria-labelledby="memories">
   <h2 id="memories">Your memories</h2>
   <p>${home ? "Shared memories are seen by the people in your groups; choose for each one who sees it. " : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
@@ -37322,6 +37348,12 @@ function createAccountRoutes(options) {
       device: deviceOf(c.req.header("user-agent")),
       ...members2 === void 0 ? {} : { members: members2 },
       ...readStatus(c.req.query()),
+      questions: {
+        q: c.req.query("q")?.slice(0, 64),
+        after: c.req.query("after")?.slice(0, 64),
+        saved: c.req.query("after") !== void 0 && /^[01]\.[01]\.0/.test(c.req.query("saved") ?? ""),
+        refused: c.req.query("after") !== void 0 && c.req.query("saved") === "0.0.1"
+      },
       ...home ? { home: await homeView() } : {}
     }));
   });
@@ -37465,13 +37497,14 @@ function createAccountRoutes(options) {
     const updated = count3((r) => r.status === "stored" && r.replaces !== void 0);
     return `saved=${shared}.${kept}.${count3((r) => r.status === "refused")}.${count3((r) => r.status === "already")}${updated ? `.${updated}` : ""}`;
   }));
-  app.post("/questions/:id", signedIn, act((c) => findQuestion(c.req.param("id") ?? "")?.group === "likes" ? "likes" : "decide", async (c, form) => {
+  app.post("/questions/:id", signedIn, act("questions", async (c, form) => {
     const result2 = await atrium.answerQuestion(c.var.member.id, c.req.param("id") ?? "", { answer: form.answer, reason: form.reason }, c.var.key);
+    const next = `&after=${encodeURIComponent(c.req.param("id") ?? "")}`;
     if (result2.status === "refused") {
-      return "saved=0.0.1";
+      return `saved=0.0.1${next}`;
     }
     const counts = result2.memory.placement === "shared" ? "1.0.0" : "0.1.0";
-    return `saved=${counts}${result2.status === "stored" && result2.replaces ? ".0.1" : ""}`;
+    return `saved=${counts}${result2.status === "stored" && result2.replaces ? ".0.1" : ""}${next}`;
   }));
   app.get("/memories/:placement", signedIn, async (c) => {
     const placement = c.req.param("placement");
@@ -37560,7 +37593,7 @@ function createAccountRoutes(options) {
   }
   app.post("/memories/:id/placement", signedIn, act(
     // A button beside a question's answer returns to that question's section.
-    (_c, form) => form.section === "likes" || form.section === "decide" ? form.section : "memories",
+    (_c, form) => form.section === "questions" ? "questions" : "memories",
     async (c, form) => {
       const placement = form.placement;
       if (placement !== "shared" && placement !== "private") {

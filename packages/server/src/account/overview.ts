@@ -219,8 +219,7 @@ function tiles(input: OverviewInput): string {
 const SECTIONS: readonly (readonly [string, string])[] = [
   ['assistants', 'Assistants'],
   ['add', 'Add'],
-  ['likes', 'What you like'],
-  ['decide', 'How you decide'],
+  ['questions', 'Questions'],
   ['memories', 'Memories'],
   ['people', 'People'],
   ['reads', 'Questions answered'],

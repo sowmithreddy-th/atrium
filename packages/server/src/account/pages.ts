@@ -41,7 +41,7 @@ import {
 } from './lock.js';
 import { guideShowing, OVERVIEW_STYLE, type OverviewInput, overview } from './overview.js';
 import { reasonText } from './placement.js';
-import { QUESTIONS_STYLE, questionsSection } from './questions.js';
+import { QUESTIONS_STYLE, type QuestionView, questionsSection } from './questions.js';
 import { readsSection } from './reads.js';
 import { SAVES_STYLE, savedViaText, savesSection, summarizeSaves } from './saves.js';
 import { resetWarning, signInHistory } from './sign-in-history.js';
@@ -601,6 +601,8 @@ function keepAddress(origin: string, member: Member): string {
 
 export function accountPage(input: {
   form: string;
+  /** Which question to ask: see `QuestionView`. */
+  questions?: QuestionView;
   member: Member;
   memories: readonly Memory[];
   /** Memories a later one replaced, newest first. */
@@ -859,7 +861,7 @@ ${assistantsSection({ form, connections: input.connections, publicUrl: input.pub
     <div><button type="submit" class="primary">Save</button></div>
   </form>
 </section>
-${questionsSection(form, input.memories)}
+${questionsSection(form, input.memories, input.questions)}
 <section aria-labelledby="memories">
   <h2 id="memories">Your memories</h2>
   <p>${home ? 'Shared memories are seen by the people in your groups; choose for each one who sees it. ' : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
