@@ -1,7 +1,6 @@
 import { type Atrium, AtriumError, isStandIn, type Member } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import type { AccountHosting } from '../hosted-accounts.js';
 import type { ModelCheck } from '../model.js';
 import type { ModelSettings, ServerSettings } from '../settings.js';
 import { readModelForm } from '../settings.js';
@@ -17,7 +16,6 @@ import {
 } from '../web/session.js';
 import {
   adminPage,
-  deletedPage,
   type KeyStatus,
   keyFile,
   keyPage,
@@ -47,23 +45,6 @@ export interface ServerControl {
   turnUpdates(on: boolean): Promise<string | undefined>;
   /** Saves the public address, or removes it with undefined. Returns a problem, if any. */
   changePublicUrl(url: string | undefined): Promise<string | undefined>;
-  /** The service that runs this Atrium for its family, or undefined when they run it themselves. */
-  hosted(): Hosting | undefined;
-}
-
-/** A service that runs Atriums for families (packages/cloud): its name, and how to end one. */
-export interface Hosting {
-  /** Shown to the family, such as "Atrium Cloud". */
-  readonly name: string;
-  /**
-   * Deletes this whole Atrium for good: every member, memory and setting, and its key. `people`
-   * are its members' usernames, so the service can take it off each one's list at once.
-   */
-  deleteAtrium(people: readonly string[]): Promise<void>;
-  /** Someone was removed: the service takes this Atrium off their account's list at once. */
-  removed?(username: string): Promise<void>;
-  /** When people sign in with one account the service keeps for every Atrium they are in. */
-  readonly accounts?: AccountHosting | undefined;
 }
 
 type Section = 'invite' | 'people' | 'server' | 'key';
@@ -115,8 +96,6 @@ export function createAdminRoutes(options: {
         settings: control.settings(),
         encryption: control.encryption(),
         updates: control.updates(),
-        hosted: control.hosted()?.name,
-        accountsElsewhere: control.hosted()?.accounts !== undefined,
         photos: options.photos === false ? undefined : await atrium.photoVersions(),
         origin: origin(c),
         ...status,
@@ -174,29 +153,9 @@ export function createAdminRoutes(options: {
         url: `${origin(c)}/join/${token}`,
         expiresAt,
         invitation,
-        accounts: control.hosted()?.accounts !== undefined,
       }),
     );
   }
-
-  // A hosted family can end their Atrium for good: everyone's memories, accounts and its key.
-  // Typing the Atrium's name is the confirmation, as GitHub asks before deleting a repository.
-  app.post('/delete-atrium', async (c) => {
-    const form = await formFields(c);
-    const hosting = control.hosted();
-    if (!hosting || !sessions.checkFormToken(c.var.session, form.form ?? '')) {
-      return back(c, 'error=expired', 'server');
-    }
-    const name = control.settings().serverName ?? '';
-    if ((form.confirm ?? '').trim().toLowerCase() !== name.toLowerCase()) {
-      return render(c, { message: `To delete this Atrium, type its name, ${name}, exactly.` }, 400);
-    }
-    const people = (await atrium.listMembers())
-      .map((member) => member.id.split('@')[0] ?? '')
-      .filter((handle) => handle && !isStandIn(handle));
-    await hosting.deleteAtrium(people);
-    return page(c, deletedPage(hosting.name));
-  });
 
   app.post(
     '/invite',
@@ -209,14 +168,6 @@ export function createAdminRoutes(options: {
     act('people', async (c) => {
       const member = await target(c);
       const joined = await atrium.accounts.hasPassword(member.id);
-      if (joined && control.hosted()?.accounts) {
-        // Their password belongs to their account, which resets it.
-        return render(
-          c,
-          { message: `${member.displayName} resets their password on their own Atrium account.` },
-          400,
-        );
-      }
       return showLink(c, member, !joined);
     }),
   );
@@ -235,10 +186,6 @@ export function createAdminRoutes(options: {
     '/members/:handle/sign-out',
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
-      if (control.hosted()?.accounts) {
-        // Their own account and assistants are theirs to sign out of; see the people list.
-        return c.notFound();
-      }
       await atrium.revokeTokens(member.id);
       return 'done=signed-out';
     }),
@@ -262,10 +209,6 @@ export function createAdminRoutes(options: {
       if (isStandIn(member.id)) {
         return 'done=invitation-cancelled';
       }
-      await control
-        .hosted()
-        ?.removed?.(member.id.split('@')[0] ?? '')
-        .catch(() => {});
       return 'done=member-removed';
     }),
   );

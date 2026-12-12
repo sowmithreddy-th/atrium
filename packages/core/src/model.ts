@@ -151,11 +151,6 @@ export interface WebSession {
   readonly expiresAt: Date;
   /** A copy of the member's own key, locked by the session token (see `vault.ts`). */
   readonly vault?: string | undefined;
-  /**
-   * The sign-in elsewhere this session came from, when a service keeps people's accounts: its id,
-   * so signing out there signs this browser out here too.
-   */
-  readonly via?: string | undefined;
 }
 
 /**

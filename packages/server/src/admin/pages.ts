@@ -131,8 +131,6 @@ function peopleList(
   me: Member,
   accounts: readonly MemberAccount[],
   photos?: ReadonlyMap<string, string>,
-  /** Accounts kept by the service: no reset links, and a stand-in username until they join. */
-  elsewhere = false,
 ): string {
   const items = accounts.map((account) => {
     const { member } = account;
@@ -152,27 +150,21 @@ function peopleList(
       member.admin ? '<span class="badge">Administrator</span>' : '',
       self ? '<span class="badge">You</span>' : '',
     ].join('');
-    const link =
-      elsewhere && account.hasPassword
-        ? ''
-        : action(
-            form,
-            `${base}/link`,
-            account.hasPassword ? 'Password reset link' : 'Invitation link',
-          );
-    const address = elsewhere && !account.hasPassword ? '' : escapeHtml(member.id);
+    const link = action(
+      form,
+      `${base}/link`,
+      account.hasPassword ? 'Password reset link' : 'Invitation link',
+    );
+    const address = escapeHtml(member.id);
     const role = member.admin
       ? action(form, `${base}/admin`, 'Remove administrator', { fields: { admin: 'false' } })
       : action(form, `${base}/admin`, 'Make administrator', { fields: { admin: 'true' } });
-    // Someone who has not joined has no sign-in, key or assistant to end. With accounts kept
-    // elsewhere there is nothing here for the administrator to end: each person signs out of their
-    // own account and disconnects their own assistants, and removing someone ends everything.
-    const signOut =
-      !account.hasPassword || elsewhere
-        ? ''
-        : confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now', {
-            question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`,
-          });
+    // Someone who has not joined has no sign-in, key or assistant to end.
+    const signOut = !account.hasPassword
+      ? ''
+      : confirmed(form, `${base}/sign-out`, 'Sign out everywhere', 'Sign them out now', {
+          question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`,
+        });
     const more = self
       ? ''
       : `<details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(member.displayName)}" title="More">⋯</summary><div class="menu">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, 'Remove photo', 'Remove their photo', { question: `Remove ${member.displayName}’s photo? They can choose another.` }) : ''}${confirmed(form, `${base}/remove`, 'Remove', `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
@@ -333,13 +325,10 @@ function serverSection(
   cloudflare: boolean,
   modelTry?: ModelTry,
   typedAddress?: string,
-  hosted?: string,
 ): string {
-  const address = hosted
-    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Your Atrium’s address on ${escapeHtml(hosted)}; it stays the same, so connected assistants keep working.</p>`
-    : settings.fixed.publicUrl
-      ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
-      : `<form method="post" action="/admin/settings/address#server" class="stack">
+  const address = settings.fixed.publicUrl
+    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
+    : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
@@ -349,17 +338,15 @@ function serverSection(
     <div><button type="submit">Save address</button></div>
   </form>`;
   const model = settings.model
-    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>${hosted ? `, included with ${escapeHtml(hosted)}` : ''}. ${
+    ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${
         settings.model.baseURL
           ? 'Nothing leaves your server to be sorted.'
           : `Each fact saved is sent to ${settings.model.provider === 'openai' ? 'OpenAI' : 'Anthropic'} to be sorted.`
       }</p>`
     : '';
-  const modelForm = hosted
-    ? ''
-    : settings.fixed.model
-      ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
-      : `<details class="more"${modelTry ? ' open' : ''}><summary>Change the model</summary>
+  const modelForm = settings.fixed.model
+    ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
+    : `<details class="more"${modelTry ? ' open' : ''}><summary>Change the model</summary>
   <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model… this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== undefined, problem: modelTry?.problem })}
@@ -377,33 +364,7 @@ function serverSection(
   ${model}
   ${modelForm}
   ${updatesSection(form, updates, cloudflare)}
-  ${hosted ? deleteSection(form, settings.serverName ?? '', hosted) : ''}
 </section>`;
-}
-
-/** Ending a hosted Atrium: everything, for everyone, after typing its name. */
-function deleteSection(form: string, name: string, hosted: string): string {
-  return `<h3 id="delete">Delete this Atrium</h3>
-  <p>Deletes everyone’s accounts and memories here, and the key that locks them, from ${escapeHtml(hosted)} for good. Connected assistants stop working. Nobody can undo it, so ask everyone to download their memories from their own page first.</p>
-  <details class="more"><summary>Delete this Atrium…</summary>
-  <form method="post" action="/admin/delete-atrium" class="stack">
-    ${formToken(form)}
-    <div>
-      <label for="confirmDelete">Type <strong>${escapeHtml(name)}</strong> to confirm</label>
-      <input id="confirmDelete" name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false">
-    </div>
-    <div><button type="submit" class="danger">Delete this Atrium for good</button></div>
-  </form>
-  </details>`;
-}
-
-/** What is left once a hosted Atrium is deleted. */
-export function deletedPage(hosted: string): Page {
-  return renderPage({
-    title: 'Atrium deleted',
-    style: STYLE,
-    body: `<main class="page"><header><div><h1>Your Atrium is deleted</h1><p>Everyone’s accounts and memories, and the key that locked them, are gone from ${escapeHtml(hosted)}.</p></div></header></main>`,
-  });
 }
 
 export function adminPage(input: {
@@ -414,10 +375,6 @@ export function adminPage(input: {
   encryption?: KeyStatus | undefined;
   updates?: UpdateStatus | undefined;
   origin: string;
-  /** The service that runs this Atrium, when it is hosted. */
-  hosted?: string | undefined;
-  /** Whether people sign in with an account the service keeps, bringing their own username. */
-  accountsElsewhere?: boolean;
   /** The version of each member's photo, for those who have one. */
   photos?: ReadonlyMap<string, string> | undefined;
   /** A model that did not pass its check: what was typed (never the key), and why. */
@@ -450,7 +407,7 @@ ${keyReminder(input.encryption)}
 ${newerNotice(input.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
-  <p>Make a link and send it to the person you are inviting, in a private message. ${input.accountsElsewhere ? 'They sign in to their Atrium account, or make one, and join with their own name and username.' : 'They choose their own name, username and password when they open it; you never see the password.'} Nothing here lets you read their memories.</p>
+  <p>Make a link and send it to the person you are inviting, in a private message. They choose their own name, username and password when they open it; you never see the password. Nothing here lets you read their memories.</p>
   ${settings.publicUrl ? '' : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
@@ -459,10 +416,10 @@ ${newerNotice(input.updates)}
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People (${input.accounts.length})</h2>
-  <p>${input.accountsElsewhere ? 'Everyone here signs in with their own Atrium account; someone who forgot their password resets it there.' : 'Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.'}</p>
-  ${peopleList(form, input.me, input.accounts, input.photos, input.accountsElsewhere === true)}
+  <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
+  ${peopleList(form, input.me, input.accounts, input.photos)}
 </section>
-${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry, typed?.publicUrl, input.hosted)}
+${serverSection(form, settings, input.origin, input.updates, input.encryption?.source === 'cloudflare', input.modelTry, typed?.publicUrl)}
 ${keySection(form, input.encryption)}
 </main>`,
   });
@@ -473,8 +430,6 @@ export function linkPage(input: {
   url: string;
   expiresAt: Date;
   invitation: boolean;
-  /** People join with an account the service keeps, bringing their own username. */
-  accounts?: boolean;
 }): Page {
   if (input.invitation && isStandIn(input.member.id)) {
     return invitationLinkPage(input);
@@ -487,28 +442,21 @@ export function linkPage(input: {
     body: `<main class="page narrow"><section>
 <h1>Send this link to ${name}</h1>
 <p>${
-      input.invitation && input.accounts
-        ? `${name} opens it, signs in to their Atrium account or makes one, and joins with their own username.`
-        : input.invitation
-          ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.`
-          : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`
+      input.invitation
+        ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.`
+        : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`
     }</p>
 ${copyBox('link', 'Link', input.url, {
-  share:
-    input.invitation && input.accounts
-      ? 'Here is your link to join our Atrium:'
-      : input.invitation
-        ? 'Here is your link to join our Atrium. Open it to choose your password:'
-        : 'Here is your link to choose a new Atrium password:',
+  share: input.invitation
+    ? 'Here is your link to join our Atrium. Open it to choose your password:'
+    : 'Here is your link to choose a new Atrium password:',
 })}
 ${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
-<p class="hint">It works once, until ${day(input.expiresAt)}. ${input.accounts ? `Whoever opens it joins as ${name}` : `Whoever opens it can set ${name}’s password`}, so send it only to them, in a private message.</p>
+<p class="hint">It works once, until ${day(input.expiresAt)}. Whoever opens it can set ${name}’s password, so send it only to them, in a private message.</p>
 <p>${
-      input.accounts
-        ? ''
-        : input.invitation
-          ? `Their username is <strong>${escapeHtml(handleOf(input.member))}</strong> for now. They can change it, and their name, when they open the link.`
-          : `Their username is <strong>${escapeHtml(handleOf(input.member))}</strong>.`
+      input.invitation
+        ? `Their username is <strong>${escapeHtml(handleOf(input.member))}</strong> for now. They can change it, and their name, when they open the link.`
+        : `Their username is <strong>${escapeHtml(handleOf(input.member))}</strong>.`
     }</p>
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`,
@@ -573,22 +521,14 @@ export function notAdminPage(): Page {
 }
 
 /** A new invitation's link: for whoever the administrator sends it to. */
-function invitationLinkPage(input: {
-  url: string;
-  expiresAt: Date;
-  accounts?: boolean | undefined;
-}): Page {
+function invitationLinkPage(input: { url: string; expiresAt: Date }): Page {
   return renderPage({
     title: 'Your invite link',
     style: STYLE,
     formsStayHere: true,
     body: `<main class="page narrow"><section>
 <h1>Send this link to the person you are inviting</h1>
-<p>${
-      input.accounts
-        ? 'They open it, sign in to their Atrium account or make one, and join with their own name and username.'
-        : 'They open it, choose their name, username and password, and land on their own page.'
-    }</p>
+<p>They open it, choose their name, username and password, and land on their own page.</p>
 ${copyBox('link', 'Link', input.url, { share: 'Here is your link to join our Atrium:' })}
 ${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
 <p class="hint">It works once, until ${day(input.expiresAt)}, for whoever opens it first, so send it only to them, in a private message. When they join, you see them under People.</p>

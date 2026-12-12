@@ -60,7 +60,7 @@ export function createSessions(deps: {
      * with their password. Given their opened key, the session keeps a copy of it, locked by the
      * session's token, so their private memories open on their page.
      */
-    async startFor(member: PersonId, key?: OpenKey, via?: string): Promise<StartedSession> {
+    async startFor(member: PersonId, key?: OpenKey): Promise<StartedSession> {
       const at = now();
       await store.deleteExpiredWebSessions(at);
       const token = SESSION_PREFIX + routedSecret(route);
@@ -71,7 +71,6 @@ export function createSessions(deps: {
         lastUsedAt: at,
         expiresAt: expiry({ createdAt: at }, at),
         vault: key && key.member === member ? await key.copyFor('session', token) : undefined,
-        via,
       };
       await store.addWebSession(session);
       return { token, member, expiresAt: session.expiresAt };
@@ -95,11 +94,6 @@ export function createSessions(deps: {
         await store.touchWebSession(session.hash, at, expiry(session, at));
       }
       return session.member;
-    },
-
-    /** Ends every session that came from these sign-ins elsewhere. */
-    endVia(via: readonly string[]): Promise<number> {
-      return via.length > 0 ? store.deleteWebSessionsVia(via) : Promise.resolve(0);
     },
 
     /** Ends a session. Ending one that already ended is not an error. */

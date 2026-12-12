@@ -13,7 +13,6 @@ import {
 } from '@atrium-ai/core';
 import { type Context, Hono } from 'hono';
 import type { HomeHosting } from '../home.js';
-import type { AccountHosting } from '../hosted-accounts.js';
 import { readForm } from '../problems.js';
 import type { Announcement } from '../updates.js';
 import {
@@ -68,12 +67,10 @@ export function createAccountRoutes(options: {
   announcement?: () => Announcement | undefined;
   /** Whether members may add a photo. */
   photos?: boolean;
-  /** When people sign in with an account kept elsewhere; see `hosted-accounts.ts`. */
-  accounts?: AccountHosting | undefined;
   /** This server is one person's home (see home.ts): the service's pages sign them up and in. */
   home?: HomeHosting | undefined;
 }) {
-  const { atrium, sessions, publicUrl, accounts, home } = options;
+  const { atrium, sessions, publicUrl, home } = options;
   const photosOn = options.photos !== false;
   const app = new Hono<WebEnv>();
   const signedIn = sessions.signedIn();
@@ -81,20 +78,10 @@ export function createAccountRoutes(options: {
   app.use(noStore);
   app.use(sameSiteForms);
 
-  if (accounts) {
-    // Passwords and recovery keys belong to the account, which keeps this Atrium's password for them.
-    app.on('POST', ['/unlock', '/start-again', '/password', '/recovery-key', '/sign-in'], (c) =>
-      c.redirect(accounts.accountUrl(new URL(c.req.url)), 303),
-    );
-  }
-
   app.get('/sign-in', async (c) => {
     const next = returnPath(c.req.query('next'));
     if (await sessions.current(c)) {
       return c.redirect(next, 303);
-    }
-    if (accounts) {
-      return c.redirect(accounts.signInUrl(next, new URL(c.req.url)), 303);
     }
     if (home) {
       return c.redirect(home.links.signIn(next), 303);
@@ -219,9 +206,7 @@ export function createAccountRoutes(options: {
         keys,
         hasPassword,
         signIns,
-        ...(accounts
-          ? { accountUrl: accounts.accountUrl(new URL(c.req.url)) }
-          : { lock: { status: lockStatus, opened: c.var.key !== undefined, hasRecoveryKey } }),
+        lock: { status: lockStatus, opened: c.var.key !== undefined, hasRecoveryKey },
         guideHidden,
         announcement,
         device: deviceOf(c.req.header('user-agent')),
@@ -301,14 +286,7 @@ export function createAccountRoutes(options: {
     if (sessions.checkFormToken(c.var.session, form.form ?? '')) {
       await atrium.sessions.end(c.var.session);
       sessions.clear(c);
-      return c.redirect(
-        accounts
-          ? accounts.signOutUrl(new URL(c.req.url))
-          : home
-            ? home.links.front
-            : '/account/sign-in',
-        303,
-      );
+      return c.redirect(home ? home.links.front : '/account/sign-in', 303);
     }
     return back(c, 'error=expired', 'add');
   });
@@ -904,18 +882,11 @@ export function createJoinRoutes(options: {
   atrium: Atrium;
   sessions: WebSessions;
   publicUrl?: string | undefined;
-  accounts?: AccountHosting | undefined;
 }) {
-  const { atrium, sessions, publicUrl, accounts } = options;
+  const { atrium, sessions, publicUrl } = options;
   const app = new Hono();
   app.use(noStore);
   app.use(sameSiteForms);
-  if (accounts) {
-    // People join with their account, which chooses this Atrium's password for them.
-    app.all('/:token', (c) =>
-      c.redirect(accounts.joinUrl(c.req.param('token'), new URL(c.req.url)), 303),
-    );
-  }
 
   app.get('/:token', async (c) => {
     const token = c.req.param('token');

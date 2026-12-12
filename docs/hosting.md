@@ -1,42 +1,41 @@
 # Running Atrium for families and friends
 
-`packages/cloudflare/src/hosted` runs many groups' Atriums on one domain, so nobody needs a
-Cloudflare account, Docker or a model key of their own:
+`packages/cloudflare/src/hosted` runs Atrium on one domain for everyone, so nobody needs a
+Cloudflare account, Docker or a model key of their own. Each person has their own Atrium, and
+groups are only lists of who shares with whom.
 
-- **One account per person** at `https://<domain>/`: a name, a username and a password, for every
-  Atrium they are in, as one Slack account opens many workspaces. The username follows the same
-  rules as in every Atrium (lowercase letters, numbers, dots and underscores, up to 30) and is
-  unique across the service: each account is its own Durable Object (`HostedAccount`,
-  `idFromName(<username>)`), so only one can ever hold a username, and a deleted account's username
-  is never given out again. A recovery key is shown once at sign-up; it is the only way back after a
-  forgotten password.
-- **The account holds a password for each Atrium**: a long random password key, which opens that
-  Atrium's lock on the person's private memories as a typed password would. It is stored locked with
-  the account's own key, which is stored only locked by the person's password (derived in their
-  browser), their recovery key and each signed-in browser's session token (kept as a hash). The
-  service alone opens none of them (`hosted/account.ts`).
-- **Signing in to an Atrium** goes through the account: the Atrium sends the browser to
-  `/continue?group=<name>`, the account hands it a one-time code, and `<name>.<domain>/account/continue`
-  signs it in. Passwords, recovery keys and assistants' sign-ins all go the same way (the server's
-  `hosted-accounts.ts`).
-- **Starting an Atrium**: a signed-in person picks a name; they become its administrator. **Joining**:
-  the administrator makes a link, with nothing to type, and sends it; whoever opens it signs in or
-  makes an account and joins with their own name and username.
-- `https://<name>.<domain>` is that group's whole Atrium: the same server as everywhere else, in its
-  own Durable Object (`FamilyAtrium`, `idFromName(<name>)`), with its own SQLite database and its own
-  encryption key in KV (`family:<name>`). Groups share only the code and the model's bill.
+- **One home per person** at `https://<domain>/`: a name, a username and a password. Their memories,
+  their key and their connected assistants live in their own home (a Durable Object, `PersonHome`,
+  `idFromName(<username>)`), with its own SQLite database and its own encryption key in KV
+  (`home:<username>`). Usernames follow the same rules as in every Atrium (lowercase letters,
+  numbers, dots and underscores, up to 30) and are unique across the service, since only one home
+  can have a name; a deleted account's username is never given out again. A recovery key is shown
+  once at sign-up; it is the only way back after a forgotten password.
+- **One address for every assistant**: `https://<domain>/mcp`. Every key, session, link and code
+  names the home it belongs to (`<secret>~<username>`), so the service sends each request to the
+  right home without looking anything up, and a mistyped or made-up secret opens nothing.
+- **Groups are lists.** A group (`Group`, `idFromName(<name>)`, at `https://<domain>/g/<name>`) holds
+  only its members, who its administrators are, its invitations, and whether each member shares with
+  it. No memory is ever copied into a group. Group names are 1 to 63 lowercase letters, numbers and
+  dashes; an ended group's name is never given out again.
+- **Asking about someone** goes to their home, which checks with the groups, every time, that the two
+  of you are in a group together where they share. A group that cannot be reached counts as no.
+  Leaving a group, being removed, or turning sharing off for it stops the answers at once; nothing has
+  to be deleted, since nothing was copied. Each shared memory can also be meant for chosen groups only.
+- **Joining**: only a group's administrators make invitation links. A link works once, for 7 days.
+  Whoever opens it signs in or makes an account, sees who in the group would see what they shared, and
+  chooses whether to share. Members do not see whether other members share. A group holds up to 200
+  people.
+- **Leaving**: when the last administrator leaves, the member who joined earliest becomes the
+  administrator; when the last person leaves, the group ends. An administrator can also end it.
+- **Deleting an account** takes the person out of every group, then deletes their database and key;
+  only a mark stays, so the username is never reused and an old link or connected assistant can never
+  reach someone else's memories.
 - The service pays for the model (`HOSTED_MODEL`, default `gpt-5.4-mini`) with a fair-use limit of
-  `HOSTED_MONTHLY_FACTS` facts a group a month (default 3,000). Past it, saving is refused with a
+  `HOSTED_MONTHLY_FACTS` facts a person a month (default 200). Past it, saving is refused with a
   sentence saying when it starts again; reading goes on, matching by words.
-- One internet address may make `HOSTED_SIGNUPS_PER_DAY` accounts, and start as many Atriums, a day
-  (default 3 each). Only a hash of the address is kept.
-- The administrator can delete the whole Atrium from its administration page by typing its name. The
-  database, the count and the key go; only a mark stays, so the name is never given to anyone else and
-  a link or a connected assistant from before can never reach someone else's memories. It leaves each
-  member's list of Atriums the next time they open it.
-- An account can be deleted once it is in no Atrium (the administrator removes a member).
-- Names: 3 to 30 letters, numbers and single dashes; names such as `www`, `api`, `admin` and
-  `support` are kept for the service (`hosted/names.ts`).
+- One internet address may make `HOSTED_SIGNUPS_PER_DAY` accounts a day (default 3). Only a hash of
+  the address is kept.
 
 ## Try it on this computer
 
@@ -45,14 +44,14 @@ cd packages/cloudflare
 pnpm hosted:dev
 ```
 
-Open http://localhost:8788 and make an account. Each group's pages are at `http://<name>.localhost:8788`. Saving a fact needs a
+Open http://localhost:8788 and make an account. Groups are at `http://localhost:8788/g/<name>`. Saving a fact needs a
 model: set `OPENAI_API_KEY` in `.dev.vars`, or `HOSTED_MODEL_BASE_URL` to a model on this computer.
 
 ## Before launching
 
 1. Buy the domain on Cloudflare and set `HOSTED_DOMAIN` in `wrangler.hosted.jsonc`; uncomment its two
-   routes (the domain itself, and `*.<domain>/*` for the families).
-2. The Workers Paid plan ($5 a month): the free plan's daily limits fit one family, not many.
+   routes (the domain itself, and `www.<domain>`, which sends people to the domain).
+2. The Workers Paid plan ($5 a month): the free plan's daily limits fit one family, not a whole service.
 3. A model key with a monthly spending limit, only for this service:
    `wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc`.
 4. A Turnstile widget for the domain: `TURNSTILE_SITE_KEY` in the vars, and
@@ -63,8 +62,8 @@ model: set `OPENAI_API_KEY` in `.dev.vars`, or `HOSTED_MODEL_BASE_URL` to a mode
    so it does not see them as built. Before setting `HOSTED_PHOTOS` to `on`: either serve photos
    through a cached path the tool scans (check it on the real account), or check each upload with a
    hash-matching service such as Microsoft PhotoDNA or Thorn's Safer; and publish an address for
-   reporting a picture. Each family's administrator can already take a photo down.
-6. A privacy policy and terms, since the service keeps families' memories: set `HOSTED_PRIVACY_URL`
+   reporting a picture.
+6. A privacy policy and terms, since the service keeps people's memories: set `HOSTED_PRIVACY_URL`
    and `HOSTED_TERMS_URL`, and the sign-up form asks people to agree to them.
 7. `pnpm hosted:deploy` from `packages/cloudflare`. Each release is deployed the same way; every
-   family's Atrium runs the new version on its next request.
+   home runs the new version on its next request.

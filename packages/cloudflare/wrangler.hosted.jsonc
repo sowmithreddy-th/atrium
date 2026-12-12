@@ -1,13 +1,13 @@
 {
-  // Atrium run for families and friends (packages/cloudflare/src/hosted): HOSTED_DOMAIN is the
-  // service's site, where each person has one account for every Atrium they are in, and
-  // <name>.HOSTED_DOMAIN is one group's Atrium, each in its own Durable Object with its own
-  // database and key. Needs the Workers Paid plan.
+  // Atrium run for families and friends (packages/cloudflare/src/hosted), at one address,
+  // HOSTED_DOMAIN: each person's account and memories in their own home (a Durable Object with its
+  // own database and key), groups as lists of people, and one connector address for everyone,
+  // https://HOSTED_DOMAIN/mcp. Needs the Workers Paid plan.
   //
-  // Before deploying: set HOSTED_DOMAIN, add the two routes below for it, and set the secrets
+  // Before deploying: set HOSTED_DOMAIN, add the routes below for it, and set the secrets
   //   wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc
   //   wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc
-  // Locally: `pnpm hosted:dev`, then open http://localhost:8788 (family pages at <name>.localhost).
+  // Locally: `pnpm hosted:dev`, then open http://localhost:8788.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "atrium-hosted",
   "main": "src/hosted/worker.ts",
@@ -16,13 +16,13 @@
   "observability": { "enabled": true },
   // "routes": [
   //   { "pattern": "example.com", "custom_domain": true },
-  //   { "pattern": "*.example.com/*", "zone_name": "example.com" }
+  //   { "pattern": "www.example.com/*", "zone_name": "example.com" }
   // ],
   "vars": {
     "HOSTED_DOMAIN": "localhost",
     "HOSTED_NAME": "Atrium Cloud",
     "HOSTED_MODEL": "gpt-5.4-mini",
-    "HOSTED_MONTHLY_FACTS": "3000",
+    "HOSTED_MONTHLY_FACTS": "200",
     "HOSTED_SIGNUPS_PER_DAY": "3"
     // Photos stay off until uploads are checked for known abuse images: see docs/hosting.md.
     // "HOSTED_PHOTOS": "on",
@@ -32,16 +32,23 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "FAMILIES", "class_name": "FamilyAtrium" },
-      { "name": "SIGNUPS", "class_name": "SignupLimit" },
-      { "name": "ACCOUNTS", "class_name": "HostedAccount" }
+      { "name": "HOMES", "class_name": "PersonHome" },
+      { "name": "GROUPS", "class_name": "Group" },
+      { "name": "CLIENTS", "class_name": "Clients" },
+      { "name": "SIGNUPS", "class_name": "SignupLimit" }
     ]
   },
-  // Each family's encryption key, apart from its database.
+  // Each home's encryption key, apart from its database.
   "kv_namespaces": [{ "binding": "KEYS" }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["FamilyAtrium", "SignupLimit"] },
-    { "tag": "v2", "new_sqlite_classes": ["HostedAccount"] }
+    { "tag": "v2", "new_sqlite_classes": ["HostedAccount"] },
+    // One Atrium per person, not per group: the family Atriums and the accounts beside them go.
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["PersonHome", "Group", "Clients"],
+      "deleted_classes": ["FamilyAtrium", "HostedAccount"]
+    }
   ],
   "dev": { "port": 8788 }
 }

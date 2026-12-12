@@ -175,7 +175,8 @@ export const MIGRATIONS: readonly string[] = [
     data TEXT NOT NULL
   ) STRICT;
   `,
-  // The sign-in elsewhere a web session came from (a hosted account's), so signing out there ends it.
+  // The sign-in elsewhere a web session came from, for accounts a service once kept beside each
+  // group's Atrium. Nothing writes it any more; it stays because databases already have it.
   `
   ALTER TABLE web_sessions ADD COLUMN via TEXT;
   CREATE INDEX web_sessions_by_via ON web_sessions (via);

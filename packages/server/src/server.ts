@@ -4,19 +4,16 @@ import {
   AtriumError,
   type AtriumStore,
   createAtrium,
-  isStandIn,
-  type Member,
   type OpenKey,
   type Placer,
   parsePersonId,
 } from '@atrium-ai/core';
 import { Hono } from 'hono';
-import type { Hosting, ServerControl } from './admin/routes.js';
+import type { ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
 import type { Config } from './config.js';
 import type { Encryption } from './encryption.js';
 import type { HomeHosting } from './home.js';
-import { HANDOFF_TTL } from './hosted-accounts.js';
 import type { ModelCheck } from './model.js';
 import { problem } from './problems.js';
 import {
@@ -28,8 +25,7 @@ import {
 } from './settings.js';
 import { createSetupRoutes, newSetupCode } from './setup/routes.js';
 import { type AnnouncementSites, createUpdateCheck, type UpdateCheck } from './updates.js';
-import { continuePage } from './web/continue.js';
-import { createWebSessions, page, returnPath } from './web/session.js';
+import { createWebSessions } from './web/session.js';
 
 /** When an administrator last downloaded the encryption key. */
 const KEY_SAVED = 'key_saved_at';
@@ -66,8 +62,6 @@ export interface ServerOptions {
     | undefined;
   /** Keeps work going after a response is sent: `waitUntil` on Cloudflare. */
   readonly background?: ((work: Promise<void>) => void) | undefined;
-  /** A service runs this Atrium for its family (packages/cloud): its wording, and deleting it. */
-  readonly hosted?: Hosting | undefined;
   /** Whether members may add a photo (on unless false); see `AppOptions.photos`. */
   readonly photos?: boolean | undefined;
   /**
@@ -174,7 +168,6 @@ export async function createServer(options: ServerOptions) {
       build();
       return undefined;
     },
-    hosted: () => options.hosted,
   };
 
   /** Builds the service, once, and the app, again whenever the address changes. */
@@ -224,7 +217,6 @@ export async function createServer(options: ServerOptions) {
         fixedModel: settings.fixed.model ? settings.model : undefined,
         savedModel: settings.fixed.model ? undefined : settings.model,
         codeChosen: options.setupCode !== undefined,
-        ...(options.hosted ? { hostedBy: options.hosted.name } : {}),
       };
     },
     // Over once there is an administrator and the server runs. With an administrator but no model
@@ -292,103 +284,6 @@ export async function createServer(options: ServerOptions) {
     }
   }
 
-  /**
-   * Sign-ins handed over by the account service (see `hosted-accounts.ts`): a code it got for a
-   * member, used once by their browser within two minutes. Held only in memory: a code lost to a
-   * restart sends the browser through the account service again, which makes another.
-   */
-  const handoffs = new Map<
-    string,
-    { member: Member['id']; key: OpenKey | undefined; until: number; via: string | undefined }
-  >();
-  const accountDoors = options.hosted?.accounts
-    ? {
-        /** Sets up a new Atrium with its first administrator, whose password the account holds. */
-        async setUp(input: { displayName: string; handle: string; password: string }) {
-          if (await hasAdmin()) {
-            return { problem: 'This Atrium is already set up.' };
-          }
-          const made = await finish(input);
-          if ('member' in made) {
-            madeKeys.delete(parsePersonId(made.member).id);
-          }
-          return made;
-        },
-
-        /**
-         * Signs a member in for their browser: a code for `/account/continue`, or undefined when
-         * the password does not match (they left, or were removed).
-         */
-        /**
-         * A one-time code that signs a browser in here, for someone whose account opened this
-         * Atrium; `via` names the account's sign-in, so signing out there ends this one too.
-         */
-        async handOff(handle: string, password: string, via?: string): Promise<string | undefined> {
-          if (!atrium) {
-            return undefined;
-          }
-          try {
-            const { member, key } = await atrium.accounts.unlock({ username: handle, password });
-            const now = Date.now();
-            for (const [code, held] of handoffs) {
-              if (held.until <= now) handoffs.delete(code);
-            }
-            const code = randomBytes(32).toString('base64url');
-            handoffs.set(code, { member, key, until: now + HANDOFF_TTL, via });
-            return code;
-          } catch (error) {
-            if (
-              error instanceof AtriumError &&
-              (error.code === 'forbidden' || error.code === 'rate_limited')
-            ) {
-              return undefined;
-            }
-            throw error;
-          }
-        },
-
-        /**
-         * Someone with an invitation joins with their account: their name and username, and the
-         * password the account keeps for them here. `gone` when the invitation expired or was used.
-         */
-        async acceptInvite(
-          token: string,
-          input: { name: string; handle: string; password: string },
-        ): Promise<{ member: string } | { problem: string } | 'gone'> {
-          if (!atrium) {
-            return 'gone';
-          }
-          try {
-            await atrium.chooseOwnName(token, { name: input.name, handle: input.handle });
-            const { member } = await atrium.accounts.useLink(token, input.password);
-            return { member };
-          } catch (error) {
-            if (error instanceof AtriumError && error.code === 'invalid') {
-              return { problem: error.message };
-            }
-            if (
-              error instanceof AtriumError &&
-              (error.code === 'not_found' || error.code === 'forbidden')
-            ) {
-              return 'gone';
-            }
-            throw error;
-          }
-        },
-
-        /** Signs out the browsers whose account sign-ins these were. */
-        async signOutVia(via: readonly string[]): Promise<number> {
-          return atrium ? atrium.sessions.endVia(via) : 0;
-        },
-
-        /** Whether an invitation can still be used. */
-        async invitation(token: string): Promise<boolean> {
-          const member = atrium ? await atrium.accounts.peekLink(token) : undefined;
-          return member !== undefined && isStandIn(member.id);
-        },
-      }
-    : undefined;
-
   build();
 
   const server = new Hono();
@@ -406,23 +301,6 @@ export async function createServer(options: ServerOptions) {
   // A home is set up by the service, with its person's own sign-up: it has no setup page.
   if (!options.home) {
     server.route('/setup', setup);
-  }
-  if (accountDoors) {
-    server.get('/account/continue', async (c) => {
-      const held = handoffs.get(c.req.query('code') ?? '');
-      handoffs.delete(c.req.query('code') ?? '');
-      const next = returnPath(c.req.query('next'));
-      if (!atrium || !held || held.until <= Date.now()) {
-        // An old or used code: through the account service once more.
-        return c.redirect(`/account/sign-in?next=${encodeURIComponent(next)}`, 303);
-      }
-      const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
-      await sessions.start(c, held.member, held.key, held.via);
-      // A page, not a redirect: this request may be the end of a chain another site started (an
-      // assistant's sign-in, a link in an email), where browsers hold back a SameSite=Strict cookie
-      // until a page of this site starts the next request.
-      return page(c, continuePage(next));
-    });
   }
   server.all('*', (c) => {
     if (app) {
@@ -444,6 +322,8 @@ export async function createServer(options: ServerOptions) {
 
   return {
     fetch: server.fetch,
+    /** The service itself, once its name and model are known; a home's place calls it directly. */
+    atrium: (): Atrium | undefined => atrium,
     /** Prints how to finish setting up, while no administrator exists. */
     async announce(origin: string) {
       if (options.home) {
@@ -466,7 +346,5 @@ export async function createServer(options: ServerOptions) {
     get serverName() {
       return atrium?.serverName;
     },
-    /** Doors for the service that keeps people's accounts; only when `hosted.accounts` is set. */
-    accounts: accountDoors,
   };
 }

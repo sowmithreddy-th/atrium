@@ -7908,11 +7908,11 @@ var init_error = __esm({
         static {
           __name(this, "APIError");
         }
-        constructor(status, error62, message, headers, type, options) {
+        constructor(status2, error62, message, headers, type, options) {
           const request = withoutCredentials(options?.request);
-          super(`${APIError3.makeMessage(status, error62, message, headers, request)}`);
+          super(`${APIError3.makeMessage(status2, error62, message, headers, request)}`);
           _APIError_request.set(this, void 0);
-          this.status = status;
+          this.status = status2;
           this.headers = headers;
           this.requestID = headers?.get("request-id");
           this.workspaceID = headers?.get("anthropic-workspace-id");
@@ -7935,7 +7935,7 @@ var init_error = __esm({
         get request() {
           return __classPrivateFieldGet(this, _APIError_request, "f");
         }
-        static makeMessage(status, error62, message, headers, request) {
+        static makeMessage(status2, error62, message, headers, request) {
           const body = error62 ?? {};
           const apiMessage = body.error?.message;
           const msg = typeof apiMessage === "string" && apiMessage ? apiMessage : error62?.message ? typeof error62.message === "string" ? error62.message : JSON.stringify(error62.message) : error62 ? JSON.stringify(error62) : message;
@@ -7951,30 +7951,30 @@ var init_error = __esm({
           const suffix = msg === apiMessage && hasMoreThanCode ? `${brackets}
 
 ${JSON.stringify(details, null, 2)}` : brackets;
-          if (status && msg) {
-            return `${status} ${msg}${suffix}`;
+          if (status2 && msg) {
+            return `${status2} ${msg}${suffix}`;
           }
-          if (status) {
-            return `${status} status code (no body)${suffix}`;
+          if (status2) {
+            return `${status2} status code (no body)${suffix}`;
           }
           if (msg) {
             return `${msg}${suffix}`;
           }
           return `(no status code or body)${suffix}`;
         }
-        static generate(status, errorResponse, message, headers, options) {
-          if (!status || !headers) {
+        static generate(status2, errorResponse, message, headers, options) {
+          if (!status2 || !headers) {
             return new APIConnectionError({ message, cause: castToError(errorResponse) });
           }
           const error62 = errorResponse;
-          const errorClass = STATUS_ERROR_CLASSES.get(status);
+          const errorClass = STATUS_ERROR_CLASSES.get(status2);
           if (errorClass) {
-            return new errorClass(status, error62, message, headers, void 0, options);
+            return new errorClass(status2, error62, message, headers, void 0, options);
           }
-          if (status >= 500) {
-            return new InternalServerError(status, error62, message, headers, void 0, options);
+          if (status2 >= 500) {
+            return new InternalServerError(status2, error62, message, headers, void 0, options);
           }
-          return new APIError3(status, error62, message, headers, void 0, options);
+          return new APIError3(status2, error62, message, headers, void 0, options);
         }
       }
       _APIError_request = /* @__PURE__ */ new WeakMap();
@@ -9440,6 +9440,10 @@ function secret() {
   return randomBytes(32).toString("base64url");
 }
 __name(secret, "secret");
+function routedSecret(route) {
+  return route ? `${secret()}~${route}` : secret();
+}
+__name(routedSecret, "routedSecret");
 function hash(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -9459,7 +9463,7 @@ var LONGEST_LOCK = 15 * 6e4;
 var REMEMBERED = 1e4;
 var LINK_PREFIX = "atl_";
 function createAccounts(deps) {
-  const { store, now, authenticateMember, toPersonId, vaults } = deps;
+  const { store, now, authenticateMember, toPersonId, vaults, route } = deps;
   const failures = /* @__PURE__ */ new Map();
   let decoy;
   const older = /* @__PURE__ */ __name(() => new AtriumError("forbidden", "This password was saved by an older Atrium. Ask your administrator for a new sign-in link."), "older");
@@ -9640,6 +9644,38 @@ function createAccounts(deps) {
     async startAgain(member, password) {
       return vaults.startAgain(member, await checkedPasswordKey(member, password));
     },
+    /**
+     * A forgotten password where nobody can send a sign-in link (a service that keeps each person
+     * apart has no administrator over them): the recovery key opens the member's lock, and the new
+     * password opens it from then on. Every browser is signed out; assistants keep their own
+     * copies. A wrong key counts towards the same lock as a wrong password.
+     */
+    async recover(username, recoveryKey, password) {
+      let id;
+      try {
+        id = toPersonId(username.trim());
+      } catch {
+        id = void 0;
+      }
+      const name = id ?? username.trim().toLowerCase();
+      checkLock(name);
+      const member = id ? await store.getMember(id) : void 0;
+      const mismatch = /* @__PURE__ */ __name(() => new AtriumError("forbidden", "That recovery key does not match this username."), "mismatch");
+      if (!member || member.elsewhere) {
+        recordFailure(name);
+        throw mismatch();
+      }
+      const passwordKey = await newPasswordKey(member, password);
+      const key = await vaults.recover(member.id, recoveryKey, passwordKey);
+      if (!key) {
+        recordFailure(name);
+        throw mismatch();
+      }
+      failures.delete(name);
+      await store.setPasswordHash(member.id, await hashPasswordKey(passwordKey), await vaults.withPasswordCopy(key, passwordKey));
+      await store.deleteWebSessionsOf(member.id);
+      return { member: member.id, key };
+    },
     hasPassword: /* @__PURE__ */ __name(async (member) => await store.getPasswordHash(member) !== void 0, "hasPassword"),
     /**
      * Creates a single-use link with which a member chooses their password, replacing any earlier
@@ -9648,7 +9684,7 @@ function createAccounts(deps) {
      */
     async createLink(member, by) {
       await requireMember(member);
-      const token = LINK_PREFIX + secret();
+      const token = LINK_PREFIX + routedSecret(route);
       const createdAt = now();
       const expiresAt = new Date(createdAt.getTime() + SIGN_IN_LINK_TTL);
       await store.replaceSignInLink({ hash: hash(token), member, createdAt, expiresAt });
@@ -10345,7 +10381,7 @@ function answeringRules(name) {
 __name(answeringRules, "answeringRules");
 
 // ../core/dist/atrium.js
-import { createHash as createHash6, randomBytes as randomBytes2, randomUUID as randomUUID2 } from "node:crypto";
+import { createHash as createHash6, randomUUID as randomUUID2 } from "node:crypto";
 
 // ../core/dist/connections.js
 import { createHash as createHash3, randomUUID } from "node:crypto";
@@ -10364,7 +10400,11 @@ var REFRESH_PREFIX = "atf_";
 var VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 var TOUCH_INTERVAL = 5 * 6e4;
 function createConnections(deps) {
-  const { store, now, unlock: unlock2, vaults } = deps;
+  const { store, now, unlock: unlock2, vaults, route } = deps;
+  const book = deps.clients ?? {
+    add: /* @__PURE__ */ __name((client) => store.addClient(client), "add"),
+    get: /* @__PURE__ */ __name((id) => store.getClient(id), "get")
+  };
   const copyFor = /* @__PURE__ */ __name(async (key, token) => key ? { vault: await key.copyFor("assistant", token) } : {}, "copyFor");
   const later = /* @__PURE__ */ __name((ms) => new Date(now().getTime() + ms), "later");
   async function identify(token, resource) {
@@ -10386,8 +10426,8 @@ function createConnections(deps) {
   }
   __name(identify, "identify");
   async function issueTokens(connection, resource, key) {
-    const accessToken = ACCESS_PREFIX + secret();
-    const refreshToken = REFRESH_PREFIX + secret();
+    const accessToken = ACCESS_PREFIX + routedSecret(route);
+    const refreshToken = REFRESH_PREFIX + routedSecret(route);
     await store.addCredentials([
       {
         hash: hash(accessToken),
@@ -10427,7 +10467,7 @@ function createConnections(deps) {
   __name(take, "take");
   async function issueCode(id, member, key) {
     const credential = await take(id, "request");
-    const code = secret();
+    const code = routedSecret(route);
     await store.addCredentials([
       {
         hash: hash(code),
@@ -10461,14 +10501,14 @@ function createConnections(deps) {
         redirectUris: input2.redirectUris,
         createdAt: now()
       };
-      await store.addClient(client);
+      await book.add(client);
       return client;
     },
-    getClient: /* @__PURE__ */ __name((id) => store.getClient(id), "getClient"),
+    getClient: /* @__PURE__ */ __name((id) => book.get(id), "getClient"),
     /** Records a sign-in in progress and returns its id, which the sign-in page carries. */
     async begin(request) {
       await store.deleteExpiredCredentials(now());
-      const id = secret();
+      const id = routedSecret(route);
       await store.addCredentials([
         {
           hash: hash(id),
@@ -11107,7 +11147,7 @@ var SESSION_TTL = {
 var SESSION_PREFIX = "ats_";
 var TOUCH_INTERVAL2 = 5 * 6e4;
 function createSessions(deps) {
-  const { store, now, authenticateMember } = deps;
+  const { store, now, authenticateMember, route } = deps;
   function expiry(session, usedAt) {
     return new Date(Math.min(usedAt.getTime() + SESSION_TTL.idle, session.createdAt.getTime() + SESSION_TTL.absolute));
   }
@@ -11123,18 +11163,17 @@ function createSessions(deps) {
      * with their password. Given their opened key, the session keeps a copy of it, locked by the
      * session's token, so their private memories open on their page.
      */
-    async startFor(member, key, via) {
+    async startFor(member, key) {
       const at = now();
       await store.deleteExpiredWebSessions(at);
-      const token = SESSION_PREFIX + secret();
+      const token = SESSION_PREFIX + routedSecret(route);
       const session = {
         hash: hash(token),
         member,
         createdAt: at,
         lastUsedAt: at,
         expiresAt: expiry({ createdAt: at }, at),
-        vault: key && key.member === member ? await key.copyFor("session", token) : void 0,
-        via
+        vault: key && key.member === member ? await key.copyFor("session", token) : void 0
       };
       await store.addWebSession(session);
       return { token, member, expiresAt: session.expiresAt };
@@ -11157,10 +11196,6 @@ function createSessions(deps) {
         await store.touchWebSession(session.hash, at, expiry(session, at));
       }
       return session.member;
-    },
-    /** Ends every session that came from these sign-ins elsewhere. */
-    endVia(via) {
-      return via.length > 0 ? store.deleteWebSessionsVia(via) : Promise.resolve(0);
     },
     /** Ends a session. Ending one that already ended is not an error. */
     async end(token) {
@@ -11574,6 +11609,7 @@ __name(payload, "payload");
 
 // ../core/dist/atrium.js
 var SEPARATE2 = { relation: "separate" };
+var GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var LIMITS = {
   statementsPerCall: 50,
   statementLength: 1e3,
@@ -11586,7 +11622,7 @@ var ANSWER_FACTS = 5;
 var JUDGED_FACTS = 100;
 var TOKEN_PREFIX = "atr_";
 function createAtrium(options) {
-  const { store, placer } = options;
+  const { store, placer, route } = options;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   const serverName = parsePersonId(`x@${options.serverName}`).server;
   async function requireMember(id) {
@@ -11630,13 +11666,29 @@ function createAtrium(options) {
     });
   }
   __name(place, "place");
+  async function others(actor) {
+    const people2 = options.network ? await options.network.people(actor) : await store.listMembers();
+    return people2.filter((member) => member.id !== actor && !isStandIn(member.id));
+  }
+  __name(others, "others");
   async function readersOfMember(subject) {
-    const others = (await store.listMembers()).filter((member) => member.id !== subject && !isStandIn(member.id));
-    const allowed = await Promise.all(others.map((member) => mayRead(member.id, subject)));
-    return others.filter((_, index) => allowed[index]);
+    const people2 = await others(subject);
+    const allowed = await Promise.all(people2.map((member) => mayRead(member.id, subject)));
+    return people2.filter((_, index) => allowed[index]);
   }
   __name(readersOfMember, "readersOfMember");
   async function mayRead(reader, subject) {
+    const network = options.network;
+    if (network && reader !== subject && (await store.getMember(subject))?.elsewhere) {
+      return !await store.isBlockedEitherWay(reader, subject) && network.mayRead(reader, subject);
+    }
+    if (!await mayReadHere(reader, subject)) {
+      return false;
+    }
+    return !network || (await network.sharedGroups(reader, subject)).length > 0;
+  }
+  __name(mayRead, "mayRead");
+  async function mayReadHere(reader, subject) {
     if (reader === subject || await store.isBlockedEitherWay(reader, subject)) {
       return false;
     }
@@ -11645,11 +11697,14 @@ function createAtrium(options) {
     }
     return (await store.getAccess(subject, reader))?.state === "approved";
   }
-  __name(mayRead, "mayRead");
+  __name(mayReadHere, "mayReadHere");
   async function reachable(actor, other) {
     const id = toPersonId(other);
     if (id === actor) {
       throw new AtriumError("invalid", "That is you.");
+    }
+    if (options.network && !await store.getMember(id)) {
+      await options.network.people(actor);
     }
     if (!await store.getMember(id) || await store.isBlockedEitherWay(actor, id)) {
       throw new AtriumError("not_available", "That person cannot be reached.");
@@ -11657,6 +11712,25 @@ function createAtrium(options) {
     return id;
   }
   __name(reachable, "reachable");
+  function noApprovalsOnNetwork() {
+    if (options.network) {
+      throw new AtriumError("invalid", "Here, the groups you are in decide who sees what you share.");
+    }
+  }
+  __name(noApprovalsOnNetwork, "noApprovalsOnNetwork");
+  function seenThrough(memory, groups) {
+    return groups === void 0 || memory.audience === void 0 || memory.audience.some((group) => groups.includes(group));
+  }
+  __name(seenThrough, "seenThrough");
+  function forReader(memory) {
+    const { audience: _, ...rest } = memory;
+    return rest;
+  }
+  __name(forReader, "forReader");
+  function keepAudience(memory, earlier) {
+    return earlier?.audience ? { ...memory, audience: earlier.audience } : memory;
+  }
+  __name(keepAudience, "keepAudience");
   async function authenticateKey(token) {
     if (!token.startsWith(TOKEN_PREFIX)) {
       return void 0;
@@ -11708,7 +11782,8 @@ function createAtrium(options) {
     now,
     authenticateMember: authenticate,
     toPersonId,
-    vaults
+    vaults,
+    route: options.route
   });
   async function openMemory(actor, id, key) {
     const [memory] = await vaults.reveal([await ownMemory(actor, id)], key);
@@ -11837,6 +11912,9 @@ function createAtrium(options) {
         throw new AtriumError("invalid", "Choose everyone on this Atrium, or only people you approve.");
       }
       await requireMember(actor);
+      if (readers === "approved") {
+        noApprovalsOnNetwork();
+      }
       if (readers === "approved" && await store.getReaders(actor) === "everyone") {
         const now_ = now();
         for (const reader of await readersOfMember(actor)) {
@@ -11859,12 +11937,14 @@ function createAtrium(options) {
     },
     /** The members the actor may ask about: everyone whose shared memories they can read. */
     async peopleToAsk(actor) {
-      const others = (await store.listMembers()).filter((member) => member.id !== actor && !isStandIn(member.id));
-      const allowed = await Promise.all(others.map((member) => mayRead(actor, member.id)));
-      return others.filter((_, index) => allowed[index]);
+      const people2 = await others(actor);
+      const allowed = await Promise.all(people2.map((member) => mayRead(actor, member.id)));
+      return people2.filter((_, index) => allowed[index]);
     },
     /** The members who may read the actor's shared memories. */
     readersOf: /* @__PURE__ */ __name((actor) => readersOfMember(actor), "readersOf"),
+    /** Whether `reader` may read `subject`'s shared memories now: what `Network.mayRead` asks. */
+    mayRead: /* @__PURE__ */ __name((reader, subject) => mayRead(reader, subject), "mayRead"),
     /** Turns a username, or a full address, into a member id on this server. */
     personId: toPersonId,
     /** Makes a member an administrator, or no longer one. Someone must stay one. */
@@ -11897,7 +11977,7 @@ function createAtrium(options) {
       if (label && label.length > LIMITS.labelLength) {
         throw new AtriumError("invalid", `A key's label is at most ${LIMITS.labelLength} characters.`);
       }
-      const token = TOKEN_PREFIX + randomBytes2(32).toString("base64url");
+      const token = TOKEN_PREFIX + routedSecret(route);
       const vault = options2.key?.member === member ? await options2.key.copyFor("access-key", token) : void 0;
       await store.addToken({ hash: hashToken(token), member, createdAt: now(), label, vault });
       return token;
@@ -11927,9 +12007,21 @@ function createAtrium(options) {
     /** Each member's own lock on their private memories; see `vaults.ts`. */
     vaults,
     /** AI assistants connected through OAuth; see `connections.ts`. */
-    connections: createConnections({ store, now, unlock: accounts.unlock, vaults }),
+    connections: createConnections({
+      store,
+      now,
+      unlock: accounts.unlock,
+      vaults,
+      route: options.route,
+      clients: options.clients
+    }),
     /** Members signed in to the web page; see `sessions.ts`. */
-    sessions: createSessions({ store, now, authenticateMember: authenticate }),
+    sessions: createSessions({
+      store,
+      now,
+      authenticateMember: authenticate,
+      route: options.route
+    }),
     /**
      * Places and keeps statements about the actor. A statement placed `never_store` is refused
      * and not kept. `savedVia` records where they came from, for the member's own view.
@@ -11984,7 +12076,7 @@ function createAtrium(options) {
         if (result2.status !== "stored" || !replaces) {
           return result2;
         }
-        const memory = replaces.placedBy === "owner" && replaces.placement === "private" ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory;
+        const memory = keepAudience(replaces.placedBy === "owner" && replaces.placement === "private" ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory, replaces);
         return { status: "stored", memory, replaces };
       });
       await store.addMemories(await vaults.protect(placed2.flatMap((result2) => result2.status === "stored" ? [result2.memory] : []), key));
@@ -12040,12 +12132,12 @@ function createAtrium(options) {
       }
       const earlierIds = new Set(earlier.map((memory2) => memory2.id));
       const replacedByEarlier = (await vaults.reveal(await store.listMemories(actor, { replaced: "only" }), key)).filter((memory2) => memory2.replaced !== void 0 && earlierIds.has(memory2.replaced.by));
-      const others = [...current, ...replacedByEarlier].filter((memory2) => !memory2.locked && splitAnswer(memory2.text)?.question.id !== question.id);
-      const compared = earlierToCompare([text5], others);
+      const others2 = [...current, ...replacedByEarlier].filter((memory2) => !memory2.locked && splitAnswer(memory2.text)?.question.id !== question.id);
+      const compared = earlierToCompare([text5], others2);
       const [relation] = placer.relateMany && compared.length > 0 ? await placer.relateMany([text5], compared.map((memory2) => memory2.text)).catch(() => [SEPARATE2]) : [SEPARATE2];
       const replaces = relation?.relation === "updates" ? compared[relation.earlier] : void 0;
       const keptPrivate = [...earlier, ...replaces ? [replaces] : []].some((memory2) => memory2.placedBy === "owner" && memory2.placement === "private");
-      const memory = keptPrivate ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory;
+      const memory = keepAudience(keptPrivate ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory, earlier[0] ?? replaces);
       await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
@@ -12164,6 +12256,51 @@ function createAtrium(options) {
       });
       return moved;
     },
+    /**
+     * Chooses who sees one of the actor's shared memories, where people share through groups:
+     * everyone they share with (`undefined`), or only people in these groups.
+     */
+    async setAudience(actor, id, groups) {
+      if (!options.network) {
+        throw new AtriumError("invalid", "This Atrium has no groups to choose from.");
+      }
+      const memory = await ownMemory(actor, id);
+      let audience;
+      if (groups !== void 0) {
+        audience = [...new Set(groups.map((group) => group.trim().toLowerCase()))];
+        if (audience.length === 0 || audience.length > 100 || audience.some((group) => !GROUP_NAME.test(group))) {
+          throw new AtriumError("invalid", "Choose everyone, or one or more of your groups.");
+        }
+      }
+      await store.setAudience(id, audience);
+      const { audience: _, ...rest } = memory;
+      return audience ? { ...rest, audience } : rest;
+    },
+    /**
+     * Keeps a card for someone kept elsewhere, where people share through groups, so blocks can
+     * name them. The network calls this; nobody signs in as a card.
+     */
+    async putCard(id, displayName) {
+      if (!options.network) {
+        throw new AtriumError("invalid", "This Atrium keeps everyone itself.");
+      }
+      const person = parsePersonId(id).id;
+      if ((await store.getMember(person))?.elsewhere === false) {
+        return;
+      }
+      await store.putCard({
+        id: person,
+        displayName: displayNameOf(displayName),
+        createdAt: now()
+      });
+    },
+    /** Removes the card of someone whose account was deleted; never a member who is not a card. */
+    async removeCard(id) {
+      const person = parsePersonId(id).id;
+      if ((await store.getMember(person))?.elsewhere) {
+        await store.removeMember(person);
+      }
+    },
     /** Deletes a memory. Memories it replaced come back, since nothing replaces them any more. */
     async forget(actor, id) {
       await ownMemory(actor, id);
@@ -12176,6 +12313,7 @@ function createAtrium(options) {
     },
     /** Asks another member for permission to read their shared memories. */
     async requestAccess(actor, owner) {
+      noApprovalsOnNetwork();
       const ownerId = await reachable(actor, owner);
       const existing = await store.getAccess(ownerId, actor);
       if (existing) {
@@ -12198,6 +12336,7 @@ function createAtrium(options) {
     },
     /** Lets a member read the actor's shared memories, whether or not they asked. */
     async approve(actor, viewer) {
+      noApprovalsOnNetwork();
       const viewerId = await reachable(actor, viewer);
       const existing = await store.getAccess(actor, viewerId);
       const at = now();
@@ -12255,10 +12394,25 @@ function createAtrium(options) {
         throw new AtriumError("invalid", `limit must be between 1 and ${LIMITS.answerSize}.`);
       }
       const subject = await reachable(actor, input2.about);
-      if (!await mayRead(actor, subject)) {
+      const network = options.network;
+      if (network && (await store.getMember(subject))?.elsewhere) {
+        const answer = await network.ask(actor, subject, {
+          question: (input2.question ?? "").trim(),
+          limit: limit3
+        });
+        if (!answer) {
+          throw new AtriumError("not_available", "That person cannot be reached.");
+        }
+        return answer;
+      }
+      if (!await mayReadHere(actor, subject)) {
         throw new AtriumError("not_available", "That person cannot be reached.");
       }
-      const shared = await store.listMemories(subject, { placement: "shared" });
+      const groups = network ? await network.sharedGroups(actor, subject) : void 0;
+      if (groups && groups.length === 0) {
+        throw new AtriumError("not_available", "That person cannot be reached.");
+      }
+      const shared = (await store.listMemories(subject, { placement: "shared" })).filter((memory) => seenThrough(memory, groups)).map(forReader);
       const question = (input2.question ?? "").trim();
       const ranked = rankByQuestion(shared, question);
       let memories = ranked.slice(0, limit3);
@@ -12281,17 +12435,17 @@ function createAtrium(options) {
      * `not_available`, the same as asking about them alone.
      */
     async askMany(actor, input2) {
-      const people = [];
+      const people2 = [];
       for (const typed of input2.people) {
         const person = typed.trim();
-        if (person && !people.some((seen) => seen.toLowerCase() === person.toLowerCase())) {
-          people.push(person);
+        if (person && !people2.some((seen) => seen.toLowerCase() === person.toLowerCase())) {
+          people2.push(person);
         }
       }
-      if (people.length === 0 || people.length > LIMITS.peoplePerAsk) {
+      if (people2.length === 0 || people2.length > LIMITS.peoplePerAsk) {
         throw new AtriumError("invalid", `Ask about 1 to ${LIMITS.peoplePerAsk} people at once.`);
       }
-      return Promise.all(people.map(async (person) => {
+      return Promise.all(people2.map(async (person) => {
         try {
           const answer = await service.ask(actor, {
             about: person,
@@ -12354,10 +12508,10 @@ var HTTPException = class extends Error {
   * @param status - HTTP status code for the exception. Defaults to 500.
   * @param options - Additional options for the exception.
   */
-  constructor(status = 500, options) {
+  constructor(status2 = 500, options) {
     super(options?.message, { cause: options?.cause });
     this.res = options?.res;
-    this.status = status;
+    this.status = status2;
   }
   /**
   * Returns the response object associated with the exception.
@@ -13138,8 +13292,8 @@ var Context = class {
     else if (options?.append) headers.append(name, value);
     else headers.set(name, value);
   }, "header");
-  status = /* @__PURE__ */ __name((status) => {
-    this.#status = status;
+  status = /* @__PURE__ */ __name((status2) => {
+    this.#status = status2;
   }, "status");
   /**
   * `.set()` can set the value specified by the key.
@@ -13212,9 +13366,9 @@ var Context = class {
         }
       }
     }
-    const status = typeof arg === "number" ? arg : arg?.status ?? this.#status;
+    const status2 = typeof arg === "number" ? arg : arg?.status ?? this.#status;
     return createResponseInstance(data, {
-      status,
+      status: status2,
       headers: responseHeaders ?? headers
     });
   }
@@ -13290,10 +13444,10 @@ var Context = class {
   * })
   * ```
   */
-  redirect = /* @__PURE__ */ __name((location, status) => {
+  redirect = /* @__PURE__ */ __name((location, status2) => {
     const locationString = String(location);
     this.header("Location", !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString));
-    return this.newResponse(null, status ?? 302);
+    return this.newResponse(null, status2 ?? 302);
   }, "redirect");
   /**
   * `.notFound()` can return the Not Found Response.
@@ -34886,8 +35040,8 @@ async function readForm(c) {
 }
 __name(readForm, "readForm");
 function problem(c, code, detail) {
-  const status = STATUS[code];
-  return c.json({ type: `urn:atrium:error:${code}`, title: code.replaceAll("_", " "), status, code, detail }, status, { "content-type": "application/problem+json" });
+  const status2 = STATUS[code];
+  return c.json({ type: `urn:atrium:error:${code}`, title: code.replaceAll("_", " "), status: status2, code, detail }, status2, { "content-type": "application/problem+json" });
 }
 __name(problem, "problem");
 function problemFromError(c, error62) {
@@ -35032,6 +35186,18 @@ function returnPath(value) {
     const request = query === void 0 ? null : new URLSearchParams(query).get("request");
     return request && /^[A-Za-z0-9_-]{20,100}$/.test(request) ? `/oauth/consent?request=${request}` : "/account";
   }
+  if (path4 === "/oauth/authorize" && query !== void 0 && query.length <= 4e3) {
+    return `/oauth/authorize?${new URLSearchParams(query).toString()}`;
+  }
+  if (path4 === "/groups")
+    return path4;
+  const group = /^\/g\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\/join)?$/.exec(path4);
+  if (group) {
+    if (!group[2])
+      return path4;
+    const invite = query === void 0 ? null : new URLSearchParams(query).get("invite");
+    return invite && /^atg_[A-Za-z0-9_-]{20,100}$/.test(invite) ? `${path4}?invite=${invite}` : `/g/${group[1]}`;
+  }
   if (!RETURN_PATHS.has(path4))
     return "/account";
   const done = query === void 0 ? void 0 : new URLSearchParams(query).get("done");
@@ -35039,7 +35205,7 @@ function returnPath(value) {
 }
 __name(returnPath, "returnPath");
 function createWebSessions(options) {
-  const { atrium, publicUrl } = options;
+  const { atrium, publicUrl, signInUrl } = options;
   const isSecure = /* @__PURE__ */ __name((c) => {
     const url2 = new URL(c.req.url);
     if (url2.protocol === "https:") {
@@ -35079,8 +35245,8 @@ function createWebSessions(options) {
     deleteCookie(c, cookieName(c), { path: "/", secure: isSecure(c) });
   }
   __name(clear, "clear");
-  async function start2(c, member, key, via) {
-    const session = await atrium.sessions.startFor(member, key, via);
+  async function start2(c, member, key) {
+    const session = await atrium.sessions.startFor(member, key);
     keep(c, session.token);
   }
   __name(start2, "start");
@@ -35089,7 +35255,11 @@ function createWebSessions(options) {
     if (!session) {
       clear(c);
       const done = c.req.query("done");
-      const to = returnPath(done ? `${back3}?done=${done}` : back3);
+      const url2 = new URL(c.req.url);
+      const to = back3 === "here" ? returnPath(c.req.method === "GET" ? `${url2.pathname}${url2.search}` : url2.pathname) : returnPath(done ? `${back3}?done=${done}` : back3);
+      if (signInUrl) {
+        return c.redirect(signInUrl(to), 303);
+      }
       return c.redirect(to === "/account" ? "/account/sign-in" : `/account/sign-in?next=${encodeURIComponent(to)}`, 303);
     }
     c.set("member", session.member);
@@ -35122,9 +35292,9 @@ var sameSiteForms = /* @__PURE__ */ __name(async (c, next) => {
   }
   await next();
 }, "sameSiteForms");
-function page(c, content, status = 200) {
+function page(c, content, status2 = 200) {
   c.header("Content-Security-Policy", content.csp);
-  return c.html(content.html, status);
+  return c.html(content.html, status2);
 }
 __name(page, "page");
 async function formFields(c) {
@@ -35144,7 +35314,7 @@ function siteOrigin(c, publicUrl) {
 __name(siteOrigin, "siteOrigin");
 
 // ../server/dist/html.js
-import { randomBytes as randomBytes3 } from "node:crypto";
+import { randomBytes as randomBytes2 } from "node:crypto";
 
 // ../server/dist/page-script.js
 var PAGE_SCRIPT = `(() => {
@@ -35525,7 +35695,7 @@ var BASE_STYLE = `
 var LOGO = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4.34 2.5L27.66 2.5L20.16 10L11.84 10ZM29.5 4.34L29.5 27.66L22 20.16L22 11.84ZM27.66 29.5L4.34 29.5L11.84 22L20.16 22ZM2.5 27.66L2.5 4.34L10 11.84L10 20.16Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 var TAB_ICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('aria-hidden="true"', 'xmlns="http://www.w3.org/2000/svg" color="#c4553a"'))}`;
 function renderPage(input2) {
-  const nonce = randomBytes3(16).toString("base64");
+  const nonce = randomBytes2(16).toString("base64");
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -36411,7 +36581,8 @@ var NOTICES = {
   "photo-removed": "Your photo is removed.",
   "password-changed": "Password saved. Every other browser was signed out; your assistants stay connected.",
   unlocked: "Your private memories are open.",
-  "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again."
+  "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again.",
+  "audience-saved": "Saved. Only the people you chose see that memory now."
 };
 var IMPORT_PART = LIMITS.statementsPerCall;
 var PROBLEMS = {
@@ -36433,7 +36604,8 @@ var PROBLEMS = {
   "not-open": "Open your private memories first, with your password.",
   "import-unreadable": "That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.",
   "import-newer": "That file is from a newer Atrium. Ask your administrator to update this one first.",
-  "import-too-large": `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString("en")} memories at a time.`
+  "import-too-large": `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString("en")} memories at a time.`,
+  "audience-none": "Choose at least one group, or Everyone in your groups."
 };
 var CHOICE_STYLE = `
   label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
@@ -36458,7 +36630,39 @@ var CHOICE_STYLE = `
 var MEMORIES_SHOWN = 5;
 var MEMORIES_PER_PAGE = 100;
 var PEOPLE_SHOWN = 5;
-function memoryItems(form, list, returnTo2) {
+var AUDIENCE_STYLE = `
+  details.audience { margin-top: 4px; }
+  details.audience > summary { cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
+  details.audience > summary::-webkit-details-marker { display: none; }
+  details.audience > summary::after { content: ' \u25BE'; }
+  details.audience[open] > summary::after { content: ' \u25B4'; }
+  details.audience form { margin-top: 8px; }
+  details.audience fieldset { border: 0; padding: 0 0 0 26px; margin: 0; }
+`;
+function audienceText(memory, groups) {
+  if (!memory.audience) {
+    return "Everyone in your groups";
+  }
+  const chosen = groups.filter((group) => memory.audience?.includes(group.name));
+  return chosen.length > 0 ? `Only ${chosen.map((group) => group.title).join(", ")}` : "No one now: you are no longer in the groups it was for";
+}
+__name(audienceText, "audienceText");
+function audienceChooser(form, memory, groups, back3) {
+  const some = memory.audience !== void 0;
+  const boxes = groups.map((group) => `<label class="choice"><input type="checkbox" name="group:${escapeHtml(group.name)}" value="1"${memory.audience?.includes(group.name) ? " checked" : ""}><span>${escapeHtml(group.title)}</span></label>`).join("");
+  const fields = Object.entries(back3).map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`).join("");
+  return `<details class="audience"><summary>Seen by: ${escapeHtml(audienceText(memory, groups))}</summary>
+  <form method="post" action="/account/memories/${encodeURIComponent(memory.id)}/audience" class="stack">
+    ${formToken(form)}${fields}
+    <label class="choice"><input type="radio" name="audience" value="everyone"${some ? "" : " checked"}><span>Everyone in your groups</span></label>
+    <label class="choice"><input type="radio" name="audience" value="some"${some ? " checked" : ""}><span>Only these groups</span></label>
+    ${groups.length > 0 ? `<fieldset>${boxes}</fieldset>` : '<p class="hint">You are in no groups yet.</p>'}
+    <div><button type="submit">Save</button></div>
+  </form>
+</details>`;
+}
+__name(audienceChooser, "audienceChooser");
+function memoryItems(form, list, returnTo2, groups) {
   const back3 = returnTo2 ? { back: returnTo2 } : {};
   return list.map((memory) => {
     const placement = memory.placement;
@@ -36477,7 +36681,8 @@ function memoryItems(form, list, returnTo2) {
     }
     const answer = splitAnswer(memory.text);
     const text5 = answer ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>` : escapeHtml(memory.text);
-    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span></span><span class="row-actions">${move}${remove}</span></li>`;
+    const audience = groups && placement === "shared" ? audienceChooser(form, memory, groups, back3) : "";
+    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span>${audience}</span><span class="row-actions">${move}${remove}</span></li>`;
   });
 }
 __name(memoryItems, "memoryItems");
@@ -36485,12 +36690,12 @@ var EMPTY = {
   shared: "Nothing shared yet.",
   private: "Nothing private."
 };
-function memoryGroup(form, memories, placement) {
+function memoryGroup(form, memories, placement, groups) {
   const list = memories.filter((memory) => memory.placement === placement);
   if (list.length === 0) {
     return `<p class="empty">${EMPTY[placement]}</p>`;
   }
-  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN));
+  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN), void 0, groups);
   const all = list.length > MEMORIES_SHOWN ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>` : "";
   return `<ul class="items">${rows.join("")}</ul>${all}`;
 }
@@ -36547,12 +36752,12 @@ function memoriesPage(input2) {
   const title = placement === "shared" ? "Shared memories" : "Private memories";
   const locked = words3.length > 0 && all.some((memory) => memory.locked);
   const summary = words3.length > 0 ? `<p>${found.length} of ${all.length} match \u201C${escapeHtml(input2.query)}\u201D. <a href="${address(1).split("?")[0]}">Show all</a></p>` : `<p>${all.length} in all, newest first.</p>`;
-  const list = shown.length > 0 ? `<ul class="items">${memoryItems(form, shown, here).join("")}</ul>` : `<p class="empty">${words3.length > 0 ? "Nothing matches." : EMPTY[placement]}</p>`;
+  const list = shown.length > 0 ? `<ul class="items">${memoryItems(form, shown, here, input2.groups).join("")}</ul>` : `<p class="empty">${words3.length > 0 ? "Nothing matches." : EMPTY[placement]}</p>`;
   const paging = pages > 1 ? `<nav class="paging">${page3 > 1 ? `<a href="${address(page3 - 1)}">Newer</a>` : ""}<span class="meta">Page ${page3} of ${pages}</span>${page3 < pages ? `<a href="${address(page3 + 1)}">Older</a>` : ""}</nav>` : "";
   const other = placement === "shared" ? "private" : "shared";
   return renderPage({
     title,
-    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}
+    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}${CHOICE_STYLE}${AUDIENCE_STYLE}
   .search { display: flex; gap: 8px; } .search input { flex: 1; }
   nav.paging { display: flex; gap: 16px; align-items: baseline; margin-top: 16px; }`,
     formsStayHere: true,
@@ -36582,11 +36787,11 @@ function personName(id, names) {
   return name ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id);
 }
 __name(personName, "personName");
-function personList(people, empty, names, photos) {
-  if (people.length === 0) {
+function personList(people2, empty, names, photos) {
+  if (people2.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
-  const items = people.map((person) => `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span></span><span class="row-actions">${person.actions}</span></li>`);
+  const items = people2.map((person) => `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span></span><span class="row-actions">${person.actions}</span></li>`);
   return shortList(items, PEOPLE_SHOWN);
 }
 __name(personList, "personList");
@@ -36735,6 +36940,7 @@ function keepAddress(origin, member) {
 __name(keepAddress, "keepAddress");
 function accountPage(input2) {
   const { form, member, access } = input2;
+  const home = input2.home;
   const names = input2.names ?? {};
   const person = /* @__PURE__ */ __name((id) => encodeURIComponent(id), "person");
   const shared = input2.memories.filter((memory) => memory.placement === "shared").length;
@@ -36772,6 +36978,12 @@ function accountPage(input2) {
     const facts = [];
     const buttons = [];
     const who2 = person(id);
+    if (home) {
+      facts.push(readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
+      facts.push(canAskSet.has(id) ? "you can ask about them" : "they do not share with you now");
+      const name2 = names[id];
+      return `<li><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span></li>`;
+    }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');
       buttons.push(action(form, `/account/people/${who2}/approve`, "Approve"), action(form, `/account/people/${who2}/remove`, "Decline"));
@@ -36798,7 +37010,7 @@ function accountPage(input2) {
     const name = names[id];
     return `<li><span class="who">${avatar(id, name, input2.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${buttons.join("")}</span></li>`;
   });
-  const peopleHere = rows.length > 0 ? shortList(rows, PEOPLE_SHOWN) : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
+  const peopleHere = rows.length > 0 ? shortList(rows, PEOPLE_SHOWN) : home ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>` : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
   const current = input2.readersOf ?? [];
   const keepList = mode === "everyone" && current.length > 0 ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
       <p class="meta">They can read you now. Untick anyone who should ask first, then press Save.</p>
@@ -36841,13 +37053,13 @@ function accountPage(input2) {
   return renderPage({
     title: "Your Atrium",
     sendsRequests: true,
-    style: STYLE + CHOICE_STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE + ANNOUNCEMENT_STYLE,
+    style: STYLE + CHOICE_STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE + ANNOUNCEMENT_STYLE + AUDIENCE_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
 <header>
   <div class="who">${avatar(member.id, member.displayName, input2.photos, "large")}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div></div>
-  <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
+  <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${home ? `<a href="${escapeHtml(home.groupsUrl)}">Your groups</a>` : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
 ${welcome ? keepAddress(input2.origin ?? "", member) : statusBanner(input2)}
 ${!welcome && input2.announcement ? announcementCard(form, input2.announcement, input2.device ?? "other") : ""}
@@ -36868,9 +37080,9 @@ ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.p
 ${questionsSection(form, input2.memories)}
 <section aria-labelledby="memories">
   <h2 id="memories">Your memories</h2>
-  <p>Shared memories can be read by the people listed under <a href="#people">People</a>. Private memories are only for you and the assistants you connect.</p>
+  <p>${home ? "Shared memories are seen by the people in your groups; choose for each one who sees it. " : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
-  ${memoryGroup(form, input2.memories, "shared")}
+  ${memoryGroup(form, input2.memories, "shared", home?.groups)}
   <h3>Private (${input2.memories.length - shared})</h3>
   ${input2.lock ? unlockLine(form, member.id, input2.lock, input2.memories) : ""}
   ${memoryGroup(form, input2.memories, "private")}
@@ -36891,10 +37103,10 @@ ${questionsSection(form, input2.memories)}
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People</h2>
-  <h3>Who can read what you share</h3>
+  ${home ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group\u2019s page</a> you can stop sharing with that group, or leave it; under Your memories you can choose who sees each one. Nothing you saved is ever deleted when you leave a group.</p>` : `<h3>Who can read what you share</h3>
   ${readersForm}
   <h3>People on this Atrium</h3>
-  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === "everyone" ? " To stop someone without blocking them, choose \u201COnly people I approve\u201D above and untick them." : ""}</p>
+  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === "everyone" ? " To stop someone without blocking them, choose \u201COnly people I approve\u201D above and untick them." : ""}</p>`}
   ${peopleHere}
 </section>
 <section aria-labelledby="reads">
@@ -36903,7 +37115,7 @@ ${questionsSection(form, input2.memories)}
 </section>
 <section aria-labelledby="name">
   <h2 id="name">${input2.photosOn === false ? "Your name" : "Your name and photo"}</h2>
-  <p>Everyone on this Atrium, and their assistants, know you by this name.</p>
+  <p>Everyone ${home ? "in your groups" : "on this Atrium"}, and their assistants, know you by this name.</p>
   <form method="post" action="/account/name" class="inline">
     ${formToken(form)}
     <input name="name" aria-label="Your name" required maxlength="100" autocomplete="name" value="${escapeHtml(member.displayName)}">
@@ -36929,11 +37141,30 @@ ${questionsSection(form, input2.memories)}
     <button type="submit" class="danger">Block</button>
   </form>
 </section>
+${home ? deleteAccountSection(form, member) : ""}
 <p class="hint">Member since ${day(member.createdAt)}.</p>
 </main>`
   });
 }
 __name(accountPage, "accountPage");
+function deleteAccountSection(form, member) {
+  return `<section aria-labelledby="delete-account">
+  <h2 id="delete-account">Delete your account</h2>
+  <p>Everything of yours goes for good: every memory, your assistants\u2019 connections and your photo. You leave every group. Your username is never given to anyone else. Download your memories first if you want to keep them.</p>
+  <details class="more"><summary>Delete my account</summary>
+  <form method="post" action="/account/delete" class="stack" data-password data-member="${escapeHtml(member.id)}">
+    ${formToken(form)}
+    <input type="hidden" name="username" autocomplete="username" value="${escapeHtml(member.id)}">
+    <div>
+      <label for="delete-password">Your password</label>
+      <input id="delete-password" name="password" type="password" autocomplete="current-password" required data-hash="current">
+    </div>
+    <div><button type="submit" class="danger">Delete my account for good</button></div>
+  </form>
+  </details>
+</section>`;
+}
+__name(deleteAccountSection, "deleteAccountSection");
 function photoForm(form, member, photos) {
   const has3 = photos?.has(member.id) ?? false;
   const remove = has3 ? `<form method="post" action="/account/photo/remove" class="inline">${formToken(form)}<button type="submit">Remove photo</button></form>` : "";
@@ -36956,22 +37187,19 @@ __name(photoForm, "photoForm");
 
 // ../server/dist/account/routes.js
 function createAccountRoutes(options) {
-  const { atrium, sessions, publicUrl, accounts } = options;
+  const { atrium, sessions, publicUrl, home } = options;
   const photosOn = options.photos !== false;
   const app = new Hono3();
   const signedIn = sessions.signedIn();
   app.use(noStore);
   app.use(sameSiteForms);
-  if (accounts) {
-    app.on("POST", ["/unlock", "/start-again", "/password", "/recovery-key", "/sign-in"], (c) => c.redirect(accounts.accountUrl(new URL(c.req.url)), 303));
-  }
   app.get("/sign-in", async (c) => {
     const next = returnPath(c.req.query("next"));
     if (await sessions.current(c)) {
       return c.redirect(next, 303);
     }
-    if (accounts) {
-      return c.redirect(accounts.signInUrl(next, new URL(c.req.url)), 303);
+    if (home) {
+      return c.redirect(home.links.signIn(next), 303);
     }
     return page(c, signInPage({ serverName: atrium.serverName, next }));
   });
@@ -36985,6 +37213,12 @@ function createAccountRoutes(options) {
       return c.redirect(next, 303);
     } catch (error62) {
       if (error62 instanceof AtriumError && (error62.code === "forbidden" || error62.code === "rate_limited")) {
+        if (home) {
+          return c.redirect(home.links.signIn(next, {
+            error: error62.code === "rate_limited" ? "locked" : "wrong",
+            ...username ? { username } : {}
+          }), 303);
+        }
         const again = signInPage({
           serverName: atrium.serverName,
           next,
@@ -36999,6 +37233,7 @@ function createAccountRoutes(options) {
   app.get("/", signedIn, async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
+    const groupPeople = home ? await home.network.people(member.id) : void 0;
     const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -37017,12 +37252,12 @@ function createAccountRoutes(options) {
       atrium.peopleToAsk(member.id),
       atrium.listMemories(member.id, { replaced: "only" }, c.var.key),
       atrium.closedAnnouncement(member.id),
-      photosOn ? atrium.photoVersions() : void 0
+      photosOn ? photoVersionsFor(member.id) : void 0
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : void 0;
-    const names = Object.fromEntries(everyone.map((other) => [other.id, other.displayName]));
-    const others = everyone.filter((other) => other.id !== member.id && !isStandIn(other.id)).map((other) => other.id);
+    const names = Object.fromEntries([...everyone, ...groupPeople ?? []].map((other) => [other.id, other.displayName]));
+    const others = (groupPeople ?? everyone).filter((other) => other.id !== member.id && !isStandIn(other.id)).map((other) => other.id);
     const members2 = member.admin ? everyone.filter((other) => !isStandIn(other.id)).length : void 0;
     return page(c, accountPage({
       form: sessions.formToken(c.var.session),
@@ -37045,14 +37280,39 @@ function createAccountRoutes(options) {
       keys,
       hasPassword,
       signIns,
-      ...accounts ? { accountUrl: accounts.accountUrl(new URL(c.req.url)) } : { lock: { status: lockStatus, opened: c.var.key !== void 0, hasRecoveryKey } },
+      lock: { status: lockStatus, opened: c.var.key !== void 0, hasRecoveryKey },
       guideHidden,
       announcement,
       device: deviceOf(c.req.header("user-agent")),
       ...members2 === void 0 ? {} : { members: members2 },
-      ...readStatus(c.req.query())
+      ...readStatus(c.req.query()),
+      ...home ? { home: await homeView() } : {}
     }));
   });
+  async function homeView() {
+    if (!home) {
+      throw new Error("Not a home.");
+    }
+    return {
+      service: home.service,
+      groups: await home.groups.list(),
+      groupsUrl: home.links.groups
+    };
+  }
+  __name(homeView, "homeView");
+  async function photoVersionsFor(member) {
+    const own2 = await atrium.photoVersions();
+    if (!home) {
+      return own2;
+    }
+    const all = new Map(await home.photoVersions());
+    const mine = own2.get(member);
+    if (mine) {
+      all.set(member, mine);
+    }
+    return all;
+  }
+  __name(photoVersionsFor, "photoVersionsFor");
   const act = /* @__PURE__ */ __name((within, run) => /* @__PURE__ */ __name(async function handle(c) {
     const form = await formFields(c);
     const to = returnTo(form.back);
@@ -37079,10 +37339,84 @@ function createAccountRoutes(options) {
     if (sessions.checkFormToken(c.var.session, form.form ?? "")) {
       await atrium.sessions.end(c.var.session);
       sessions.clear(c);
-      return c.redirect(accounts ? accounts.signOutUrl(new URL(c.req.url)) : "/account/sign-in", 303);
+      return c.redirect(home ? home.links.front : "/account/sign-in", 303);
     }
     return back(c, "error=expired", "add");
   });
+  if (home) {
+    app.post("/create", async (c) => {
+      const form = await formFields(c);
+      const username = (form.username ?? "").trim().toLowerCase();
+      const name = (form.name ?? "").trim();
+      const next = returnPath(form.next);
+      const again = /* @__PURE__ */ __name((error62) => c.redirect(home.links.signUp({
+        error: error62,
+        username,
+        name,
+        ...next !== "/account" ? { next } : {}
+      }), 303), "again");
+      if (username !== home.username) {
+        return again("invalid");
+      }
+      if ((await atrium.listMembers()).some((member2) => !member2.elsewhere)) {
+        return again("taken");
+      }
+      let member;
+      try {
+        member = await atrium.addMember({ handle: username, displayName: name });
+      } catch (error62) {
+        if (error62 instanceof AtriumError && error62.code === "invalid") {
+          return again("invalid");
+        }
+        throw error62;
+      }
+      try {
+        const { key } = await atrium.accounts.setPassword(member.id, form.password ?? "");
+        await sessions.start(c, member.id, key);
+      } catch (error62) {
+        await atrium.removeMember(member.id);
+        if (error62 instanceof AtriumError && error62.code === "invalid") {
+          return again("password");
+        }
+        throw error62;
+      }
+      return c.redirect(next, 303);
+    });
+    app.post("/forgot", async (c) => {
+      const form = await formFields(c);
+      const username = (form.username ?? "").trim().toLowerCase();
+      try {
+        const { member, key } = await atrium.accounts.recover(username, form.recovery ?? "", form.password ?? "");
+        await sessions.start(c, member, key);
+        return c.redirect("/account", 303);
+      } catch (error62) {
+        if (error62 instanceof AtriumError) {
+          const word = error62.code === "rate_limited" ? "locked" : error62.code === "invalid" ? "password" : error62.code === "forbidden" ? "wrong" : void 0;
+          if (word) {
+            return c.redirect(home.links.forgot({ error: word, username }), 303);
+          }
+        }
+        throw error62;
+      }
+    });
+    app.post("/delete", signedIn, async (c) => {
+      const form = await formFields(c);
+      if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
+        return back(c, "error=expired", "password");
+      }
+      try {
+        await atrium.accounts.unlock({ username: home.username, password: form.password ?? "" });
+      } catch (error62) {
+        if (error62 instanceof AtriumError && (error62.code === "forbidden" || error62.code === "rate_limited")) {
+          return back(c, `error=${problemFor(error62)}`, "password");
+        }
+        throw error62;
+      }
+      sessions.clear(c);
+      await home.deleteHome();
+      return c.redirect(`${home.links.front}?done=deleted`, 303);
+    });
+  }
   app.post("/memories", signedIn, act("add", async (c, form) => {
     const statements = (form.statements ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
@@ -37120,7 +37454,8 @@ function createAccountRoutes(options) {
       query: (query.q ?? "").slice(0, 200),
       page: Number.parseInt(query.page ?? "1", 10) || 1,
       ...notice ? { notice } : {},
-      ...problem2 ? { problem: problem2 } : {}
+      ...problem2 ? { problem: problem2 } : {},
+      ...home && placement === "shared" ? { groups: (await homeView()).groups } : {}
     }));
   });
   app.get("/export", signedIn, async (c) => {
@@ -37173,6 +37508,20 @@ function createAccountRoutes(options) {
       return fail(error62 instanceof AtriumError ? "import-unreadable" : problemFor(error62));
     }
   });
+  if (home) {
+    app.post("/memories/:id/audience", signedIn, act("memories", async (c, form) => {
+      let groups;
+      if (form.audience !== "everyone") {
+        const mine = new Set((await home.groups.list()).map((group) => group.name));
+        groups = Object.keys(form).filter((field) => field.startsWith("group:")).map((field) => field.slice("group:".length)).filter((name) => mine.has(name));
+        if (groups.length === 0) {
+          return "error=audience-none";
+        }
+      }
+      await atrium.setAudience(c.var.member.id, c.req.param("id") ?? "", groups);
+      return "done=audience-saved";
+    }));
+  }
   app.post("/memories/:id/placement", signedIn, act(
     // A button beside a question's answer returns to that question's section.
     (_c, form) => form.section === "likes" || form.section === "decide" ? form.section : "memories",
@@ -37232,7 +37581,8 @@ function createAccountRoutes(options) {
     }
     let photo;
     try {
-      photo = await atrium.photo(atrium.personId(c.req.param("handle") ?? ""));
+      const person = atrium.personId(c.req.param("handle") ?? "");
+      photo = home && person !== c.var.member.id ? await home.photoOf(person) : await atrium.photo(person);
     } catch {
       photo = void 0;
     }
@@ -37369,13 +37719,10 @@ function createAccountRoutes(options) {
 }
 __name(createAccountRoutes, "createAccountRoutes");
 function createJoinRoutes(options) {
-  const { atrium, sessions, publicUrl, accounts } = options;
+  const { atrium, sessions, publicUrl } = options;
   const app = new Hono3();
   app.use(noStore);
   app.use(sameSiteForms);
-  if (accounts) {
-    app.all("/:token", (c) => c.redirect(accounts.joinUrl(c.req.param("token"), new URL(c.req.url)), 303));
-  }
   app.get("/:token", async (c) => {
     const token = c.req.param("token");
     const member = await atrium.accounts.peekLink(token);
@@ -37734,26 +38081,26 @@ function statusOf(account) {
   return "Their invitation link has run out. Make a new one to send them.";
 }
 __name(statusOf, "statusOf");
-function peopleList(form, me, accounts, photos, elsewhere = false) {
+function peopleList(form, me, accounts, photos) {
   const items = accounts.map((account) => {
     const { member } = account;
     const base = `/admin/members/${encodeURIComponent(handleOf(member))}`;
     if (isStandIn(member.id)) {
-      const status = account.linkExpiresAt ? `Made ${day(member.createdAt)}; the link works until ${day(account.linkExpiresAt)}` : `Made ${day(member.createdAt)}; the link has run out`;
+      const status2 = account.linkExpiresAt ? `Made ${day(member.createdAt)}; the link works until ${day(account.linkExpiresAt)}` : `Made ${day(member.createdAt)}; the link has run out`;
       const cancel = confirmed(form, `${base}/remove`, "Cancel", "Cancel this invitation", {
         question: "Cancel this invitation? Its link stops working."
       });
-      return `<li><span class="who"><span class="item-text">Invite link, not used yet<span class="meta">${status}</span></span></span><span class="row-actions">${action(form, `${base}/link`, "New link")}${cancel}</span></li>`;
+      return `<li><span class="who"><span class="item-text">Invite link, not used yet<span class="meta">${status2}</span></span></span><span class="row-actions">${action(form, `${base}/link`, "New link")}${cancel}</span></li>`;
     }
     const self2 = member.id === me.id;
     const badges = [
       member.admin ? '<span class="badge">Administrator</span>' : "",
       self2 ? '<span class="badge">You</span>' : ""
     ].join("");
-    const link2 = elsewhere && account.hasPassword ? "" : action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
-    const address = elsewhere && !account.hasPassword ? "" : escapeHtml(member.id);
+    const link2 = action(form, `${base}/link`, account.hasPassword ? "Password reset link" : "Invitation link");
+    const address = escapeHtml(member.id);
     const role = member.admin ? action(form, `${base}/admin`, "Remove administrator", { fields: { admin: "false" } }) : action(form, `${base}/admin`, "Make administrator", { fields: { admin: "true" } });
-    const signOut = !account.hasPassword || elsewhere ? "" : confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
+    const signOut = !account.hasPassword ? "" : confirmed(form, `${base}/sign-out`, "Sign out everywhere", "Sign them out now", {
       question: `Sign ${member.displayName} out everywhere? Their assistants will need to connect again.`
     });
     const more = self2 ? "" : `<details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(member.displayName)}" title="More">\u22EF</summary><div class="menu">${role}${signOut}${photos?.has(member.id) ? confirmed(form, `${base}/photo/remove`, "Remove photo", "Remove their photo", { question: `Remove ${member.displayName}\u2019s photo? They can choose another.` }) : ""}${confirmed(form, `${base}/remove`, "Remove", `Remove ${member.displayName} and all their memories`, { question: `Remove ${member.displayName} and all their memories? This cannot be undone.` })}</div></details>`;
@@ -37847,8 +38194,8 @@ function updatesSection(form, updates, cloudflare) {
   <details class="more"><summary>What the check sends</summary><p class="hint">${what}</p></details>`;
 }
 __name(updatesSection, "updatesSection");
-function serverSection(form, settings, origin, updates, cloudflare, modelTry, typedAddress, hosted) {
-  const address = hosted ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Your Atrium\u2019s address on ${escapeHtml(hosted)}; it stays the same, so connected assistants keep working.</p>` : settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address#server" class="stack">
+function serverSection(form, settings, origin, updates, cloudflare, modelTry, typedAddress) {
+  const address = settings.fixed.publicUrl ? `<p>${escapeHtml(settings.publicUrl ?? "")}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server\u2019s environment; change it there.</p>` : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
@@ -37857,8 +38204,8 @@ function serverSection(form, settings, origin, updates, cloudflare, modelTry, ty
     </div>
     <div><button type="submit">Save address</button></div>
   </form>`;
-  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>${hosted ? `, included with ${escapeHtml(hosted)}` : ""}. ${settings.model.baseURL ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
-  const modelForm = hosted ? "" : settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"${modelTry ? " open" : ""}><summary>Change the model</summary>
+  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${settings.model.baseURL ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
+  const modelForm = settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"${modelTry ? " open" : ""}><summary>Change the model</summary>
   <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model\u2026 this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== void 0, problem: modelTry?.problem })}
@@ -37876,33 +38223,9 @@ function serverSection(form, settings, origin, updates, cloudflare, modelTry, ty
   ${model}
   ${modelForm}
   ${updatesSection(form, updates, cloudflare)}
-  ${hosted ? deleteSection(form, settings.serverName ?? "", hosted) : ""}
 </section>`;
 }
 __name(serverSection, "serverSection");
-function deleteSection(form, name, hosted) {
-  return `<h3 id="delete">Delete this Atrium</h3>
-  <p>Deletes everyone\u2019s accounts and memories here, and the key that locks them, from ${escapeHtml(hosted)} for good. Connected assistants stop working. Nobody can undo it, so ask everyone to download their memories from their own page first.</p>
-  <details class="more"><summary>Delete this Atrium\u2026</summary>
-  <form method="post" action="/admin/delete-atrium" class="stack">
-    ${formToken(form)}
-    <div>
-      <label for="confirmDelete">Type <strong>${escapeHtml(name)}</strong> to confirm</label>
-      <input id="confirmDelete" name="confirm" required autocomplete="off" autocapitalize="none" spellcheck="false">
-    </div>
-    <div><button type="submit" class="danger">Delete this Atrium for good</button></div>
-  </form>
-  </details>`;
-}
-__name(deleteSection, "deleteSection");
-function deletedPage(hosted) {
-  return renderPage({
-    title: "Atrium deleted",
-    style: STYLE,
-    body: `<main class="page"><header><div><h1>Your Atrium is deleted</h1><p>Everyone\u2019s accounts and memories, and the key that locked them, are gone from ${escapeHtml(hosted)}.</p></div></header></main>`
-  });
-}
-__name(deletedPage, "deletedPage");
 function adminPage(input2) {
   const { form, settings, typed } = input2;
   const message = input2.message ? { text: input2.message, alert: true } : input2.problem ? { text: PROBLEMS2[input2.problem], alert: true } : input2.notice ? { text: NOTICES2[input2.notice] } : void 0;
@@ -37920,7 +38243,7 @@ ${keyReminder(input2.encryption)}
 ${newerNotice(input2.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
-  <p>Make a link and send it to the person you are inviting, in a private message. ${input2.accountsElsewhere ? "They sign in to their Atrium account, or make one, and join with their own name and username." : "They choose their own name, username and password when they open it; you never see the password."} Nothing here lets you read their memories.</p>
+  <p>Make a link and send it to the person you are inviting, in a private message. They choose their own name, username and password when they open it; you never see the password. Nothing here lets you read their memories.</p>
   ${settings.publicUrl ? "" : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
@@ -37929,10 +38252,10 @@ ${newerNotice(input2.updates)}
 </section>
 <section aria-labelledby="people">
   <h2 id="people">People (${input2.accounts.length})</h2>
-  <p>${input2.accountsElsewhere ? "Everyone here signs in with their own Atrium account; someone who forgot their password resets it there." : "Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it."}</p>
-  ${peopleList(form, input2.me, input2.accounts, input2.photos, input2.accountsElsewhere === true)}
+  <p>Someone who forgot their password gets a reset link here. A new link replaces the old one. A reset link does not open their private memories: only their own recovery key does, so nobody else can read them with it.</p>
+  ${peopleList(form, input2.me, input2.accounts, input2.photos)}
 </section>
-${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl, input2.hosted)}
+${serverSection(form, settings, input2.origin, input2.updates, input2.encryption?.source === "cloudflare", input2.modelTry, typed?.publicUrl)}
 ${keySection(form, input2.encryption)}
 </main>`
   });
@@ -37949,13 +38272,13 @@ function linkPage(input2) {
     formsStayHere: true,
     body: `<main class="page narrow"><section>
 <h1>Send this link to ${name}</h1>
-<p>${input2.invitation && input2.accounts ? `${name} opens it, signs in to their Atrium account or makes one, and joins with their own username.` : input2.invitation ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
+<p>${input2.invitation ? `${name} opens it, checks their name and username, chooses a password, and lands on their own page.` : `${name} opens it and chooses a new password. Their old one stops working, and they are signed out of other browsers.`}</p>
 ${copyBox("link", "Link", input2.url, {
-      share: input2.invitation && input2.accounts ? "Here is your link to join our Atrium:" : input2.invitation ? "Here is your link to join our Atrium. Open it to choose your password:" : "Here is your link to choose a new Atrium password:"
+      share: input2.invitation ? "Here is your link to join our Atrium. Open it to choose your password:" : "Here is your link to choose a new Atrium password:"
     })}
 ${onlyThisComputer(input2.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium\u2019s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ""}
-<p class="hint">It works once, until ${day(input2.expiresAt)}. ${input2.accounts ? `Whoever opens it joins as ${name}` : `Whoever opens it can set ${name}\u2019s password`}, so send it only to them, in a private message.</p>
-<p>${input2.accounts ? "" : input2.invitation ? `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong> for now. They can change it, and their name, when they open the link.` : `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.`}</p>
+<p class="hint">It works once, until ${day(input2.expiresAt)}. Whoever opens it can set ${name}\u2019s password, so send it only to them, in a private message.</p>
+<p>${input2.invitation ? `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong> for now. They can change it, and their name, when they open the link.` : `Their username is <strong>${escapeHtml(handleOf(input2.member))}</strong>.`}</p>
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`
   });
@@ -38012,7 +38335,7 @@ function invitationLinkPage(input2) {
     formsStayHere: true,
     body: `<main class="page narrow"><section>
 <h1>Send this link to the person you are inviting</h1>
-<p>${input2.accounts ? "They open it, sign in to their Atrium account or make one, and join with their own name and username." : "They open it, choose their name, username and password, and land on their own page."}</p>
+<p>They open it, choose their name, username and password, and land on their own page.</p>
 ${copyBox("link", "Link", input2.url, { share: "Here is your link to join our Atrium:" })}
 ${onlyThisComputer(input2.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium\u2019s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ""}
 <p class="hint">It works once, until ${day(input2.expiresAt)}, for whoever opens it first, so send it only to them, in a private message. When they join, you see them under People.</p>
@@ -38036,7 +38359,7 @@ function createAdminRoutes(options) {
     }
     await next();
   }));
-  async function render(c, status, code = 200) {
+  async function render(c, status2, code = 200) {
     return page(c, adminPage({
       form: sessions.formToken(c.var.session),
       me: c.var.member,
@@ -38044,11 +38367,9 @@ function createAdminRoutes(options) {
       settings: control.settings(),
       encryption: control.encryption(),
       updates: control.updates(),
-      hosted: control.hosted()?.name,
-      accountsElsewhere: control.hosted()?.accounts !== void 0,
       photos: options.photos === false ? void 0 : await atrium.photoVersions(),
       origin: origin(c),
-      ...status
+      ...status2
     }), code);
   }
   __name(render, "render");
@@ -38086,25 +38407,10 @@ function createAdminRoutes(options) {
       member,
       url: `${origin(c)}/join/${token}`,
       expiresAt,
-      invitation,
-      accounts: control.hosted()?.accounts !== void 0
+      invitation
     }));
   }
   __name(showLink, "showLink");
-  app.post("/delete-atrium", async (c) => {
-    const form = await formFields(c);
-    const hosting = control.hosted();
-    if (!hosting || !sessions.checkFormToken(c.var.session, form.form ?? "")) {
-      return back2(c, "error=expired", "server");
-    }
-    const name = control.settings().serverName ?? "";
-    if ((form.confirm ?? "").trim().toLowerCase() !== name.toLowerCase()) {
-      return render(c, { message: `To delete this Atrium, type its name, ${name}, exactly.` }, 400);
-    }
-    const people = (await atrium.listMembers()).map((member) => member.id.split("@")[0] ?? "").filter((handle) => handle && !isStandIn(handle));
-    await hosting.deleteAtrium(people);
-    return page(c, deletedPage(hosting.name));
-  });
   app.post(
     "/invite",
     // A link, and nothing to type: whoever opens it chooses their own name and username.
@@ -38113,9 +38419,6 @@ function createAdminRoutes(options) {
   app.post("/members/:handle/link", act("people", async (c) => {
     const member = await target(c);
     const joined = await atrium.accounts.hasPassword(member.id);
-    if (joined && control.hosted()?.accounts) {
-      return render(c, { message: `${member.displayName} resets their password on their own Atrium account.` }, 400);
-    }
     return showLink(c, member, !joined);
   }));
   app.post("/members/:handle/admin", act("people", async (c, form) => {
@@ -38126,9 +38429,6 @@ function createAdminRoutes(options) {
   }));
   app.post("/members/:handle/sign-out", act("people", async (c) => {
     const member = await target(c, { notSelf: true });
-    if (control.hosted()?.accounts) {
-      return c.notFound();
-    }
     await atrium.revokeTokens(member.id);
     return "done=signed-out";
   }));
@@ -38143,8 +38443,6 @@ function createAdminRoutes(options) {
     if (isStandIn(member.id)) {
       return "done=invitation-cancelled";
     }
-    await control.hosted()?.removed?.(member.id.split("@")[0] ?? "").catch(() => {
-    });
     return "done=member-removed";
   }));
   app.post("/key", act("key", async (c) => {
@@ -38213,6 +38511,364 @@ function problemFor2(error62) {
   return "internal";
 }
 __name(problemFor2, "problemFor");
+
+// ../server/dist/groups/pages.js
+var GROUP_NOTICES = {
+  started: "Your group is started. Make an invitation link for each person you want in it.",
+  joined: "You are in. They can now see what you share with them, and you can see what they share.",
+  "sharing-on": "You share with this group now.",
+  "sharing-off": "You no longer share with this group. You still see what they share.",
+  left: "You left the group. Your memories are all still yours.",
+  removed: "Done. They are no longer in this group.",
+  "admin-made": "Done. They are an administrator of this group too.",
+  renamed: "Saved.",
+  ended: "The group is ended. Nobody\u2019s memories were deleted."
+};
+var GROUP_PROBLEMS = {
+  taken: "That address is taken. Choose another.",
+  name: "Use lowercase letters, numbers and dashes for the address, up to 63, starting and ending with a letter or number.",
+  gone: "That is no longer there. The group may have ended, or the person may have left.",
+  admin: "Only the group\u2019s administrators can do that.",
+  busy: "The group could not be reached, so nothing was changed. Please try again.",
+  expired: "This page was open too long, or came from somewhere else. Please try again.",
+  title: "Give the group a name of 1 to 100 characters."
+};
+var GROUP_STYLE = `
+  .group-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .group-list a { display: block; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
+  .group-list a strong { color: var(--accent); }
+  .group-list .meta { display: block; }
+  label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; padding: 6px 0; }
+  label.choice input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); }
+  label.choice > span { display: grid; }
+  .address { display: flex; align-items: center; gap: 6px; }
+  .address span { color: var(--muted); white-space: nowrap; }
+  .address input { flex: 1; min-width: 0; }
+`;
+function status(notice, problem2) {
+  if (notice && notice in GROUP_NOTICES) {
+    return banner({ text: GROUP_NOTICES[notice] });
+  }
+  if (problem2 && problem2 in GROUP_PROBLEMS) {
+    return banner({ text: GROUP_PROBLEMS[problem2], alert: true });
+  }
+  return "";
+}
+__name(status, "status");
+function people(count3) {
+  return count3 === 1 ? "1 person" : `${count3} people`;
+}
+__name(people, "people");
+function groupsPage(input2) {
+  const list = input2.groups.length > 0 ? `<ul class="group-list">${input2.groups.map((group) => `<li><a href="/g/${encodeURIComponent(group.name)}"><strong>${escapeHtml(group.title)}</strong>${group.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${people(group.members)} \xB7 ${group.shares ? "You share with them" : "You don\u2019t share with them"}</span></a></li>`).join("")}</ul>` : '<p class="empty">You are in no groups yet. Start one below, or open an invitation link someone sent you.</p>';
+  return renderPage({
+    title: "Your groups",
+    style: STYLE + GROUP_STYLE,
+    formsStayHere: true,
+    body: `<main class="page">
+<header><div><h1>Your groups</h1><p><a href="/account">Back to your page</a></p></div></header>
+${status(input2.notice, input2.problem)}
+<section aria-labelledby="list">
+  <h2 id="list" class="visually-hidden">Your groups</h2>
+  <p>Everyone in a group sees what the others share with it, and their assistants can ask about them. Your memories are yours: leaving a group, or a group ending, never deletes them.</p>
+  ${list}
+</section>
+<section aria-labelledby="start">
+  <h2 id="start">Start a group</h2>
+  <p>For your family, your friends, a team: one for each set of people. You can be in as many as you like.</p>
+  <form method="post" action="/groups" class="stack">
+    ${formToken(input2.form)}
+    <div>
+      <label for="title">Its name</label>
+      <input id="title" name="title" required maxlength="100" placeholder="The Sharmas" value="${escapeHtml(input2.title ?? "")}">
+    </div>
+    <div>
+      <label for="name">Its address</label>
+      <div class="address"><span>/g/</span><input id="name" name="name" required maxlength="63" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="sharmas" autocapitalize="none" spellcheck="false" value="${escapeHtml(input2.name ?? "")}"></div>
+      <p class="hint">Lowercase letters, numbers and dashes. It can\u2019t be changed, and is never given to another group.</p>
+    </div>
+    <div><button type="submit" class="primary">Start the group</button></div>
+  </form>
+</section>
+</main>`
+  });
+}
+__name(groupsPage, "groupsPage");
+function groupPage(input2) {
+  const { form, group } = input2;
+  const base = `/g/${encodeURIComponent(group.name)}`;
+  const rows = group.people.map((person) => {
+    const you = person.username === input2.username;
+    const buttons = group.admin && !you ? `<span class="row-actions">${person.admin ? "" : action(form, `${base}/admins`, "Make admin", { fields: { person: person.username } })}${confirmed(form, `${base}/remove`, "Remove", "Remove from the group", {
+      fields: { person: person.username },
+      question: `Take ${person.name} out of ${group.title}? They stop seeing what the group shares, and the group stops seeing theirs. Nobody\u2019s memories are deleted.`
+    })}</span>` : "";
+    return `<li><span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}</span></span>${buttons}</li>`;
+  });
+  const invite = group.admin ? `<section aria-labelledby="invite">
+  <h2 id="invite">Invite someone</h2>
+  ${input2.inviteLink ? `${copyBox("invite-link", "Send this link to one person", input2.inviteLink, { share: `Join ${group.title} on Atrium` })}
+  <p class="hint">It works once, for 7 days. Make a new one for each person.</p>` : `<p>Each link lets one person join, within 7 days. They make an account first if they have none.</p>
+  ${action(form, `${base}/invite`, "Make an invitation link")}`}
+</section>` : "";
+  const manage = group.admin ? `<section aria-labelledby="manage">
+  <h2 id="manage">Manage the group</h2>
+  <form method="post" action="${base}/rename" class="inline">
+    ${formToken(form)}
+    <input name="title" aria-label="The group\u2019s name" required maxlength="100" value="${escapeHtml(group.title)}">
+    <button type="submit">Save name</button>
+  </form>
+  <p class="hint">Ending the group takes everyone out of it, for good. Each person keeps all their memories.</p>
+  ${confirmed(form, `${base}/end`, "End the group", "End it for everyone", {
+    question: `End ${group.title} for everyone? Nobody\u2019s memories are deleted; they just stop seeing each other\u2019s here.`
+  })}
+</section>` : "";
+  return renderPage({
+    title: group.title,
+    style: STYLE + GROUP_STYLE,
+    formsStayHere: true,
+    body: `<main class="page">
+<header><div><h1>${escapeHtml(group.title)}</h1><p>${people(group.members)} \xB7 <a href="/groups">Your groups</a></p></div></header>
+${status(input2.notice, input2.problem)}
+<section aria-labelledby="sharing">
+  <h2 id="sharing">What you share with them</h2>
+  ${group.shares ? `<p><strong>You share with this group.</strong> Everyone in it sees the memories you share, except ones you chose for other groups only. You choose that for each memory on <a href="/account#memories">your page</a>.</p>
+  ${action(form, `${base}/sharing`, "Stop sharing with them", { fields: { on: "off" } })}` : `<p><strong>You don\u2019t share with this group.</strong> They see nothing of yours. You still see what they share.</p>
+  ${action(form, `${base}/sharing`, "Share with them", { fields: { on: "on" } })}`}
+</section>
+<section aria-labelledby="people">
+  <h2 id="people">People</h2>
+  <ul class="items">${rows.join("")}</ul>
+</section>
+${invite}
+${manage}
+<section aria-labelledby="leave">
+  <h2 id="leave">Leave</h2>
+  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, you need a new invitation.</p>
+  ${confirmed(form, `${base}/leave`, "Leave the group", "Leave it", {
+      question: `Leave ${group.title}? Your memories stay yours.`
+    })}
+</section>
+<p class="hint">Started ${day(group.createdAt)}.</p>
+</main>`
+  });
+}
+__name(groupPage, "groupPage");
+function joinGroupPage(input2) {
+  const { invitation } = input2;
+  const names = invitation.people;
+  const who2 = names.length === 0 ? "Nobody is in it yet." : `${people(names.length)} ${names.length === 1 ? "is" : "are"} in it: ${names.map(escapeHtml).join(", ")}.`;
+  return renderPage({
+    title: `Join ${invitation.title}`,
+    style: STYLE + GROUP_STYLE,
+    formsStayHere: true,
+    body: `<main class="page narrow"><section>
+<h1>Join ${escapeHtml(invitation.title)}</h1>
+${status(void 0, input2.problem)}
+<p>${who2}</p>
+<form method="post" action="/g/${encodeURIComponent(invitation.name)}/join" class="stack">
+  ${formToken(input2.form)}
+  <input type="hidden" name="invite" value="${escapeHtml(input2.token)}">
+  <label class="choice"><input type="checkbox" name="share" value="on" checked><span><strong>Share with them</strong><span class="meta">${names.length === 0 ? "The people who join" : names.length === 1 ? "They" : `These ${names.length} people`} will see the memories you have already shared, and the ones you share from now on, except ones you keep for other groups. Your private memories are never shown. You can turn this off any time.</span></span></label>
+  <div><button type="submit" class="primary">Join</button></div>
+</form>
+<p><a href="/account">Not now</a></p>
+</section></main>`
+  });
+}
+__name(joinGroupPage, "joinGroupPage");
+function groupGonePage(input2) {
+  return renderPage({
+    title: input2.title,
+    style: STYLE,
+    body: `<main class="page narrow"><section>
+<h1>${escapeHtml(input2.title)}</h1>
+<p>${escapeHtml(input2.text)}</p>
+<p><a class="button primary" href="/groups">Your groups</a></p>
+</section></main>`
+  });
+}
+__name(groupGonePage, "groupGonePage");
+
+// ../server/dist/groups/routes.js
+var GROUP_NAME2 = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+var INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
+function createGroupRoutes(options) {
+  const { home, sessions } = options;
+  const groups = home.groups;
+  const app = new Hono3();
+  const signedIn = sessions.signedIn("here");
+  for (const path4 of ["/groups", "/g/*"]) {
+    app.use(path4, noStore, sameSiteForms);
+  }
+  const to = /* @__PURE__ */ __name((c, path4, query) => c.redirect(`${path4}?${query}`, 303), "to");
+  const result2 = /* @__PURE__ */ __name((problem2, done) => problem2 ? `error=${problem2}` : `done=${done}`, "result");
+  const act = /* @__PURE__ */ __name((run) => async (c) => {
+    const name = c.req.param("name") ?? "";
+    const form = await formFields(c);
+    const path4 = `/g/${encodeURIComponent(name)}`;
+    if (!GROUP_NAME2.test(name)) {
+      return to(c, "/groups", "error=gone");
+    }
+    if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
+      return to(c, path4, "error=expired");
+    }
+    const query = await run(c, name, form);
+    return to(c, query === "done=left" || query === "done=ended" ? "/groups" : path4, query);
+  }, "act");
+  app.get("/groups", signedIn, async (c) => {
+    sessions.keep(c, c.var.session);
+    return page(c, groupsPage({
+      form: sessions.formToken(c.var.session),
+      groups: await groups.list(),
+      notice: c.req.query("done"),
+      problem: c.req.query("error")
+    }));
+  });
+  app.post("/groups", signedIn, async (c) => {
+    const form = await formFields(c);
+    const title = (form.title ?? "").trim();
+    const name = (form.name ?? "").trim().toLowerCase();
+    const again = /* @__PURE__ */ __name((problem3) => page(c, groupsPage({
+      form: sessions.formToken(c.var.session),
+      groups: [],
+      problem: problem3,
+      title,
+      name
+    }), 400), "again");
+    if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
+      return to(c, "/groups", "error=expired");
+    }
+    if (!title || title.length > 100) {
+      return again("title");
+    }
+    if (!GROUP_NAME2.test(name)) {
+      return again("name");
+    }
+    const problem2 = await groups.start(name, title);
+    if (problem2) {
+      return again(problem2);
+    }
+    return to(c, `/g/${name}`, "done=started");
+  });
+  app.get("/g/:name", signedIn, async (c) => {
+    const name = c.req.param("name");
+    const group = GROUP_NAME2.test(name) ? await groups.view(name) : void 0;
+    if (!group) {
+      return page(c, notInIt(), 404);
+    }
+    sessions.keep(c, c.var.session);
+    return page(c, groupPage({
+      form: sessions.formToken(c.var.session),
+      group,
+      username: home.username,
+      notice: c.req.query("done"),
+      problem: c.req.query("error")
+    }));
+  });
+  app.post("/g/:name/invite", signedIn, async (c) => {
+    const name = c.req.param("name");
+    const form = await formFields(c);
+    if (!GROUP_NAME2.test(name)) {
+      return to(c, "/groups", "error=gone");
+    }
+    if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
+      return to(c, `/g/${name}`, "error=expired");
+    }
+    const token = await groups.invite(name);
+    if (!token.startsWith("atg_")) {
+      return to(c, `/g/${name}`, `error=${token}`);
+    }
+    const group = await groups.view(name);
+    if (!group) {
+      return page(c, notInIt(), 404);
+    }
+    const origin = siteOrigin(c, options.publicUrl);
+    return page(c, groupPage({
+      form: sessions.formToken(c.var.session),
+      group,
+      username: home.username,
+      inviteLink: `${origin}/g/${name}/join?${new URLSearchParams({ invite: token })}`
+    }));
+  });
+  app.get("/g/:name/join", async (c) => {
+    const name = c.req.param("name");
+    const token = c.req.query("invite") ?? "";
+    if (!GROUP_NAME2.test(name) || !INVITE.test(token)) {
+      return page(c, linkGone(), 404);
+    }
+    const next = `/g/${name}/join?${new URLSearchParams({ invite: token })}`;
+    const session = await sessions.current(c);
+    if (!session) {
+      return c.redirect(home.links.signUpFor(next), 303);
+    }
+    const invitation = await groups.invitation(name, token);
+    if (!invitation) {
+      return page(c, linkGone(), 404);
+    }
+    if (invitation.member) {
+      return c.redirect(`/g/${name}`, 303);
+    }
+    sessions.keep(c, session.token);
+    return page(c, joinGroupPage({
+      form: sessions.formToken(session.token),
+      invitation,
+      token,
+      problem: c.req.query("error")
+    }));
+  });
+  app.post("/g/:name/join", signedIn, async (c) => {
+    const name = c.req.param("name");
+    const form = await formFields(c);
+    const token = form.invite ?? "";
+    if (!GROUP_NAME2.test(name) || !INVITE.test(token)) {
+      return page(c, linkGone(), 404);
+    }
+    const back3 = `/g/${name}/join?${new URLSearchParams({ invite: token })}`;
+    if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
+      return c.redirect(`${back3}&error=expired`, 303);
+    }
+    const problem2 = await groups.join(name, token, form.share === "on");
+    if (problem2 === "gone") {
+      return page(c, linkGone(), 404);
+    }
+    if (problem2) {
+      return c.redirect(`${back3}&error=${problem2}`, 303);
+    }
+    return to(c, `/g/${name}`, "done=joined");
+  });
+  app.post("/g/:name/sharing", signedIn, act(async (_c, name, form) => {
+    const on = form.on === "on";
+    return result2(await groups.share(name, on), on ? "sharing-on" : "sharing-off");
+  }));
+  app.post("/g/:name/leave", signedIn, act(async (_c, name) => result2(await groups.leave(name), "left")));
+  app.post("/g/:name/remove", signedIn, act(async (_c, name, form) => result2(await groups.remove(name, form.person ?? ""), "removed")));
+  app.post("/g/:name/admins", signedIn, act(async (_c, name, form) => result2(await groups.makeAdmin(name, form.person ?? ""), "admin-made")));
+  app.post("/g/:name/rename", signedIn, act(async (_c, name, form) => {
+    const title = (form.title ?? "").trim();
+    if (!title || title.length > 100) {
+      return "error=title";
+    }
+    return result2(await groups.rename(name, title), "renamed");
+  }));
+  app.post("/g/:name/end", signedIn, act(async (_c, name) => result2(await groups.end(name), "ended")));
+  return app;
+}
+__name(createGroupRoutes, "createGroupRoutes");
+function notInIt() {
+  return groupGonePage({
+    title: "You are not in this group",
+    text: "It may have ended, or you may have left it. To join, open the invitation link someone in it sent you."
+  });
+}
+__name(notInIt, "notInIt");
+function linkGone() {
+  return groupGonePage({
+    title: "This invitation has expired or was already used",
+    text: "Ask whoever invited you for a new link."
+  });
+}
+__name(linkGone, "linkGone");
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v3/helpers/util.js
 var util;
@@ -38654,18 +39310,18 @@ var ParseStatus = class _ParseStatus {
     if (this.value !== "aborted")
       this.value = "aborted";
   }
-  static mergeArray(status, results) {
+  static mergeArray(status2, results) {
     const arrayValue = [];
     for (const s of results) {
       if (s.status === "aborted")
         return INVALID2;
       if (s.status === "dirty")
-        status.dirty();
+        status2.dirty();
       arrayValue.push(s.value);
     }
-    return { status: status.value, value: arrayValue };
+    return { status: status2.value, value: arrayValue };
   }
-  static async mergeObjectAsync(status, pairs) {
+  static async mergeObjectAsync(status2, pairs) {
     const syncPairs = [];
     for (const pair of pairs) {
       const key = await pair.key;
@@ -38675,9 +39331,9 @@ var ParseStatus = class _ParseStatus {
         value
       });
     }
-    return _ParseStatus.mergeObjectSync(status, syncPairs);
+    return _ParseStatus.mergeObjectSync(status2, syncPairs);
   }
-  static mergeObjectSync(status, pairs) {
+  static mergeObjectSync(status2, pairs) {
     const finalObject = {};
     for (const pair of pairs) {
       const { key, value } = pair;
@@ -38686,14 +39342,14 @@ var ParseStatus = class _ParseStatus {
       if (value.status === "aborted")
         return INVALID2;
       if (key.status === "dirty")
-        status.dirty();
+        status2.dirty();
       if (value.status === "dirty")
-        status.dirty();
+        status2.dirty();
       if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
         finalObject[key.value] = value.value;
       }
     }
-    return { status: status.value, value: finalObject };
+    return { status: status2.value, value: finalObject };
   }
 };
 var INVALID2 = Object.freeze({
@@ -39169,7 +39825,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
       });
       return INVALID2;
     }
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -39183,7 +39839,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         if (input2.data.length > check2.value) {
@@ -39196,7 +39852,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "length") {
         const tooBig = input2.data.length > check2.value;
@@ -39222,7 +39878,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
               message: check2.message
             });
           }
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "email") {
         if (!emailRegex.test(input2.data)) {
@@ -39232,7 +39888,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "emoji") {
         if (!emojiRegex) {
@@ -39245,7 +39901,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "uuid") {
         if (!uuidRegex.test(input2.data)) {
@@ -39255,7 +39911,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "nanoid") {
         if (!nanoidRegex.test(input2.data)) {
@@ -39265,7 +39921,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cuid") {
         if (!cuidRegex.test(input2.data)) {
@@ -39275,7 +39931,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cuid2") {
         if (!cuid2Regex.test(input2.data)) {
@@ -39285,7 +39941,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "ulid") {
         if (!ulidRegex.test(input2.data)) {
@@ -39295,7 +39951,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "url") {
         try {
@@ -39307,7 +39963,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "regex") {
         check2.regex.lastIndex = 0;
@@ -39319,7 +39975,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "trim") {
         input2.data = input2.data.trim();
@@ -39331,7 +39987,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: { includes: check2.value, position: check2.position },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "toLowerCase") {
         input2.data = input2.data.toLowerCase();
@@ -39345,7 +40001,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: { startsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "endsWith") {
         if (!input2.data.endsWith(check2.value)) {
@@ -39355,7 +40011,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: { endsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "datetime") {
         const regex = datetimeRegex(check2);
@@ -39366,7 +40022,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: "datetime",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "date") {
         const regex = dateRegex;
@@ -39377,7 +40033,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: "date",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "time") {
         const regex = timeRegex(check2);
@@ -39388,7 +40044,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: "time",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "duration") {
         if (!durationRegex.test(input2.data)) {
@@ -39398,7 +40054,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "ip") {
         if (!isValidIP(input2.data, check2.version)) {
@@ -39408,7 +40064,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "jwt") {
         if (!isValidJWT2(input2.data, check2.alg)) {
@@ -39418,7 +40074,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cidr") {
         if (!isValidCidr(input2.data, check2.version)) {
@@ -39428,7 +40084,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "base64") {
         if (!base64Regex.test(input2.data)) {
@@ -39438,7 +40094,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "base64url") {
         if (!base64urlRegex.test(input2.data)) {
@@ -39448,13 +40104,13 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode2.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input2.data };
+    return { status: status2.value, value: input2.data };
   }
   _regex(regex, validation, message) {
     return this.refinement((data) => regex.test(data), {
@@ -39734,7 +40390,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
       return INVALID2;
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "int") {
         if (!util.isInteger(input2.data)) {
@@ -39745,7 +40401,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             received: "float",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input2.data < check2.value : input2.data <= check2.value;
@@ -39759,7 +40415,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input2.data > check2.value : input2.data >= check2.value;
@@ -39773,7 +40429,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (floatSafeRemainder2(input2.data, check2.value) !== 0) {
@@ -39783,7 +40439,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "finite") {
         if (!Number.isFinite(input2.data)) {
@@ -39792,13 +40448,13 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             code: ZodIssueCode2.not_finite,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input2.data };
+    return { status: status2.value, value: input2.data };
   }
   gte(value, message) {
     return this.setLimit("min", value, true, errorUtil.toString(message));
@@ -39966,7 +40622,7 @@ var ZodBigInt2 = class _ZodBigInt extends ZodType2 {
       return this._getInvalidInput(input2);
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input2.data < check2.value : input2.data <= check2.value;
@@ -39979,7 +40635,7 @@ var ZodBigInt2 = class _ZodBigInt extends ZodType2 {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input2.data > check2.value : input2.data >= check2.value;
@@ -39992,7 +40648,7 @@ var ZodBigInt2 = class _ZodBigInt extends ZodType2 {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (input2.data % check2.value !== BigInt(0)) {
@@ -40002,13 +40658,13 @@ var ZodBigInt2 = class _ZodBigInt extends ZodType2 {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input2.data };
+    return { status: status2.value, value: input2.data };
   }
   _getInvalidInput(input2) {
     const ctx = this._getOrReturnCtx(input2);
@@ -40172,7 +40828,7 @@ var ZodDate2 = class _ZodDate extends ZodType2 {
       });
       return INVALID2;
     }
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -40186,7 +40842,7 @@ var ZodDate2 = class _ZodDate extends ZodType2 {
             minimum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         if (input2.data.getTime() > check2.value) {
@@ -40199,14 +40855,14 @@ var ZodDate2 = class _ZodDate extends ZodType2 {
             maximum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
     return {
-      status: status.value,
+      status: status2.value,
       value: new Date(input2.data.getTime())
     };
   }
@@ -40416,7 +41072,7 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
     __name(this, "ZodArray");
   }
   _parse(input2) {
-    const { ctx, status } = this._processInputParams(input2);
+    const { ctx, status: status2 } = this._processInputParams(input2);
     const def = this._def;
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
@@ -40439,7 +41095,7 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
           exact: true,
           message: def.exactLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.minLength !== null) {
@@ -40452,7 +41108,7 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
           exact: false,
           message: def.minLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.maxLength !== null) {
@@ -40465,20 +41121,20 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
           exact: false,
           message: def.maxLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (ctx.common.async) {
       return Promise.all([...ctx.data].map((item, i) => {
         return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i));
       })).then((result3) => {
-        return ParseStatus.mergeArray(status, result3);
+        return ParseStatus.mergeArray(status2, result3);
       });
     }
     const result2 = [...ctx.data].map((item, i) => {
       return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i));
     });
-    return ParseStatus.mergeArray(status, result2);
+    return ParseStatus.mergeArray(status2, result2);
   }
   get element() {
     return this._def.type;
@@ -40571,7 +41227,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       });
       return INVALID2;
     }
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
@@ -40606,7 +41262,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
             code: ZodIssueCode2.unrecognized_keys,
             keys: extraKeys
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (unknownKeys === "strip") {
       } else {
@@ -40640,10 +41296,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
         }
         return syncPairs;
       }).then((syncPairs) => {
-        return ParseStatus.mergeObjectSync(status, syncPairs);
+        return ParseStatus.mergeObjectSync(status2, syncPairs);
       });
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status2, pairs);
     }
   }
   get shape() {
@@ -41136,7 +41792,7 @@ var ZodIntersection2 = class extends ZodType2 {
     __name(this, "ZodIntersection");
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     const handleParsed = /* @__PURE__ */ __name((parsedLeft, parsedRight) => {
       if (isAborted(parsedLeft) || isAborted(parsedRight)) {
         return INVALID2;
@@ -41149,9 +41805,9 @@ var ZodIntersection2 = class extends ZodType2 {
         return INVALID2;
       }
       if (isDirty(parsedLeft) || isDirty(parsedRight)) {
-        status.dirty();
+        status2.dirty();
       }
-      return { status: status.value, value: merged.data };
+      return { status: status2.value, value: merged.data };
     }, "handleParsed");
     if (ctx.common.async) {
       return Promise.all([
@@ -41192,7 +41848,7 @@ var ZodTuple2 = class _ZodTuple extends ZodType2 {
     __name(this, "ZodTuple");
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
         code: ZodIssueCode2.invalid_type,
@@ -41220,7 +41876,7 @@ var ZodTuple2 = class _ZodTuple extends ZodType2 {
         exact: false,
         type: "array"
       });
-      status.dirty();
+      status2.dirty();
     }
     const items = [...ctx.data].map((item, itemIndex) => {
       const schema2 = this._def.items[itemIndex] || this._def.rest;
@@ -41230,10 +41886,10 @@ var ZodTuple2 = class _ZodTuple extends ZodType2 {
     }).filter((x) => !!x);
     if (ctx.common.async) {
       return Promise.all(items).then((results) => {
-        return ParseStatus.mergeArray(status, results);
+        return ParseStatus.mergeArray(status2, results);
       });
     } else {
-      return ParseStatus.mergeArray(status, items);
+      return ParseStatus.mergeArray(status2, items);
     }
   }
   get items() {
@@ -41268,7 +41924,7 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
     return this._def.valueType;
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.object) {
       addIssueToContext(ctx, {
         code: ZodIssueCode2.invalid_type,
@@ -41288,9 +41944,9 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
       });
     }
     if (ctx.common.async) {
-      return ParseStatus.mergeObjectAsync(status, pairs);
+      return ParseStatus.mergeObjectAsync(status2, pairs);
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status2, pairs);
     }
   }
   get element() {
@@ -41324,7 +41980,7 @@ var ZodMap2 = class extends ZodType2 {
     return this._def.valueType;
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.map) {
       addIssueToContext(ctx, {
         code: ZodIssueCode2.invalid_type,
@@ -41351,11 +42007,11 @@ var ZodMap2 = class extends ZodType2 {
             return INVALID2;
           }
           if (key.status === "dirty" || value.status === "dirty") {
-            status.dirty();
+            status2.dirty();
           }
           finalMap.set(key.value, value.value);
         }
-        return { status: status.value, value: finalMap };
+        return { status: status2.value, value: finalMap };
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
@@ -41366,11 +42022,11 @@ var ZodMap2 = class extends ZodType2 {
           return INVALID2;
         }
         if (key.status === "dirty" || value.status === "dirty") {
-          status.dirty();
+          status2.dirty();
         }
         finalMap.set(key.value, value.value);
       }
-      return { status: status.value, value: finalMap };
+      return { status: status2.value, value: finalMap };
     }
   }
 };
@@ -41387,7 +42043,7 @@ var ZodSet2 = class _ZodSet extends ZodType2 {
     __name(this, "ZodSet");
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.parsedType !== ZodParsedType.set) {
       addIssueToContext(ctx, {
         code: ZodIssueCode2.invalid_type,
@@ -41407,7 +42063,7 @@ var ZodSet2 = class _ZodSet extends ZodType2 {
           exact: false,
           message: def.minSize.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.maxSize !== null) {
@@ -41420,7 +42076,7 @@ var ZodSet2 = class _ZodSet extends ZodType2 {
           exact: false,
           message: def.maxSize.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     const valueType = this._def.valueType;
@@ -41430,10 +42086,10 @@ var ZodSet2 = class _ZodSet extends ZodType2 {
         if (element.status === "aborted")
           return INVALID2;
         if (element.status === "dirty")
-          status.dirty();
+          status2.dirty();
         parsedSet.add(element.value);
       }
-      return { status: status.value, value: parsedSet };
+      return { status: status2.value, value: parsedSet };
     }
     __name(finalizeSet, "finalizeSet");
     const elements = [...ctx.data.values()].map((item, i) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i)));
@@ -41789,15 +42445,15 @@ var ZodEffects = class extends ZodType2 {
     return this._def.schema._def.typeName === ZodFirstPartyTypeKind2.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     const effect = this._def.effect || null;
     const checkCtx = {
       addIssue: /* @__PURE__ */ __name((arg) => {
         addIssueToContext(ctx, arg);
         if (arg.fatal) {
-          status.abort();
+          status2.abort();
         } else {
-          status.dirty();
+          status2.dirty();
         }
       }, "addIssue"),
       get path() {
@@ -41809,7 +42465,7 @@ var ZodEffects = class extends ZodType2 {
       const processed = effect.transform(ctx.data, checkCtx);
       if (ctx.common.async) {
         return Promise.resolve(processed).then(async (processed2) => {
-          if (status.value === "aborted")
+          if (status2.value === "aborted")
             return INVALID2;
           const result2 = await this._def.schema._parseAsync({
             data: processed2,
@@ -41820,12 +42476,12 @@ var ZodEffects = class extends ZodType2 {
             return INVALID2;
           if (result2.status === "dirty")
             return DIRTY(result2.value);
-          if (status.value === "dirty")
+          if (status2.value === "dirty")
             return DIRTY(result2.value);
           return result2;
         });
       } else {
-        if (status.value === "aborted")
+        if (status2.value === "aborted")
           return INVALID2;
         const result2 = this._def.schema._parseSync({
           data: processed,
@@ -41836,7 +42492,7 @@ var ZodEffects = class extends ZodType2 {
           return INVALID2;
         if (result2.status === "dirty")
           return DIRTY(result2.value);
-        if (status.value === "dirty")
+        if (status2.value === "dirty")
           return DIRTY(result2.value);
         return result2;
       }
@@ -41861,17 +42517,17 @@ var ZodEffects = class extends ZodType2 {
         if (inner.status === "aborted")
           return INVALID2;
         if (inner.status === "dirty")
-          status.dirty();
+          status2.dirty();
         executeRefinement(inner.value);
-        return { status: status.value, value: inner.value };
+        return { status: status2.value, value: inner.value };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
           if (inner.status === "aborted")
             return INVALID2;
           if (inner.status === "dirty")
-            status.dirty();
+            status2.dirty();
           return executeRefinement(inner.value).then(() => {
-            return { status: status.value, value: inner.value };
+            return { status: status2.value, value: inner.value };
           });
         });
       }
@@ -41889,13 +42545,13 @@ var ZodEffects = class extends ZodType2 {
         if (result2 instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
-        return { status: status.value, value: result2 };
+        return { status: status2.value, value: result2 };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
           if (!isValid(base))
             return INVALID2;
           return Promise.resolve(effect.transform(base.value, checkCtx)).then((result2) => ({
-            status: status.value,
+            status: status2.value,
             value: result2
           }));
         });
@@ -42094,7 +42750,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType2 {
     __name(this, "ZodPipeline");
   }
   _parse(input2) {
-    const { status, ctx } = this._processInputParams(input2);
+    const { status: status2, ctx } = this._processInputParams(input2);
     if (ctx.common.async) {
       const handleAsync = /* @__PURE__ */ __name(async () => {
         const inResult = await this._def.in._parseAsync({
@@ -42105,7 +42761,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType2 {
         if (inResult.status === "aborted")
           return INVALID2;
         if (inResult.status === "dirty") {
-          status.dirty();
+          status2.dirty();
           return DIRTY(inResult.value);
         } else {
           return this._def.out._parseAsync({
@@ -42125,7 +42781,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType2 {
       if (inResult.status === "aborted")
         return INVALID2;
       if (inResult.status === "dirty") {
-        status.dirty();
+        status2.dirty();
         return {
           status: "dirty",
           value: inResult.value
@@ -44029,8 +44685,8 @@ var UrlElicitationRequiredError = class extends McpError {
 };
 
 // ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
-function isTerminal(status) {
-  return status === "completed" || status === "failed" || status === "cancelled";
+function isTerminal(status2) {
+  return status2 === "completed" || status2 === "failed" || status2 === "cancelled";
 }
 __name(isTerminal, "isTerminal");
 
@@ -46316,8 +46972,8 @@ var Protocol = class {
         }
         return task;
       }, "getTask"),
-      storeTaskResult: /* @__PURE__ */ __name(async (taskId, status, result2) => {
-        await taskStore.storeTaskResult(taskId, status, result2, sessionId);
+      storeTaskResult: /* @__PURE__ */ __name(async (taskId, status2, result2) => {
+        await taskStore.storeTaskResult(taskId, status2, result2, sessionId);
         const task = await taskStore.getTask(taskId, sessionId);
         if (task) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -46333,15 +46989,15 @@ var Protocol = class {
       getTaskResult: /* @__PURE__ */ __name((taskId) => {
         return taskStore.getTaskResult(taskId, sessionId);
       }, "getTaskResult"),
-      updateTaskStatus: /* @__PURE__ */ __name(async (taskId, status, statusMessage) => {
+      updateTaskStatus: /* @__PURE__ */ __name(async (taskId, status2, statusMessage) => {
         const task = await taskStore.getTask(taskId, sessionId);
         if (!task) {
           throw new McpError(ErrorCode.InvalidParams, `Task "${taskId}" not found - it may have been cleaned up`);
         }
         if (isTerminal(task.status)) {
-          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task.status}" to "${status}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
+          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task.status}" to "${status2}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
         }
-        await taskStore.updateTaskStatus(taskId, status, statusMessage, sessionId);
+        await taskStore.updateTaskStatus(taskId, status2, statusMessage, sessionId);
         const updatedTask = await taskStore.getTask(taskId, sessionId);
         if (updatedTask) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -48175,7 +48831,7 @@ var WebStandardStreamableHTTPServerTransport = class {
   /**
    * Helper to create a JSON error response
    */
-  createJsonErrorResponse(status, code, message, options) {
+  createJsonErrorResponse(status2, code, message, options) {
     const error62 = { code, message };
     if (options?.data !== void 0) {
       error62.data = options.data;
@@ -48185,7 +48841,7 @@ var WebStandardStreamableHTTPServerTransport = class {
       error: error62,
       id: null
     }), {
-      status,
+      status: status2,
       headers: {
         "Content-Type": "application/json",
         ...options?.headers
@@ -48943,8 +49599,8 @@ function createMcpServer(atrium, caller, version2) {
       question: external_exports.string().min(1).max(LIMITS.statementLength).describe("The user's question.")
     },
     annotations: { readOnlyHint: true, openWorldHint: false }
-  }, ({ people, question }) => guarded(async () => {
-    const answers = await atrium.askMany(member, { people, question });
+  }, ({ people: people2, question }) => guarded(async () => {
+    const answers = await atrium.askMany(member, { people: people2, question });
     return result({
       people: answers.map((answer) => {
         if (answer.status === "not_available") {
@@ -48974,11 +49630,11 @@ function createMcpServer(atrium, caller, version2) {
     description: "List the people the user can ask about with ask_about_people, by handle and name.",
     annotations: { readOnlyHint: true, openWorldHint: false }
   }, () => guarded(async () => {
-    const people = (await atrium.peopleToAsk(member)).map((person) => ({
+    const people2 = (await atrium.peopleToAsk(member)).map((person) => ({
       id: person.id,
       name: person.displayName
     }));
-    return result({ people });
+    return result({ people: people2 });
   }));
   server.registerTool("recall_my_memories", {
     title: "Recall my memories",
@@ -49312,9 +49968,11 @@ var registration = external_exports.object({
   grant_types: external_exports.array(external_exports.enum(["authorization_code", "refresh_token"])).optional(),
   response_types: external_exports.array(external_exports.literal("code")).optional()
 });
-function createOAuthRoutes({ atrium, clients, policy, publicUrl, sessions, accounts }) {
+function createOAuthRoutes({ atrium, clients, policy, publicUrl, sessions, home }) {
   const app = new Hono3();
   const resource = resourceUrl(publicUrl);
+  const elsewhere = home && sessions ? sessions : void 0;
+  const signInFirst = /* @__PURE__ */ __name((next) => home?.links.signIn(next) ?? next, "signInFirst");
   const open2 = cors({ origin: "*", allowMethods: ["GET", "POST"], maxAge: 600 });
   app.use("/.well-known/*", open2);
   app.use("/oauth/token", open2);
@@ -49362,6 +50020,11 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl, sessions, accou
     if (parsed.data.resource !== void 0 && parsed.data.resource !== resource) {
       return fail("invalid_target");
     }
+    const signedInHome = home && sessions ? await sessions.current(c) : null;
+    if (home && !signedInHome) {
+      const url2 = new URL(c.req.url);
+      return c.redirect(signInFirst(`${url2.pathname}${url2.search}`), 303);
+    }
     const requestId = await atrium.connections.begin({
       clientId,
       clientName: resolved.client.name,
@@ -49370,21 +50033,23 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl, sessions, accou
       resource,
       state: state2
     });
-    if (accounts && sessions) {
-      return c.redirect(accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)), 303);
+    if (signedInHome) {
+      return page2(c, consentFor(requestId, resolved.client.name, redirectUri, {
+        signedInAs: signedInHome.member
+      }));
     }
     return page2(c, consentFor(requestId, resolved.client.name, redirectUri));
   });
-  if (accounts && sessions) {
+  if (elsewhere) {
     app.get("/oauth/consent", async (c) => {
       const requestId = c.req.query("request") ?? "";
       const pending = await atrium.connections.pending(requestId);
       if (!pending) {
         return page2(c, errorPage("This sign-in has expired or was already answered."), 400);
       }
-      const signedIn = await sessions.current(c);
+      const signedIn = await elsewhere.current(c);
       if (!signedIn) {
-        return c.redirect(accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)), 303);
+        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`), 303);
       }
       return page2(c, consentFor(requestId, pending.clientName, pending.redirectUri, {
         signedInAs: signedIn.member
@@ -49403,10 +50068,10 @@ function createOAuthRoutes({ atrium, clients, policy, publicUrl, sessions, accou
       await atrium.connections.deny(requestId);
       return redirect(c, pending.redirectUri, { error: "access_denied", ...reply });
     }
-    if (accounts && sessions) {
-      const signedIn = await sessions.current(c);
+    if (elsewhere) {
+      const signedIn = await elsewhere.current(c);
       if (!signedIn) {
-        return c.redirect(accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)), 303);
+        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`), 303);
       }
       const { code } = await atrium.connections.approveAs(requestId, signedIn.member.id, await atrium.vaults.withToken(signedIn.token));
       return redirect(c, pending.redirectUri, { code, ...reply });
@@ -49516,10 +50181,10 @@ function metadata(c, body) {
   return c.json(body);
 }
 __name(metadata, "metadata");
-function page2(c, content, status = 200) {
+function page2(c, content, status2 = 200) {
   c.header("Content-Security-Policy", content.csp);
   c.header("Cache-Control", "no-store");
-  return c.html(content.html, status);
+  return c.html(content.html, status2);
 }
 __name(page2, "page");
 function redirect(c, to, params) {
@@ -49629,7 +50294,12 @@ var schemas = {
 };
 function createApp(options) {
   const { atrium, adminToken, publicUrl, version: version2 = "0.0.0" } = options;
-  const sessions = createWebSessions({ atrium, publicUrl });
+  const home = options.home;
+  const sessions = createWebSessions({
+    atrium,
+    publicUrl,
+    ...home ? { signInUrl: /* @__PURE__ */ __name((next) => home.links.signIn(next), "signInUrl") } : {}
+  });
   const control = options.control ?? {
     settings: /* @__PURE__ */ __name(() => ({
       serverName: atrium.serverName,
@@ -49643,8 +50313,7 @@ function createApp(options) {
     keySaved: /* @__PURE__ */ __name(async () => {
     }, "keySaved"),
     updates: /* @__PURE__ */ __name(() => void 0, "updates"),
-    turnUpdates: /* @__PURE__ */ __name(async () => "This server does not check for new versions.", "turnUpdates"),
-    hosted: /* @__PURE__ */ __name(() => void 0, "hosted")
+    turnUpdates: /* @__PURE__ */ __name(async () => "This server does not check for new versions.", "turnUpdates")
   };
   const app = new Hono3();
   app.use(secureHeaders());
@@ -49679,16 +50348,9 @@ function createApp(options) {
     const revoked = await atrium.revokeTokens(personParam(c, atrium));
     return c.json({ revoked });
   });
-  app.route("/v1/admin", admin);
-  app.use("*", async (c, next) => {
-    await next();
-    const accounts = control.hosted()?.accounts;
-    const csp = c.res.headers.get("content-security-policy");
-    if (accounts && csp?.includes("form-action 'self'")) {
-      const site = new URL(accounts.accountUrl(new URL(c.req.url))).origin;
-      c.res.headers.set("content-security-policy", csp.replace("form-action 'self'", `form-action 'self' ${site}`));
-    }
-  });
+  if (!home) {
+    app.route("/v1/admin", admin);
+  }
   if (publicUrl) {
     const policy = options.clientPolicy ?? DEFAULT_CLIENT_POLICY;
     const clients = createClientResolver({
@@ -49703,7 +50365,7 @@ function createApp(options) {
       policy,
       publicUrl,
       sessions,
-      accounts: control.hosted()?.accounts
+      home
     }));
   }
   app.get("/", (c) => c.redirect("/account", 302));
@@ -49713,10 +50375,15 @@ function createApp(options) {
     publicUrl,
     announcement: /* @__PURE__ */ __name(() => control.updates()?.announcement, "announcement"),
     photos: options.photos !== false,
-    accounts: control.hosted()?.accounts
+    home
   }));
-  app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl, accounts: control.hosted()?.accounts }));
-  app.route("/admin", createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }));
+  if (home) {
+    app.route("/", createGroupRoutes({ home, sessions, publicUrl }));
+  }
+  if (!home) {
+    app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl }));
+    app.route("/admin", createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }));
+  }
   async function isAdminKey(token) {
     const id = token ? await atrium.authenticate(token) : void 0;
     if (!id) {
@@ -52262,9 +52929,9 @@ function endApiCallSpanWhenStreamEnds(span, stream2, props) {
 }
 __name(endApiCallSpanWhenStreamEnds, "endApiCallSpanWhenStreamEnds");
 function setResponseStatusCode(span, result2) {
-  const status = result2.response?.status ?? (result2.status === "error" && result2.error instanceof APIError ? result2.error.status : void 0);
-  if (status !== void 0) {
-    span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, status);
+  const status2 = result2.response?.status ?? (result2.status === "error" && result2.error instanceof APIError ? result2.error.status : void 0);
+  if (status2 !== void 0) {
+    span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, status2);
   }
 }
 __name(setResponseStatusCode, "setResponseStatusCode");
@@ -78316,14 +78983,14 @@ var BaseAnthropic = /* @__PURE__ */ (() => {
     getUserAgent() {
       return `Anthropic/JS ${VERSION}`;
     }
-    makeStatusError(status, error62, message, headers, options) {
+    makeStatusError(status2, error62, message, headers, options) {
       const body = error62 ?? {};
       const errorCode = body.error?.details?.error_code;
-      const errorClass = typeof errorCode === "string" ? ERROR_CODE_CLASSES.get(`${status} ${errorCode}`) : void 0;
+      const errorClass = typeof errorCode === "string" ? ERROR_CODE_CLASSES.get(`${status2} ${errorCode}`) : void 0;
       if (errorClass) {
-        return new errorClass(status, error62, message, headers, void 0, options);
+        return new errorClass(status2, error62, message, headers, void 0, options);
       }
-      return APIError.generate(status, error62, message, headers, options);
+      return APIError.generate(status2, error62, message, headers, options);
     }
     buildURL(path4, query, defaultBaseURL) {
       const baseURL = !__classPrivateFieldGet(this, _BaseAnthropic_instances, "m", _BaseAnthropic_baseURLOverridden).call(this) && defaultBaseURL || this.baseURL;
@@ -79071,9 +79738,9 @@ var APIError2 = class _APIError extends OpenAIError {
   static {
     __name(this, "APIError");
   }
-  constructor(status, error62, message, headers) {
-    super(`${_APIError.makeMessage(status, error62, message)}`);
-    this.status = status;
+  constructor(status2, error62, message, headers) {
+    super(`${_APIError.makeMessage(status2, error62, message)}`);
+    this.status = status2;
     this.headers = headers;
     this.requestID = headers?.get("x-request-id");
     this.error = error62;
@@ -79082,49 +79749,49 @@ var APIError2 = class _APIError extends OpenAIError {
     this.param = data?.["param"];
     this.type = data?.["type"];
   }
-  static makeMessage(status, error62, message) {
+  static makeMessage(status2, error62, message) {
     const msg = error62?.message ? typeof error62.message === "string" ? error62.message : JSON.stringify(error62.message) : error62 ? JSON.stringify(error62) : message;
-    if (status && msg) {
-      return `${status} ${msg}`;
+    if (status2 && msg) {
+      return `${status2} ${msg}`;
     }
-    if (status) {
-      return `${status} status code (no body)`;
+    if (status2) {
+      return `${status2} status code (no body)`;
     }
     if (msg) {
       return msg;
     }
     return "(no status code or body)";
   }
-  static generate(status, errorResponse, message, headers) {
-    if (!status || !headers) {
+  static generate(status2, errorResponse, message, headers) {
+    if (!status2 || !headers) {
       return new APIConnectionError2({ message, cause: castToError2(errorResponse) });
     }
     const error62 = errorResponse?.["error"];
-    if (status === 400) {
-      return new BadRequestError2(status, error62, message, headers);
+    if (status2 === 400) {
+      return new BadRequestError2(status2, error62, message, headers);
     }
-    if (status === 401) {
-      return new AuthenticationError2(status, error62, message, headers);
+    if (status2 === 401) {
+      return new AuthenticationError2(status2, error62, message, headers);
     }
-    if (status === 403) {
-      return new PermissionDeniedError2(status, error62, message, headers);
+    if (status2 === 403) {
+      return new PermissionDeniedError2(status2, error62, message, headers);
     }
-    if (status === 404) {
-      return new NotFoundError2(status, error62, message, headers);
+    if (status2 === 404) {
+      return new NotFoundError2(status2, error62, message, headers);
     }
-    if (status === 409) {
-      return new ConflictError2(status, error62, message, headers);
+    if (status2 === 409) {
+      return new ConflictError2(status2, error62, message, headers);
     }
-    if (status === 422) {
-      return new UnprocessableEntityError2(status, error62, message, headers);
+    if (status2 === 422) {
+      return new UnprocessableEntityError2(status2, error62, message, headers);
     }
-    if (status === 429) {
-      return new RateLimitError2(status, error62, message, headers);
+    if (status2 === 429) {
+      return new RateLimitError2(status2, error62, message, headers);
     }
-    if (status >= 500) {
-      return new InternalServerError2(status, error62, message, headers);
+    if (status2 >= 500) {
+      return new InternalServerError2(status2, error62, message, headers);
     }
-    return new _APIError(status, error62, message, headers);
+    return new _APIError(status2, error62, message, headers);
   }
 };
 var APIUserAbortError2 = class extends APIError2 {
@@ -79221,7 +79888,7 @@ var OAuthError = class extends APIError2 {
   static {
     __name(this, "OAuthError");
   }
-  constructor(status, error62, headers) {
+  constructor(status2, error62, headers) {
     let finalMessage = "OAuth2 authentication error";
     let error_code = void 0;
     if (error62 && typeof error62 === "object") {
@@ -79234,7 +79901,7 @@ var OAuthError = class extends APIError2 {
         finalMessage = error_code;
       }
     }
-    super(status, error62, finalMessage, headers);
+    super(status2, error62, finalMessage, headers);
     this.error_code = error_code;
   }
 };
@@ -96791,8 +97458,8 @@ async function pollWithResponse(retrieve, intermediateStatuses, terminalStatuses
   ]);
   while (true) {
     const { data, response } = await retrieve(headers).withResponse();
-    const { status } = data;
-    if (intermediateStatuses.includes(status)) {
+    const { status: status2 } = data;
+    if (intermediateStatuses.includes(status2)) {
       let sleepInterval = 5e3;
       const pollIntervalMs = options?.pollIntervalMs;
       if (pollIntervalMs || pollIntervalMs === 0) {
@@ -96808,7 +97475,7 @@ async function pollWithResponse(retrieve, intermediateStatuses, terminalStatuses
       }
       const signal = options && Object.prototype.propertyIsEnumerable.call(options, "signal") ? options.signal : void 0;
       await (signal ? sleepUntilAborted(sleepInterval, signal) : sleep2(sleepInterval));
-    } else if (terminalStatuses.includes(status)) {
+    } else if (terminalStatuses.includes(status2)) {
       return data;
     }
   }
@@ -104132,9 +104799,9 @@ var OpenAI = class {
   defaultIdempotencyKey() {
     return `stainless-node-retry-${uuid43()}`;
   }
-  makeStatusError(status, error62, message, headers) {
+  makeStatusError(status2, error62, message, headers) {
     const normalizedError = error62 && typeof error62 === "object" && error62.error == null ? { error: error62 } : error62;
-    return APIError2.generate(status, normalizedError, message, headers);
+    return APIError2.generate(status2, normalizedError, message, headers);
   }
   _hasApiKeyProvider() {
     return typeof this._options.apiKey === "function";
@@ -105479,14 +106146,14 @@ function statusOf2(error62) {
 }
 __name(statusOf2, "statusOf");
 function describeModelError(error62, timeoutMs = DEFAULT_MODEL_TIMEOUT) {
-  const status = statusOf2(error62);
-  if (status === 401 || status === 403) {
+  const status2 = statusOf2(error62);
+  if (status2 === 401 || status2 === 403) {
     return "The provider did not accept the API key. Check that it is copied whole and still active.";
   }
-  if (status === 404) {
+  if (status2 === 404) {
     return "The provider does not know that model. Check its name.";
   }
-  if (status === 429 || status === 402) {
+  if (status2 === 429 || status2 === 402) {
     return "The provider refused for now: the account may be out of credit, or busy. Check it, then try again.";
   }
   if (error62 instanceof OpenAI.APIConnectionTimeoutError || error62 instanceof Anthropic.APIConnectionTimeoutError || error62 instanceof OpenAI.APIUserAbortError || error62 instanceof Anthropic.APIUserAbortError || error62 instanceof Error && (error62.name === "TimeoutError" || error62.name === "AbortError")) {
@@ -105495,18 +106162,15 @@ function describeModelError(error62, timeoutMs = DEFAULT_MODEL_TIMEOUT) {
   if (error62 instanceof OpenAI.APIConnectionError || error62 instanceof Anthropic.APIConnectionError || error62 instanceof TypeError && /fetch/i.test(error62.message)) {
     return "Atrium could not reach the model\u2019s server. Check the address and that it is running.";
   }
-  if (typeof status === "number") {
-    return `The provider answered with an error (${status}). Check the model and key, then try again.`;
+  if (typeof status2 === "number") {
+    return `The provider answered with an error (${status2}). Check the model and key, then try again.`;
   }
   return "The model could not be used. Check the provider, model and key, then try again.";
 }
 __name(describeModelError, "describeModelError");
 
 // ../server/dist/server.js
-import { randomBytes as randomBytes4 } from "node:crypto";
-
-// ../server/dist/hosted-accounts.js
-var HANDOFF_TTL = 2 * 6e4;
+import { randomBytes as randomBytes3 } from "node:crypto";
 
 // ../server/dist/setup/routes.js
 import { timingSafeEqual as timingSafeEqual4 } from "node:crypto";
@@ -105940,28 +106604,12 @@ function isNewer(candidate, current) {
 }
 __name(isNewer, "isNewer");
 
-// ../server/dist/web/continue.js
-function continuePage(next) {
-  const to = escapeHtml(next);
-  const content = renderPage({
-    title: "Signing you in",
-    style: STYLE,
-    head: `<meta http-equiv="refresh" content="0;url=${to}">`,
-    body: `<main class="page narrow"><section>
-<h1>Signing you in\u2026</h1>
-<p><a href="${to}">Continue</a></p>
-</section></main>`
-  });
-  return content;
-}
-__name(continuePage, "continuePage");
-
 // ../server/dist/server.js
 var KEY_SAVED = "key_saved_at";
 async function createServer(options) {
   const { store, config: config2 } = options;
   const log = options.log ?? console.log;
-  const code = options.setupCode ?? newSetupCode((size) => randomBytes4(size));
+  const code = options.setupCode ?? newSetupCode((size) => randomBytes3(size));
   let settings = await readSettings(store, config2.environment);
   if (!settings.serverName) {
     const [first] = await store.listMembers();
@@ -106036,15 +106684,23 @@ async function createServer(options) {
       settings = { ...settings, publicUrl: origin };
       build();
       return void 0;
-    },
-    hosted: /* @__PURE__ */ __name(() => options.hosted, "hosted")
+    }
   };
   function build() {
     if (!settings.serverName || !settings.model) {
       return;
     }
     placer ??= options.createPlacer(settings.model);
-    atrium ??= createAtrium({ store, placer: delegate, serverName: settings.serverName });
+    atrium ??= createAtrium({
+      store,
+      placer: delegate,
+      serverName: settings.serverName,
+      ...options.home ? {
+        network: options.home.network,
+        route: options.home.username,
+        clients: options.home.clients
+      } : {}
+    });
     app = createApp({
       atrium,
       adminToken: config2.adminToken,
@@ -106053,7 +106709,8 @@ async function createServer(options) {
       clientPolicy: config2.clientPolicy,
       fetch: options.fetch,
       control,
-      photos: options.photos
+      photos: options.photos,
+      home: options.home
     });
   }
   __name(build, "build");
@@ -106072,8 +106729,7 @@ async function createServer(options) {
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : void 0,
         fixedModel: settings.fixed.model ? settings.model : void 0,
         savedModel: settings.fixed.model ? void 0 : settings.model,
-        codeChosen: options.setupCode !== void 0,
-        ...options.hosted ? { hostedBy: options.hosted.name } : {}
+        codeChosen: options.setupCode !== void 0
       };
     },
     // Over once there is an administrator and the server runs. With an administrator but no model
@@ -106130,80 +106786,6 @@ async function createServer(options) {
     }
   }
   __name(finish, "finish");
-  const handoffs = /* @__PURE__ */ new Map();
-  const accountDoors = options.hosted?.accounts ? {
-    /** Sets up a new Atrium with its first administrator, whose password the account holds. */
-    async setUp(input2) {
-      if (await hasAdmin()) {
-        return { problem: "This Atrium is already set up." };
-      }
-      const made = await finish(input2);
-      if ("member" in made) {
-        madeKeys.delete(parsePersonId(made.member).id);
-      }
-      return made;
-    },
-    /**
-     * Signs a member in for their browser: a code for `/account/continue`, or undefined when
-     * the password does not match (they left, or were removed).
-     */
-    /**
-     * A one-time code that signs a browser in here, for someone whose account opened this
-     * Atrium; `via` names the account's sign-in, so signing out there ends this one too.
-     */
-    async handOff(handle, password, via) {
-      if (!atrium) {
-        return void 0;
-      }
-      try {
-        const { member, key } = await atrium.accounts.unlock({ username: handle, password });
-        const now = Date.now();
-        for (const [code3, held] of handoffs) {
-          if (held.until <= now)
-            handoffs.delete(code3);
-        }
-        const code2 = randomBytes4(32).toString("base64url");
-        handoffs.set(code2, { member, key, until: now + HANDOFF_TTL, via });
-        return code2;
-      } catch (error62) {
-        if (error62 instanceof AtriumError && (error62.code === "forbidden" || error62.code === "rate_limited")) {
-          return void 0;
-        }
-        throw error62;
-      }
-    },
-    /**
-     * Someone with an invitation joins with their account: their name and username, and the
-     * password the account keeps for them here. `gone` when the invitation expired or was used.
-     */
-    async acceptInvite(token, input2) {
-      if (!atrium) {
-        return "gone";
-      }
-      try {
-        await atrium.chooseOwnName(token, { name: input2.name, handle: input2.handle });
-        const { member } = await atrium.accounts.useLink(token, input2.password);
-        return { member };
-      } catch (error62) {
-        if (error62 instanceof AtriumError && error62.code === "invalid") {
-          return { problem: error62.message };
-        }
-        if (error62 instanceof AtriumError && (error62.code === "not_found" || error62.code === "forbidden")) {
-          return "gone";
-        }
-        throw error62;
-      }
-    },
-    /** Signs out the browsers whose account sign-ins these were. */
-    async signOutVia(via) {
-      return atrium ? atrium.sessions.endVia(via) : 0;
-    },
-    /** Whether an invitation can still be used. */
-    async invitation(token) {
-      const member = atrium ? await atrium.accounts.peekLink(token) : void 0;
-      return member !== void 0 && isStandIn(member.id);
-    }
-  } : void 0;
   build();
   const server = new Hono3();
   server.get("/healthz", (c) => c.json({ status: "ok" }));
@@ -106216,25 +106798,17 @@ async function createServer(options) {
     }
     await next();
   });
-  server.route("/setup", setup);
-  if (accountDoors) {
-    server.get("/account/continue", async (c) => {
-      const held = handoffs.get(c.req.query("code") ?? "");
-      handoffs.delete(c.req.query("code") ?? "");
-      const next = returnPath(c.req.query("next"));
-      if (!atrium || !held || held.until <= Date.now()) {
-        return c.redirect(`/account/sign-in?next=${encodeURIComponent(next)}`, 303);
-      }
-      const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
-      await sessions.start(c, held.member, held.key, held.via);
-      return page(c, continuePage(next));
-    });
+  if (!options.home) {
+    server.route("/setup", setup);
   }
   server.all("*", (c) => {
     if (app) {
       return app.fetch(c.req.raw);
     }
     const path4 = new URL(c.req.url).pathname;
+    if (options.home) {
+      return problem(c, "not_set_up", "This service is not ready yet. Please try again later.");
+    }
     if (path4.startsWith("/v1/") || path4 === "/mcp" || path4.startsWith("/oauth/")) {
       return problem(c, "not_set_up", "This Atrium is not set up yet. Open /setup in a browser to finish setting it up.");
     }
@@ -106242,8 +106816,13 @@ async function createServer(options) {
   });
   return {
     fetch: server.fetch,
+    /** The service itself, once its name and model are known; a home's place calls it directly. */
+    atrium: /* @__PURE__ */ __name(() => atrium, "atrium"),
     /** Prints how to finish setting up, while no administrator exists. */
     async announce(origin) {
+      if (options.home) {
+        return;
+      }
       const admin = await hasAdmin();
       if (admin && app) {
         return;
@@ -106254,9 +106833,7 @@ async function createServer(options) {
     },
     get serverName() {
       return atrium?.serverName;
-    },
-    /** Doors for the service that keeps people's accounts; only when `hosted.accounts` is set. */
-    accounts: accountDoors
+    }
   };
 }
 __name(createServer, "createServer");
@@ -106537,10 +107114,17 @@ var MIGRATIONS = [
     data TEXT NOT NULL
   ) STRICT;
   `,
-  // The sign-in elsewhere a web session came from (a hosted account's), so signing out there ends it.
+  // The sign-in elsewhere a web session came from, for accounts a service once kept beside each
+  // group's Atrium. Nothing writes it any more; it stays because databases already have it.
   `
   ALTER TABLE web_sessions ADD COLUMN via TEXT;
   CREATE INDEX web_sessions_by_via ON web_sessions (via);
+  `,
+  // Where each person's memories are kept in their own place: cards for the people they share with,
+  // and which groups a shared memory is for (a JSON list; NULL is everyone they share with).
+  `
+  ALTER TABLE members ADD COLUMN elsewhere INTEGER NOT NULL DEFAULT 0 CHECK (elsewhere IN (0, 1));
+  ALTER TABLE memories ADD COLUMN audience TEXT;
   `
 ];
 
@@ -106570,7 +107154,8 @@ var MEMBER_COLUMNS = [
   "password_hash",
   "guide_hidden_at",
   "readers",
-  "announcement_closed"
+  "announcement_closed",
+  "elsewhere"
 ];
 var MEMBER_REFERENCES = [
   ["tokens", "member"],
@@ -106611,6 +107196,10 @@ var SqlStore = class _SqlStore {
   async addMember(member) {
     const result2 = this.#db.prepare("INSERT INTO members (id, display_name, admin, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").run(member.id, member.displayName, member.admin ? 1 : 0, member.createdAt.getTime());
     return result2.changes === 1;
+  }
+  async putCard(card) {
+    this.#db.prepare(`INSERT INTO members (id, display_name, admin, created_at, elsewhere) VALUES (?, ?, 0, ?, 1)
+         ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name WHERE members.elsewhere = 1`).run(card.id, card.displayName, card.createdAt.getTime());
   }
   async getMember(id) {
     const row = this.#db.prepare("SELECT * FROM members WHERE id = ?").get(id);
@@ -106796,8 +107385,8 @@ var SqlStore = class _SqlStore {
     return this.#db.prepare("DELETE FROM tokens WHERE member = ?").run(member).changes;
   }
   async addMemories(memories) {
-    const insert = this.#db.prepare(`INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insert = this.#db.prepare(`INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, audience, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const locked = await Promise.all(memories.map(async (memory) => ({
       memory,
       text: await this.#locker.lock(memory.text, memoryText(memory.id)),
@@ -106806,7 +107395,7 @@ var SqlStore = class _SqlStore {
     this.#db.transaction(() => {
       for (const { memory, text: text5, reasons } of locked) {
         const via = memory.savedVia;
-        insert.run(memory.id, memory.owner, text5, memory.placement, memory.placedBy, reasons, via?.kind ?? null, via?.kind === "assistant" ? via.name : null, memory.createdAt.getTime(), memory.updatedAt.getTime());
+        insert.run(memory.id, memory.owner, text5, memory.placement, memory.placedBy, reasons, via?.kind ?? null, via?.kind === "assistant" ? via.name : null, memory.audience ? JSON.stringify(memory.audience) : null, memory.createdAt.getTime(), memory.updatedAt.getTime());
       }
     });
   }
@@ -106818,6 +107407,9 @@ var SqlStore = class _SqlStore {
     const replaced = filter.replaced === "include" ? "" : filter.replaced === "only" ? " AND replaced_by IS NOT NULL" : " AND replaced_by IS NULL";
     const rows = filter.placement ? this.#db.prepare(`SELECT * FROM memories WHERE owner = ? AND placement = ?${replaced} ORDER BY created_at DESC, rowid DESC`).all(owner, filter.placement) : this.#db.prepare(`SELECT * FROM memories WHERE owner = ?${replaced} ORDER BY created_at DESC, rowid DESC`).all(owner);
     return Promise.all(rows.map((row) => this.#toMemory(row)));
+  }
+  async setAudience(id, audience) {
+    this.#db.prepare("UPDATE memories SET audience = ? WHERE id = ?").run(audience ? JSON.stringify(audience) : null, id);
   }
   async setReplaced(id, replaced) {
     this.#db.prepare("UPDATE memories SET replaced_by = ?, replaced_at = ? WHERE id = ?").run(replaced?.by ?? null, replaced?.at.getTime() ?? null, id);
@@ -106948,8 +107540,8 @@ var SqlStore = class _SqlStore {
     this.#db.prepare("DELETE FROM credentials WHERE expires_at < ?").run(before.getTime());
   }
   async addWebSession(session) {
-    this.#db.prepare(`INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault, via)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`).run(session.hash, session.member, session.createdAt.getTime(), session.lastUsedAt.getTime(), session.expiresAt.getTime(), session.vault ?? null, session.via ?? null);
+    this.#db.prepare(`INSERT INTO web_sessions (hash, member, created_at, last_used_at, expires_at, vault)
+         VALUES (?, ?, ?, ?, ?, ?)`).run(session.hash, session.member, session.createdAt.getTime(), session.lastUsedAt.getTime(), session.expiresAt.getTime(), session.vault ?? null);
   }
   async setWebSessionVault(hash3, vault) {
     this.#db.prepare("UPDATE web_sessions SET vault = ? WHERE hash = ?").run(vault ?? null, hash3);
@@ -106963,14 +107555,6 @@ var SqlStore = class _SqlStore {
   }
   async deleteWebSession(hash3) {
     return this.#db.prepare("DELETE FROM web_sessions WHERE hash = ?").run(hash3).changes === 1;
-  }
-  async deleteWebSessionsVia(via) {
-    let count3 = 0;
-    const statement = this.#db.prepare("DELETE FROM web_sessions WHERE via = ?");
-    for (const id of via) {
-      count3 += statement.run(id).changes;
-    }
-    return count3;
   }
   async deleteWebSessionsOf(member) {
     return this.#db.prepare("DELETE FROM web_sessions WHERE member = ?").run(member).changes;
@@ -107073,7 +107657,8 @@ function toMember(row) {
     id: row.id,
     displayName: row.display_name,
     admin: row.admin === 1,
-    createdAt: new Date(row.created_at)
+    createdAt: new Date(row.created_at),
+    ...row.elsewhere === 1 ? { elsewhere: true } : {}
   };
 }
 __name(toMember, "toMember");
@@ -107097,6 +107682,7 @@ async function toMemory(row, locker) {
     placedBy: row.placed_by,
     reasons: JSON.parse(await locker.open(row.reasons, memoryReasons(id))),
     ...savedVia(row),
+    ...typeof row.audience === "string" ? { audience: JSON.parse(row.audience) } : {},
     ...typeof row.replaced_by === "string" ? { replaced: { by: row.replaced_by, at: new Date(row.replaced_at) } } : {},
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at)
@@ -107155,8 +107741,7 @@ function toWebSession(row) {
     createdAt: new Date(row.created_at),
     lastUsedAt: new Date(row.last_used_at),
     expiresAt: new Date(row.expires_at),
-    vault: row.vault ?? void 0,
-    via: row.via ?? void 0
+    vault: row.vault ?? void 0
   };
 }
 __name(toWebSession, "toWebSession");

@@ -3,7 +3,6 @@ import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import type { HomeHosting } from '../home.js';
-import type { AccountHosting } from '../hosted-accounts.js';
 import { readForm } from '../problems.js';
 import type { WebSessions } from '../web/session.js';
 import type { ClientResolver } from './clients.js';
@@ -18,8 +17,6 @@ export interface OAuthOptions {
   readonly publicUrl: string;
   /** The web sessions, for a member already signed in through their account. */
   readonly sessions?: WebSessions | undefined;
-  /** When people sign in with an account kept elsewhere; see `hosted-accounts.ts`. */
-  readonly accounts?: AccountHosting | undefined;
   /** This server is one person's home (see home.ts): its service's page signs them in. */
   readonly home?: HomeHosting | undefined;
 }
@@ -63,15 +60,13 @@ export function createOAuthRoutes({
   policy,
   publicUrl,
   sessions,
-  accounts,
   home,
 }: OAuthOptions) {
   const app = new Hono();
   const resource = resourceUrl(publicUrl);
-  /** Where someone signs in first, when that happens elsewhere: the account service, or a home's. */
-  const elsewhere = (accounts || home) && sessions ? sessions : undefined;
-  const signInFirst = (next: string, c: Context) =>
-    accounts ? accounts.signInUrl(next, new URL(c.req.url)) : (home?.links.signIn(next) ?? next);
+  /** In a home, people sign in on the service's page first (see home.ts). */
+  const elsewhere = home && sessions ? sessions : undefined;
+  const signInFirst = (next: string) => home?.links.signIn(next) ?? next;
 
   // Assistants' servers call these, and browser-based MCP tools may too.
   const open = cors({ origin: '*', allowMethods: ['GET', 'POST'], maxAge: 600 });
@@ -133,7 +128,7 @@ export function createOAuthRoutes({
     const signedInHome = home && sessions ? await sessions.current(c) : null;
     if (home && !signedInHome) {
       const url = new URL(c.req.url);
-      return c.redirect(signInFirst(`${url.pathname}${url.search}`, c), 303);
+      return c.redirect(signInFirst(`${url.pathname}${url.search}`), 303);
     }
     const requestId = await atrium.connections.begin({
       clientId,
@@ -151,13 +146,6 @@ export function createOAuthRoutes({
         }),
       );
     }
-    if (accounts && sessions) {
-      // The member signs in through their account, which brings them back to answer.
-      return c.redirect(
-        accounts.signInUrl(`/oauth/consent?request=${requestId}`, new URL(c.req.url)),
-        303,
-      );
-    }
     return page(c, consentFor(requestId, resolved.client.name, redirectUri));
   });
 
@@ -170,7 +158,7 @@ export function createOAuthRoutes({
       }
       const signedIn = await elsewhere.current(c);
       if (!signedIn) {
-        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`, c), 303);
+        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`), 303);
       }
       return page(
         c,
@@ -196,7 +184,7 @@ export function createOAuthRoutes({
     if (elsewhere) {
       const signedIn = await elsewhere.current(c);
       if (!signedIn) {
-        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`, c), 303);
+        return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`), 303);
       }
       const { code } = await atrium.connections.approveAs(
         requestId,

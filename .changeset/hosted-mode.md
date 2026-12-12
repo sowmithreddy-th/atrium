@@ -1,5 +1,6 @@
 ---
 "@atrium-ai/server": minor
+"@atrium-ai/cloudflare": patch
 ---
 
-A server can be run by a service for a family (`hosted` in `createServer`): the setup page takes the code from the sign-up and never asks for a model or key, the administration page says whose model sorts facts, and the administrator can delete the whole Atrium after typing its name. `packages/cloudflare/src/hosted` is that service on Cloudflare: one front page where a family picks a name, and each family's Atrium in its own Durable Object, with its own database and key and a monthly fair-use limit on the model.
+`packages/cloudflare/src/hosted` is a free service on Cloudflare where everyone has their own Atrium: one person's home per Durable Object, with their own database and key and a monthly fair-use limit on the model (200 facts a person). Groups (`/g/<name>`) are only lists of who shares with whom: asking about someone works only while the two of you are in a group where they share, checked with the group each time, and nothing is copied into a group. Everyone connects their assistants at the same one address, `/mcp`.

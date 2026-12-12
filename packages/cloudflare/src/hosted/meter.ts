@@ -1,6 +1,6 @@
 import { AtriumError, type Placer } from '@atrium-ai/core';
 
-/** Where a family's count is kept: its Durable Object's own storage (`ctx.storage.kv`). */
+/** Where a person's count is kept: their home's own storage (`ctx.storage.kv`). */
 export interface Tally {
   get(key: string): unknown;
   put(key: string, value: unknown): void;
@@ -18,7 +18,7 @@ export function nextMonthStart(date: Date): string {
 }
 
 /**
- * The model the service pays for, with a fair-use limit per family: at most `limit` facts sorted a
+ * The model the service pays for, with a fair-use limit per person: at most `limit` facts sorted a
  * month. Past it, a save is refused with a sentence saying when saving starts again (the assistant
  * shows it); reading goes on, matching by words instead of asking the model, and a changed fact is
  * kept beside the old one instead of replacing it.
@@ -36,7 +36,7 @@ export function meteredPlacer(
       if (over()) {
         throw new AtriumError(
           'rate_limited',
-          `This Atrium has saved ${limit} facts this month, the most ${service} sorts for free. Saving starts again on ${nextMonthStart(now())}.`,
+          `You have saved ${limit} facts this month, the most ${service} sorts for each person for free. Saving starts again on ${nextMonthStart(now())}.`,
         );
       }
       // Counted before the model is asked, so two saves at once cannot both slip under the limit.

@@ -1,7 +1,6 @@
 import { AtriumError, type Placer } from '@atrium-ai/core';
 import { describe, expect, it, vi } from 'vitest';
 import { meteredPlacer, nextMonthStart, type Tally } from './meter.js';
-import { checkFamilyName } from './names.js';
 
 function tally(): Tally & { values: Map<string, unknown> } {
   const values = new Map<string, unknown>();
@@ -17,28 +16,6 @@ const placer: Placer = {
   relateMany: async (texts) => texts.map(() => ({ relation: 'updates' as const, index: 0 })),
   selectRelevant: async () => [0],
 };
-
-describe('family names', () => {
-  it('takes a plain name, in lowercase', () => {
-    expect(checkFamilyName(' Smith-Family ')).toEqual({ name: 'smith-family' });
-    expect(checkFamilyName('Smith  Family')).toEqual({ name: 'smith-family' });
-  });
-
-  it.each([
-    'ab',
-    'a'.repeat(31),
-    '-smith',
-    'smith-',
-    'xn--smith',
-    'smith.family',
-    'smíth',
-    'www',
-    'admin',
-    '',
-  ])('refuses %j with a sentence', (input) => {
-    expect(checkFamilyName(input)).toHaveProperty('problem');
-  });
-});
 
 describe('the fair-use limit', () => {
   const now = () => new Date('2026-12-11T10:00:00Z');
@@ -76,5 +53,3 @@ describe('the fair-use limit', () => {
     expect(nextMonthStart(new Date('2026-01-31T23:00:00Z'))).toBe('1 February');
   });
 });
-
-/** A stand-in for the Worker's bindings: families and limits answer as the Durable Objects do. */

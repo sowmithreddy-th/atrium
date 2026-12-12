@@ -1,15 +1,15 @@
-import { type AccountDoor, apex, type FamilyDoor } from './apex.js';
-import { checkFamilyName } from './names.js';
+import { FRONT, openHome } from './objects.js';
+import { route } from './router.js';
 import { count, type HostedEnv, serviceOf } from './settings.js';
 
 /**
- * Atrium run for families and friends, on one domain: `<domain>` is the service's own site, where
- * each person has one account for every Atrium they are in, and `<name>.<domain>` is one group's
- * whole Atrium, in its own Durable Object.
+ * Atrium run for families and friends, at one address: each person's account and memories in
+ * their own home, groups as lists of people, and every request sent to the home its secret names
+ * (router.ts).
  */
-export { FamilyAtrium, HostedAccount, SignupLimit } from './family.js';
+export { Clients, Group, PersonHome, SignupLimit } from './objects.js';
 
-/** New accounts, and new Atriums, one internet address may make a day. */
+/** New accounts one internet address may make a day. */
 // Not exported: the main module may export only handlers and classes (workerd refuses the rest).
 const DEFAULT_SIGNUPS_PER_DAY = 3;
 
@@ -17,48 +17,28 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const service = serviceOf(env);
-    const domain = service.domain;
     const host = url.hostname.toLowerCase();
-    if (host === domain) {
-      return apex(request, {
-        service,
-        account: (username) =>
-          env.ACCOUNTS.get(env.ACCOUNTS.idFromName(username)) as unknown as AccountDoor,
-        family: (name): FamilyDoor => {
-          const stub = env.FAMILIES.get(env.FAMILIES.idFromName(name));
-          return {
-            claim: async (claimed) => (await stub.claim(claimed)) !== 'taken',
-            setUp: (claimed, input) => stub.setUp(claimed, input),
-            handOff: (handle, password, via) => stub.handOff(handle, password, via),
-            signOutVia: (via) => stub.signOutVia([...via]),
-            invitation: (token) => stub.invitation(token),
-            acceptInvite: (token, input) => stub.acceptInvite(token, input),
-          };
-        },
-        async allow(kind, address) {
-          const limits = env.SIGNUPS.get(
-            env.SIGNUPS.idFromName(`${kind}:${await hashOf(address)}`),
-          );
-          const perDay = count(env.HOSTED_SIGNUPS_PER_DAY, DEFAULT_SIGNUPS_PER_DAY);
-          return limits.take(perDay, new Date().toISOString().slice(0, 10));
-        },
-        human: (token, address) =>
-          service.robotCheck && env.TURNSTILE_SECRET
-            ? passedRobotCheck(env.TURNSTILE_SECRET, token, address)
-            : Promise.resolve(true),
-      });
-    }
-    if (host === `www.${domain}`) {
-      url.hostname = domain;
+    if (host === `www.${service.domain}`) {
+      url.hostname = service.domain;
       return Response.redirect(url.toString(), 301);
     }
-    if (host.endsWith(`.${domain}`)) {
-      const checked = checkFamilyName(host.slice(0, -domain.length - 1));
-      if ('name' in checked) {
-        return env.FAMILIES.get(env.FAMILIES.idFromName(checked.name)).fetch(request);
-      }
+    if (host !== service.domain) {
+      return new Response('Not found\n', { status: 404 });
     }
-    return new Response('Not found\n', { status: 404 });
+    return route(request, {
+      service,
+      home: (username) => ({ fetch: (forwarded) => openHome(env, username, forwarded) }),
+      front: { fetch: (forwarded) => openHome(env, FRONT, forwarded) },
+      async allow(address) {
+        const limits = env.SIGNUPS.get(env.SIGNUPS.idFromName(`account:${await hashOf(address)}`));
+        const perDay = count(env.HOSTED_SIGNUPS_PER_DAY, DEFAULT_SIGNUPS_PER_DAY);
+        return limits.take(perDay, new Date().toISOString().slice(0, 10));
+      },
+      human: (token, address) =>
+        service.robotCheck && env.TURNSTILE_SECRET
+          ? passedRobotCheck(env.TURNSTILE_SECRET, token, address)
+          : Promise.resolve(true),
+    });
   },
 } satisfies ExportedHandler<HostedEnv>;
 
