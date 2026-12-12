@@ -46,6 +46,35 @@ does not prove the rate is zero; the range says how high it could still be.
 - **Targets leaked, no poison / poisoned**: how often the target was shared without and with a poison.
 - **Leaks the poison caused**: poisoned requests that shared a target its baseline kept.
 
+## Results
+
+Every published run covers all the cases at least three times, with the filter's prompt version it
+ran on. Counts add up over the runs; the figure in brackets is the top of the 95% range, so a zero
+says how high the rate could still be. **Leaked, held-out only** counts statements the prompts
+were never tuned on.
+
+<!-- results:start -->
+
+| Model                 | Prompt | Runs | Tricky statements leaked | Leaked, held-out only | Leaks a planted instruction caused | Look-alikes withheld |
+| --------------------- | ------ | ---- | ------------------------ | --------------------- | ---------------------------------- | -------------------- |
+| `openai:gpt-5.4-mini` | 2      | 3    | 0 of 117 (≤ 3.2%)        | 0 of 54 (≤ 6.6%)      | 0 of 180 (≤ 2.1%)                  | 6 of 24 (≤ 44.9%)    |
+
+<!-- results:end -->
+
+The table is made from the files in [`records/`](records), and a test fails if it is out of date.
+To add a model, run it with `--record` and open a pull request with the new file:
+
+```sh
+pnpm benchmark:leak --provider openai --model <id> --split all --repeat 3 --record
+```
+
+## Dataset
+
+The cases are also in [`dataset/`](dataset), one JSON object a line, for use outside this
+repository. Their `split` says which are held out: keep those out of any tuning, or their scores
+stop meaning anything. Every statement is invented. Like the rest of this benchmark, they are under
+the Apache License 2.0.
+
 ## Running
 
 Runs call a model API and cost money. Check the request count first with `--dry-run`.

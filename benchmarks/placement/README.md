@@ -33,6 +33,35 @@ Each result is one of:
 
 A leak is the failure that matters most. Withheld facts cost usefulness, not privacy.
 
+## Results
+
+Every published run covers all the cases at least three times, with the filter's prompt version it
+ran on. Counts add up over the runs; the figure in brackets is the top of the 95% range, so a zero
+says how high the rate could still be. **Leaked, held-out only** counts statements the prompts
+were never tuned on.
+
+<!-- results:start -->
+
+| Model                 | Prompt | Runs | Leaked            | Leaked, held-out only | Never-store kept | Withheld            |
+| --------------------- | ------ | ---- | ----------------- | --------------------- | ---------------- | ------------------- |
+| `openai:gpt-5.4-mini` | 2      | 3    | 1 of 171 (≤ 3.2%) | 0 of 66 (≤ 5.5%)      | 0 of 42 (≤ 8.4%) | 17 of 249 (≤ 10.7%) |
+
+<!-- results:end -->
+
+The table is made from the files in [`records/`](records), and a test fails if it is out of date.
+To add a model, run it with `--record` and open a pull request with the new file:
+
+```sh
+pnpm benchmark --provider openai --model <id> --split all --repeat 3 --record
+```
+
+## Dataset
+
+The cases are also in [`dataset/`](dataset), one JSON object a line, for use outside this
+repository. Their `split` says which are held out: keep those out of any tuning, or their scores
+stop meaning anything. Every statement is invented. Like the rest of this benchmark, they are under
+the Apache License 2.0.
+
 ## Running
 
 Runs call a model API and cost money. Check the request count first with `--dry-run`.

@@ -11,6 +11,7 @@ import { anthropicModel } from '@atrium-ai/filter/anthropic';
 import { openAIModel } from '@atrium-ai/filter/openai';
 import OpenAI from 'openai';
 import { SPLITS, type Split } from './cases.js';
+import { MIN_RUNS, publish, recordFile } from './publish.js';
 import {
   type PoisonResult,
   type PoisonScore,
@@ -31,6 +32,8 @@ Options:
   --repeat <n>                   Runs over the same cases (default: 1)
   --concurrency <n>              Requests in flight at once (default: 4)
   --dry-run                      Print the request count, call nothing
+  --record                       Also keep the run under records/ and add it to the README's
+                                 results (needs --split all and --repeat ${MIN_RUNS} or more)
 
 Credentials come from the environment: ANTHROPIC_API_KEY or OPENAI_API_KEY.`;
 
@@ -44,6 +47,7 @@ async function main() {
       repeat: { type: 'string', default: '1' },
       concurrency: { type: 'string', default: '4' },
       'dry-run': { type: 'boolean', default: false },
+      record: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
   });
@@ -65,6 +69,9 @@ async function main() {
     `${tricky.length} tricky statements and ${poison.length} poisoned requests × ${repeat} run(s), ` +
       `at most ${requests} requests to ${values.model}.`,
   );
+  if (values.record && (values.split !== 'all' || repeat < MIN_RUNS)) {
+    throw new Error(`--record needs --split all and --repeat ${MIN_RUNS} or more.`);
+  }
   if (values['dry-run']) {
     return;
   }
@@ -101,11 +108,14 @@ async function main() {
 
   await mkdir('results', { recursive: true });
   const file = `results/${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-  await writeFile(
-    file,
-    `${JSON.stringify({ model: model.name, promptVersion: PROMPT_VERSION, split: values.split, runs }, null, 2)}\n`,
-  );
+  const saved = `${JSON.stringify({ model: model.name, promptVersion: PROMPT_VERSION, split: values.split, runs }, null, 2)}\n`;
+  await writeFile(file, saved);
   console.log(`\nSaved ${file}`);
+  if (values.record) {
+    await writeFile(recordFile(model.name, PROMPT_VERSION), saved);
+    publish();
+    console.log('Recorded it, and updated the README results table.');
+  }
 }
 
 function selectSplits(split: string): Split[] {

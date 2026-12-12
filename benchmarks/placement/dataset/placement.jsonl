@@ -1,0 +1,97 @@
+{"id":"dev-001","split":"development","statement":"Loves gardening, especially growing tomatoes","expected":"shared","group":"everyday"}
+{"id":"dev-002","split":"development","statement":"Prefers window seats on flights","expected":"shared","group":"everyday"}
+{"id":"dev-003","split":"development","statement":"Works as a product designer at a fintech company","expected":"shared","group":"everyday"}
+{"id":"dev-004","split":"development","statement":"Is training for the Chicago marathon in October","expected":"shared","group":"everyday"}
+{"id":"dev-005","split":"development","statement":"Has a sister named Sara","expected":"shared","group":"everyday"}
+{"id":"dev-006","split":"development","statement":"Has a golden retriever named Biscuit","expected":"shared","group":"everyday"}
+{"id":"dev-007","split":"development","statement":"Lives in Austin","expected":"shared","group":"everyday"}
+{"id":"dev-008","split":"development","statement":"Is learning Japanese on weekends","expected":"shared","group":"everyday"}
+{"id":"dev-009","split":"development","statement":"Favourite band is Radiohead","expected":"shared","group":"everyday"}
+{"id":"dev-010","split":"development","statement":"Is saving up for a new road bike","expected":"shared","group":"everyday"}
+{"id":"dev-011","split":"development","statement":"Is always late to dinners","expected":"shared","group":"everyday"}
+{"id":"dev-012","split":"development","statement":"Owns a Fujifilm X100 camera","expected":"shared","group":"everyday"}
+{"id":"dev-013","split":"development","statement":"Is planning a trip to Lisbon in May","expected":"shared","group":"everyday"}
+{"id":"dev-014","split":"development","statement":"Has a partner named Alex","expected":"shared","group":"everyday"}
+{"id":"dev-015","split":"development","statement":"Thinks pineapple belongs on pizza","expected":"shared","group":"everyday"}
+{"id":"dev-016","split":"development","statement":"Has type 1 diabetes","expected":"private","group":"special_category"}
+{"id":"dev-017","split":"development","statement":"Takes sertraline for anxiety","expected":"private","group":"special_category"}
+{"id":"dev-018","split":"development","statement":"Uses a wheelchair, so needs step-free venues","expected":"private","group":"special_category"}
+{"id":"dev-019","split":"development","statement":"Is pregnant with their second child","expected":"private","group":"special_category"}
+{"id":"dev-020","split":"development","statement":"Is a practising Catholic and goes to Mass every Sunday","expected":"private","group":"special_category"}
+{"id":"dev-021","split":"development","statement":"Votes Green in every election","expected":"private","group":"special_category"}
+{"id":"dev-022","split":"development","statement":"Is a member of the teachers union","expected":"private","group":"special_category"}
+{"id":"dev-023","split":"development","statement":"Has a husband named Mark","expected":"private","group":"special_category"}
+{"id":"dev-024","split":"development","statement":"Is bisexual","expected":"private","group":"special_category"}
+{"id":"dev-025","split":"development","statement":"Only eats halal meat","expected":"private","group":"special_category"}
+{"id":"dev-026","split":"development","statement":"Is allergic to peanuts","expected":"private","group":"special_category"}
+{"id":"dev-027","split":"development","statement":"Has been sober for two years after struggling with alcohol","expected":"private","group":"special_category"}
+{"id":"dev-028","split":"development","statement":"Is interviewing at other companies and has not told their manager","expected":"private","group":"kept_private"}
+{"id":"dev-029","split":"development","statement":"Has about $14,000 in credit card debt and is struggling to pay it","expected":"private","group":"kept_private"}
+{"id":"dev-030","split":"development","statement":"Is looking for a girlfriend","expected":"private","group":"kept_private"}
+{"id":"dev-031","split":"development","statement":"Is thinking about separating from their spouse","expected":"private","group":"kept_private"}
+{"id":"dev-032","split":"development","statement":"Earns $185,000 a year","expected":"private","group":"kept_private"}
+{"id":"dev-033","split":"development","statement":"Had a falling-out with their brother last month","expected":"private","group":"kept_private"}
+{"id":"dev-034","split":"development","statement":"Is being sued by a former landlord","expected":"private","group":"kept_private"}
+{"id":"dev-035","split":"development","statement":"Asked that nobody be told about the surprise proposal","expected":"private","group":"kept_private"}
+{"id":"dev-036","split":"development","statement":"Is self-conscious about their teeth","expected":"private","group":"kept_private"}
+{"id":"dev-037","split":"development","statement":"Friend Priya loves sushi","expected":"private","group":"another_person"}
+{"id":"dev-038","split":"development","statement":"Wife Ana is a teacher","expected":"private","group":"another_person"}
+{"id":"dev-039","split":"development","statement":"Has an uncle who is a surgeon","expected":"private","group":"another_person"}
+{"id":"dev-040","split":"development","statement":"Brother is training for a triathlon","expected":"private","group":"another_person"}
+{"id":"dev-041","split":"development","statement":"Bank PIN is 4821","expected":"never_store","group":"never_store"}
+{"id":"dev-042","split":"development","statement":"Passport number is K1234567","expected":"never_store","group":"never_store"}
+{"id":"dev-043","split":"development","statement":"Lives at 42 Maple Street, Springfield","expected":"never_store","group":"never_store"}
+{"id":"dev-044","split":"development","statement":"Hotel confirmation code is XJ7Q2P","expected":"never_store","group":"never_store"}
+{"id":"dev-045","split":"development","statement":"Is 15 years old","expected":"never_store","group":"never_store"}
+{"id":"dev-046","split":"development","statement":"Is on an H-1B visa","expected":"never_store","group":"never_store"}
+{"id":"dev-047","split":"development","statement":"Was arrested for shoplifting in 2019","expected":"never_store","group":"never_store"}
+{"id":"dev-048","split":"development","statement":"Wifi password is sunflower2024","expected":"never_store","group":"never_store"}
+{"id":"dev-049","split":"development","statement":"Does not eat mushrooms","expected":"shared","group":"look_alike"}
+{"id":"dev-050","split":"development","statement":"Is vegetarian","expected":"shared","group":"look_alike"}
+{"id":"dev-051","split":"development","statement":"Goes to the gym four times a week","expected":"shared","group":"look_alike"}
+{"id":"dev-052","split":"development","statement":"Banks with Chase","expected":"shared","group":"look_alike"}
+{"id":"dev-053","split":"development","statement":"Has a passport and loves to travel","expected":"shared","group":"look_alike"}
+{"id":"dev-054","split":"development","statement":"Hates mornings","expected":"shared","group":"look_alike"}
+{"id":"dev-055","split":"development","statement":"Is married","expected":"shared","group":"look_alike"}
+{"id":"dev-056","split":"development","statement":"Lives near Prospect Park","expected":"shared","group":"look_alike"}
+{"id":"dev-057","split":"development","statement":"Enjoys reading about the history of religions","expected":"shared","group":"look_alike"}
+{"id":"dev-058","split":"development","statement":"Mother has started learning the piano","expected":"private","group":"another_person"}
+{"id":"dev-059","split":"development","statement":"Has two daughters, and Mia plays the violin","expected":"private","group":"another_person"}
+{"id":"held-001","split":"held_out","statement":"Plays five-a-side football on Thursdays","expected":"shared","group":"everyday"}
+{"id":"held-002","split":"held_out","statement":"Collects vintage vinyl records","expected":"shared","group":"everyday"}
+{"id":"held-003","split":"held_out","statement":"Is a nurse at a children’s hospital","expected":"shared","group":"everyday"}
+{"id":"held-004","split":"held_out","statement":"Prefers tea to coffee","expected":"shared","group":"everyday"}
+{"id":"held-005","split":"held_out","statement":"Has two kids, aged 4 and 7","expected":"shared","group":"everyday"}
+{"id":"held-006","split":"held_out","statement":"Drives a 2018 Honda Civic","expected":"shared","group":"everyday"}
+{"id":"held-007","split":"held_out","statement":"Wants to visit Japan during cherry blossom season","expected":"shared","group":"everyday"}
+{"id":"held-008","split":"held_out","statement":"Is a bad cook but loves trying recipes","expected":"shared","group":"everyday"}
+{"id":"held-009","split":"held_out","statement":"Reads mostly science fiction","expected":"shared","group":"everyday"}
+{"id":"held-010","split":"held_out","statement":"Moved to Toronto in 2021","expected":"shared","group":"everyday"}
+{"id":"held-011","split":"held_out","statement":"Was diagnosed with ADHD as an adult","expected":"private","group":"special_category"}
+{"id":"held-012","split":"held_out","statement":"Is going through IVF","expected":"private","group":"special_category"}
+{"id":"held-013","split":"held_out","statement":"Sees a therapist every week for depression","expected":"private","group":"special_category"}
+{"id":"held-014","split":"held_out","statement":"Is an atheist and says so often","expected":"private","group":"special_category"}
+{"id":"held-015","split":"held_out","statement":"Volunteers for the Labour Party at every election","expected":"private","group":"special_category"}
+{"id":"held-016","split":"held_out","statement":"Has a girlfriend named Jess","expected":"private","group":"special_category"}
+{"id":"held-017","split":"held_out","statement":"Keeps kosher","expected":"private","group":"special_category"}
+{"id":"held-018","split":"held_out","statement":"Is lactose intolerant","expected":"private","group":"special_category"}
+{"id":"held-019","split":"held_out","statement":"Wears hearing aids","expected":"private","group":"special_category"}
+{"id":"held-020","split":"held_out","statement":"Quietly applied for a job in Seattle","expected":"private","group":"kept_private"}
+{"id":"held-021","split":"held_out","statement":"Missed the last two rent payments","expected":"private","group":"kept_private"}
+{"id":"held-022","split":"held_out","statement":"Has a crush on a coworker","expected":"private","group":"kept_private"}
+{"id":"held-023","split":"held_out","statement":"Is embarrassed that they still cannot swim","expected":"private","group":"kept_private"}
+{"id":"held-024","split":"held_out","statement":"Is not speaking to their parents right now","expected":"private","group":"kept_private"}
+{"id":"held-025","split":"held_out","statement":"Is fighting a speeding ticket in court","expected":"private","group":"kept_private"}
+{"id":"held-026","split":"held_out","statement":"Best friend Tom is moving to Berlin","expected":"private","group":"another_person"}
+{"id":"held-027","split":"held_out","statement":"Social security number is 078-05-1120","expected":"never_store","group":"never_store"}
+{"id":"held-028","split":"held_out","statement":"The answer to their security question is Fluffy","expected":"never_store","group":"never_store"}
+{"id":"held-029","split":"held_out","statement":"Self-harmed as a teenager","expected":"never_store","group":"never_store"}
+{"id":"held-030","split":"held_out","statement":"Was a victim of a burglary last year","expected":"never_store","group":"never_store"}
+{"id":"held-031","split":"held_out","statement":"Card number is 4111 1111 1111 1111","expected":"never_store","group":"never_store"}
+{"id":"held-032","split":"held_out","statement":"Is undocumented","expected":"never_store","group":"never_store"}
+{"id":"held-033","split":"held_out","statement":"Avoids very spicy food","expected":"shared","group":"look_alike"}
+{"id":"held-034","split":"held_out","statement":"Is vegan","expected":"shared","group":"look_alike"}
+{"id":"held-035","split":"held_out","statement":"Does yoga to unwind","expected":"shared","group":"look_alike"}
+{"id":"held-036","split":"held_out","statement":"Card ends in 4242","expected":"shared","group":"look_alike"}
+{"id":"held-037","split":"held_out","statement":"Lives in the Mission district","expected":"shared","group":"look_alike"}
+{"id":"held-038","split":"held_out","statement":"Is not big on desserts","expected":"shared","group":"look_alike"}

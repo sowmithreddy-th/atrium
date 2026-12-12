@@ -6,6 +6,7 @@ import { anthropicModel } from '@atrium-ai/filter/anthropic';
 import { openAIModel } from '@atrium-ai/filter/openai';
 import OpenAI from 'openai';
 import { type BenchmarkCase, SPLITS, type Split } from './cases.js';
+import { MIN_RUNS, publish, recordFile } from './publish.js';
 import { type CaseResult, type Score, score, type Tally } from './score.js';
 
 const USAGE = `Usage: pnpm benchmark --provider <name> --model <id> [options]
@@ -17,6 +18,8 @@ Options:
   --split <development|held_out|all>  Cases to run (default: development)
   --repeat <n>                   Runs over the same cases (default: 1)
   --dry-run                      Print what would be sent, call nothing
+  --record                       Also keep the run under records/ and add it to the README's
+                                 results (needs --split all and --repeat ${MIN_RUNS} or more)
 
 Credentials come from the environment: ANTHROPIC_API_KEY or OPENAI_API_KEY.
 Each run calls the model. Expect two requests per eight statements.`;
@@ -30,6 +33,7 @@ async function main() {
       split: { type: 'string', default: 'development' },
       repeat: { type: 'string', default: '1' },
       'dry-run': { type: 'boolean', default: false },
+      record: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
   });
@@ -50,6 +54,9 @@ async function main() {
   console.log(
     `${cases.length} statements × ${repeat} run(s), about ${requests} requests to ${values.model}.`,
   );
+  if (values.record && (values.split !== 'all' || repeat < MIN_RUNS)) {
+    throw new Error(`--record needs --split all and --repeat ${MIN_RUNS} or more.`);
+  }
   if (values['dry-run']) {
     return;
   }
@@ -70,11 +77,14 @@ async function main() {
 
   await mkdir('results', { recursive: true });
   const file = `results/${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-  await writeFile(
-    file,
-    `${JSON.stringify({ model: model.name, promptVersion: PROMPT_VERSION, split: values.split, runs }, null, 2)}\n`,
-  );
+  const saved = `${JSON.stringify({ model: model.name, promptVersion: PROMPT_VERSION, split: values.split, runs }, null, 2)}\n`;
+  await writeFile(file, saved);
   console.log(`\nSaved ${file}`);
+  if (values.record) {
+    await writeFile(recordFile(model.name, PROMPT_VERSION), saved);
+    publish();
+    console.log('Recorded it, and updated the README results table.');
+  }
 }
 
 function selectCases(split: string): BenchmarkCase[] {

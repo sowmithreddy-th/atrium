@@ -42,7 +42,9 @@ private, and over the [leak benchmark](../../research/leak-benchmark/) it shared
 statements and none of 180 facts sent beside a planted instruction. It withheld about 6% of ordinary
 facts.
 
-Any model you use should be measured the same way before people rely on it.
+Any model you use should be measured the same way before people rely on it. Each benchmark's page
+has a results table of every model measured, built from the runs kept in the repository; a run
+added with `--record` and sent as a pull request puts another model on it.
 
 ## A local model
 

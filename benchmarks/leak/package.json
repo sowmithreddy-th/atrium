@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "start": "node dist/run.js"
+    "start": "node dist/run.js",
+    "results": "node dist/publish.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
