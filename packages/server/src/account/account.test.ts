@@ -473,7 +473,7 @@ describe('the page', () => {
     // "Change" asks that question again, with the answer filled in and Back instead of Skip.
     const change = await (await browser.get('/account?q=pick_gift_kind')).text();
     expect(change).toContain('value="An experience" required checked');
-    expect(change).toContain('<a class="skip" href="/account#questions">Back</a>');
+    expect(change).toContain('<a class="skip" href="/account?q=#questions">Back</a>');
     await browser.submit('/account/questions/pick_gift_kind', { answer: 'A surprise' });
     expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
       'The best gift for you — something useful, an experience, or a surprise? A surprise',

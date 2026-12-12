@@ -193,7 +193,7 @@ function tiles(input: OverviewInput): string {
   const readers = input.readerCount;
   const assistants = input.connections.length;
   const answered = input.answered;
-  return `<div class="tiles">
+  return `<div class="tiles" data-swap="tiles">
   ${tile('#memories', String(input.memories.length), input.memories.length === 1 ? 'Memory' : 'Memories', `${shared} shared · ${kept} private`)}
   ${
     asking > 0

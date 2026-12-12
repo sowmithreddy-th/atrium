@@ -377,7 +377,7 @@ export function memoriesPage(input: {
   <div><h1>${title}</h1><p><a href="/account#memories">Back to your page</a> · <a href="/account/memories/${other}">${other === 'shared' ? 'Shared' : 'Private'} memories</a></p></div>
 </header>
 ${banner(input.notice ? { text: NOTICES[input.notice] } : input.problem ? { text: PROBLEMS[input.problem], alert: true } : undefined)}
-<section aria-labelledby="list">
+<section aria-labelledby="list" data-swap="list">
   <h2 id="list" class="visually-hidden">${title}</h2>
   <form method="get" action="/account/memories/${placement}" class="search" role="search">
     <label for="q" class="visually-hidden">Search ${placement} memories</label>
@@ -862,7 +862,7 @@ ${assistantsSection({ form, connections: input.connections, publicUrl: input.pub
   </form>
 </section>
 ${questionsSection(form, input.memories, input.questions)}
-<section aria-labelledby="memories">
+<section aria-labelledby="memories" data-swap="memories">
   <h2 id="memories">Your memories</h2>
   <p>${home ? 'Shared memories are seen by the people in your groups; choose for each one who sees it. ' : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
@@ -885,7 +885,7 @@ ${questionsSection(form, input.memories, input.questions)}
     <p class="hint" data-import-progress aria-live="polite" hidden></p>
   </form>
 </section>
-<section aria-labelledby="people">
+<section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>
   ${
     home
@@ -918,7 +918,7 @@ ${questionsSection(form, input.memories, input.questions)}
   ${input.lock ? recoverySection(form, input.lock) : ''}
   ${signInHistory(member, input.signIns ?? [], input.names ?? {}, input.now ?? new Date())}
 </section>
-<section aria-labelledby="blocked">
+<section aria-labelledby="blocked" data-swap="blocked">
   <h2 id="blocked">Blocked</h2>
   <p>Blocking someone ends all access between you, both ways.</p>
   ${blocks}

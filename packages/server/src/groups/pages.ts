@@ -198,7 +198,7 @@ ${alone ? invite : ''}
   ${action(form, `${base}/sharing`, 'Share with them', { fields: { on: 'on' } })}`
   }
 </section>
-<section aria-labelledby="people">
+<section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>
   <ul class="items">${rows.join('')}</ul>
   ${

@@ -20,7 +20,6 @@ export const QUESTIONS_STYLE = `
   .placed form { display: inline; }
   .placed button { padding: 6px 12px; }
   .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
-  section[data-swap][aria-busy='true'] .now { opacity: 0.6; }
   .now .said { margin: 0 0 8px; font-weight: 600; }
   .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
   .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
@@ -149,7 +148,7 @@ export function questionsSection(
     const following = nextUnanswered(answeredIds, asked.id);
     // Changing an answer goes back to the questions still to answer; a new question can be skipped.
     const skip = current
-      ? '<a class="skip" href="/account#questions">Back</a>'
+      ? '<a class="skip" href="/account?q=#questions">Back</a>'
       : following && following.id !== asked.id
         ? `<a class="skip" href="/account?after=${encodeURIComponent(asked.id)}#questions">Skip</a>`
         : '<span class="meta">The last one left</span>';

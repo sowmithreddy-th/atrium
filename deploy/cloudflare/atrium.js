@@ -35453,56 +35453,66 @@ var PAGE_SCRIPT = `(() => {
       form.requestSubmit(button || undefined);
     });
   }
-  for (const part of document.querySelectorAll('section[data-swap]')) {
-    if (!window.fetch || !window.DOMParser || !window.FormData) break;
-    const name = part.dataset.swap;
-    const swap = async (url, init) => {
-      part.setAttribute('aria-busy', 'true');
-      let response;
-      try {
-        response = await fetch(url, Object.assign({ credentials: 'same-origin' }, init));
-        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-        const next = page.querySelector('section[data-swap="' + name + '"]');
-        if (!response.ok || !next) throw new Error('not the page');
-        part.replaceChildren(...next.childNodes);
-        // An action's own message (a placement moved, say) is shown here, where the person acted.
-        const notice = page.querySelector('main > .notice[data-result]');
-        if (notice) {
-          const heading = part.querySelector('h2');
-          (heading || part.firstChild).after(document.adoptNode(notice));
-          notice.classList.add('in-section');
+  // Status a page was sent back with; once shown, it is taken out of the address.
+  const STATUS = ['done', 'error', 'saved', 'after', 'imported'];
+  const live = () => document.querySelectorAll('[data-swap]');
+  const swap = async (part, url, init) => {
+    part.setAttribute('aria-busy', 'true');
+    let response;
+    try {
+      response = await fetch(url, Object.assign({ credentials: 'same-origin' }, init));
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const at = new URL(response.url);
+      const found = (name) => page.querySelector('[data-swap="' + name + '"]');
+      if (!response.ok || at.pathname !== location.pathname || !found(part.dataset.swap)) throw new Error('not this page');
+      // Every live part is brought up to date together, so counts elsewhere never go stale.
+      for (const each of live()) {
+        const next = found(each.dataset.swap);
+        if (next) each.replaceChildren(...next.childNodes);
+      }
+      // An action's own message is shown here, where the person acted.
+      const notice = page.querySelector('main > .notice[data-result]');
+      if (notice) {
+        const heading = part.querySelector('h2');
+        (heading || part.firstChild).after(document.adoptNode(notice));
+        notice.classList.add('in-section');
+      }
+      for (const name of STATUS) at.searchParams.delete(name);
+      history.replaceState(history.state, '', at.pathname + at.search + '#' + part.dataset.swap);
+      if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
+      const field = part.querySelector('.now textarea, .now input');
+      if (field) field.focus({ preventScroll: true });
+    } catch {
+      location.assign(response && response.redirected ? response.url : (init ? location.pathname + '#' + part.dataset.swap : url));
+    } finally {
+      part.removeAttribute('aria-busy');
+    }
+  };
+  if (window.fetch && window.DOMParser && window.FormData) {
+    for (const part of live()) {
+      part.addEventListener('click', (event) => {
+        const link = event.target instanceof Element && event.target.closest('a[href]');
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const url = new URL(link.href);
+        // Only this same page with other choices; a jump within it, or another page, is a plain link.
+        if (url.origin !== location.origin || url.pathname !== location.pathname || !url.search) return;
+        event.preventDefault();
+        swap(part, url.href);
+      });
+      part.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || (form.method || '').toLowerCase() !== 'post') return;
+        event.preventDefault();
+        const button = event.submitter;
+        const body = new URLSearchParams(new FormData(form, button || undefined));
+        if (button) {
+          button.textContent = form.dataset.busyText || 'One moment\u2026';
+          button.setAttribute('aria-busy', 'true');
+          button.disabled = true;
         }
-        history.replaceState(history.state, '', '/account#' + name);
-        if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
-        const field = part.querySelector('.now textarea, .now input');
-        if (field) field.focus({ preventScroll: true });
-      } catch {
-        location.assign(response && response.redirected ? response.url : (init ? '/account#' + name : url));
-      } finally {
-        part.removeAttribute('aria-busy');
-      }
-    };
-    part.addEventListener('click', (event) => {
-      const link = event.target instanceof Element && event.target.closest('a[href]');
-      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const url = new URL(link.href);
-      if (url.origin !== location.origin || url.pathname !== '/account') return;
-      event.preventDefault();
-      swap(url.href);
-    });
-    part.addEventListener('submit', (event) => {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement) || (form.method || '').toLowerCase() !== 'post') return;
-      event.preventDefault();
-      const button = event.submitter;
-      const body = new URLSearchParams(new FormData(form, button || undefined));
-      if (button) {
-        button.textContent = form.dataset.busyText || 'One moment\u2026';
-        button.setAttribute('aria-busy', 'true');
-        button.disabled = true;
-      }
-      swap(form.action, { method: 'POST', body });
-    });
+        swap(part, form.action, { method: 'POST', body });
+      });
+    }
   }
   // Listens last, so a form's own script (passwords, imports) has already had its say.
   document.addEventListener('submit', (event) => {
@@ -35812,6 +35822,7 @@ var STYLE = `
   .meta { display: block; font-size: 13px; color: var(--muted); }
   label .meta { display: inline; margin-left: 6px; font-weight: 400; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 2px; }
+  [data-swap][aria-busy='true'] { opacity: 0.7; }
   .row-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
   .row-actions button, .inline button { padding: 6px 12px; font-size: 14px; }
   details { position: relative; }
@@ -36336,7 +36347,7 @@ function tiles(input2) {
   const readers = input2.readerCount;
   const assistants = input2.connections.length;
   const answered = input2.answered;
-  return `<div class="tiles">
+  return `<div class="tiles" data-swap="tiles">
   ${tile("#memories", String(input2.memories.length), input2.memories.length === 1 ? "Memory" : "Memories", `${shared} shared \xB7 ${kept} private`)}
   ${asking > 0 ? tile("#people", String(asking), asking === 1 ? "Person asking" : "People asking", "to read what you share", true) : tile("#people", String(readers), readers === 1 ? "Reader" : "Readers", "can read what you share")}
   ${tile("#assistants", String(assistants), assistants === 1 ? "Assistant" : "Assistants", assistants > 0 ? "connected by signing in" : input2.keys > 0 ? count(input2.keys, "access key made", "access keys made") : "none connected yet")}
@@ -36424,7 +36435,6 @@ var QUESTIONS_STYLE = `
   .placed form { display: inline; }
   .placed button { padding: 6px 12px; }
   .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
-  section[data-swap][aria-busy='true'] .now { opacity: 0.6; }
   .now .said { margin: 0 0 8px; font-weight: 600; }
   .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
   .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
@@ -36505,7 +36515,7 @@ function questionsSection(form, memories, view = {}) {
   if (asked) {
     const current = answers.get(asked.id);
     const following = nextUnanswered(answeredIds, asked.id);
-    const skip = current ? '<a class="skip" href="/account#questions">Back</a>' : following && following.id !== asked.id ? `<a class="skip" href="/account?after=${encodeURIComponent(asked.id)}#questions">Skip</a>` : '<span class="meta">The last one left</span>';
+    const skip = current ? '<a class="skip" href="/account?q=#questions">Back</a>' : following && following.id !== asked.id ? `<a class="skip" href="/account?after=${encodeURIComponent(asked.id)}#questions">Skip</a>` : '<span class="meta">The last one left</span>';
     const said = view.saved ? '<p class="said" role="status">Saved. Next question:</p>' : view.refused ? '<p class="said" role="status">That answer was not saved: it held something Atrium never keeps, such as a password or an ID number.</p>' : "";
     now = `<div class="now">
   ${said}<p class="eyebrow">${GROUPS[asked.group].title}</p>
@@ -36879,7 +36889,7 @@ function memoriesPage(input2) {
   <div><h1>${title}</h1><p><a href="/account#memories">Back to your page</a> \xB7 <a href="/account/memories/${other}">${other === "shared" ? "Shared" : "Private"} memories</a></p></div>
 </header>
 ${banner(input2.notice ? { text: NOTICES[input2.notice] } : input2.problem ? { text: PROBLEMS[input2.problem], alert: true } : void 0)}
-<section aria-labelledby="list">
+<section aria-labelledby="list" data-swap="list">
   <h2 id="list" class="visually-hidden">${title}</h2>
   <form method="get" action="/account/memories/${placement}" class="search" role="search">
     <label for="q" class="visually-hidden">Search ${placement} memories</label>
@@ -37192,7 +37202,7 @@ ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.p
   </form>
 </section>
 ${questionsSection(form, input2.memories, input2.questions)}
-<section aria-labelledby="memories">
+<section aria-labelledby="memories" data-swap="memories">
   <h2 id="memories">Your memories</h2>
   <p>${home ? "Shared memories are seen by the people in your groups; choose for each one who sees it. " : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
@@ -37215,7 +37225,7 @@ ${questionsSection(form, input2.memories, input2.questions)}
     <p class="hint" data-import-progress aria-live="polite" hidden></p>
   </form>
 </section>
-<section aria-labelledby="people">
+<section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>
   ${home ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group\u2019s page</a> you can stop sharing with that group, or leave it; under Your memories you can choose who sees each one. Nothing you saved is ever deleted when you leave a group.</p>` : `<h3>Who can read what you share</h3>
   ${readersForm}
@@ -37244,7 +37254,7 @@ ${questionsSection(form, input2.memories, input2.questions)}
   ${input2.lock ? recoverySection(form, input2.lock) : ""}
   ${signInHistory(member, input2.signIns ?? [], input2.names ?? {}, input2.now ?? /* @__PURE__ */ new Date())}
 </section>
-<section aria-labelledby="blocked">
+<section aria-labelledby="blocked" data-swap="blocked">
   <h2 id="blocked">Blocked</h2>
   <p>Blocking someone ends all access between you, both ways.</p>
   ${blocks}
@@ -38767,7 +38777,7 @@ ${alone ? invite : ""}
   ${action(form, `${base}/sharing`, "Stop sharing with them", { fields: { on: "off" } })}` : `<p><strong>You don\u2019t share with this group.</strong> They see nothing of yours. You still see what they share.</p>
   ${action(form, `${base}/sharing`, "Share with them", { fields: { on: "on" } })}`}
 </section>
-<section aria-labelledby="people">
+<section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>
   <ul class="items">${rows.join("")}</ul>
   ${group.removed && group.removed.length > 0 ? `<h3>Taken out</h3>
