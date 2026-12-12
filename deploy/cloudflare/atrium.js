@@ -38556,8 +38556,9 @@ var GROUP_NOTICES = {
   "sharing-on": "You share with this group now.",
   "sharing-off": "You no longer share with this group. You still see what they share.",
   left: "You left the group. Your memories are all still yours.",
-  removed: "Done. They are no longer in this group.",
+  removed: "Done. They are no longer in this group, and its link will not let them back in.",
   "admin-made": "Done. They are an administrator of this group too.",
+  "let-back": "Done. They can join again with the link.",
   renamed: "Saved.",
   ended: "The group is ended. Nobody\u2019s memories were deleted."
 };
@@ -38567,6 +38568,7 @@ var GROUP_PROBLEMS = {
   gone: "That is no longer there. The group may have ended, or the person may have left.",
   admin: "Only the group\u2019s administrators can do that.",
   full: "This group already has as many people as a group can have.",
+  removed: "You were taken out of this group, so its link does not let you back in.",
   busy: "The group could not be reached, so nothing was changed. Please try again.",
   expired: "This page was open too long, or came from somewhere else. Please try again.",
   title: "Give the group a name of 1 to 100 characters."
@@ -38683,6 +38685,9 @@ ${alone ? invite : ""}
 <section aria-labelledby="people">
   <h2 id="people">People</h2>
   <ul class="items">${rows.join("")}</ul>
+  ${group.removed && group.removed.length > 0 ? `<h3>Taken out</h3>
+  <p class="hint">The link does not let them back in.</p>
+  <ul class="items">${group.removed.map((gone) => `<li><span class="item-text"><strong>${escapeHtml(gone.name)}</strong><span class="meta">${escapeHtml(gone.username)}</span></span><span class="row-actions">${action(form, `${base}/let-back`, "Let back in", { fields: { person: gone.username } })}</span></li>`).join("")}</ul>` : ""}
 </section>
 ${alone ? "" : invite}
 ${manage}
@@ -38854,6 +38859,9 @@ function createGroupRoutes(options) {
     if (invitation.member) {
       return c.redirect(`/g/${name}`, 303);
     }
+    if (invitation.removed) {
+      return page(c, removedFrom(invitation.title), 403);
+    }
     sessions.keep(c, session.token);
     return page(c, joinGroupPage({
       form: sessions.formToken(session.token),
@@ -38877,6 +38885,9 @@ function createGroupRoutes(options) {
     if (problem2 === "gone") {
       return page(c, linkGone(), 404);
     }
+    if (problem2 === "removed") {
+      return page(c, removedFrom(), 403);
+    }
     if (problem2) {
       return c.redirect(`${back3}&error=${problem2}`, 303);
     }
@@ -38889,6 +38900,7 @@ function createGroupRoutes(options) {
   app.post("/g/:name/leave", signedIn, act(async (_c, name) => result2(await groups.leave(name), "left")));
   app.post("/g/:name/remove", signedIn, act(async (_c, name, form) => result2(await groups.remove(name, form.person ?? ""), "removed")));
   app.post("/g/:name/admins", signedIn, act(async (_c, name, form) => result2(await groups.makeAdmin(name, form.person ?? ""), "admin-made")));
+  app.post("/g/:name/let-back", signedIn, act(async (_c, name, form) => result2(await groups.letBack(name, form.person ?? ""), "let-back")));
   app.post("/g/:name/rename", signedIn, act(async (_c, name, form) => {
     const title = (form.title ?? "").trim();
     if (!title || title.length > 100) {
@@ -38907,6 +38919,13 @@ function notInIt() {
   });
 }
 __name(notInIt, "notInIt");
+function removedFrom(title) {
+  return groupGonePage({
+    title: title ? `You were taken out of ${title}` : "You were taken out of this group",
+    text: "Its link does not let you back in. If you should be in it, ask whoever runs the group to let you back in."
+  });
+}
+__name(removedFrom, "removedFrom");
 function linkGone() {
   return groupGonePage({
     title: "This invitation link no longer works",

@@ -216,6 +216,10 @@ function fakeGroups(
       if (typeof found === 'string') return found;
       return found.group.people.delete(who) ? undefined : 'gone';
     },
+    letBack: async (name) => {
+      const found = asAdmin(name);
+      return typeof found === 'string' ? found : undefined;
+    },
     makeAdmin: async (name, who) => {
       const found = asAdmin(name);
       if (typeof found === 'string') return found;

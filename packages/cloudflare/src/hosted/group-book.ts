@@ -58,6 +58,8 @@ const INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
 const INFO = 'group';
 const MEMBERS = 'members';
 const LINK = 'link';
+/** People an administrator took out: the link does not let them back in until one lets them. */
+const REMOVED = 'removed';
 /** Kept after a group ends, so its name is never given to another group. */
 const ENDED = 'ended';
 
@@ -101,6 +103,9 @@ export class GroupBook {
     if (!link || !INVITE.test(secret)) return false;
     return (await hash(secret)) === (await hash(link.secret));
   }
+  #removed(): { username: string; name: string }[] {
+    return (this.#kv.get(REMOVED) as { username: string; name: string }[] | undefined) ?? [];
+  }
   #member(username: string): Kept | undefined {
     return this.#info() ? this.#members().find((kept) => kept.username === username) : undefined;
   }
@@ -135,6 +140,7 @@ export class GroupBook {
     return {
       ...summary(info, members, me),
       createdAt: new Date(info.createdAt),
+      ...(me.admin ? { removed: this.#removed() } : {}),
       people: members.map(
         (kept): GroupMember => ({
           username: kept.username,
@@ -200,6 +206,9 @@ export class GroupBook {
       return { name: info.name, title: info.title, people: [], member: true };
     }
     if (!(await this.#opens(secret))) return undefined;
+    if (this.#removed().some((gone) => gone.username === username)) {
+      return { name: info.name, title: info.title, people: [], member: false, removed: true };
+    }
     return {
       name: info.name,
       title: info.title,
@@ -217,6 +226,7 @@ export class GroupBook {
     if (!this.#info()) return 'gone';
     if (this.#member(person.username)) return undefined;
     if (!(await this.#opens(secret))) return 'gone';
+    if (this.#removed().some((gone) => gone.username === person.username)) return 'removed';
     // Read again after the wait: two people joining at once each count.
     const members = this.#members();
     if (members.some((kept) => kept.username === person.username)) return undefined;
@@ -265,8 +275,26 @@ export class GroupBook {
     const me = this.#member(by);
     if (!me) return 'gone';
     if (!me.admin) return 'admin';
-    if (by === username || !this.#member(username)) return 'gone';
+    const them = this.#member(username);
+    if (by === username || !them) return 'gone';
     this.#without(username);
+    // The link everyone shares must not undo this: they come back only when an administrator says.
+    this.#kv.put(REMOVED, [
+      ...this.#removed().filter((gone) => gone.username !== username),
+      { username, name: them.name },
+    ]);
+    return undefined;
+  }
+
+  /** For an administrator: lets someone they took out join again with the link. */
+  letBack(by: string, username: string): GroupProblem | undefined {
+    const me = this.#member(by);
+    if (!me) return 'gone';
+    if (!me.admin) return 'admin';
+    this.#kv.put(
+      REMOVED,
+      this.#removed().filter((gone) => gone.username !== username),
+    );
     return undefined;
   }
 
@@ -306,6 +334,7 @@ export class GroupBook {
     this.#kv.delete(INFO);
     this.#kv.delete(MEMBERS);
     this.#kv.delete(LINK);
+    this.#kv.delete(REMOVED);
     this.#kv.put(ENDED, true);
   }
 }

@@ -55,6 +55,8 @@ export interface GroupView extends GroupSummary {
   readonly createdAt: Date;
   /** Everyone in it, the person too, longest-standing first. */
   readonly people: readonly GroupMember[];
+  /** For an administrator: people taken out, whom the link does not let back in. */
+  readonly removed?: readonly { readonly username: string; readonly name: string }[];
 }
 
 /** An invitation into a group, as the person opening it sees it before they join. */
@@ -65,6 +67,8 @@ export interface GroupInvitation {
   readonly people: readonly string[];
   /** Already a member, so there is nothing to join. */
   readonly member: boolean;
+  /** Taken out by an administrator: the link does not let them back in. */
+  readonly removed?: boolean;
 }
 
 /** A group's invitation link: one for everyone, so a whole family is invited with one message. */
@@ -77,9 +81,10 @@ export interface GroupLink {
  * What went wrong with a group, by a word: `taken` (the name was had before), `name` (not a
  * name a group can have), `gone` (the group, the invitation or the person is no longer there),
  * `admin` (only its administrators can), `full` (it has as many people as a group can),
+ * `removed` (an administrator took them out, and has not let them back in),
  * `busy` (it could not be reached; nothing changed).
  */
-export type GroupProblem = 'taken' | 'name' | 'gone' | 'admin' | 'full' | 'busy';
+export type GroupProblem = 'taken' | 'name' | 'gone' | 'admin' | 'full' | 'removed' | 'busy';
 
 /**
  * The person's groups, kept by the service. Each acts as the home's own person; the service checks
@@ -106,6 +111,8 @@ export interface HomeGroups {
   leave(name: string): Promise<GroupProblem | undefined>;
   /** For an administrator: takes someone else out of the group. */
   remove(name: string, username: string): Promise<GroupProblem | undefined>;
+  /** For an administrator: lets someone they took out join again with the link. */
+  letBack(name: string, username: string): Promise<GroupProblem | undefined>;
   /** For an administrator: makes someone else an administrator too. */
   makeAdmin(name: string, username: string): Promise<GroupProblem | undefined>;
   /** For an administrator: what the group is called. */

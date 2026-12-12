@@ -169,6 +169,9 @@ export class Group extends DurableObject<HostedEnv> {
   newLink(by: string) {
     return this.#book.newLink(by);
   }
+  letBack(by: string, username: string) {
+    return this.#book.letBack(by, username);
+  }
   invitation(secret: string, username: string) {
     return this.#book.invitation(secret, username);
   }

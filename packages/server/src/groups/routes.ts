@@ -191,6 +191,9 @@ export function createGroupRoutes(options: {
     if (invitation.member) {
       return c.redirect(`/g/${name}`, 303);
     }
+    if (invitation.removed) {
+      return page(c, removedFrom(invitation.title), 403);
+    }
     sessions.keep(c, session.token);
     return page(
       c,
@@ -217,6 +220,9 @@ export function createGroupRoutes(options: {
     const problem = await groups.join(name, token, form.share === 'on');
     if (problem === 'gone') {
       return page(c, linkGone(), 404);
+    }
+    if (problem === 'removed') {
+      return page(c, removedFrom(), 403);
     }
     if (problem) {
       return c.redirect(`${back}&error=${problem}`, 303);
@@ -250,6 +256,13 @@ export function createGroupRoutes(options: {
     ),
   );
   app.post(
+    '/g/:name/let-back',
+    signedIn,
+    act(async (_c, name, form) =>
+      result(await groups.letBack(name, form.person ?? ''), 'let-back'),
+    ),
+  );
+  app.post(
     '/g/:name/rename',
     signedIn,
     act(async (_c, name, form) => {
@@ -273,6 +286,13 @@ function notInIt() {
   return groupGonePage({
     title: 'You are not in this group',
     text: 'It may have ended, or you may have left it. To join, open the invitation link someone in it sent you.',
+  });
+}
+
+function removedFrom(title?: string) {
+  return groupGonePage({
+    title: title ? `You were taken out of ${title}` : 'You were taken out of this group',
+    text: 'Its link does not let you back in. If you should be in it, ask whoever runs the group to let you back in.',
   });
 }
 

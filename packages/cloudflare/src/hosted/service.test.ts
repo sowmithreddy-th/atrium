@@ -86,6 +86,7 @@ function world() {
       together: (a, b) => reach(() => it.together(a, b)),
       invite: (by) => reach(() => it.invite(by)),
       newLink: (by) => reach(() => it.newLink(by)),
+      letBack: (by, u) => reach(() => it.letBack(by, u)),
       invitation: (secret, u) => reach(() => it.invitation(secret, u)),
       join: (secret, person, shares) => reach(() => it.join(secret, person, shares)),
       share: (u, on) => reach(() => it.share(u, on)),
@@ -313,6 +314,36 @@ describe('the hosted service', () => {
     expect(w.opened.slice(before)).not.toContain('nobody');
   });
 
+  it('signs out for good: the page asks to sign in again, and the old cookie opens nothing', async () => {
+    const w = world();
+    const priya = await signUp(w, 'priya', 'Priya');
+    const old = priya.cookie();
+    expect(old).not.toBe('');
+    const out = await priya.post('/account/sign-out', { form: await priya.token('/account') });
+    expect(out.headers.get('location')).toBe('/');
+    expect(priya.cookie()).toBe('');
+    const after = await priya.go('/account');
+    expect(after.status).toBe(303);
+    expect(after.headers.get('location')).toMatch(/^\/sign-in/);
+    const stale = await w.fetch(
+      new Request(`${SITE}/account`, { headers: { cookie: old, 'sec-fetch-site': 'same-origin' } }),
+    );
+    expect(stale.status).toBe(303);
+    // Coming back with it: from the front page to signing in, and no further.
+    let path = '/';
+    for (let hop = 0; hop < 3 && !path.startsWith('/sign-in'); hop++) {
+      const r = await w.fetch(
+        new Request(`${SITE}${path}`, {
+          headers: { cookie: old, 'sec-fetch-site': 'same-origin' },
+        }),
+      );
+      path = r.headers.get('location') ?? 'stopped';
+    }
+    expect(path).toMatch(/^\/sign-in/);
+    const signIn = await w.fetch(new Request(`${SITE}${path}`, { headers: { cookie: old } }));
+    expect(signIn.status).toBe(200);
+  });
+
   it('checks the sign-up form before any home is touched', async () => {
     const w = world();
     const b = browser(w);
@@ -399,7 +430,7 @@ describe('the hosted service', () => {
 
   it('an administrator removing someone ends their access, and they keep their memories', async () => {
     const w = world();
-    const { priya, ravi, raviKey } = await family(w);
+    const { priya, ravi, raviKey, invite } = await family(w);
     const removed = await priya.post('/g/sharmas/remove', {
       form: await priya.token('/g/sharmas'),
       person: 'ravi',
@@ -408,7 +439,25 @@ describe('the hosted service', () => {
     expect(await ask(w, raviKey, 'priya')).toBeTypeOf('number');
     expect(await (await ravi.go('/groups')).text()).not.toContain('<strong>The Sharmas</strong>');
     expect(await (await ravi.go('/account')).text()).toContain('Plays the tabla');
-    // Only administrators remove: Ravi, back with a new invitation, cannot remove Priya.
+    // The link everyone shares does not undo it.
+    const link = await invite();
+    expect((await ravi.go(link)).status).toBe(403);
+    const secret = new URL(`${SITE}${link}`).searchParams.get('invite') ?? '';
+    const back = await ravi.post('/g/sharmas/join', {
+      form: await ravi.token('/groups'),
+      invite: secret,
+      share: 'on',
+    });
+    expect(back.status).toBe(403);
+    expect(await ask(w, raviKey, 'priya')).toBeTypeOf('number');
+    // Until an administrator lets them back in.
+    expect(await (await priya.go('/g/sharmas')).text()).toContain('Let back in');
+    await priya.post('/g/sharmas/let-back', {
+      form: await priya.token('/g/sharmas'),
+      person: 'ravi',
+    });
+    await join(ravi, link);
+    expect(await ask(w, raviKey, 'priya')).toEqual(['Loves mango ice cream']);
   });
 
   it('shows an outsider nothing of a group, and lets them change nothing in it', async () => {
