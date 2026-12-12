@@ -35477,7 +35477,9 @@ var PAGE_SCRIPT = `(() => {
         (heading || part.firstChild).after(document.adoptNode(notice));
         notice.classList.add('in-section');
       }
+      sayIn();
       for (const name of STATUS) at.searchParams.delete(name);
+      at.searchParams.delete('saving');
       history.replaceState(history.state, '', at.pathname + at.search + '#' + part.dataset.swap);
       if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
       const field = part.querySelector('.now textarea, .now input');
@@ -35488,6 +35490,68 @@ var PAGE_SCRIPT = `(() => {
       part.removeAttribute('aria-busy');
     }
   };
+  // Answers saved ahead: the next question shows at once while the answer is placed, which can take
+  // a minute on a slow model. A line in the card says how saving went, with Try again on a failure.
+  const pending = new Map();
+  const failed = new Map();
+  let said = '';
+  const sayIn = () => {
+    const part = document.querySelector('[data-swap="questions"]');
+    if (!part) return;
+    let box = part.querySelector('[data-saving]');
+    const failure = failed.values().next().value;
+    const text = failure ? 'Your answer to \u201C' + failure.question + '\u201D could not be saved.'
+      : pending.size ? (pending.size > 1 ? 'Saving your answers\u2026' : 'Saving your answer\u2026') : said;
+    if (!text) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('p');
+      box.className = 'said';
+      box.dataset.saving = '';
+      box.setAttribute('role', 'status');
+      (part.querySelector('.now') || part).prepend(box);
+    }
+    box.textContent = text;
+    if (failure) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.textContent = 'Try again';
+      again.addEventListener('click', () => send(failure));
+      box.append(' ', again);
+    }
+  };
+  const send = async (entry) => {
+    pending.set(entry.id, entry);
+    failed.delete(entry.id);
+    sayIn();
+    let page;
+    let at;
+    try {
+      const response = await fetch(entry.action, { method: 'POST', body: new URLSearchParams(entry.body), credentials: 'same-origin' });
+      at = new URL(response.url);
+      page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (!response.ok || at.pathname !== location.pathname || at.searchParams.has('error') || !page.querySelector('[data-swap]')) page = undefined;
+    } catch {
+      page = undefined;
+    }
+    pending.delete(entry.id);
+    if (page) {
+      // Everything but the question being answered now: the answers below, the counts, the lists.
+      for (const each of live()) {
+        if (each.dataset.swap === 'questions') continue;
+        const next = page.querySelector('[data-swap="' + each.dataset.swap + '"]');
+        if (next) each.replaceChildren(...next.childNodes);
+      }
+      said = at.searchParams.get('saved') === '0.0.1'
+        ? 'Your answer to \u201C' + entry.question + '\u201D was not saved: it held something Atrium never keeps, such as a password or an ID number.'
+        : 'Saved.';
+    } else {
+      failed.set(entry.id, entry);
+    }
+    sayIn();
+  };
+  addEventListener('beforeunload', (event) => {
+    if (pending.size) event.preventDefault();
+  });
   if (window.fetch && window.DOMParser && window.FormData) {
     for (const part of live()) {
       part.addEventListener('click', (event) => {
@@ -35505,6 +35569,13 @@ var PAGE_SCRIPT = `(() => {
         event.preventDefault();
         const button = event.submitter;
         const body = new URLSearchParams(new FormData(form, button || undefined));
+        if (form.hasAttribute('data-save-ahead')) {
+          const id = decodeURIComponent(new URL(form.action).pathname.split('/').pop() || '');
+          const text = part.querySelector('.now .question-text');
+          send({ id, action: form.action, body: body.toString(), question: text ? text.textContent : 'that question' });
+          swap(part, location.pathname + '?after=' + encodeURIComponent(id) + '&saving=' + [...pending.keys()].map(encodeURIComponent).join(','));
+          return;
+        }
         if (button) {
           button.textContent = form.dataset.busyText || 'One moment\u2026';
           button.setAttribute('aria-busy', 'true');
@@ -36437,7 +36508,7 @@ var QUESTIONS_STYLE = `
   .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
   .now .said { margin: 0 0 8px; font-weight: 600; }
   .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
-  .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+  .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--ink); }
   .now textarea { min-height: 88px; }
   .answer-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .answer-actions .skip { font-weight: 600; }
@@ -36467,7 +36538,7 @@ function answerForm(form, question, current, beside) {
     <label for="${id}-answer" class="visually-hidden">Your answer</label>
     <textarea id="${id}-answer" name="answer" maxlength="${ANSWER_LENGTH.answer}" required placeholder="${escapeHtml(question.example)}">${escapeHtml(current?.answer ?? "")}</textarea>
   </div>`;
-  return `<form method="post" action="/account/questions/${escapeHtml(question.id)}" class="stack" data-busy-text="Saving your answer\u2026">
+  return `<form method="post" action="/account/questions/${escapeHtml(question.id)}" class="stack" data-busy-text="Saving your answer\u2026" data-save-ahead>
   ${formToken(form)}
   ${fields}
   <div class="answer-actions"><button type="submit" class="primary">Save answer</button>${beside}</div>
@@ -36508,13 +36579,13 @@ function questionsSection(form, memories, view = {}) {
   const answers = currentAnswers(memories);
   const answeredIds = new Set(answers.keys());
   const chosen = view.q ? QUESTIONS.find((question) => question.id === view.q) : void 0;
-  const asked = chosen ?? nextUnanswered(answeredIds, view.after);
+  const asked = chosen ?? nextUnanswered(/* @__PURE__ */ new Set([...answeredIds, ...view.saving ?? []]), view.after);
   const done = answeredIds.size;
   const left = QUESTIONS.length - done;
   let now;
   if (asked) {
     const current = answers.get(asked.id);
-    const following = nextUnanswered(answeredIds, asked.id);
+    const following = nextUnanswered(/* @__PURE__ */ new Set([...answeredIds, ...view.saving ?? []]), asked.id);
     const skip = current ? '<a class="skip" href="/account?q=#questions">Back</a>' : following && following.id !== asked.id ? `<a class="skip" href="/account?after=${encodeURIComponent(asked.id)}#questions">Skip</a>` : '<span class="meta">The last one left</span>';
     const said = view.saved ? '<p class="said" role="status">Saved. Next question:</p>' : view.refused ? '<p class="said" role="status">That answer was not saved: it held something Atrium never keeps, such as a password or an ID number.</p>' : "";
     now = `<div class="now">
@@ -36536,9 +36607,9 @@ function questionsSection(form, memories, view = {}) {
   return `<section aria-labelledby="questions" data-swap="questions">
   <h2 id="questions">Questions for you</h2>
   <p>Each answer helps your family's and friends' assistants know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
-  <p class="meta">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>
+  <p class="meta" data-swap="questions-progress">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>
   ${now}
-  ${items.length > 0 ? `<details class="more"><summary>Your answers (${items.length})</summary><ul class="items">${items.join("")}</ul></details>` : ""}
+  <div data-swap="questions-answers">${items.length > 0 ? `<details class="more"><summary>Your answers (${items.length})</summary><ul class="items">${items.join("")}</ul></details>` : ""}</div>
 </section>`;
 }
 __name(questionsSection, "questionsSection");
@@ -37413,6 +37484,7 @@ function createAccountRoutes(options) {
       questions: {
         q: c.req.query("q")?.slice(0, 64),
         after: c.req.query("after")?.slice(0, 64),
+        saving: (c.req.query("saving") ?? "").split(",").slice(0, 20),
         saved: c.req.query("after") !== void 0 && /^[01]\.[01]\.0/.test(c.req.query("saved") ?? ""),
         refused: c.req.query("after") !== void 0 && c.req.query("saved") === "0.0.1"
       },

@@ -192,7 +192,9 @@ export const PAGE_SCRIPT = `(() => {
         (heading || part.firstChild).after(document.adoptNode(notice));
         notice.classList.add('in-section');
       }
+      sayIn();
       for (const name of STATUS) at.searchParams.delete(name);
+      at.searchParams.delete('saving');
       history.replaceState(history.state, '', at.pathname + at.search + '#' + part.dataset.swap);
       if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
       const field = part.querySelector('.now textarea, .now input');
@@ -203,6 +205,68 @@ export const PAGE_SCRIPT = `(() => {
       part.removeAttribute('aria-busy');
     }
   };
+  // Answers saved ahead: the next question shows at once while the answer is placed, which can take
+  // a minute on a slow model. A line in the card says how saving went, with Try again on a failure.
+  const pending = new Map();
+  const failed = new Map();
+  let said = '';
+  const sayIn = () => {
+    const part = document.querySelector('[data-swap="questions"]');
+    if (!part) return;
+    let box = part.querySelector('[data-saving]');
+    const failure = failed.values().next().value;
+    const text = failure ? 'Your answer to “' + failure.question + '” could not be saved.'
+      : pending.size ? (pending.size > 1 ? 'Saving your answers…' : 'Saving your answer…') : said;
+    if (!text) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('p');
+      box.className = 'said';
+      box.dataset.saving = '';
+      box.setAttribute('role', 'status');
+      (part.querySelector('.now') || part).prepend(box);
+    }
+    box.textContent = text;
+    if (failure) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.textContent = 'Try again';
+      again.addEventListener('click', () => send(failure));
+      box.append(' ', again);
+    }
+  };
+  const send = async (entry) => {
+    pending.set(entry.id, entry);
+    failed.delete(entry.id);
+    sayIn();
+    let page;
+    let at;
+    try {
+      const response = await fetch(entry.action, { method: 'POST', body: new URLSearchParams(entry.body), credentials: 'same-origin' });
+      at = new URL(response.url);
+      page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (!response.ok || at.pathname !== location.pathname || at.searchParams.has('error') || !page.querySelector('[data-swap]')) page = undefined;
+    } catch {
+      page = undefined;
+    }
+    pending.delete(entry.id);
+    if (page) {
+      // Everything but the question being answered now: the answers below, the counts, the lists.
+      for (const each of live()) {
+        if (each.dataset.swap === 'questions') continue;
+        const next = page.querySelector('[data-swap="' + each.dataset.swap + '"]');
+        if (next) each.replaceChildren(...next.childNodes);
+      }
+      said = at.searchParams.get('saved') === '0.0.1'
+        ? 'Your answer to “' + entry.question + '” was not saved: it held something Atrium never keeps, such as a password or an ID number.'
+        : 'Saved.';
+    } else {
+      failed.set(entry.id, entry);
+    }
+    sayIn();
+  };
+  addEventListener('beforeunload', (event) => {
+    if (pending.size) event.preventDefault();
+  });
   if (window.fetch && window.DOMParser && window.FormData) {
     for (const part of live()) {
       part.addEventListener('click', (event) => {
@@ -220,6 +284,13 @@ export const PAGE_SCRIPT = `(() => {
         event.preventDefault();
         const button = event.submitter;
         const body = new URLSearchParams(new FormData(form, button || undefined));
+        if (form.hasAttribute('data-save-ahead')) {
+          const id = decodeURIComponent(new URL(form.action).pathname.split('/').pop() || '');
+          const text = part.querySelector('.now .question-text');
+          send({ id, action: form.action, body: body.toString(), question: text ? text.textContent : 'that question' });
+          swap(part, location.pathname + '?after=' + encodeURIComponent(id) + '&saving=' + [...pending.keys()].map(encodeURIComponent).join(','));
+          return;
+        }
         if (button) {
           button.textContent = form.dataset.busyText || 'One moment…';
           button.setAttribute('aria-busy', 'true');

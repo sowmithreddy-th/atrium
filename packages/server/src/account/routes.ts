@@ -213,6 +213,7 @@ export function createAccountRoutes(options: {
         questions: {
           q: c.req.query('q')?.slice(0, 64),
           after: c.req.query('after')?.slice(0, 64),
+          saving: (c.req.query('saving') ?? '').split(',').slice(0, 20),
           saved:
             c.req.query('after') !== undefined && /^[01]\.[01]\.0/.test(c.req.query('saved') ?? ''),
           refused: c.req.query('after') !== undefined && c.req.query('saved') === '0.0.1',
