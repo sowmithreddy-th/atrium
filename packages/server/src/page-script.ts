@@ -25,6 +25,10 @@
  *   browser's own box, and OK sends its form; without the script the press opens a second button.
  * - Usernames: an `<input data-suggest-from="<id>">` is filled from that field as it is typed,
  *   "Priya Sharma" giving `priya.sharma`, until the person types in it themselves.
+ * - Swapping: in a `<section data-swap>` (the questions, asked one at a time), a link or form to
+ *   the members' page fetches that page and puts in only the section's new contents, so Save and
+ *   Skip move on like a chat instead of reloading the whole page. Anything unexpected (signed
+ *   out, a broken connection) falls back to opening the page as without the script.
  * Buttons it works are `hidden` in the page, so nothing is offered that would not work without it.
  */
 export const PAGE_SCRIPT = `(() => {
@@ -161,6 +165,57 @@ export const PAGE_SCRIPT = `(() => {
       form.dataset.ready = '1';
       if (button) button.disabled = false;
       form.requestSubmit(button || undefined);
+    });
+  }
+  for (const part of document.querySelectorAll('section[data-swap]')) {
+    if (!window.fetch || !window.DOMParser || !window.FormData) break;
+    const name = part.dataset.swap;
+    const swap = async (url, init) => {
+      part.setAttribute('aria-busy', 'true');
+      let response;
+      try {
+        response = await fetch(url, Object.assign({ credentials: 'same-origin' }, init));
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const next = page.querySelector('section[data-swap="' + name + '"]');
+        if (!response.ok || !next) throw new Error('not the page');
+        part.replaceChildren(...next.childNodes);
+        // An action's own message (a placement moved, say) is shown here, where the person acted.
+        const notice = page.querySelector('main > .notice[data-result]');
+        if (notice) {
+          const heading = part.querySelector('h2');
+          (heading || part.firstChild).after(document.adoptNode(notice));
+          notice.classList.add('in-section');
+        }
+        history.replaceState(history.state, '', '/account#' + name);
+        if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
+        const field = part.querySelector('.now textarea, .now input');
+        if (field) field.focus({ preventScroll: true });
+      } catch {
+        location.assign(response && response.redirected ? response.url : (init ? '/account#' + name : url));
+      } finally {
+        part.removeAttribute('aria-busy');
+      }
+    };
+    part.addEventListener('click', (event) => {
+      const link = event.target instanceof Element && event.target.closest('a[href]');
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || url.pathname !== '/account') return;
+      event.preventDefault();
+      swap(url.href);
+    });
+    part.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || (form.method || '').toLowerCase() !== 'post') return;
+      event.preventDefault();
+      const button = event.submitter;
+      const body = new URLSearchParams(new FormData(form, button || undefined));
+      if (button) {
+        button.textContent = form.dataset.busyText || 'One moment…';
+        button.setAttribute('aria-busy', 'true');
+        button.disabled = true;
+      }
+      swap(form.action, { method: 'POST', body });
     });
   }
   // Listens last, so a form's own script (passwords, imports) has already had its say.

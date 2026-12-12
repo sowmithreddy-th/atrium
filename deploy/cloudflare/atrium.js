@@ -35453,6 +35453,57 @@ var PAGE_SCRIPT = `(() => {
       form.requestSubmit(button || undefined);
     });
   }
+  for (const part of document.querySelectorAll('section[data-swap]')) {
+    if (!window.fetch || !window.DOMParser || !window.FormData) break;
+    const name = part.dataset.swap;
+    const swap = async (url, init) => {
+      part.setAttribute('aria-busy', 'true');
+      let response;
+      try {
+        response = await fetch(url, Object.assign({ credentials: 'same-origin' }, init));
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const next = page.querySelector('section[data-swap="' + name + '"]');
+        if (!response.ok || !next) throw new Error('not the page');
+        part.replaceChildren(...next.childNodes);
+        // An action's own message (a placement moved, say) is shown here, where the person acted.
+        const notice = page.querySelector('main > .notice[data-result]');
+        if (notice) {
+          const heading = part.querySelector('h2');
+          (heading || part.firstChild).after(document.adoptNode(notice));
+          notice.classList.add('in-section');
+        }
+        history.replaceState(history.state, '', '/account#' + name);
+        if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
+        const field = part.querySelector('.now textarea, .now input');
+        if (field) field.focus({ preventScroll: true });
+      } catch {
+        location.assign(response && response.redirected ? response.url : (init ? '/account#' + name : url));
+      } finally {
+        part.removeAttribute('aria-busy');
+      }
+    };
+    part.addEventListener('click', (event) => {
+      const link = event.target instanceof Element && event.target.closest('a[href]');
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || url.pathname !== '/account') return;
+      event.preventDefault();
+      swap(url.href);
+    });
+    part.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || (form.method || '').toLowerCase() !== 'post') return;
+      event.preventDefault();
+      const button = event.submitter;
+      const body = new URLSearchParams(new FormData(form, button || undefined));
+      if (button) {
+        button.textContent = form.dataset.busyText || 'One moment\u2026';
+        button.setAttribute('aria-busy', 'true');
+        button.disabled = true;
+      }
+      swap(form.action, { method: 'POST', body });
+    });
+  }
   // Listens last, so a form's own script (passwords, imports) has already had its say.
   document.addEventListener('submit', (event) => {
     const form = event.target;
@@ -36373,6 +36424,7 @@ var QUESTIONS_STYLE = `
   .placed form { display: inline; }
   .placed button { padding: 6px 12px; }
   .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
+  section[data-swap][aria-busy='true'] .now { opacity: 0.6; }
   .now .said { margin: 0 0 8px; font-weight: 600; }
   .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
   .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
@@ -36471,7 +36523,7 @@ function questionsSection(form, memories, view = {}) {
       return "";
     return `<li><span class="item-text">${escapeHtml(question.text)}<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory)}</span><span class="row-actions"><a href="/account?q=${encodeURIComponent(question.id)}#questions">Change</a></span></li>`;
   });
-  return `<section aria-labelledby="questions">
+  return `<section aria-labelledby="questions" data-swap="questions">
   <h2 id="questions">Questions for you</h2>
   <p>Each answer helps your family's and friends' assistants know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
   <p class="meta">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>

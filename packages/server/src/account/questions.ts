@@ -20,6 +20,7 @@ export const QUESTIONS_STYLE = `
   .placed form { display: inline; }
   .placed button { padding: 6px 12px; }
   .now { margin: 8px 0 12px; padding: 16px; border: 1px solid var(--accent); border-radius: 12px; }
+  section[data-swap][aria-busy='true'] .now { opacity: 0.6; }
   .now .said { margin: 0 0 8px; font-weight: 600; }
   .now .eyebrow { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
   .now .question-text { margin: 4px 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
@@ -174,7 +175,7 @@ export function questionsSection(
     return `<li><span class="item-text">${escapeHtml(question.text)}<span class="answer">${escapeHtml(current.reason ? `${current.answer}, because ${current.reason}` : current.answer)}</span>${placed(form, current.memory)}</span><span class="row-actions"><a href="/account?q=${encodeURIComponent(question.id)}#questions">Change</a></span></li>`;
   });
 
-  return `<section aria-labelledby="questions">
+  return `<section aria-labelledby="questions" data-swap="questions">
   <h2 id="questions">Questions for you</h2>
   <p>Each answer helps your family's and friends' assistants know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
   <p class="meta">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>
