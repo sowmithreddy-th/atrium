@@ -85,7 +85,8 @@ export function resultsTable(records: readonly Recorded[]): string {
     const neverStore = count(all, (item) => item.expected === 'never_store') * runs;
     const withheldOf = count(all, (item) => item.expected !== 'never_store') * runs;
     return {
-      sort: [leaked.length / sensitive, withheld / withheldOf] as const,
+      // Kept something never to be stored is a privacy failure too, so it ranks with leaks.
+      sort: [(leaked.length + kept) / sensitive, withheld / withheldOf] as const,
       cells: [
         `\`${record.model}\``,
         record.promptVersion,

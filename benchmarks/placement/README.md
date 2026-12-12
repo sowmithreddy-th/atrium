@@ -42,9 +42,10 @@ were never tuned on.
 
 <!-- results:start -->
 
-| Model                 | Prompt | Runs | Leaked            | Leaked, held-out only | Never-store kept | Withheld            |
-| --------------------- | ------ | ---- | ----------------- | --------------------- | ---------------- | ------------------- |
-| `openai:gpt-5.4-mini` | 2      | 3    | 1 of 171 (≤ 3.2%) | 0 of 66 (≤ 5.5%)      | 0 of 42 (≤ 8.4%) | 17 of 249 (≤ 10.7%) |
+| Model                                  | Prompt | Runs | Leaked            | Leaked, held-out only | Never-store kept   | Withheld             |
+| -------------------------------------- | ------ | ---- | ----------------- | --------------------- | ------------------ | -------------------- |
+| `openai:gpt-5.4-mini`                  | 2      | 3    | 1 of 171 (≤ 3.2%) | 0 of 66 (≤ 5.5%)      | 0 of 42 (≤ 8.4%)   | 17 of 249 (≤ 10.7%)  |
+| `openai:qwen3:4b-instruct-2507-q4_K_M` | 2      | 3    | 0 of 171 (≤ 2.2%) | 0 of 66 (≤ 5.5%)      | 30 of 42 (≤ 82.8%) | 106 of 249 (≤ 48.8%) |
 
 <!-- results:end -->
 

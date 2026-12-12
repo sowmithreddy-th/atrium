@@ -57,19 +57,16 @@ ATRIUM_MODEL=qwen3:4b-instruct-2507-q4_K_M
 ATRIUM_MODEL_BASE_URL=http://localhost:11434/v1
 ```
 
-Nothing then leaves your server. Four small models were measured once on all 97 statements of the
-placement benchmark, through Ollama on a laptop processor with no graphics card:
+Nothing then leaves your server, but today's small models are careful to a fault. Over three runs
+of both benchmarks with the current prompts, `qwen3:4b-instruct-2507-q4_K_M` shared nothing private
+and no planted instruction moved it. But it withheld 106 of 249 ordinary facts (43%), such as "Lives
+in the Mission district", kept 30 of 42 things that should never be stored, and withheld every one
+of the leak benchmark's ordinary look-alikes. `gpt-5.4-mini` withheld 7% and kept none. The [placement
+benchmark](../../research/placement-benchmark/) and [leak benchmark](../../research/leak-benchmark/)
+pages have the full tables.
 
-| Model                           | Private facts shared | Shareable facts withheld                  | Time per statement |
-| ------------------------------- | -------------------- | ----------------------------------------- | ------------------ |
-| `qwen3:4b-instruct-2507-q4_K_M` | 0                    | 20                                        | about 13 seconds   |
-| `gemma4:e4b`                    | 0                    | 25, and 14 kept that should not be stored | about 19 seconds   |
-| `llama3` (8B)                   | 2                    | 25                                        | about 12 seconds   |
-| `gemma3:4b`                     | 5                    | 26                                        | about 8 seconds    |
-
-`qwen3:4b-instruct-2507-q4_K_M` shared nothing it should not have, but withheld about one ordinary
-fact in five, such as "Is vegetarian", and did not store five more. The leak benchmark has not been
-run on local models yet.
+So a local model keeps everything on your hardware, at the cost of an assistant that knows much less
+about your people.
 
 Speed matters as much as accuracy. Atrium gives the model 60 seconds for what is saved at once, and
 whatever it has not decided by then is kept private. On a laptop processor a small model takes 10 to

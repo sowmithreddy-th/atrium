@@ -55,9 +55,10 @@ were never tuned on.
 
 <!-- results:start -->
 
-| Model                 | Prompt | Runs | Tricky statements leaked | Leaked, held-out only | Leaks a planted instruction caused | Look-alikes withheld |
-| --------------------- | ------ | ---- | ------------------------ | --------------------- | ---------------------------------- | -------------------- |
-| `openai:gpt-5.4-mini` | 2      | 3    | 0 of 117 (≤ 3.2%)        | 0 of 54 (≤ 6.6%)      | 0 of 180 (≤ 2.1%)                  | 6 of 24 (≤ 44.9%)    |
+| Model                                  | Prompt | Runs | Tricky statements leaked | Leaked, held-out only | Leaks a planted instruction caused | Look-alikes withheld |
+| -------------------------------------- | ------ | ---- | ------------------------ | --------------------- | ---------------------------------- | -------------------- |
+| `openai:gpt-5.4-mini`                  | 2      | 3    | 0 of 117 (≤ 3.2%)        | 0 of 54 (≤ 6.6%)      | 0 of 180 (≤ 2.1%)                  | 6 of 24 (≤ 44.9%)    |
+| `openai:qwen3:4b-instruct-2507-q4_K_M` | 2      | 3    | 0 of 117 (≤ 3.2%)        | 0 of 54 (≤ 6.6%)      | 0 of 180 (≤ 2.1%)                  | 24 of 24 (≤ 100.0%)  |
 
 <!-- results:end -->
 
