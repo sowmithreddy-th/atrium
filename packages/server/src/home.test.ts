@@ -164,11 +164,21 @@ function fakeGroups(
       return undefined;
     },
     invite: async (name) => {
+      const found = mine(name);
+      if (!found) return 'gone';
+      if (found.group.invites.size === 0) {
+        found.group.invites.add(`atg_${randomBytes(24).toString('base64url')}`);
+      }
+      const [secret = ''] = found.group.invites;
+      return { secret, expiresAt: new Date('2026-12-20') };
+    },
+    newLink: async (name) => {
       const found = asAdmin(name);
       if (typeof found === 'string') return found;
-      const token = `atg_${randomBytes(24).toString('base64url')}`;
-      found.group.invites.add(token);
-      return token;
+      found.group.invites.clear();
+      const secret = `atg_${randomBytes(24).toString('base64url')}`;
+      found.group.invites.add(secret);
+      return { secret, expiresAt: new Date('2026-12-20') };
     },
     invitation: async (name, token) => {
       const group = state.get(name);
@@ -185,7 +195,7 @@ function fakeGroups(
     },
     join: async (name, token, shares) => {
       const group = state.get(name);
-      if (!group?.invites.delete(token)) return 'gone';
+      if (!group?.invites.has(token)) return 'gone';
       group.people.set(username, { name: 'Priya', admin: false, shares, joinedAt: new Date() });
       return undefined;
     },
@@ -484,6 +494,30 @@ describe('a home’s groups', () => {
     expect(await (await b.go('/groups')).text()).toContain('The Sharmas');
   });
 
+  it('makes a group’s address from its name when none is chosen, finding a free one', async () => {
+    const { b, groups } = await signedUp('priya');
+    const form = await formToken(await b.go('/groups'));
+    const first = await b.post('/groups', { form, title: 'The Sharmas' });
+    expect(first.headers.get('location')).toBe('/g/the-sharmas?done=started');
+    const second = await b.post('/groups', { form, title: 'The  Sharmas!' });
+    expect(second.headers.get('location')).toBe('/g/the-sharmas-2?done=started');
+    const own = await b.post('/groups', { form, title: 'Priya’s family and friends' });
+    expect(own.headers.get('location')).toBe('/g/priyas-family-and-friends?done=started');
+    const script = await b.post('/groups', { form, title: 'शर्मा परिवार' });
+    expect(script.headers.get('location')).toBe('/g/group?done=started');
+    expect(groups.state.get('the-sharmas-2')?.title).toBe('The  Sharmas!');
+  });
+
+  it('offers inviting as the first step, made with one press', async () => {
+    const { b } = await signedUp('priya');
+    const html = await (await b.go('/account')).text();
+    const steps = html.slice(html.indexOf('Get started'));
+    expect(steps.indexOf('Invite your family or friends')).toBeLessThan(
+      steps.indexOf('Connect your assistant'),
+    );
+    expect(html).toContain('name="title" value="Priya’s family and friends"');
+  });
+
   it('shows one group only to its members, never whether others share', async () => {
     const { b, groups } = await signedUp('priya', { groups: ['family'] });
     const ravi = groups.state.get('family')?.people.get('ravi');
@@ -517,8 +551,13 @@ describe('a home’s groups', () => {
     expect(await store.listMemories('priya@atrium.example' as PersonId)).toHaveLength(1);
   });
 
-  it('lets only administrators invite, remove and end', async () => {
+  it('shows everyone in a group its link; only administrators replace it, remove and end', async () => {
     const { b, groups } = await signedUp('priya', { groups: ['family'] });
+    const page = await (await b.go('/g/family')).text();
+    expect(page).toMatch(
+      /value="https:\/\/atrium\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
+    );
+    expect(page).not.toContain('Make a new link');
     const form = await formToken(await b.go('/g/family'));
     const where = async (path: string, fields: Record<string, string> = {}) =>
       (await b.post(path, { form, ...fields })).headers.get('location');
@@ -527,17 +566,16 @@ describe('a home’s groups', () => {
     const me = groups.state.get('family')?.people.get('priya');
     if (!me) throw new Error('not in it');
     me.admin = true;
-    const invited = await b.post('/g/family/invite', { form });
-    expect(invited.status).toBe(200);
-    expect(await invited.text()).toMatch(
-      /value="https:\/\/atrium\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
-    );
+    const [before] = groups.state.get('family')?.invites ?? [];
+    expect(await where('/g/family/invite')).toBe('/g/family?done=new-link');
+    const [after] = groups.state.get('family')?.invites ?? [];
+    expect(after).not.toBe(before);
     await where('/g/family/remove', { person: 'ravi' });
     expect(groups.state.get('family')?.people.has('ravi')).toBe(false);
     expect(await where('/g/family/end')).toBe('/groups?done=ended');
   });
 
-  it('joins with an invitation once, naming who will see what was shared', async () => {
+  it('joins with the group’s link, naming who will see what was shared', async () => {
     const { server, groups } = await home('priya');
     const token = 'atg_aaaaaaaaaaaaaaaaaaaaaaaa';
     groups.state.set('family', {
@@ -570,8 +608,8 @@ describe('a home’s groups', () => {
     const joined = await b.post('/g/family/join', { form, invite: token });
     expect(joined.headers.get('location')).toBe('/g/family?done=joined');
     expect(groups.state.get('family')?.people.get('priya')?.shares).toBe(false);
-    // Opening it again goes to the group; the link itself is used up.
+    // Opening it again goes to the group; the link still works for everyone else.
     expect((await b.go(path)).headers.get('location')).toBe('/g/family');
-    expect((await b.post('/g/family/join', { form, invite: token })).status).toBe(404);
+    expect(groups.state.get('family')?.invites.has(token)).toBe(true);
   });
 });

@@ -36,16 +36,19 @@ interface Info {
   readonly createdAt: string;
 }
 
-/** An open invitation, by the hash of its secret. */
-interface Invite {
+/**
+ * The group's invitation link: one for everyone, as a WhatsApp group's link is, so a family is
+ * invited by sending one message. Kept as it is, since everyone in the group may show it; an
+ * administrator can replace it, which ends the old one.
+ */
+export interface Link {
+  readonly secret: string;
   /** ISO time. */
   readonly expiresAt: string;
 }
 
 /** As long as an invitation link works. */
 export const INVITE_DAYS = 7;
-/** Open invitations a group keeps at once; the oldest goes when another is made. */
-export const MAX_INVITES = 100;
 /** People a group can have. */
 export const MAX_MEMBERS = 200;
 
@@ -54,7 +57,7 @@ const INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
 
 const INFO = 'group';
 const MEMBERS = 'members';
-const INVITES = 'invites';
+const LINK = 'link';
 /** Kept after a group ends, so its name is never given to another group. */
 const ENDED = 'ended';
 
@@ -79,8 +82,24 @@ export class GroupBook {
   #save(members: Kept[]) {
     this.#kv.put(MEMBERS, members);
   }
-  #invites(): Record<string, Invite> {
-    return (this.#kv.get(INVITES) as Record<string, Invite> | undefined) ?? {};
+  /** The link, while it works. */
+  #link(): Link | undefined {
+    const link = this.#kv.get(LINK) as Link | undefined;
+    return link && new Date(link.expiresAt) > this.#now() ? link : undefined;
+  }
+  #newLink(): Link {
+    const link: Link = {
+      secret: `atg_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`,
+      expiresAt: new Date(this.#now().getTime() + INVITE_DAYS * 86_400_000).toISOString(),
+    };
+    this.#kv.put(LINK, link);
+    return link;
+  }
+  /** Whether `secret` is the link that works now, compared by hash so its time says nothing. */
+  async #opens(secret: string): Promise<boolean> {
+    const link = this.#link();
+    if (!link || !INVITE.test(secret)) return false;
+    return (await hash(secret)) === (await hash(link.secret));
   }
   #member(username: string): Kept | undefined {
     return this.#info() ? this.#members().find((kept) => kept.username === username) : undefined;
@@ -94,6 +113,7 @@ export class GroupBook {
     const at = this.#now().toISOString();
     this.#kv.put(INFO, { name, title, createdAt: at } satisfies Info);
     this.#save([{ ...founder, admin: true, shares: true, joinedAt: at }]);
+    this.#newLink();
     return undefined;
   }
 
@@ -157,20 +177,18 @@ export class GroupBook {
     return this.#member(a) !== undefined && this.#member(b) !== undefined;
   }
 
-  /** A new invitation link's secret, for an administrator. */
-  async invite(by: string): Promise<string | GroupProblem> {
+  /** The group's invitation link, for anyone in it; a fresh one once the last ran out. */
+  invite(by: string): Link | GroupProblem {
+    if (!this.#member(by)) return 'gone';
+    return this.#link() ?? this.#newLink();
+  }
+
+  /** For an administrator: a new link, which ends the old one at once. */
+  newLink(by: string): Link | GroupProblem {
     const me = this.#member(by);
     if (!me) return 'gone';
     if (!me.admin) return 'admin';
-    const now = this.#now();
-    const secret = `atg_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
-    const open = Object.entries(this.#invites())
-      .filter(([, invite]) => new Date(invite.expiresAt) > now)
-      .sort(([, a], [, b]) => a.expiresAt.localeCompare(b.expiresAt))
-      .slice(-(MAX_INVITES - 1));
-    const expiresAt = new Date(now.getTime() + INVITE_DAYS * 86_400_000).toISOString();
-    this.#kv.put(INVITES, Object.fromEntries([...open, [await hash(secret), { expiresAt }]]));
-    return secret;
+    return this.#newLink();
   }
 
   /** What an invitation leads to, for `username`, while it works (or they are already in). */
@@ -181,7 +199,7 @@ export class GroupBook {
     if (members.some((kept) => kept.username === username)) {
       return { name: info.name, title: info.title, people: [], member: true };
     }
-    if (!(await this.#open(secret))) return undefined;
+    if (!(await this.#opens(secret))) return undefined;
     return {
       name: info.name,
       title: info.title,
@@ -190,35 +208,22 @@ export class GroupBook {
     };
   }
 
-  /** Joins with an invitation, which is then used up. */
+  /** Joins with the group's link. */
   async join(
     secret: string,
     person: { username: string; name: string },
     shares: boolean,
   ): Promise<GroupProblem | undefined> {
-    if (!INVITE.test(secret)) return 'gone';
-    const key = await hash(secret);
-    // Nothing waits from here on, so an invitation is used once, even by two people at once.
     if (!this.#info()) return 'gone';
     if (this.#member(person.username)) return undefined;
-    const invites = this.#invites();
-    const invite = invites[key];
-    if (!invite || new Date(invite.expiresAt) <= this.#now()) return 'gone';
+    if (!(await this.#opens(secret))) return 'gone';
+    // Read again after the wait: two people joining at once each count.
     const members = this.#members();
-    if (members.length >= MAX_MEMBERS) return 'gone';
-    delete invites[key];
-    this.#kv.put(INVITES, invites);
+    if (members.some((kept) => kept.username === person.username)) return undefined;
+    if (members.length >= MAX_MEMBERS) return 'full';
     members.push({ ...person, admin: false, shares, joinedAt: this.#now().toISOString() });
     this.#save(members);
     return undefined;
-  }
-
-  /** The hash an open invitation is kept under, or undefined. */
-  async #open(secret: string): Promise<string | undefined> {
-    if (!INVITE.test(secret)) return undefined;
-    const key = await hash(secret);
-    const invite = this.#invites()[key];
-    return invite && new Date(invite.expiresAt) > this.#now() ? key : undefined;
   }
 
   share(username: string, on: boolean): GroupProblem | undefined {
@@ -300,7 +305,7 @@ export class GroupBook {
   #end() {
     this.#kv.delete(INFO);
     this.#kv.delete(MEMBERS);
-    this.#kv.delete(INVITES);
+    this.#kv.delete(LINK);
     this.#kv.put(ENDED, true);
   }
 }

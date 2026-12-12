@@ -18,6 +18,28 @@ export const GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
 
 /**
+ * An address made from a group's name, for people who did not choose one: "The Sharmas" is
+ * `the-sharmas`. Letters outside a to z are left out; a name with none is `group`.
+ */
+export function addressFrom(title: string): string {
+  const words = title
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
+  return words || 'group';
+}
+
+/** The addresses tried for a name, in order, until one is free: the name, then with a number. */
+export function addressesFor(title: string, random: () => string): string[] {
+  const base = addressFrom(title);
+  return [base, ...[2, 3, 4, 5].map((n) => `${base}-${n}`), `${base}-${random()}`];
+}
+
+/**
  * A person's groups, in their home: `/groups` and `/g/<name>`. Every change is asked of the group
  * itself (see home.ts `HomeGroups`), which checks who may make it.
  */
@@ -74,7 +96,7 @@ export function createGroupRoutes(options: {
   app.post('/groups', signedIn, async (c) => {
     const form = await formFields(c);
     const title = (form.title ?? '').trim();
-    const name = (form.name ?? '').trim().toLowerCase();
+    const chosen = (form.name ?? '').trim().toLowerCase();
     const again = (problem: string) =>
       page(
         c,
@@ -83,7 +105,7 @@ export function createGroupRoutes(options: {
           groups: [],
           problem,
           title,
-          name,
+          name: chosen,
         }),
         400,
       );
@@ -93,14 +115,23 @@ export function createGroupRoutes(options: {
     if (!title || title.length > 100) {
       return again('title');
     }
-    if (!GROUP_NAME.test(name)) {
+    if (chosen && !GROUP_NAME.test(chosen)) {
       return again('name');
     }
-    const problem = await groups.start(name, title);
-    if (problem) {
-      return again(problem);
+    // An address someone chose is theirs or nothing; one made from the name finds a free one.
+    const tries = chosen
+      ? [chosen]
+      : addressesFor(title, () => Math.random().toString(36).slice(2, 8));
+    for (const name of tries) {
+      const problem = await groups.start(name, title);
+      if (!problem) {
+        return to(c, `/g/${name}`, 'done=started');
+      }
+      if (problem !== 'taken' || chosen) {
+        return again(problem);
+      }
     }
-    return to(c, `/g/${name}`, 'done=started');
+    return again('busy');
   });
 
   app.get('/g/:name', signedIn, async (c) => {
@@ -110,36 +141,7 @@ export function createGroupRoutes(options: {
       return page(c, notInIt(), 404);
     }
     sessions.keep(c, c.var.session);
-    return page(
-      c,
-      groupPage({
-        form: sessions.formToken(c.var.session),
-        group,
-        username: home.username,
-        notice: c.req.query('done'),
-        problem: c.req.query('error'),
-      }),
-    );
-  });
-
-  // The link is shown once, on the page this answers with, and never put in an address.
-  app.post('/g/:name/invite', signedIn, async (c) => {
-    const name = c.req.param('name');
-    const form = await formFields(c);
-    if (!GROUP_NAME.test(name)) {
-      return to(c, '/groups', 'error=gone');
-    }
-    if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
-      return to(c, `/g/${name}`, 'error=expired');
-    }
-    const token = await groups.invite(name);
-    if (!token.startsWith('atg_')) {
-      return to(c, `/g/${name}`, `error=${token}`);
-    }
-    const group = await groups.view(name);
-    if (!group) {
-      return page(c, notInIt(), 404);
-    }
+    const link = await groups.invite(name);
     const origin = siteOrigin(c, options.publicUrl);
     return page(
       c,
@@ -147,10 +149,28 @@ export function createGroupRoutes(options: {
         form: sessions.formToken(c.var.session),
         group,
         username: home.username,
-        inviteLink: `${origin}/g/${name}/join?${new URLSearchParams({ invite: token })}`,
+        invite:
+          typeof link === 'string'
+            ? undefined
+            : {
+                url: `${origin}/g/${name}/join?${new URLSearchParams({ invite: link.secret })}`,
+                expiresAt: link.expiresAt,
+              },
+        notice: c.req.query('done'),
+        problem: c.req.query('error'),
       }),
     );
   });
+
+  // A new link for the group, ending the old one: for a link that reached the wrong person.
+  app.post(
+    '/g/:name/invite',
+    signedIn,
+    act(async (_c, name) => {
+      const link = await groups.newLink(name);
+      return typeof link === 'string' ? `error=${link}` : 'done=new-link';
+    }),
+  );
 
   app.get('/g/:name/join', async (c) => {
     const name = c.req.param('name');
@@ -258,7 +278,7 @@ function notInIt() {
 
 function linkGone() {
   return groupGonePage({
-    title: 'This invitation has expired or was already used',
-    text: 'Ask whoever invited you for a new link.',
+    title: 'This invitation link no longer works',
+    text: 'A link works for 7 days, and stops when someone makes a new one. Ask someone in the group to send you the link again.',
   });
 }

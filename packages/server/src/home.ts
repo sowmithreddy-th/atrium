@@ -63,20 +63,27 @@ export interface GroupInvitation {
   readonly title: string;
   /** Who is in it now: the people who would see what the person has shared. */
   readonly people: readonly string[];
-  /** Already a member: the link is not used up by opening it again. */
+  /** Already a member, so there is nothing to join. */
   readonly member: boolean;
+}
+
+/** A group's invitation link: one for everyone, so a whole family is invited with one message. */
+export interface GroupLink {
+  readonly secret: string;
+  readonly expiresAt: Date;
 }
 
 /**
  * What went wrong with a group, by a word: `taken` (the name was had before), `name` (not a
  * name a group can have), `gone` (the group, the invitation or the person is no longer there),
- * `admin` (only its administrators can), `busy` (it could not be reached; nothing changed).
+ * `admin` (only its administrators can), `full` (it has as many people as a group can),
+ * `busy` (it could not be reached; nothing changed).
  */
-export type GroupProblem = 'taken' | 'name' | 'gone' | 'admin' | 'busy';
+export type GroupProblem = 'taken' | 'name' | 'gone' | 'admin' | 'full' | 'busy';
 
 /**
  * The person's groups, kept by the service. Each acts as the home's own person; the service checks
- * every rule (members only, administrators only, invitations once) in the group's own place.
+ * every rule (members only, administrators only, a link that works) in the group's own place.
  */
 export interface HomeGroups {
   /** The groups the person is in now. */
@@ -85,8 +92,10 @@ export interface HomeGroups {
   view(name: string): Promise<GroupView | undefined>;
   /** Starts a group with the person as its administrator. */
   start(name: string, title: string): Promise<GroupProblem | undefined>;
-  /** A new invitation link's secret, for one person, for 7 days. */
-  invite(name: string): Promise<string | GroupProblem>;
+  /** The group's invitation link, which anyone in it may send; it works for 7 days. */
+  invite(name: string): Promise<GroupLink | GroupProblem>;
+  /** For an administrator: a new invitation link, which ends the old one. */
+  newLink(name: string): Promise<GroupLink | GroupProblem>;
   /** What an invitation leads to, while it can still be used. */
   invitation(name: string, token: string): Promise<GroupInvitation | undefined>;
   /** Joins with an invitation, sharing with the group or not. */

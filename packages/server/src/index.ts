@@ -3,6 +3,7 @@ export { type Config, loadConfig } from './config.js';
 export type { Encryption } from './encryption.js';
 export type {
   GroupInvitation,
+  GroupLink,
   GroupMember,
   GroupProblem,
   GroupSummary,

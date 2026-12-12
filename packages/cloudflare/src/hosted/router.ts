@@ -24,7 +24,19 @@ export interface RouterDeps {
   allow(address: string): Promise<boolean>;
   /** Cloudflare Turnstile's answer for the form, true when the service runs no check. */
   human(token: string, address: string): Promise<boolean>;
+  /** The group an invitation link leads to, while it works: what it is called, and who is in it. */
+  invitation?(group: string, secret: string): Promise<Invited | undefined>;
 }
+
+/** An invitation, as the pages that sign someone up or in for it name it. */
+export interface Invited {
+  readonly title: string;
+  readonly people: readonly string[];
+}
+
+/** A return path that opens an invitation: its group and secret. */
+const JOIN =
+  /^\/g\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/join\?invite=(atg_[A-Za-z0-9_-]{20,100})$/;
 
 const COOKIES = ['__Host-atrium-session', 'atrium-session'];
 
@@ -42,6 +54,12 @@ export async function route(request: Request, deps: RouterDeps): Promise<Respons
   const address = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const query = (name: string) => url.searchParams.get(name) ?? undefined;
   const next = () => cleanNext(query('next'));
+  /** The group the person was invited to, when they came from its link; never an error. */
+  const invited = async (): Promise<Invited | undefined> => {
+    const found = JOIN.exec(next() ?? '');
+    if (!found?.[1] || !found[2] || !deps.invitation) return undefined;
+    return deps.invitation(found[1], found[2]).catch(() => undefined);
+  };
 
   if (path === '/healthz') {
     return Response.json({ status: 'ok' });
@@ -62,11 +80,17 @@ export async function route(request: Request, deps: RouterDeps): Promise<Respons
             name: query('name'),
             username: query('username'),
             next: next(),
+            invited: await invited(),
           }),
         );
       case '/sign-in':
         return respond(
-          signInPage(service, { error: query('error'), username: query('username'), next: next() }),
+          signInPage(service, {
+            error: query('error'),
+            username: query('username'),
+            next: next(),
+            invited: await invited(),
+          }),
         );
       case '/forgot':
         return respond(forgotPage(service, { error: query('error'), username: query('username') }));

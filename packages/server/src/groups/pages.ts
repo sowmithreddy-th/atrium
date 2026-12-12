@@ -9,7 +9,9 @@ import { action, banner, confirmed, copyBox, day, formToken, STYLE } from '../we
  */
 
 export const GROUP_NOTICES = {
-  started: 'Your group is started. Make an invitation link for each person you want in it.',
+  started:
+    'Your group is started. Send its link to everyone you want in it: one message to the family chat is enough.',
+  'new-link': 'Here is a new link. The old one no longer works.',
   joined: 'You are in. They can now see what you share with them, and you can see what they share.',
   'sharing-on': 'You share with this group now.',
   'sharing-off': 'You no longer share with this group. You still see what they share.',
@@ -27,6 +29,7 @@ export const GROUP_PROBLEMS: Record<GroupProblem | 'expired' | 'title', string> 
   name: 'Use lowercase letters, numbers and dashes for the address, up to 63, starting and ending with a letter or number.',
   gone: 'That is no longer there. The group may have ended, or the person may have left.',
   admin: 'Only the group’s administrators can do that.',
+  full: 'This group already has as many people as a group can have.',
   busy: 'The group could not be reached, so nothing was changed. Please try again.',
   expired: 'This page was open too long, or came from somewhere else. Please try again.',
   title: 'Give the group a name of 1 to 100 characters.',
@@ -99,11 +102,13 @@ ${status(input.notice, input.problem)}
       <label for="title">Its name</label>
       <input id="title" name="title" required maxlength="100" placeholder="The Sharmas" value="${escapeHtml(input.title ?? '')}">
     </div>
+    <details class="more"${input.name ? ' open' : ''}><summary>Choose its web address</summary>
     <div>
       <label for="name">Its address</label>
-      <div class="address"><span>/g/</span><input id="name" name="name" required maxlength="63" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="sharmas" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.name ?? '')}"></div>
-      <p class="hint">Lowercase letters, numbers and dashes. It can’t be changed, and is never given to another group.</p>
+      <div class="address"><span>/g/</span><input id="name" name="name" maxlength="63" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="sharmas" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.name ?? '')}"></div>
+      <p class="hint">The end of the group’s link. Left empty, it is made from the name. Lowercase letters, numbers and dashes; it can’t be changed later.</p>
     </div>
+    </details>
     <div><button type="submit" class="primary">Start the group</button></div>
   </form>
 </section>
@@ -116,8 +121,8 @@ export function groupPage(input: {
   form: string;
   group: GroupView;
   username: string;
-  /** A new invitation link, shown once, right after it is made. */
-  inviteLink?: string | undefined;
+  /** The group's invitation link, for everyone in it; undefined when it could not be had. */
+  invite?: { url: string; expiresAt: Date } | undefined;
   notice?: string | undefined;
   problem?: string | undefined;
 }): Page {
@@ -140,18 +145,25 @@ export function groupPage(input: {
         : '';
     return `<li><span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}</span></span>${buttons}</li>`;
   });
-  const invite = group.admin
-    ? `<section aria-labelledby="invite">
-  <h2 id="invite">Invite someone</h2>
+  const invite = `<section aria-labelledby="invite">
+  <h2 id="invite">Invite people</h2>
   ${
-    input.inviteLink
-      ? `${copyBox('invite-link', 'Send this link to one person', input.inviteLink, { share: `Join ${group.title} on Atrium` })}
-  <p class="hint">It works once, for 7 days. Make a new one for each person.</p>`
-      : `<p>Each link lets one person join, within 7 days. They make an account first if they have none.</p>
-  ${action(form, `${base}/invite`, 'Make an invitation link')}`
+    input.invite
+      ? `${copyBox('invite-link', 'Send this link to everyone you want in the group', input.invite.url, { share: `Join ${group.title} on Atrium:` })}
+  <p class="hint">Anyone with it can join until ${day(input.invite.expiresAt)}, so send it only to people you want in the group. They make an account first if they have none.</p>
+  ${
+    group.admin
+      ? confirmed(form, `${base}/invite`, 'Make a new link', 'Make a new link', {
+          question:
+            'Make a new link? The old one stops working at once; people already in the group stay in.',
+        })
+      : ''
+  }`
+      : '<p>The link could not be loaded just now. Reload the page to try again.</p>'
   }
-</section>`
-    : '';
+</section>`;
+  // Just started, with nobody else in it yet: inviting is the one thing to do.
+  const alone = group.members === 1;
   const manage = group.admin
     ? `<section aria-labelledby="manage">
   <h2 id="manage">Manage the group</h2>
@@ -173,6 +185,7 @@ export function groupPage(input: {
     body: `<main class="page">
 <header><div><h1>${escapeHtml(group.title)}</h1><p>${people(group.members)} · <a href="/groups">Your groups</a></p></div></header>
 ${status(input.notice, input.problem)}
+${alone ? invite : ''}
 <section aria-labelledby="sharing">
   <h2 id="sharing">What you share with them</h2>
   ${
@@ -187,11 +200,11 @@ ${status(input.notice, input.problem)}
   <h2 id="people">People</h2>
   <ul class="items">${rows.join('')}</ul>
 </section>
-${invite}
+${alone ? '' : invite}
 ${manage}
 <section aria-labelledby="leave">
   <h2 id="leave">Leave</h2>
-  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, you need a new invitation.</p>
+  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, ask someone in it for the link.</p>
   ${confirmed(form, `${base}/leave`, 'Leave the group', 'Leave it', {
     question: `Leave ${group.title}? Your memories stay yours.`,
   })}

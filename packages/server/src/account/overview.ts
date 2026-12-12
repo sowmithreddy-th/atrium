@@ -1,4 +1,5 @@
 import type { Access, Connection, Memory, Readers } from '@atrium-ai/core';
+import { escapeHtml } from '../html.js';
 import { action, formToken } from '../web/ui.js';
 
 /**
@@ -32,6 +33,16 @@ export interface OverviewInput {
    * when it does not apply (no lock yet, or a browser that cannot open it).
    */
   readonly recoveryKey?: { readonly made: boolean } | undefined;
+  /**
+   * In a home (see home.ts): the person's groups, with how many people each has, and their name,
+   * for a first group made with one press.
+   */
+  readonly home?:
+    | {
+        readonly groups: readonly { readonly name: string; readonly members?: number }[];
+        readonly name: string;
+      }
+    | undefined;
 }
 
 interface Step {
@@ -42,11 +53,43 @@ interface Step {
   readonly cta: string;
   /** The step is a press that does something here, sent to this path, not a link. */
   readonly post?: string;
+  /** What the press sends besides the form token. */
+  readonly fields?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Inviting people, in a home: one press makes a first group, named for the person, and opens it
+ * with its link; someone already in a group with others has done it.
+ */
+function homeInvite(home: NonNullable<OverviewInput['home']>): Step {
+  const withOthers = home.groups.some((group) => (group.members ?? 1) > 1);
+  const first = home.groups[0];
+  const detail =
+    'One link for everyone: send it to your family chat. Once they join, your assistants can ask about each other.';
+  return first
+    ? {
+        done: withOthers,
+        title: 'Invite your family or friends',
+        detail,
+        href: `/g/${encodeURIComponent(first.name)}#invite`,
+        cta: 'Get the link',
+      }
+    : {
+        done: false,
+        title: 'Invite your family or friends',
+        detail,
+        href: '/groups',
+        cta: 'Get the link',
+        post: '/groups',
+        // The first name alone: "Asha’s family and friends", not "Asha Rao’s …".
+        fields: { title: `${home.name.trim().split(/\s+/)[0] || home.name}’s family and friends` },
+      };
 }
 
 function steps(input: OverviewInput): Step[] {
-  const invite: Step[] =
-    input.members === undefined
+  const invite: Step[] = input.home
+    ? [homeInvite(input.home)]
+    : input.members === undefined
       ? []
       : [
           {
@@ -70,9 +113,11 @@ function steps(input: OverviewInput): Step[] {
         },
       ]
     : [];
+  // In a home, inviting comes first: everything else is worth more once someone is there.
   return [
+    ...(input.home ? invite : []),
     ...recovery,
-    ...invite,
+    ...(input.home ? [] : invite),
     {
       done: input.connections.length > 0 || input.keys > 0,
       title: 'Connect your assistant',
@@ -113,7 +158,14 @@ function guide(input: OverviewInput): string {
   const done = list.filter((step) => step.done).length;
   const go = (step: Step) =>
     step.post
-      ? `<form method="post" action="${step.post}" class="step-post">${formToken(input.form)}<button type="submit" class="step-go">${step.cta}</button></form>`
+      ? `<form method="post" action="${step.post}" class="step-post">${formToken(input.form)}${Object.entries(
+          step.fields ?? {},
+        )
+          .map(
+            ([name, value]) =>
+              `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`,
+          )
+          .join('')}<button type="submit" class="step-go">${step.cta}</button></form>`
       : `<a class="step-go" href="${step.href}">${step.cta}</a>`;
   const items = list
     .map(

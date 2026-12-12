@@ -23,10 +23,24 @@
  *   Without the script the server takes only a small JPEG, and removes those itself.
  * - Asking first: pressing a `<details data-confirm="<question>">` asks that question in the
  *   browser's own box, and OK sends its form; without the script the press opens a second button.
+ * - Usernames: an `<input data-suggest-from="<id>">` is filled from that field as it is typed,
+ *   "Priya Sharma" giving `priya.sharma`, until the person types in it themselves.
  * Buttons it works are `hidden` in the page, so nothing is offered that would not work without it.
  */
 export const PAGE_SCRIPT = `(() => {
   const field = (id) => document.getElementById(id);
+  for (const input of document.querySelectorAll('input[data-suggest-from]')) {
+    const from = field(input.dataset.suggestFrom);
+    if (!from) continue;
+    let own = input.value !== '';
+    input.addEventListener('input', () => { own = input.value !== ''; });
+    from.addEventListener('input', () => {
+      if (own) return;
+      input.value = from.value.normalize('NFKD').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.').replace(/^[.]+|[.]+$/g, '')
+        .slice(0, Number(input.maxLength) > 0 ? Number(input.maxLength) : 30).replace(/[.]+$/, '');
+    });
+  }
   for (const button of document.querySelectorAll('button[data-copy]')) {
     button.hidden = false;
     const label = button.textContent;

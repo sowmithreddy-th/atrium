@@ -85,6 +85,7 @@ function world() {
       sharesWith: (r, s) => reach(() => it.sharesWith(r, s)),
       together: (a, b) => reach(() => it.together(a, b)),
       invite: (by) => reach(() => it.invite(by)),
+      newLink: (by) => reach(() => it.newLink(by)),
       invitation: (secret, u) => reach(() => it.invitation(secret, u)),
       join: (secret, person, shares) => reach(() => it.join(secret, person, shares)),
       share: (u, on) => reach(() => it.share(u, on)),
@@ -140,6 +141,10 @@ function world() {
       front: place(FRONT),
       allow: async () => true,
       human: async () => true,
+      async invitation(group, secret) {
+        const found = await book(group).invitation(secret, '');
+        return found && !found.member ? { title: found.title, people: found.people } : undefined;
+      },
     });
 
   return { fetch, groups, down, opened };
@@ -210,7 +215,7 @@ async function startGroup(b: Browser, name: string, title: string) {
   const made = await b.post('/groups', { form, name, title });
   expect(made.headers.get('location')).toBe(`/g/${name}?done=started`);
   return async () => {
-    const page = await b.post(`/g/${name}/invite`, { form: await b.token(`/g/${name}`) });
+    const page = await b.go(`/g/${name}`);
     const link =
       /value="https:\/\/atrium\.example(\/g\/[a-z0-9-]+\/join\?invite=atg_[A-Za-z0-9_-]+)"/.exec(
         await page.text(),
@@ -489,7 +494,7 @@ describe('the hosted service', () => {
     const meera = await signUp(w, 'meera', 'Meera');
     await join(meera, await invite());
     await priya.post('/g/sharmas/leave', { form: await priya.token('/g/sharmas') });
-    expect(await (await ravi.go('/g/sharmas')).text()).toContain('Make an invitation link');
+    expect(await (await ravi.go('/g/sharmas')).text()).toContain('Make a new link');
     await ravi.post('/g/sharmas/leave', { form: await ravi.token('/g/sharmas') });
     await meera.post('/g/sharmas/leave', { form: await meera.token('/g/sharmas') });
     // Ended, and its name is never given to another group.
@@ -539,7 +544,12 @@ describe('the hosted service', () => {
     const out = await browser(w).go(link);
     expect(out.headers.get('location')).toBe(`/sign-up?${new URLSearchParams({ next: link })}`);
     const signUpPage = await (await browser(w).go(out.headers.get('location') ?? '')).text();
-    expect(signUpPage).toContain('join the group you were invited to');
+    expect(signUpPage).toContain('<h1>Join The Sharmas</h1>');
+    expect(signUpPage).toContain('Priya is in it.');
+    const signIn = await (
+      await browser(w).go(`/sign-in?${new URLSearchParams({ next: link })}`)
+    ).text();
+    expect(signIn).toContain('Sign in, then you can join.');
     const ravi = await signUp(w, 'ravi', 'Ravi', link);
     const page = await (await ravi.go(link)).text();
     expect(page).toContain('1 person is in it: Priya.');
@@ -618,22 +628,33 @@ describe('the hosted service', () => {
 });
 
 describe('a group’s own rules', () => {
-  it('lets an invitation be used once, within 7 days', async () => {
+  it('has one link for everyone, for 7 days, until an administrator replaces it', async () => {
     let now = new Date('2026-12-11T10:00:00Z');
     const g = new GroupBook(kv(), () => now);
     g.create('sharmas', 'The Sharmas', { username: 'priya', name: 'Priya' });
-    expect(await g.invite('ravi')).toBe('gone');
-    const secret = await g.invite('priya');
-    if (secret.length < 10) throw new Error(secret);
+    expect(g.invite('ravi')).toBe('gone');
+    const link = g.invite('priya');
+    if (typeof link === 'string') throw new Error(link);
+    expect(link.expiresAt).toBe('2026-12-18T10:00:00.000Z');
     const [first, second] = await Promise.all([
-      g.join(secret, { username: 'ravi', name: 'Ravi' }, true),
-      g.join(secret, { username: 'meera', name: 'Meera' }, true),
+      g.join(link.secret, { username: 'ravi', name: 'Ravi' }, true),
+      g.join(link.secret, { username: 'meera', name: 'Meera' }, true),
     ]);
-    expect([first, second].sort()).toEqual(['gone', undefined].sort());
-    const late = await g.invite('priya');
+    expect([first, second]).toEqual([undefined, undefined]);
+    expect(g.view('priya')?.members).toBe(3);
+    // Anyone in it sees the same link; only an administrator makes a new one, ending the old.
+    expect(g.invite('ravi')).toEqual(link);
+    expect(g.newLink('ravi')).toBe('admin');
+    const fresh = g.newLink('priya');
+    if (typeof fresh === 'string') throw new Error(fresh);
+    expect(await g.join(link.secret, { username: 'kiran', name: 'Kiran' }, true)).toBe('gone');
     now = new Date('2026-12-18T10:00:01Z');
-    expect(await g.join(late, { username: 'kiran', name: 'Kiran' }, true)).toBe('gone');
-    expect(await g.invite('ravi')).toBe('admin');
+    expect(await g.join(fresh.secret, { username: 'kiran', name: 'Kiran' }, true)).toBe('gone');
+    // A link that ran out is followed by a new one the next time someone in it looks.
+    const next = g.invite('ravi');
+    if (typeof next === 'string') throw new Error(next);
+    expect(next.secret).not.toBe(fresh.secret);
+    expect(await g.join(next.secret, { username: 'kiran', name: 'Kiran' }, true)).toBeUndefined();
   });
 
   it('never tells one member whether another shares', () => {

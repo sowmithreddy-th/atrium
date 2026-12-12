@@ -9,6 +9,7 @@ import {
 } from '@atrium-ai/core';
 import type {
   GroupInvitation,
+  GroupLink,
   GroupProblem,
   GroupSummary,
   GroupView,
@@ -34,7 +35,8 @@ export interface GroupDoor {
   people(username: string): Promise<{ username: string; name: string }[] | undefined>;
   sharesWith(reader: string, subject: string): Promise<boolean>;
   together(a: string, b: string): Promise<boolean>;
-  invite(by: string): Promise<string | GroupProblem>;
+  invite(by: string): Promise<KeptLink | GroupProblem>;
+  newLink(by: string): Promise<KeptLink | GroupProblem>;
   invitation(secret: string, username: string): Promise<GroupInvitation | undefined>;
   join(
     secret: string,
@@ -47,6 +49,20 @@ export interface GroupDoor {
   makeAdmin(by: string, username: string): Promise<GroupProblem | undefined>;
   rename(by: string, title: string): Promise<GroupProblem | undefined>;
   end(by: string): Promise<{ people: string[] } | GroupProblem>;
+}
+
+/** A group's invitation link as its Durable Object keeps it. */
+export interface KeptLink {
+  readonly secret: string;
+  /** ISO time. */
+  readonly expiresAt: string;
+}
+
+/** A kept link as the home's pages take it, or the problem. */
+function linkOf(kept: KeptLink | GroupProblem): GroupLink | GroupProblem {
+  return typeof kept === 'string'
+    ? kept
+    : { secret: kept.secret, expiresAt: new Date(kept.expiresAt) };
 }
 
 /** Another person's home, as its Durable Object answers (see `Visitor`). */
@@ -199,7 +215,15 @@ export function wire(deps: WiringDeps) {
       }),
     async invite(name) {
       try {
-        return await deps.group(name).invite(username);
+        return linkOf(await deps.group(name).invite(username));
+      } catch (error) {
+        console.error(error);
+        return 'busy';
+      }
+    },
+    async newLink(name) {
+      try {
+        return linkOf(await deps.group(name).newLink(username));
       } catch (error) {
         console.error(error);
         return 'busy';

@@ -1,4 +1,4 @@
-import { FRONT, openHome } from './objects.js';
+import { FRONT, groupDoor, openHome } from './objects.js';
 import { route } from './router.js';
 import { count, type HostedEnv, serviceOf } from './settings.js';
 
@@ -33,6 +33,10 @@ export default {
         const limits = env.SIGNUPS.get(env.SIGNUPS.idFromName(`account:${await hashOf(address)}`));
         const perDay = count(env.HOSTED_SIGNUPS_PER_DAY, DEFAULT_SIGNUPS_PER_DAY);
         return limits.take(perDay, new Date().toISOString().slice(0, 10));
+      },
+      async invitation(group, secret) {
+        const found = await groupDoor(env, group).invitation(secret, '');
+        return found && !found.member ? { title: found.title, people: found.people } : undefined;
       },
       human: (token, address) =>
         service.robotCheck && env.TURNSTILE_SECRET

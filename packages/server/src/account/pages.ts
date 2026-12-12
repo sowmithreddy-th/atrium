@@ -165,6 +165,8 @@ export type Placement = 'shared' | 'private';
 export interface GroupChoice {
   readonly name: string;
   readonly title: string;
+  /** How many people it has, when known. */
+  readonly members?: number;
 }
 
 const AUDIENCE_STYLE = `
@@ -686,6 +688,7 @@ export function accountPage(input: {
     members: member.admin ? input.members : undefined,
     guideHidden: input.guideHidden ?? false,
     recoveryKey,
+    home: home ? { groups: home.groups, name: member.displayName } : undefined,
   };
   const canAsk = input.canAsk ?? [];
   const blocked = new Set<string>(input.blocks.map((item) => item.blocked));

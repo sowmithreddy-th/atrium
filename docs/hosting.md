@@ -22,10 +22,14 @@ groups are only lists of who shares with whom.
   of you are in a group together where they share. A group that cannot be reached counts as no.
   Leaving a group, being removed, or turning sharing off for it stops the answers at once; nothing has
   to be deleted, since nothing was copied. Each shared memory can also be meant for chosen groups only.
-- **Joining**: only a group's administrators make invitation links. A link works once, for 7 days.
-  Whoever opens it signs in or makes an account, sees who in the group would see what they shared, and
-  chooses whether to share. Members do not see whether other members share. A group holds up to 200
-  people.
+- **Joining**: a group has one invitation link, which everyone in it can see and send, as a WhatsApp
+  group's link: one message to the family chat invites everyone. It works for 7 days; an administrator
+  can make a new one, which ends the old one at once. Whoever opens it is told the group's name and who
+  is in it, signs in or makes an account, and chooses whether to share. Members do not see whether
+  other members share. A group holds up to 200 people.
+- **Starting**: the first step on a new person's page is "Invite your family or friends": one press
+  starts a group named for them and shows its link. A group's address is made from its name unless
+  they choose one.
 - **Leaving**: when the last administrator leaves, the member who joined earliest becomes the
   administrator; when the last person leaves, the group ends. An administrator can also end it.
 - **Deleting an account** takes the person out of every group, then deletes their database and key;

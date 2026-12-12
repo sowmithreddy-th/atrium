@@ -35319,6 +35319,18 @@ import { randomBytes as randomBytes2 } from "node:crypto";
 // ../server/dist/page-script.js
 var PAGE_SCRIPT = `(() => {
   const field = (id) => document.getElementById(id);
+  for (const input of document.querySelectorAll('input[data-suggest-from]')) {
+    const from = field(input.dataset.suggestFrom);
+    if (!from) continue;
+    let own = input.value !== '';
+    input.addEventListener('input', () => { own = input.value !== ''; });
+    from.addEventListener('input', () => {
+      if (own) return;
+      input.value = from.value.normalize('NFKD').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.').replace(/^[.]+|[.]+$/g, '')
+        .slice(0, Number(input.maxLength) > 0 ? Number(input.maxLength) : 30).replace(/[.]+$/, '');
+    });
+  }
   for (const button of document.querySelectorAll('button[data-copy]')) {
     button.hidden = false;
     const label = button.textContent;
@@ -36172,8 +36184,30 @@ var LOCK_STYLE = `
 var LOCKED_TEXT = "A private memory, locked with your own key";
 
 // ../server/dist/account/overview.js
+function homeInvite(home) {
+  const withOthers = home.groups.some((group) => (group.members ?? 1) > 1);
+  const first = home.groups[0];
+  const detail = "One link for everyone: send it to your family chat. Once they join, your assistants can ask about each other.";
+  return first ? {
+    done: withOthers,
+    title: "Invite your family or friends",
+    detail,
+    href: `/g/${encodeURIComponent(first.name)}#invite`,
+    cta: "Get the link"
+  } : {
+    done: false,
+    title: "Invite your family or friends",
+    detail,
+    href: "/groups",
+    cta: "Get the link",
+    post: "/groups",
+    // The first name alone: "Asha’s family and friends", not "Asha Rao’s …".
+    fields: { title: `${home.name.trim().split(/\s+/)[0] || home.name}\u2019s family and friends` }
+  };
+}
+__name(homeInvite, "homeInvite");
 function steps2(input2) {
-  const invite = input2.members === void 0 ? [] : [
+  const invite = input2.home ? [homeInvite(input2.home)] : input2.members === void 0 ? [] : [
     {
       done: input2.members > 1,
       title: "Invite your people",
@@ -36193,8 +36227,9 @@ function steps2(input2) {
     }
   ] : [];
   return [
+    ...input2.home ? invite : [],
     ...recovery,
-    ...invite,
+    ...input2.home ? [] : invite,
     {
       done: input2.connections.length > 0 || input2.keys > 0,
       title: "Connect your assistant",
@@ -36229,7 +36264,7 @@ function guide(input2) {
 </section>`;
   }
   const done = list.filter((step) => step.done).length;
-  const go = /* @__PURE__ */ __name((step) => step.post ? `<form method="post" action="${step.post}" class="step-post">${formToken(input2.form)}<button type="submit" class="step-go">${step.cta}</button></form>` : `<a class="step-go" href="${step.href}">${step.cta}</a>`, "go");
+  const go = /* @__PURE__ */ __name((step) => step.post ? `<form method="post" action="${step.post}" class="step-post">${formToken(input2.form)}${Object.entries(step.fields ?? {}).map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`).join("")}<button type="submit" class="step-go">${step.cta}</button></form>` : `<a class="step-go" href="${step.href}">${step.cta}</a>`, "go");
   const items = list.map((step, index) => `<li class="${step.done ? "done" : ""}"><span class="step-mark" aria-hidden="true">${step.done ? "\u2713" : index + 1}</span><span class="step-text"><strong>${step.title}</strong><span class="meta">${step.done ? "Done." : step.detail}</span></span>${step.done ? '<span class="visually-hidden">Done</span>' : go(step)}</li>`).join("");
   return `<section class="guide" aria-labelledby="start">
   <div class="guide-head"><h2 id="start">Get started</h2><span class="meta">${done} of ${list.length} done</span></div>
@@ -36960,7 +36995,8 @@ function accountPage(input2) {
     answered: input2.answered,
     members: member.admin ? input2.members : void 0,
     guideHidden: input2.guideHidden ?? false,
-    recoveryKey
+    recoveryKey,
+    home: home ? { groups: home.groups, name: member.displayName } : void 0
   };
   const canAsk = input2.canAsk ?? [];
   const blocked = new Set(input2.blocks.map((item) => item.blocked));
@@ -38514,7 +38550,8 @@ __name(problemFor2, "problemFor");
 
 // ../server/dist/groups/pages.js
 var GROUP_NOTICES = {
-  started: "Your group is started. Make an invitation link for each person you want in it.",
+  started: "Your group is started. Send its link to everyone you want in it: one message to the family chat is enough.",
+  "new-link": "Here is a new link. The old one no longer works.",
   joined: "You are in. They can now see what you share with them, and you can see what they share.",
   "sharing-on": "You share with this group now.",
   "sharing-off": "You no longer share with this group. You still see what they share.",
@@ -38529,6 +38566,7 @@ var GROUP_PROBLEMS = {
   name: "Use lowercase letters, numbers and dashes for the address, up to 63, starting and ending with a letter or number.",
   gone: "That is no longer there. The group may have ended, or the person may have left.",
   admin: "Only the group\u2019s administrators can do that.",
+  full: "This group already has as many people as a group can have.",
   busy: "The group could not be reached, so nothing was changed. Please try again.",
   expired: "This page was open too long, or came from somewhere else. Please try again.",
   title: "Give the group a name of 1 to 100 characters."
@@ -38582,11 +38620,13 @@ ${status(input2.notice, input2.problem)}
       <label for="title">Its name</label>
       <input id="title" name="title" required maxlength="100" placeholder="The Sharmas" value="${escapeHtml(input2.title ?? "")}">
     </div>
+    <details class="more"${input2.name ? " open" : ""}><summary>Choose its web address</summary>
     <div>
       <label for="name">Its address</label>
-      <div class="address"><span>/g/</span><input id="name" name="name" required maxlength="63" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="sharmas" autocapitalize="none" spellcheck="false" value="${escapeHtml(input2.name ?? "")}"></div>
-      <p class="hint">Lowercase letters, numbers and dashes. It can\u2019t be changed, and is never given to another group.</p>
+      <div class="address"><span>/g/</span><input id="name" name="name" maxlength="63" pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" placeholder="sharmas" autocapitalize="none" spellcheck="false" value="${escapeHtml(input2.name ?? "")}"></div>
+      <p class="hint">The end of the group\u2019s link. Left empty, it is made from the name. Lowercase letters, numbers and dashes; it can\u2019t be changed later.</p>
     </div>
+    </details>
     <div><button type="submit" class="primary">Start the group</button></div>
   </form>
 </section>
@@ -38605,12 +38645,15 @@ function groupPage(input2) {
     })}</span>` : "";
     return `<li><span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}</span></span>${buttons}</li>`;
   });
-  const invite = group.admin ? `<section aria-labelledby="invite">
-  <h2 id="invite">Invite someone</h2>
-  ${input2.inviteLink ? `${copyBox("invite-link", "Send this link to one person", input2.inviteLink, { share: `Join ${group.title} on Atrium` })}
-  <p class="hint">It works once, for 7 days. Make a new one for each person.</p>` : `<p>Each link lets one person join, within 7 days. They make an account first if they have none.</p>
-  ${action(form, `${base}/invite`, "Make an invitation link")}`}
-</section>` : "";
+  const invite = `<section aria-labelledby="invite">
+  <h2 id="invite">Invite people</h2>
+  ${input2.invite ? `${copyBox("invite-link", "Send this link to everyone you want in the group", input2.invite.url, { share: `Join ${group.title} on Atrium:` })}
+  <p class="hint">Anyone with it can join until ${day(input2.invite.expiresAt)}, so send it only to people you want in the group. They make an account first if they have none.</p>
+  ${group.admin ? confirmed(form, `${base}/invite`, "Make a new link", "Make a new link", {
+    question: "Make a new link? The old one stops working at once; people already in the group stay in."
+  }) : ""}` : "<p>The link could not be loaded just now. Reload the page to try again.</p>"}
+</section>`;
+  const alone = group.members === 1;
   const manage = group.admin ? `<section aria-labelledby="manage">
   <h2 id="manage">Manage the group</h2>
   <form method="post" action="${base}/rename" class="inline">
@@ -38630,6 +38673,7 @@ function groupPage(input2) {
     body: `<main class="page">
 <header><div><h1>${escapeHtml(group.title)}</h1><p>${people(group.members)} \xB7 <a href="/groups">Your groups</a></p></div></header>
 ${status(input2.notice, input2.problem)}
+${alone ? invite : ""}
 <section aria-labelledby="sharing">
   <h2 id="sharing">What you share with them</h2>
   ${group.shares ? `<p><strong>You share with this group.</strong> Everyone in it sees the memories you share, except ones you chose for other groups only. You choose that for each memory on <a href="/account#memories">your page</a>.</p>
@@ -38640,11 +38684,11 @@ ${status(input2.notice, input2.problem)}
   <h2 id="people">People</h2>
   <ul class="items">${rows.join("")}</ul>
 </section>
-${invite}
+${alone ? "" : invite}
 ${manage}
 <section aria-labelledby="leave">
   <h2 id="leave">Leave</h2>
-  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, you need a new invitation.</p>
+  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, ask someone in it for the link.</p>
   ${confirmed(form, `${base}/leave`, "Leave the group", "Leave it", {
       question: `Leave ${group.title}? Your memories stay yours.`
     })}
@@ -38693,6 +38737,16 @@ __name(groupGonePage, "groupGonePage");
 // ../server/dist/groups/routes.js
 var GROUP_NAME2 = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
+function addressFrom(title) {
+  const words3 = title.normalize("NFKD").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+  return words3 || "group";
+}
+__name(addressFrom, "addressFrom");
+function addressesFor(title, random) {
+  const base = addressFrom(title);
+  return [base, ...[2, 3, 4, 5].map((n) => `${base}-${n}`), `${base}-${random()}`];
+}
+__name(addressesFor, "addressesFor");
 function createGroupRoutes(options) {
   const { home, sessions } = options;
   const groups = home.groups;
@@ -38728,13 +38782,13 @@ function createGroupRoutes(options) {
   app.post("/groups", signedIn, async (c) => {
     const form = await formFields(c);
     const title = (form.title ?? "").trim();
-    const name = (form.name ?? "").trim().toLowerCase();
-    const again = /* @__PURE__ */ __name((problem3) => page(c, groupsPage({
+    const chosen = (form.name ?? "").trim().toLowerCase();
+    const again = /* @__PURE__ */ __name((problem2) => page(c, groupsPage({
       form: sessions.formToken(c.var.session),
       groups: [],
-      problem: problem3,
+      problem: problem2,
       title,
-      name
+      name: chosen
     }), 400), "again");
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
       return to(c, "/groups", "error=expired");
@@ -38742,14 +38796,20 @@ function createGroupRoutes(options) {
     if (!title || title.length > 100) {
       return again("title");
     }
-    if (!GROUP_NAME2.test(name)) {
+    if (chosen && !GROUP_NAME2.test(chosen)) {
       return again("name");
     }
-    const problem2 = await groups.start(name, title);
-    if (problem2) {
-      return again(problem2);
+    const tries = chosen ? [chosen] : addressesFor(title, () => Math.random().toString(36).slice(2, 8));
+    for (const name of tries) {
+      const problem2 = await groups.start(name, title);
+      if (!problem2) {
+        return to(c, `/g/${name}`, "done=started");
+      }
+      if (problem2 !== "taken" || chosen) {
+        return again(problem2);
+      }
     }
-    return to(c, `/g/${name}`, "done=started");
+    return again("busy");
   });
   app.get("/g/:name", signedIn, async (c) => {
     const name = c.req.param("name");
@@ -38758,39 +38818,24 @@ function createGroupRoutes(options) {
       return page(c, notInIt(), 404);
     }
     sessions.keep(c, c.var.session);
-    return page(c, groupPage({
-      form: sessions.formToken(c.var.session),
-      group,
-      username: home.username,
-      notice: c.req.query("done"),
-      problem: c.req.query("error")
-    }));
-  });
-  app.post("/g/:name/invite", signedIn, async (c) => {
-    const name = c.req.param("name");
-    const form = await formFields(c);
-    if (!GROUP_NAME2.test(name)) {
-      return to(c, "/groups", "error=gone");
-    }
-    if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
-      return to(c, `/g/${name}`, "error=expired");
-    }
-    const token = await groups.invite(name);
-    if (!token.startsWith("atg_")) {
-      return to(c, `/g/${name}`, `error=${token}`);
-    }
-    const group = await groups.view(name);
-    if (!group) {
-      return page(c, notInIt(), 404);
-    }
+    const link2 = await groups.invite(name);
     const origin = siteOrigin(c, options.publicUrl);
     return page(c, groupPage({
       form: sessions.formToken(c.var.session),
       group,
       username: home.username,
-      inviteLink: `${origin}/g/${name}/join?${new URLSearchParams({ invite: token })}`
+      invite: typeof link2 === "string" ? void 0 : {
+        url: `${origin}/g/${name}/join?${new URLSearchParams({ invite: link2.secret })}`,
+        expiresAt: link2.expiresAt
+      },
+      notice: c.req.query("done"),
+      problem: c.req.query("error")
     }));
   });
+  app.post("/g/:name/invite", signedIn, act(async (_c, name) => {
+    const link2 = await groups.newLink(name);
+    return typeof link2 === "string" ? `error=${link2}` : "done=new-link";
+  }));
   app.get("/g/:name/join", async (c) => {
     const name = c.req.param("name");
     const token = c.req.query("invite") ?? "";
@@ -38864,8 +38909,8 @@ function notInIt() {
 __name(notInIt, "notInIt");
 function linkGone() {
   return groupGonePage({
-    title: "This invitation has expired or was already used",
-    text: "Ask whoever invited you for a new link."
+    title: "This invitation link no longer works",
+    text: "A link works for 7 days, and stops when someone makes a new one. Ask someone in the group to send you the link again."
   });
 }
 __name(linkGone, "linkGone");

@@ -1,5 +1,6 @@
 import { HANDLE_MAX, PASSWORD_LENGTH } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage, STYLE } from '@atrium-ai/server';
+import type { Invited } from './router.js';
 
 /** What the service's own pages say about it. */
 export interface Service {
@@ -96,6 +97,33 @@ function invited(next: string | undefined): boolean {
   return next !== undefined && /^\/g\/[a-z0-9-]+\/join\?/.test(next);
 }
 
+/** Who is in a group, in a few words: "Asha, Ravi and 3 others". */
+export function whoIsIn(people: readonly string[]): string {
+  const named = people.slice(0, 3);
+  const others = people.length - named.length;
+  if (others > 0) {
+    return `${named.join(', ')} and ${others === 1 ? '1 other' : `${others} others`}`;
+  }
+  return named.length > 1
+    ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
+    : (named[0] ?? '');
+}
+
+/** The heading and line of a page someone reached from an invitation. */
+function invitedHeading(
+  invite: Invited | undefined,
+  next: string | undefined,
+  then: string,
+  plain: string,
+): string {
+  if (invite) {
+    const who = whoIsIn(invite.people);
+    return `<h1>Join ${escapeHtml(invite.title)}</h1>
+<p>${who ? `${escapeHtml(who)} ${invite.people.length === 1 ? 'is' : 'are'} in it. ` : ''}${then}</p>`;
+  }
+  return `<h1>${invited(next) ? 'You were invited to a group' : plain}</h1>${invited(next) ? `<p>${then}</p>` : ''}`;
+}
+
 function legal(service: Service): string {
   const links = [
     service.termsUrl ? `<a href="${escapeHtml(service.termsUrl)}">Terms</a>` : '',
@@ -158,22 +186,20 @@ export function signUpPage(
     name?: string | undefined;
     username?: string | undefined;
     next?: string | undefined;
+    invited?: Invited | undefined;
   } = {},
 ): Page {
   const robot = service.robotCheck
     ? `<div class="cf-turnstile" data-sitekey="${escapeHtml(service.robotCheck)}"></div>
   <script src="${TURNSTILE}/turnstile/v0/api.js" async defer></script>`
     : '';
-  const heading = invited(input.next)
-    ? 'Make your account to join the group you were invited to'
-    : 'Create your account';
   return servicePage({
     service,
     title: 'Create your account',
     passwordForms: true,
     robotCheck: service.robotCheck !== undefined,
     body: `<main class="page narrow"><section>
-<h1>${heading}</h1>
+${invitedHeading(input.invited, input.next, 'Make your account, then you can join. It takes a minute.', 'Create your account')}
 ${problem(SIGN_UP_PROBLEMS, input.error)}
 <form method="post" action="/account/create" class="stack" data-password data-username="username" data-server="${escapeHtml(service.domain)}">
   ${nextField(input.next)}
@@ -184,8 +210,8 @@ ${problem(SIGN_UP_PROBLEMS, input.error)}
   </div>
   <div>
     <label for="username">Username</label>
-    <input id="username" name="username" required maxlength="${HANDLE_MAX}" value="${escapeHtml(input.username ?? '')}" placeholder="priya" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]+([._][A-Za-z0-9]+)*">
-    <p class="hint">Lowercase letters, numbers, dots and underscores, up to ${HANDLE_MAX}. It can’t be changed later, and is never given to anyone else.</p>
+    <input id="username" name="username" required maxlength="${HANDLE_MAX}" value="${escapeHtml(input.username ?? '')}" placeholder="priya.sharma" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]+([._][A-Za-z0-9]+)*" data-suggest-from="name">
+    <p class="hint">How you sign in, and how people’s assistants find you. Lowercase letters, numbers, dots and underscores, up to ${HANDLE_MAX}. It can’t be changed later.</p>
   </div>
   ${newPasswordFields()}
   ${robot}
@@ -203,6 +229,7 @@ export function signInPage(
     error?: string | undefined;
     username?: string | undefined;
     next?: string | undefined;
+    invited?: Invited | undefined;
   } = {},
 ): Page {
   return servicePage({
@@ -210,7 +237,7 @@ export function signInPage(
     title: 'Sign in',
     passwordForms: true,
     body: `<main class="page narrow"><section>
-<h1>Sign in to ${escapeHtml(service.name)}</h1>
+${invitedHeading(input.invited, input.next, 'Sign in, then you can join.', `Sign in to ${escapeHtml(service.name)}`)}
 ${problem(SIGN_IN_PROBLEMS, input.error)}
 <form method="post" action="/account/sign-in" class="stack" data-password data-username="username" data-server="${escapeHtml(service.domain)}">
   ${nextField(input.next)}
