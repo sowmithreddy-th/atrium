@@ -13,6 +13,7 @@ import type {
   SignInLink,
   StoredPlacement,
   WebSession,
+  Withheld,
 } from './model.js';
 import type { PersonId } from './person-id.js';
 import type { Photo } from './photo.js';
@@ -155,6 +156,16 @@ export interface AtriumStore {
   /** True if either person has blocked the other. */
   isBlockedEitherWay(a: PersonId, b: PersonId): Promise<boolean>;
   listBlocks(blocker: PersonId): Promise<Block[]>;
+
+  /**
+   * People `owner` does not share with: one way and silent (Instagram's "Hide story from"). They
+   * read none of the owner's shared memories, whatever group the two are in; the owner still reads
+   * theirs. Kept until the owner shares again, or either is deleted.
+   */
+  withhold(withheld: Withheld): Promise<void>;
+  unwithhold(owner: PersonId, person: PersonId): Promise<boolean>;
+  isWithheld(owner: PersonId, person: PersonId): Promise<boolean>;
+  listWithheld(owner: PersonId): Promise<Withheld[]>;
 
   /** A member's own lock on their private memories; see `vault.ts`. */
   getVault(member: PersonId): Promise<VaultRecord | undefined>;

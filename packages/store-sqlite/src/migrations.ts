@@ -187,4 +187,14 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE members ADD COLUMN elsewhere INTEGER NOT NULL DEFAULT 0 CHECK (elsewhere IN (0, 1));
   ALTER TABLE memories ADD COLUMN audience TEXT;
   `,
+  // People a member does not share with, one way: they read none of the member's shared memories.
+  `
+  CREATE TABLE withheld (
+    owner TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    person TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (owner, person)
+  ) STRICT;
+  CREATE INDEX withheld_by_person ON withheld (person);
+  `,
 ];

@@ -108,6 +108,13 @@ export interface Block {
   readonly createdAt: Date;
 }
 
+/** Someone `owner` does not share with: they read none of the owner's shared memories. */
+export interface Withheld {
+  readonly owner: PersonId;
+  readonly person: PersonId;
+  readonly createdAt: Date;
+}
+
 /** A record that `reader` was given some of `subject`'s shared memories. */
 
 /**

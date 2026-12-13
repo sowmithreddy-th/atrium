@@ -227,6 +227,23 @@ export function createApp(options: AppOptions) {
         sessions,
         publicUrl,
         personId: (username) => atrium.personId(username),
+        sharing: {
+          withheld: async () => {
+            const held = await atrium.listWithheld(atrium.personId(home.username) as PersonId);
+            return new Set(held.map((one) => one.person.slice(0, one.person.lastIndexOf('@'))));
+          },
+          stop: async (username) => {
+            await atrium.withhold(
+              atrium.personId(home.username) as PersonId,
+              atrium.personId(username),
+            );
+          },
+          again: (username) =>
+            atrium.shareAgain(
+              atrium.personId(home.username) as PersonId,
+              atrium.personId(username),
+            ),
+        },
         photos: photosOn
           ? async () => {
               const all = new Map(await home.photoVersions());

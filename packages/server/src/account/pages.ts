@@ -72,6 +72,9 @@ export const NOTICES = {
   requested: 'Request sent. You can read what they share once they approve you.',
   left: 'Done. You no longer read what they share.',
   blocked: 'Blocked. Neither of you can reach the other now.',
+  withheld:
+    'Done. They see nothing you share now, in this group or any other, until you share with them again. They are not told.',
+  'shared-again': 'You share with them again, as with everyone else in your groups.',
   unblocked: 'Unblocked. Approvals between you are not restored.',
   'unblocked-groups':
     'Unblocked. In any group you are both in, you see what each other shares again.',
@@ -646,6 +649,8 @@ export function accountPage(input: {
   readers?: Readers;
   /** The members who may read this member's shared memories, by address. */
   readersOf?: readonly string[];
+  /** People the member does not share with (see `Atrium.withhold`). */
+  withheld?: readonly string[];
   /** The members this member may ask about, by address. */
   canAsk?: readonly string[];
   publicUrl: string | undefined;
@@ -711,6 +716,7 @@ export function accountPage(input: {
   };
   const canAsk = input.canAsk ?? [];
   const blocked = new Set<string>(input.blocks.map((item) => item.blocked));
+  const withheld = new Set<string>(input.withheld ?? []);
   const pending = new Set<string>(access.pending.map((item) => item.owner));
 
   // One row per person on this Atrium: whether they read you, whether you can ask about them, and
@@ -723,9 +729,10 @@ export function accountPage(input: {
   );
   const canAskSet = new Set<string>(canAsk);
   const byName = (a: string, b: string) => (names[a] ?? a).localeCompare(names[b] ?? b);
-  const here = [...new Set([...(input.others ?? []), ...readsMe, ...canAsk, ...askingMe])].filter(
-    (id) => !blocked.has(id),
-  );
+  // Someone the member stopped sharing with stays listed, so it can be undone, even out of every group.
+  const here = [
+    ...new Set([...(input.others ?? []), ...readsMe, ...canAsk, ...askingMe, ...withheld]),
+  ].filter((id) => !blocked.has(id));
   const order = [
     ...here.filter((id) => askingMe.has(id)).sort(byName),
     ...here.filter((id) => !askingMe.has(id)).sort(byName),
@@ -736,10 +743,21 @@ export function accountPage(input: {
     const who = person(id);
     if (home) {
       // The groups decide: what each person sees of the other, said plainly, and no approvals.
-      facts.push(readsMe.has(id) ? 'Sees what you share' : 'Does not see what you share now');
+      // Someone the member stopped sharing with sees nothing, whatever their groups.
+      const held = withheld.has(id);
+      facts.push(
+        held
+          ? 'You don’t share with them'
+          : readsMe.has(id)
+            ? 'Sees what you share'
+            : 'Does not see what you share now',
+      );
       facts.push(canAskSet.has(id) ? 'you can ask about them' : 'they do not share with you now');
       const name = names[id];
-      return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span></li>`;
+      const change = held
+        ? action(form, `/account/people/${who}/share-again`, 'Share with them again')
+        : action(form, `/account/people/${who}/withhold`, 'Stop sharing with them');
+      return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${change}</span></li>`;
     }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');

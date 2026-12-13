@@ -18,6 +18,7 @@ import type {
   StoredPlacement,
   VaultRecord,
   WebSession,
+  Withheld,
 } from '@atrium-ai/core';
 import { FieldCipher, isLocked } from './cipher.js';
 import { MIGRATIONS } from './migrations.js';
@@ -74,6 +75,8 @@ export const MEMBER_REFERENCES = [
   ['access', 'viewer'],
   ['blocks', 'blocker'],
   ['blocks', 'blocked'],
+  ['withheld', 'owner'],
+  ['withheld', 'person'],
   ['connections', 'member'],
   ['web_sessions', 'member'],
   ['sign_in_links', 'member'],
@@ -650,6 +653,42 @@ export class SqlStore implements AtriumStore {
       (row): Block => ({
         blocker: row.blocker as PersonId,
         blocked: row.blocked as PersonId,
+        createdAt: new Date(row.created_at as number),
+      }),
+    );
+  }
+
+  async withhold(withheld: Withheld) {
+    this.#db
+      .prepare(
+        'INSERT INTO withheld (owner, person, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+      )
+      .run(withheld.owner, withheld.person, withheld.createdAt.getTime());
+  }
+
+  async unwithhold(owner: PersonId, person: PersonId) {
+    return (
+      this.#db.prepare('DELETE FROM withheld WHERE owner = ? AND person = ?').run(owner, person)
+        .changes === 1
+    );
+  }
+
+  async isWithheld(owner: PersonId, person: PersonId) {
+    return (
+      this.#db
+        .prepare('SELECT 1 FROM withheld WHERE owner = ? AND person = ? LIMIT 1')
+        .get(owner, person) !== undefined
+    );
+  }
+
+  async listWithheld(owner: PersonId) {
+    const rows = this.#db
+      .prepare('SELECT * FROM withheld WHERE owner = ? ORDER BY created_at DESC')
+      .all(owner) as Row[];
+    return rows.map(
+      (row): Withheld => ({
+        owner: row.owner as PersonId,
+        person: row.person as PersonId,
         createdAt: new Date(row.created_at as number),
       }),
     );

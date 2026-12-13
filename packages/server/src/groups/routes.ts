@@ -50,6 +50,17 @@ export function createGroupRoutes(options: {
   /** Photo versions by person id, when photos are on. */
   photos?: (() => Promise<ReadonlyMap<string, string>>) | undefined;
   personId?: ((username: string) => string) | undefined;
+  /**
+   * One person at a time the member does not share with, in any group (Atrium.withhold): who
+   * they are by username, and stopping or starting again.
+   */
+  sharing?:
+    | {
+        withheld(): Promise<ReadonlySet<string>>;
+        stop(username: string): Promise<void>;
+        again(username: string): Promise<void>;
+      }
+    | undefined;
 }) {
   const { home, sessions } = options;
   const groups = home.groups;
@@ -160,6 +171,9 @@ export function createGroupRoutes(options: {
         username: home.username,
         photos: options.photos ? await options.photos().catch(() => undefined) : undefined,
         personId: options.personId,
+        withheld: options.sharing
+          ? await options.sharing.withheld().catch(() => undefined)
+          : undefined,
         invite:
           typeof link === 'string'
             ? undefined
@@ -273,6 +287,31 @@ export function createGroupRoutes(options: {
       result(await groups.dismissAdmin(name, form.person ?? ''), 'admin-dismissed'),
     ),
   );
+  // Not sharing with one person, from their row: anyone in the group may, about anyone else in it.
+  const sharing = options.sharing;
+  if (sharing) {
+    const inIt = async (name: string, username: string) =>
+      username !== home.username &&
+      ((await groups.view(name))?.people.some((person) => person.username === username) ?? false);
+    app.post(
+      '/g/:name/withhold',
+      signedIn,
+      act(async (_c, name, form) => {
+        const username = form.person ?? '';
+        if (!(await inIt(name, username))) return 'error=gone';
+        await sharing.stop(username);
+        return 'done=withheld';
+      }, 'people'),
+    );
+    app.post(
+      '/g/:name/share-again',
+      signedIn,
+      act(async (_c, _name, form) => {
+        await sharing.again(form.person ?? '');
+        return 'done=shared-again';
+      }, 'people'),
+    );
+  }
   app.post(
     '/g/:name/let-back',
     signedIn,

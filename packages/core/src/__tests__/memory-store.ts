@@ -10,6 +10,7 @@ import type {
   RegisteredClient,
   SignInLink,
   WebSession,
+  Withheld,
 } from '../model.js';
 import type { PersonId } from '../person-id.js';
 import type { Photo } from '../photo.js';
@@ -30,6 +31,7 @@ export class InMemoryStore implements AtriumStore {
   readonly memories = new Map<string, Memory>();
   readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
+  readonly withheld = new Map<string, Withheld>();
   readonly answers: { subject: PersonId; at: Date }[] = [];
   readonly accountEvents: AccountEvent[] = [];
   readonly clients = new Map<string, RegisteredClient>();
@@ -107,6 +109,11 @@ export class InMemoryStore implements AtriumStore {
       const moved = { ...block, blocker: move(block.blocker), blocked: move(block.blocked) };
       this.blocks.set(`${moved.blocker}|${moved.blocked}`, moved);
     }
+    for (const [key, held] of [...this.withheld]) {
+      this.withheld.delete(key);
+      const moved = { ...held, owner: move(held.owner), person: move(held.person) };
+      this.withheld.set(`${moved.owner}|${moved.person}`, moved);
+    }
     for (const answer of this.answers) answer.subject = move(answer.subject);
     for (const [index, event] of this.accountEvents.entries()) {
       this.accountEvents[index] = { ...event, member: move(event.member) };
@@ -167,6 +174,9 @@ export class InMemoryStore implements AtriumStore {
     }
     for (const [key, block] of this.blocks) {
       if (mine(block.blocker) || mine(block.blocked)) this.blocks.delete(key);
+    }
+    for (const [key, held] of this.withheld) {
+      if (mine(held.owner) || mine(held.person)) this.withheld.delete(key);
     }
     this.answers.splice(
       0,
@@ -363,6 +373,21 @@ export class InMemoryStore implements AtriumStore {
   }
   async listBlocks(blocker: PersonId) {
     return [...this.blocks.values()].filter((block) => block.blocker === blocker);
+  }
+  async withhold(withheld: Withheld) {
+    const key = `${withheld.owner}|${withheld.person}`;
+    if (!this.withheld.has(key)) this.withheld.set(key, withheld);
+  }
+  async unwithhold(owner: PersonId, person: PersonId) {
+    return this.withheld.delete(`${owner}|${person}`);
+  }
+  async isWithheld(owner: PersonId, person: PersonId) {
+    return this.withheld.has(`${owner}|${person}`);
+  }
+  async listWithheld(owner: PersonId) {
+    return [...this.withheld.values()]
+      .filter((held) => held.owner === owner)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   async addAccountEvent(event: AccountEvent) {

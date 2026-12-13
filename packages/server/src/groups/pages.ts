@@ -19,6 +19,9 @@ export const GROUP_NOTICES = {
   removed: 'Done. They are no longer in this group, and its link will not let them back in.',
   'admin-made': 'Done. They are an administrator of this group too.',
   'admin-dismissed': 'Done. They are no longer an administrator. They are still in the group.',
+  withheld:
+    'Done. They see nothing you share now, in this group or any other, until you share with them again. They are not told.',
+  'shared-again': 'You share with them again, as with everyone else in your groups.',
   'let-back': 'Done. They can join again with the link.',
   renamed: 'Saved.',
   ended: 'The group is ended. Nobody’s memories were deleted.',
@@ -132,6 +135,8 @@ export function groupPage(input: {
   photos?: ReadonlyMap<string, string> | undefined;
   /** A username's person id, for its photo. */
   personId?: ((username: string) => string) | undefined;
+  /** Usernames the person does not share with; undefined where that cannot be chosen. */
+  withheld?: ReadonlySet<string> | undefined;
   /** The group's invitation link, for everyone in it; undefined when it could not be had. */
   invite?: { url: string; expiresAt: Date } | undefined;
   notice?: string | undefined;
@@ -142,22 +147,44 @@ export function groupPage(input: {
   const rows = group.people.map((person) => {
     const you = person.username === input.username;
     const fields = { person: person.username };
-    // An administrator's choices for someone else, in one "⋯" menu, as WhatsApp's group info has.
-    // The owner has none: nobody can remove them or dismiss them.
-    const menu =
-      group.admin && !you && !person.owner
-        ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">⋯</summary><div class="menu">${
+    // Choices about someone else, in one "⋯" menu, as WhatsApp's group info has: for anyone, not
+    // sharing with them (in every group, silently); for an administrator, running the group. The
+    // owner's row has no administrator's choices: nobody can remove them or dismiss them.
+    const held = input.withheld?.has(person.username) ?? false;
+    const first = person.name.split(' ')[0] || person.name;
+    const own = input.withheld
+      ? held
+        ? action(form, `${base}/share-again`, `Share with ${first} again`, { fields })
+        : confirmed(
+            form,
+            `${base}/withhold`,
+            `Stop sharing with ${first}`,
+            `Stop sharing with ${first}`,
+            {
+              fields,
+              plain: true,
+              question: `Stop sharing with ${person.name}? They stop seeing everything you share, in this group and any other, until you share with them again. They are not told, and you still see what they share.`,
+            },
+          )
+      : '';
+    const run =
+      group.admin && !person.owner
+        ? `${
             person.admin
               ? action(form, `${base}/admins/dismiss`, 'Dismiss as admin', { fields })
               : action(form, `${base}/admins`, 'Make admin', { fields })
           }${confirmed(form, `${base}/remove`, 'Remove from the group', 'Remove from the group', {
             fields,
             question: `Take ${person.name} out of ${group.title}? They stop seeing what the group shares, and the group stops seeing theirs. Nobody’s memories are deleted.`,
-          })}</div></details></span>`
+          })}`
+        : '';
+    const menu =
+      !you && (own || run)
+        ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">⋯</summary><div class="menu">${own}${run}</div></details></span>`
         : '';
     const id = input.personId?.(person.username) ?? person.username;
     // One small control ("⋯") stays beside the name on a phone, where its menu has room to open.
-    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}</span></span></span>${menu}</li>`;
+    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}${held ? ' · <strong>You don’t share with them</strong>' : ''}</span></span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>

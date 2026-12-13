@@ -37,6 +37,7 @@ export type {
   SignInLink,
   StoredPlacement,
   WebSession,
+  Withheld,
 } from './model.js';
 export { READERS } from './model.js';
 export {

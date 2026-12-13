@@ -12,6 +12,7 @@ import {
   type Readers,
   type SavedVia,
   type StoredPlacement,
+  type Withheld,
 } from './model.js';
 import {
   HANDLE_RULES,
@@ -243,6 +244,11 @@ export function createAtrium(options: AtriumOptions) {
   /** Blocks, and who `subject` lets read them: the checks this store decides alone. */
   async function mayReadHere(reader: PersonId, subject: PersonId): Promise<boolean> {
     if (reader === subject || (await store.isBlockedEitherWay(reader, subject))) {
+      return false;
+    }
+    // Someone the subject stopped sharing with reads nothing of theirs, through any group: this
+    // check runs in the subject's own place, which every read of them passes through.
+    if (await store.isWithheld(subject, reader)) {
       return false;
     }
     if ((await store.getReaders(subject)) === 'everyone') {
@@ -1212,6 +1218,24 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     listBlocks: (actor: PersonId) => store.listBlocks(actor),
+
+    /**
+     * Stops sharing with one person, one way and silently: they read none of the actor's shared
+     * memories, through any group, until the actor shares again. The actor still reads theirs.
+     */
+    async withhold(actor: PersonId, other: string): Promise<Withheld> {
+      const person = await reachable(actor, other);
+      const withheld: Withheld = { owner: actor, person, createdAt: now() };
+      await store.withhold(withheld);
+      return withheld;
+    },
+
+    /** Shares with them again, as with everyone else in the actor's groups. */
+    async shareAgain(actor: PersonId, other: string): Promise<void> {
+      await store.unwithhold(actor, toPersonId(other));
+    },
+
+    listWithheld: (actor: PersonId) => store.listWithheld(actor),
 
     /**
      * Returns another member's shared memories, most relevant to the question first, if the actor

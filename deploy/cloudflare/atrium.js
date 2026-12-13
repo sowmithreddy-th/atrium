@@ -11692,6 +11692,9 @@ function createAtrium(options) {
     if (reader === subject || await store.isBlockedEitherWay(reader, subject)) {
       return false;
     }
+    if (await store.isWithheld(subject, reader)) {
+      return false;
+    }
     if (await store.getReaders(subject) === "everyone") {
       return true;
     }
@@ -12421,6 +12424,21 @@ function createAtrium(options) {
       await store.unblock(actor, toPersonId(other));
     },
     listBlocks: /* @__PURE__ */ __name((actor) => store.listBlocks(actor), "listBlocks"),
+    /**
+     * Stops sharing with one person, one way and silently: they read none of the actor's shared
+     * memories, through any group, until the actor shares again. The actor still reads theirs.
+     */
+    async withhold(actor, other) {
+      const person = await reachable(actor, other);
+      const withheld = { owner: actor, person, createdAt: now() };
+      await store.withhold(withheld);
+      return withheld;
+    },
+    /** Shares with them again, as with everyone else in the actor's groups. */
+    async shareAgain(actor, other) {
+      await store.unwithhold(actor, toPersonId(other));
+    },
+    listWithheld: /* @__PURE__ */ __name((actor) => store.listWithheld(actor), "listWithheld"),
     /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
      * may read them: everyone on this Atrium may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
@@ -36877,6 +36895,8 @@ var NOTICES = {
   requested: "Request sent. You can read what they share once they approve you.",
   left: "Done. You no longer read what they share.",
   blocked: "Blocked. Neither of you can reach the other now.",
+  withheld: "Done. They see nothing you share now, in this group or any other, until you share with them again. They are not told.",
+  "shared-again": "You share with them again, as with everyone else in your groups.",
   unblocked: "Unblocked. Approvals between you are not restored.",
   "unblocked-groups": "Unblocked. In any group you are both in, you see what each other shares again.",
   disconnected: "Disconnected. That assistant can no longer act for you.",
@@ -37274,12 +37294,15 @@ function accountPage(input2) {
   };
   const canAsk = input2.canAsk ?? [];
   const blocked = new Set(input2.blocks.map((item) => item.blocked));
+  const withheld = new Set(input2.withheld ?? []);
   const pending = new Set(access.pending.map((item) => item.owner));
   const readsMe = new Set(mode === "approved" ? access.viewers.map((item) => item.viewer) : input2.readersOf ?? []);
   const askingMe = new Set(mode === "approved" ? access.requests.map((item) => item.viewer) : []);
   const canAskSet = new Set(canAsk);
   const byName = /* @__PURE__ */ __name((a, b) => (names[a] ?? a).localeCompare(names[b] ?? b), "byName");
-  const here = [.../* @__PURE__ */ new Set([...input2.others ?? [], ...readsMe, ...canAsk, ...askingMe])].filter((id) => !blocked.has(id));
+  const here = [
+    .../* @__PURE__ */ new Set([...input2.others ?? [], ...readsMe, ...canAsk, ...askingMe, ...withheld])
+  ].filter((id) => !blocked.has(id));
   const order2 = [
     ...here.filter((id) => askingMe.has(id)).sort(byName),
     ...here.filter((id) => !askingMe.has(id)).sort(byName)
@@ -37289,10 +37312,12 @@ function accountPage(input2) {
     const buttons = [];
     const who2 = person(id);
     if (home) {
-      facts.push(readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
+      const held = withheld.has(id);
+      facts.push(held ? "You don\u2019t share with them" : readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
       facts.push(canAskSet.has(id) ? "you can ask about them" : "they do not share with you now");
       const name2 = names[id];
-      return `<li><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span></li>`;
+      const change = held ? action(form, `/account/people/${who2}/share-again`, "Share with them again") : action(form, `/account/people/${who2}/withhold`, "Stop sharing with them");
+      return `<li><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${change}</span></li>`;
     }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');
@@ -37544,7 +37569,7 @@ function createAccountRoutes(options) {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
     const groupPeople = home ? await home.network.people(member.id) : void 0;
-    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos] = await Promise.all([
+    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos, withheld] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -37562,7 +37587,8 @@ function createAccountRoutes(options) {
       atrium.peopleToAsk(member.id),
       atrium.listMemories(member.id, { replaced: "only" }, c.var.key),
       atrium.closedAnnouncement(member.id),
-      photosOn ? photoVersionsFor(member.id) : void 0
+      photosOn ? photoVersionsFor(member.id) : void 0,
+      atrium.listWithheld(member.id)
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : void 0;
@@ -37585,6 +37611,7 @@ function createAccountRoutes(options) {
       readers,
       readersOf: readersOf.map((other) => other.id),
       canAsk: canAsk.map((other) => other.id),
+      withheld: withheld.map((one) => one.person),
       publicUrl,
       origin: siteOrigin(c, publicUrl),
       keys,
@@ -37930,6 +37957,14 @@ function createAccountRoutes(options) {
   app.post("/people/request", signedIn, act("people", async (c, form) => {
     await atrium.requestAccess(c.var.member.id, (form.person ?? "").trim());
     return "done=requested";
+  }));
+  app.post("/people/:person/withhold", signedIn, act("people", async (c) => {
+    await atrium.withhold(c.var.member.id, c.req.param("person") ?? "");
+    return "done=withheld";
+  }));
+  app.post("/people/:person/share-again", signedIn, act("people", async (c) => {
+    await atrium.shareAgain(c.var.member.id, c.req.param("person") ?? "");
+    return "done=shared-again";
   }));
   app.post("/people/:person/approve", signedIn, act("people", async (c) => {
     await atrium.approve(c.var.member.id, c.req.param("person") ?? "");
@@ -38848,6 +38883,8 @@ var GROUP_NOTICES = {
   removed: "Done. They are no longer in this group, and its link will not let them back in.",
   "admin-made": "Done. They are an administrator of this group too.",
   "admin-dismissed": "Done. They are no longer an administrator. They are still in the group.",
+  withheld: "Done. They see nothing you share now, in this group or any other, until you share with them again. They are not told.",
+  "shared-again": "You share with them again, as with everyone else in your groups.",
   "let-back": "Done. They can join again with the link.",
   renamed: "Saved.",
   ended: "The group is ended. Nobody\u2019s memories were deleted."
@@ -38935,12 +38972,20 @@ function groupPage(input2) {
   const rows = group.people.map((person) => {
     const you = person.username === input2.username;
     const fields = { person: person.username };
-    const menu = group.admin && !you && !person.owner ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">\u22EF</summary><div class="menu">${person.admin ? action(form, `${base}/admins/dismiss`, "Dismiss as admin", { fields }) : action(form, `${base}/admins`, "Make admin", { fields })}${confirmed(form, `${base}/remove`, "Remove from the group", "Remove from the group", {
+    const held = input2.withheld?.has(person.username) ?? false;
+    const first = person.name.split(" ")[0] || person.name;
+    const own2 = input2.withheld ? held ? action(form, `${base}/share-again`, `Share with ${first} again`, { fields }) : confirmed(form, `${base}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
+      fields,
+      plain: true,
+      question: `Stop sharing with ${person.name}? They stop seeing everything you share, in this group and any other, until you share with them again. They are not told, and you still see what they share.`
+    }) : "";
+    const run = group.admin && !person.owner ? `${person.admin ? action(form, `${base}/admins/dismiss`, "Dismiss as admin", { fields }) : action(form, `${base}/admins`, "Make admin", { fields })}${confirmed(form, `${base}/remove`, "Remove from the group", "Remove from the group", {
       fields,
       question: `Take ${person.name} out of ${group.title}? They stop seeing what the group shares, and the group stops seeing theirs. Nobody\u2019s memories are deleted.`
-    })}</div></details></span>` : "";
+    })}` : "";
+    const menu = !you && (own2 || run) ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">\u22EF</summary><div class="menu">${own2}${run}</div></details></span>` : "";
     const id = input2.personId?.(person.username) ?? person.username;
-    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}</span></span></span>${menu}</li>`;
+    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}${held ? " \xB7 <strong>You don\u2019t share with them</strong>" : ""}</span></span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>
@@ -39132,6 +39177,7 @@ function createGroupRoutes(options) {
       username: home.username,
       photos: options.photos ? await options.photos().catch(() => void 0) : void 0,
       personId: options.personId,
+      withheld: options.sharing ? await options.sharing.withheld().catch(() => void 0) : void 0,
       invite: typeof link2 === "string" ? void 0 : {
         url: `${origin}/g/${name}/join?${new URLSearchParams({ invite: link2.secret })}`,
         expiresAt: link2.expiresAt
@@ -39204,6 +39250,21 @@ function createGroupRoutes(options) {
   app.post("/g/:name/remove", signedIn, act(async (_c, name, form) => result2(await groups.remove(name, form.person ?? ""), "removed")));
   app.post("/g/:name/admins", signedIn, act(async (_c, name, form) => result2(await groups.makeAdmin(name, form.person ?? ""), "admin-made")));
   app.post("/g/:name/admins/dismiss", signedIn, act(async (_c, name, form) => result2(await groups.dismissAdmin(name, form.person ?? ""), "admin-dismissed")));
+  const sharing = options.sharing;
+  if (sharing) {
+    const inIt = /* @__PURE__ */ __name(async (name, username) => username !== home.username && ((await groups.view(name))?.people.some((person) => person.username === username) ?? false), "inIt");
+    app.post("/g/:name/withhold", signedIn, act(async (_c, name, form) => {
+      const username = form.person ?? "";
+      if (!await inIt(name, username))
+        return "error=gone";
+      await sharing.stop(username);
+      return "done=withheld";
+    }, "people"));
+    app.post("/g/:name/share-again", signedIn, act(async (_c, _name, form) => {
+      await sharing.again(form.person ?? "");
+      return "done=shared-again";
+    }, "people"));
+  }
   app.post("/g/:name/let-back", signedIn, act(async (_c, name, form) => result2(await groups.letBack(name, form.person ?? ""), "let-back")));
   app.post("/g/:name/rename", signedIn, act(async (_c, name, form) => {
     const title = (form.title ?? "").trim();
@@ -50752,6 +50813,16 @@ function createApp(options) {
       sessions,
       publicUrl,
       personId: /* @__PURE__ */ __name((username) => atrium.personId(username), "personId"),
+      sharing: {
+        withheld: /* @__PURE__ */ __name(async () => {
+          const held = await atrium.listWithheld(atrium.personId(home.username));
+          return new Set(held.map((one) => one.person.slice(0, one.person.lastIndexOf("@"))));
+        }, "withheld"),
+        stop: /* @__PURE__ */ __name(async (username) => {
+          await atrium.withhold(atrium.personId(home.username), atrium.personId(username));
+        }, "stop"),
+        again: /* @__PURE__ */ __name((username) => atrium.shareAgain(atrium.personId(home.username), atrium.personId(username)), "again")
+      },
       photos: photosOn ? async () => {
         const all = new Map(await home.photoVersions());
         for (const [id, version3] of await atrium.photoVersions())
@@ -107505,6 +107576,16 @@ var MIGRATIONS = [
   `
   ALTER TABLE members ADD COLUMN elsewhere INTEGER NOT NULL DEFAULT 0 CHECK (elsewhere IN (0, 1));
   ALTER TABLE memories ADD COLUMN audience TEXT;
+  `,
+  // People a member does not share with, one way: they read none of the member's shared memories.
+  `
+  CREATE TABLE withheld (
+    owner TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    person TEXT NOT NULL REFERENCES members (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (owner, person)
+  ) STRICT;
+  CREATE INDEX withheld_by_person ON withheld (person);
   `
 ];
 
@@ -107544,6 +107625,8 @@ var MEMBER_REFERENCES = [
   ["access", "viewer"],
   ["blocks", "blocker"],
   ["blocks", "blocked"],
+  ["withheld", "owner"],
+  ["withheld", "person"],
   ["connections", "member"],
   ["web_sessions", "member"],
   ["sign_in_links", "member"],
@@ -107838,6 +107921,23 @@ var SqlStore = class _SqlStore {
     return rows.map((row) => ({
       blocker: row.blocker,
       blocked: row.blocked,
+      createdAt: new Date(row.created_at)
+    }));
+  }
+  async withhold(withheld) {
+    this.#db.prepare("INSERT INTO withheld (owner, person, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(withheld.owner, withheld.person, withheld.createdAt.getTime());
+  }
+  async unwithhold(owner, person) {
+    return this.#db.prepare("DELETE FROM withheld WHERE owner = ? AND person = ?").run(owner, person).changes === 1;
+  }
+  async isWithheld(owner, person) {
+    return this.#db.prepare("SELECT 1 FROM withheld WHERE owner = ? AND person = ? LIMIT 1").get(owner, person) !== void 0;
+  }
+  async listWithheld(owner) {
+    const rows = this.#db.prepare("SELECT * FROM withheld WHERE owner = ? ORDER BY created_at DESC").all(owner);
+    return rows.map((row) => ({
+      owner: row.owner,
+      person: row.person,
       createdAt: new Date(row.created_at)
     }));
   }

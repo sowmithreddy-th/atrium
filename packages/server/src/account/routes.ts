@@ -149,6 +149,7 @@ export function createAccountRoutes(options: {
       replaced,
       closed,
       photos,
+      withheld,
     ] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -168,6 +169,7 @@ export function createAccountRoutes(options: {
       atrium.listMemories(member.id, { replaced: 'only' }, c.var.key),
       atrium.closedAnnouncement(member.id),
       photosOn ? photoVersionsFor(member.id) : undefined,
+      atrium.listWithheld(member.id),
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : undefined;
@@ -200,6 +202,7 @@ export function createAccountRoutes(options: {
         readers,
         readersOf: readersOf.map((other) => other.id),
         canAsk: canAsk.map((other) => other.id),
+        withheld: withheld.map((one) => one.person),
         publicUrl,
         origin: siteOrigin(c, publicUrl),
         keys,
@@ -717,6 +720,25 @@ export function createAccountRoutes(options: {
     act('people', async (c, form) => {
       await atrium.requestAccess(c.var.member.id, (form.person ?? '').trim());
       return 'done=requested';
+    }),
+  );
+
+  // One person who sees nothing of what the member shares, in any group (one way, silent).
+  app.post(
+    '/people/:person/withhold',
+    signedIn,
+    act('people', async (c) => {
+      await atrium.withhold(c.var.member.id, c.req.param('person') ?? '');
+      return 'done=withheld';
+    }),
+  );
+
+  app.post(
+    '/people/:person/share-again',
+    signedIn,
+    act('people', async (c) => {
+      await atrium.shareAgain(c.var.member.id, c.req.param('person') ?? '');
+      return 'done=shared-again';
     }),
   );
 

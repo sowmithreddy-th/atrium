@@ -385,6 +385,56 @@ describe('the hosted service', () => {
     expect(await ask(w, raviKey, 'priya')).toEqual(['Loves mango ice cream']);
   });
 
+  it('stops sharing with one person in every group they share, silently, until shared again', async () => {
+    const w = world();
+    const { priya, ravi, raviKey, priyaKey } = await family(w);
+    // A second group with Ravi in it, and Meera, who is in only that one.
+    const friends = await startGroup(priya, 'friends', 'Friends');
+    await join(ravi, await friends());
+    const meera = await signUp(w, 'meera', 'Meera');
+    await join(meera, await friends());
+    const meeraKey = await accessKey(meera);
+
+    // From Ravi's row in one group: he reads nothing of Priya's through either group.
+    const stop = await priya.post('/g/friends/withhold', {
+      form: await priya.token('/g/friends'),
+      person: 'ravi',
+    });
+    expect(stop.headers.get('location')).toBe('/g/friends?done=withheld#people');
+    expect(await ask(w, raviKey, 'priya')).toBeTypeOf('number');
+    // Everyone else still does, and Priya still reads Ravi: it is one way.
+    expect(await ask(w, meeraKey, 'priya')).toEqual(['Loves mango ice cream']);
+    expect(await ask(w, priyaKey, 'ravi')).toEqual(['Plays the tabla']);
+
+    // His page says only what is true, as when she stops sharing with a whole group.
+    expect(await (await ravi.go('/account')).text()).toMatch(/Priya[\s\S]*?they do not share with you now/);
+    // Ravi is not told: nothing on his pages names it.
+    for (const path of ['/g/sharmas', '/g/friends', '/account']) {
+      const page = await (await ravi.go(path)).text();
+      expect(page).not.toContain('don’t share with them');
+      expect(page).not.toContain('Share with Priya again');
+    }
+    // Priya sees it on his row in both groups and on her page, with the way back.
+    for (const path of ['/g/sharmas', '/g/friends']) {
+      const page = await (await priya.go(path)).text();
+      expect(page).toContain('You don’t share with them');
+      expect(page).toContain('Share with Ravi again');
+    }
+    expect(await (await priya.go('/account')).text()).toContain('Share with them again');
+
+    // Leaving a group and coming back does not undo it; nor does a new group.
+    await ravi.post('/g/sharmas/leave', { form: await ravi.token('/g/sharmas') });
+    const family2 = await startGroup(priya, 'family-two', 'Family two');
+    await join(ravi, await family2());
+    expect(await ask(w, raviKey, 'priya')).toBeTypeOf('number');
+
+    // Shared again from her own page: he reads her as before.
+    await priya.post('/account/people/ravi@atrium.example/share-again', {
+      form: await priya.token('/account'),
+    });
+    expect(await ask(w, raviKey, 'priya')).toEqual(['Loves mango ice cream']);
+  });
+
   it('keeps a memory meant for one group from another', async () => {
     const w = world();
     const { priya, raviKey } = await family(w);
