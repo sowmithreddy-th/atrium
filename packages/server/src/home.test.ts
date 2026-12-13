@@ -570,7 +570,7 @@ describe('a home’s groups', () => {
     expect(page).toMatch(
       /value="https:\/\/atrium\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
     );
-    expect(page).not.toContain('Make a new link');
+    expect(page).not.toContain('Reset link');
     const form = await formToken(await b.go('/g/family'));
     const where = async (path: string, fields: Record<string, string> = {}) =>
       (await b.post(path, { form, ...fields })).headers.get('location');

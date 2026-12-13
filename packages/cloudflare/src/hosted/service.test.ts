@@ -605,7 +605,7 @@ describe('the hosted service', () => {
     const meera = await signUp(w, 'meera', 'Meera');
     await join(meera, await invite());
     await priya.post('/g/sharmas/leave', { form: await priya.token('/g/sharmas') });
-    expect(await (await ravi.go('/g/sharmas')).text()).toContain('Make a new link');
+    expect(await (await ravi.go('/g/sharmas')).text()).toContain('Reset link');
     await ravi.post('/g/sharmas/leave', { form: await ravi.token('/g/sharmas') });
     await meera.post('/g/sharmas/leave', { form: await meera.token('/g/sharmas') });
     // Ended, and its name is never given to another group.
