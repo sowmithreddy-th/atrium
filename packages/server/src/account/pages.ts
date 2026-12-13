@@ -651,6 +651,8 @@ export function accountPage(input: {
   readersOf?: readonly string[];
   /** People the member does not share with (see `Atrium.withhold`). */
   withheld?: readonly string[];
+  /** In a home: how many shared memories each person lets the member read now, by id. */
+  sharedWithMe?: ReadonlyMap<string, number> | undefined;
   /** The members this member may ask about, by address. */
   canAsk?: readonly string[];
   publicUrl: string | undefined;
@@ -752,7 +754,16 @@ export function accountPage(input: {
             ? 'Sees what you share'
             : 'Does not see what you share now',
       );
-      facts.push(canAskSet.has(id) ? 'you can ask about them' : 'they do not share with you now');
+      // How much, as Clonaar's cast list says "12 things shared"; none now is drawn faint.
+      const count = input.sharedWithMe?.get(id);
+      const sharesWithMe = canAskSet.has(id);
+      facts.push(
+        !sharesWithMe
+          ? 'they do not share with you now'
+          : count === undefined
+            ? 'you can ask about them'
+            : `${count.toLocaleString('en-US')} ${count === 1 ? 'thing' : 'things'} shared with you`,
+      );
       const name = names[id];
       // Named, so it never reads as the whole group's switch.
       const first = (name ?? '').split(' ')[0] || id.slice(0, id.lastIndexOf('@'));
@@ -768,7 +779,7 @@ export function accountPage(input: {
               question: `Stop sharing with ${name ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`,
             },
           );
-      return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${change}</span></li>`;
+      return `<li${sharesWithMe ? '' : ' class="quiet"'}><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${change}</span></li>`;
     }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');

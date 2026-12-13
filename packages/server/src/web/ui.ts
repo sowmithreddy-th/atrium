@@ -100,6 +100,8 @@ export const STYLE = `
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .narrow { max-width: 480px; margin: 8vh auto 0; }
   .narrow button.primary { width: 100%; margin-top: 16px; }
+  /* Someone who shares nothing with the reader now: faint, as Clonaar draws a clone that cannot speak; the buttons beside them stay clear. */
+  ul.items li.quiet .who { opacity: .5; }
   @media (max-width: 560px) { body { padding: 16px; } section { padding: 16px; } ul.items li { flex-direction: column; } .row-actions { justify-content: flex-start; } ul.items li.keep-row { flex-direction: row; align-items: center; } .grid-2 { grid-template-columns: 1fr; } }
 `;
 

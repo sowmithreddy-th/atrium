@@ -162,6 +162,7 @@ export class HomePlace {
       groups: wiring.groups,
       photoOf: (person) => wiring.photoOf(person),
       photoVersions: () => wiring.photoVersions(),
+      sharedCounts: () => wiring.sharedCounts(),
       deleteHome: () => this.#delete(),
       links: LINKS,
     };
@@ -206,6 +207,7 @@ export class HomePlace {
       this.#visit(undefined, (door) => door.answer(asker, name, input)),
     photoFor: (viewer) => this.#visit(undefined, (door) => door.photoFor(viewer)),
     photoVersionFor: (viewer) => this.#visit(undefined, (door) => door.photoVersionFor(viewer)),
+    sharedCountFor: (viewer) => this.#visit(undefined, (door) => door.sharedCountFor(viewer)),
     forgetGroup: (name) => this.#visit(undefined, (door) => door.forgetGroup(name)),
     removeCard: (person) => this.#visit(undefined, (door) => door.removeCard(person)),
   };

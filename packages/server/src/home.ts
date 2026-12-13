@@ -22,6 +22,11 @@ export interface HomeHosting {
   /** The versions of the photos of everyone the person shares a group with. */
   photoVersions(): Promise<ReadonlyMap<PersonId, string>>;
   /**
+   * How many shared memories of each person in the person's groups they may read now, by id; a
+   * person who shares none with them now is left out. Optional: a home without it shows no counts.
+   */
+  sharedCounts?(): Promise<ReadonlyMap<PersonId, number>>;
+  /**
    * Deletes the home for good, when its person asks: they leave every group, their cards elsewhere
    * go, and everything kept here is wiped. Their username is never given to anyone else.
    */

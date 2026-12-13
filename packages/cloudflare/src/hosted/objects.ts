@@ -111,6 +111,10 @@ export class PersonHome extends DurableObject<HostedEnv> {
     this.#named(username);
     return this.#home().visitor.photoVersionFor(viewer);
   }
+  sharedCountFor(username: string, viewer: string) {
+    this.#named(username);
+    return this.#home().visitor.sharedCountFor(viewer);
+  }
   forgetGroup(username: string, name: string) {
     this.#named(username);
     return this.#home().visitor.forgetGroup(name);
@@ -129,6 +133,7 @@ export function homeDoor(env: HostedEnv, username: string): HomeDoor {
     answer: (asker, name, input) => stub.answer(username, asker, name, input),
     photoFor: (viewer) => stub.photoFor(username, viewer),
     photoVersionFor: (viewer) => stub.photoVersionFor(username, viewer),
+    sharedCountFor: (viewer) => stub.sharedCountFor(username, viewer),
     forgetGroup: (name) => stub.forgetGroup(username, name),
     removeCard: (person) => stub.removeCard(username, person),
   } as HomeDoor;

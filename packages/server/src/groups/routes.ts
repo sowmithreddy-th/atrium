@@ -54,6 +54,16 @@ export function createGroupRoutes(options: {
    * One person at a time the member does not share with, in any group (Atrium.withhold): who
    * they are by username, and stopping or starting again.
    */
+  /**
+   * How much each person shares with the member, by id (missing: none now), and how much the
+   * member shares with one group: the numbers beside everyone's name, as Clonaar's cast list has.
+   */
+  counts?:
+    | {
+        others(): Promise<ReadonlyMap<string, number>>;
+        mine(group: string): Promise<number>;
+      }
+    | undefined;
   sharing?:
     | {
         withheld(): Promise<ReadonlySet<string>>;
@@ -173,6 +183,11 @@ export function createGroupRoutes(options: {
         personId: options.personId,
         withheld: options.sharing
           ? await options.sharing.withheld().catch(() => undefined)
+          : undefined,
+        counts: options.counts
+          ? await Promise.all([options.counts.others(), options.counts.mine(name)])
+              .then(([others, mine]) => ({ others, mine }))
+              .catch(() => undefined)
           : undefined,
         invite:
           typeof link === 'string'

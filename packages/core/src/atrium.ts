@@ -1238,6 +1238,33 @@ export function createAtrium(options: AtriumOptions) {
     listWithheld: (actor: PersonId) => store.listWithheld(actor),
 
     /**
+     * How many of `subject`'s shared memories `reader` may read now: exactly what asking about
+     * them could return, counted, never their words. Undefined when the reader may read none of
+     * them, for whatever reason (blocked, not shared with, no group in common), always alike.
+     */
+    async sharedCount(reader: PersonId, subject: PersonId): Promise<number | undefined> {
+      if (!(await mayReadHere(reader, subject))) {
+        return undefined;
+      }
+      const groups = options.network
+        ? await options.network.sharedGroups(reader, subject)
+        : undefined;
+      if (groups && groups.length === 0) {
+        return undefined;
+      }
+      return (await store.listMemories(subject, { placement: 'shared' })).filter((memory) =>
+        seenThrough(memory, groups),
+      ).length;
+    },
+
+    /** How many of the actor's shared memories one group of theirs may see. */
+    async sharedWithGroup(actor: PersonId, group: string): Promise<number> {
+      return (await store.listMemories(actor, { placement: 'shared' })).filter((memory) =>
+        seenThrough(memory, [group]),
+      ).length;
+    },
+
+    /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
      * may read them: everyone on this Atrium may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.

@@ -12440,6 +12440,25 @@ function createAtrium(options) {
     },
     listWithheld: /* @__PURE__ */ __name((actor) => store.listWithheld(actor), "listWithheld"),
     /**
+     * How many of `subject`'s shared memories `reader` may read now: exactly what asking about
+     * them could return, counted, never their words. Undefined when the reader may read none of
+     * them, for whatever reason (blocked, not shared with, no group in common), always alike.
+     */
+    async sharedCount(reader, subject) {
+      if (!await mayReadHere(reader, subject)) {
+        return void 0;
+      }
+      const groups = options.network ? await options.network.sharedGroups(reader, subject) : void 0;
+      if (groups && groups.length === 0) {
+        return void 0;
+      }
+      return (await store.listMemories(subject, { placement: "shared" })).filter((memory) => seenThrough(memory, groups)).length;
+    },
+    /** How many of the actor's shared memories one group of theirs may see. */
+    async sharedWithGroup(actor, group) {
+      return (await store.listMemories(actor, { placement: "shared" })).filter((memory) => seenThrough(memory, [group])).length;
+    },
+    /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
      * may read them: everyone on this Atrium may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
@@ -36084,6 +36103,8 @@ var STYLE = `
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .narrow { max-width: 480px; margin: 8vh auto 0; }
   .narrow button.primary { width: 100%; margin-top: 16px; }
+  /* Someone who shares nothing with the reader now: faint, as Clonaar draws a clone that cannot speak; the buttons beside them stay clear. */
+  ul.items li.quiet .who { opacity: .5; }
   @media (max-width: 560px) { body { padding: 16px; } section { padding: 16px; } ul.items li { flex-direction: column; } .row-actions { justify-content: flex-start; } ul.items li.keep-row { flex-direction: row; align-items: center; } .grid-2 { grid-template-columns: 1fr; } }
 `;
 function formToken(token) {
@@ -37314,14 +37335,16 @@ function accountPage(input2) {
     if (home) {
       const held = withheld.has(id);
       facts.push(held ? "You don\u2019t share with them" : readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
-      facts.push(canAskSet.has(id) ? "you can ask about them" : "they do not share with you now");
+      const count3 = input2.sharedWithMe?.get(id);
+      const sharesWithMe = canAskSet.has(id);
+      facts.push(!sharesWithMe ? "they do not share with you now" : count3 === void 0 ? "you can ask about them" : `${count3.toLocaleString("en-US")} ${count3 === 1 ? "thing" : "things"} shared with you`);
       const name2 = names[id];
       const first = (name2 ?? "").split(" ")[0] || id.slice(0, id.lastIndexOf("@"));
       const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
         plain: true,
         question: `Stop sharing with ${name2 ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`
       });
-      return `<li><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${change}</span></li>`;
+      return `<li${sharesWithMe ? "" : ' class="quiet"'}><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${change}</span></li>`;
     }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');
@@ -37573,7 +37596,7 @@ function createAccountRoutes(options) {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
     const groupPeople = home ? await home.network.people(member.id) : void 0;
-    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos, withheld] = await Promise.all([
+    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos, withheld, sharedWithMe] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -37592,7 +37615,8 @@ function createAccountRoutes(options) {
       atrium.listMemories(member.id, { replaced: "only" }, c.var.key),
       atrium.closedAnnouncement(member.id),
       photosOn ? photoVersionsFor(member.id) : void 0,
-      atrium.listWithheld(member.id)
+      atrium.listWithheld(member.id),
+      home?.sharedCounts ? home.sharedCounts().catch(() => void 0) : void 0
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : void 0;
@@ -37616,6 +37640,7 @@ function createAccountRoutes(options) {
       readersOf: readersOf.map((other) => other.id),
       canAsk: canAsk.map((other) => other.id),
       withheld: withheld.map((one) => one.person),
+      sharedWithMe,
       publicUrl,
       origin: siteOrigin(c, publicUrl),
       keys,
@@ -38877,6 +38902,7 @@ function problemFor2(error62) {
 __name(problemFor2, "problemFor");
 
 // ../server/dist/groups/pages.js
+var things = /* @__PURE__ */ __name((n) => `${n.toLocaleString("en-US")} ${n === 1 ? "thing" : "things"}`, "things");
 var GROUP_NOTICES = {
   started: "Your group is started. Send its link to everyone you want in it: one message to the family chat is enough.",
   "new-link": "Here is a new link. The old one no longer works.",
@@ -38906,6 +38932,7 @@ var GROUP_PROBLEMS = {
   title: "Give the group a name of 1 to 100 characters."
 };
 var GROUP_STYLE = `
+  .meta.amount { display: block; }
   .group-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .group-list a { display: block; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
   .group-list a strong { color: var(--accent); }
@@ -38989,7 +39016,11 @@ function groupPage(input2) {
     })}` : "";
     const menu = !you && (own2 || run) ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">\u22EF</summary><div class="menu">${own2}${run}</div></details></span>` : "";
     const id = input2.personId?.(person.username) ?? person.username;
-    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}${held ? " \xB7 <strong>You don\u2019t share with them</strong>" : ""}</span></span></span>${menu}</li>`;
+    const counts = input2.counts;
+    const shared = counts ? you ? group.shares ? counts.mine : void 0 : counts.others.get(id) : void 0;
+    const quiet = counts !== void 0 && shared === void 0;
+    const amount = !counts ? "" : you ? group.shares ? `You share ${things(counts.mine)} with this group` : "You don\u2019t share with this group" : shared === void 0 ? "Doesn\u2019t share with you now" : `${things(shared)} shared with you`;
+    return `<li class="keep-row${quiet ? " quiet" : ""}"><span class="who">${avatar(id, person.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}${held ? " \xB7 <strong>You don\u2019t share with them</strong>" : ""}</span>${amount ? `<span class="meta amount">${amount}</span>` : ""}</span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>
@@ -39182,6 +39213,7 @@ function createGroupRoutes(options) {
       photos: options.photos ? await options.photos().catch(() => void 0) : void 0,
       personId: options.personId,
       withheld: options.sharing ? await options.sharing.withheld().catch(() => void 0) : void 0,
+      counts: options.counts ? await Promise.all([options.counts.others(), options.counts.mine(name)]).then(([others, mine]) => ({ others, mine })).catch(() => void 0) : void 0,
       invite: typeof link2 === "string" ? void 0 : {
         url: `${origin}/g/${name}/join?${new URLSearchParams({ invite: link2.secret })}`,
         expiresAt: link2.expiresAt
@@ -50827,6 +50859,10 @@ function createApp(options) {
         }, "stop"),
         again: /* @__PURE__ */ __name((username) => atrium.shareAgain(atrium.personId(home.username), atrium.personId(username)), "again")
       },
+      counts: home.sharedCounts ? {
+        others: /* @__PURE__ */ __name(() => home.sharedCounts?.() ?? Promise.resolve(/* @__PURE__ */ new Map()), "others"),
+        mine: /* @__PURE__ */ __name((group) => atrium.sharedWithGroup(atrium.personId(home.username), group), "mine")
+      } : void 0,
       photos: photosOn ? async () => {
         const all = new Map(await home.photoVersions());
         for (const [id, version3] of await atrium.photoVersions())

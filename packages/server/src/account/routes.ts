@@ -150,6 +150,7 @@ export function createAccountRoutes(options: {
       closed,
       photos,
       withheld,
+      sharedWithMe,
     ] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
@@ -170,6 +171,7 @@ export function createAccountRoutes(options: {
       atrium.closedAnnouncement(member.id),
       photosOn ? photoVersionsFor(member.id) : undefined,
       atrium.listWithheld(member.id),
+      home?.sharedCounts ? home.sharedCounts().catch(() => undefined) : undefined,
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : undefined;
@@ -203,6 +205,7 @@ export function createAccountRoutes(options: {
         readersOf: readersOf.map((other) => other.id),
         canAsk: canAsk.map((other) => other.id),
         withheld: withheld.map((one) => one.person),
+        sharedWithMe,
         publicUrl,
         origin: siteOrigin(c, publicUrl),
         keys,

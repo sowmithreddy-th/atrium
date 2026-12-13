@@ -77,6 +77,8 @@ export interface HomeDoor {
   ): Promise<{ about: Member; memories: Memory[]; unchecked?: true } | undefined>;
   photoFor(viewer: string): Promise<Photo | undefined>;
   photoVersionFor(viewer: string): Promise<string | undefined>;
+  /** How many shared memories `viewer` may read here; undefined when none may be read. */
+  sharedCountFor(viewer: string): Promise<number | undefined>;
   forgetGroup(name: string): Promise<void>;
   removeCard(person: string): Promise<void>;
 }
@@ -311,6 +313,10 @@ export function wire(deps: WiringDeps) {
     async photoVersionFor(viewer) {
       return (await together(viewer)) ? (await deps.atrium().photoVersions()).get(me) : undefined;
     },
+    async sharedCountFor(viewer) {
+      if (!usernameOf(viewer, domain) || viewer === me) return undefined;
+      return deps.atrium().sharedCount(viewer as PersonId, me);
+    },
     async forgetGroup(name) {
       dropFromList([name]);
     },
@@ -348,6 +354,18 @@ export function wire(deps: WiringDeps) {
       return new Map(
         asked.flatMap((one) =>
           one.ok && one.value ? [[`${one.item}@${domain}` as PersonId, one.value] as const] : [],
+        ),
+      );
+    },
+    /** How many shared memories of each person in the person's groups they may read now. */
+    async sharedCounts(): Promise<ReadonlyMap<PersonId, number>> {
+      const people = [...(await everyone()).keys()];
+      const asked = await each(people, (other) => deps.home(other).sharedCountFor(me));
+      return new Map(
+        asked.flatMap((one) =>
+          one.ok && one.value !== undefined
+            ? [[`${one.item}@${domain}` as PersonId, one.value] as const]
+            : [],
         ),
       );
     },

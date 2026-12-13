@@ -8,6 +8,8 @@ import { action, avatar, banner, confirmed, copyBox, day, formToken, STYLE } fro
  * own home, so nothing here deletes anyone's memories.
  */
 
+const things = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'thing' : 'things'}`;
+
 export const GROUP_NOTICES = {
   started:
     'Your group is started. Send its link to everyone you want in it: one message to the family chat is enough.',
@@ -44,6 +46,7 @@ export const GROUP_PROBLEMS: Record<GroupProblem | 'expired' | 'title', string> 
 };
 
 const GROUP_STYLE = `
+  .meta.amount { display: block; }
   .group-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .group-list a { display: block; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
   .group-list a strong { color: var(--accent); }
@@ -136,6 +139,8 @@ export function groupPage(input: {
   /** A username's person id, for its photo. */
   personId?: ((username: string) => string) | undefined;
   /** Usernames the person does not share with; undefined where that cannot be chosen. */
+  /** How much each person shares with the reader, by id (missing: none now), and the reader with the group. */
+  counts?: { others: ReadonlyMap<string, number>; mine: number } | undefined;
   withheld?: ReadonlySet<string> | undefined;
   /** The group's invitation link, for everyone in it; undefined when it could not be had. */
   invite?: { url: string; expiresAt: Date } | undefined;
@@ -183,8 +188,28 @@ export function groupPage(input: {
         ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">⋯</summary><div class="menu">${own}${run}</div></details></span>`
         : '';
     const id = input.personId?.(person.username) ?? person.username;
+    // How much they share with the reader, as Clonaar's cast list says "12 things shared"; someone
+    // who shares nothing with them now is drawn faint, for any reason alike, never saying which.
+    const counts = input.counts;
+    const shared = counts
+      ? you
+        ? group.shares
+          ? counts.mine
+          : undefined
+        : counts.others.get(id)
+      : undefined;
+    const quiet = counts !== undefined && shared === undefined;
+    const amount = !counts
+      ? ''
+      : you
+        ? group.shares
+          ? `You share ${things(counts.mine)} with this group`
+          : 'You don’t share with this group'
+        : shared === undefined
+          ? 'Doesn’t share with you now'
+          : `${things(shared)} shared with you`;
     // One small control ("⋯") stays beside the name on a phone, where its menu has room to open.
-    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}${held ? ' · <strong>You don’t share with them</strong>' : ''}</span></span></span>${menu}</li>`;
+    return `<li class="keep-row${quiet ? ' quiet' : ''}"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}${held ? ' · <strong>You don’t share with them</strong>' : ''}</span>${amount ? `<span class="meta amount">${amount}</span>` : ''}</span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>

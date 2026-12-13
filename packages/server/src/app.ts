@@ -244,6 +244,13 @@ export function createApp(options: AppOptions) {
               atrium.personId(username),
             ),
         },
+        counts: home.sharedCounts
+          ? {
+              others: () => home.sharedCounts?.() ?? Promise.resolve(new Map()),
+              mine: (group) =>
+                atrium.sharedWithGroup(atrium.personId(home.username) as PersonId, group),
+            }
+          : undefined,
         photos: photosOn
           ? async () => {
               const all = new Map(await home.photoVersions());
