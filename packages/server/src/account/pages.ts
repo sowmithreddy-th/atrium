@@ -754,9 +754,20 @@ export function accountPage(input: {
       );
       facts.push(canAskSet.has(id) ? 'you can ask about them' : 'they do not share with you now');
       const name = names[id];
+      // Named, so it never reads as the whole group's switch.
+      const first = (name ?? '').split(' ')[0] || id.slice(0, id.lastIndexOf('@'));
       const change = held
-        ? action(form, `/account/people/${who}/share-again`, 'Share with them again')
-        : action(form, `/account/people/${who}/withhold`, 'Stop sharing with them');
+        ? action(form, `/account/people/${who}/share-again`, `Share with ${first} again`)
+        : confirmed(
+            form,
+            `/account/people/${who}/withhold`,
+            `Stop sharing with ${first}`,
+            `Stop sharing with ${first}`,
+            {
+              plain: true,
+              question: `Stop sharing with ${name ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`,
+            },
+          );
       return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${change}</span></li>`;
     }
     if (askingMe.has(id)) {

@@ -37316,7 +37316,11 @@ function accountPage(input2) {
       facts.push(held ? "You don\u2019t share with them" : readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
       facts.push(canAskSet.has(id) ? "you can ask about them" : "they do not share with you now");
       const name2 = names[id];
-      const change = held ? action(form, `/account/people/${who2}/share-again`, "Share with them again") : action(form, `/account/people/${who2}/withhold`, "Stop sharing with them");
+      const first = (name2 ?? "").split(" ")[0] || id.slice(0, id.lastIndexOf("@"));
+      const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
+        plain: true,
+        question: `Stop sharing with ${name2 ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`
+      });
       return `<li><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${change}</span></li>`;
     }
     if (askingMe.has(id)) {
@@ -39021,10 +39025,10 @@ function groupPage(input2) {
 ${status(input2.notice, input2.problem)}
 ${alone ? invite : ""}
 <section aria-labelledby="sharing">
-  <h2 id="sharing">What you share with them</h2>
+  <h2 id="sharing">What you share with this group</h2>
   ${group.shares ? `<p><strong>You share with this group.</strong> Everyone in it sees the memories you share, except ones you chose for other groups only. You choose that for each memory on <a href="/account#memories">your page</a>.</p>
-  ${action(form, `${base}/sharing`, "Stop sharing with them", { fields: { on: "off" } })}` : `<p><strong>You don\u2019t share with this group.</strong> They see nothing of yours. You still see what they share.</p>
-  ${action(form, `${base}/sharing`, "Share with them", { fields: { on: "on" } })}`}
+  ${action(form, `${base}/sharing`, "Stop sharing with this group", { fields: { on: "off" } })}` : `<p><strong>You don\u2019t share with this group.</strong> They see nothing of yours. You still see what they share.</p>
+  ${action(form, `${base}/sharing`, "Share with this group", { fields: { on: "on" } })}`}
 </section>
 <section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>

@@ -407,7 +407,9 @@ describe('the hosted service', () => {
     expect(await ask(w, priyaKey, 'ravi')).toEqual(['Plays the tabla']);
 
     // His page says only what is true, as when she stops sharing with a whole group.
-    expect(await (await ravi.go('/account')).text()).toMatch(/Priya[\s\S]*?they do not share with you now/);
+    expect(await (await ravi.go('/account')).text()).toMatch(
+      /Priya[\s\S]*?they do not share with you now/,
+    );
     // Ravi is not told: nothing on his pages names it.
     for (const path of ['/g/sharmas', '/g/friends', '/account']) {
       const page = await (await ravi.go(path)).text();
@@ -420,7 +422,7 @@ describe('the hosted service', () => {
       expect(page).toContain('You don’t share with them');
       expect(page).toContain('Share with Ravi again');
     }
-    expect(await (await priya.go('/account')).text()).toContain('Share with them again');
+    expect(await (await priya.go('/account')).text()).toContain('Share with Ravi again');
 
     // Leaving a group and coming back does not undo it; nor does a new group.
     await ravi.post('/g/sharmas/leave', { form: await ravi.token('/g/sharmas') });

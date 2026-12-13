@@ -237,13 +237,13 @@ export function groupPage(input: {
 ${status(input.notice, input.problem)}
 ${alone ? invite : ''}
 <section aria-labelledby="sharing">
-  <h2 id="sharing">What you share with them</h2>
+  <h2 id="sharing">What you share with this group</h2>
   ${
     group.shares
       ? `<p><strong>You share with this group.</strong> Everyone in it sees the memories you share, except ones you chose for other groups only. You choose that for each memory on <a href="/account#memories">your page</a>.</p>
-  ${action(form, `${base}/sharing`, 'Stop sharing with them', { fields: { on: 'off' } })}`
+  ${action(form, `${base}/sharing`, 'Stop sharing with this group', { fields: { on: 'off' } })}`
       : `<p><strong>You don’t share with this group.</strong> They see nothing of yours. You still see what they share.</p>
-  ${action(form, `${base}/sharing`, 'Share with them', { fields: { on: 'on' } })}`
+  ${action(form, `${base}/sharing`, 'Share with this group', { fields: { on: 'on' } })}`
   }
 </section>
 <section aria-labelledby="people" data-swap="people">
