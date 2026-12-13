@@ -40,6 +40,8 @@ export interface GroupSummary {
   /** Whether the person shares with this group. */
   readonly shares: boolean;
   readonly admin: boolean;
+  /** Whether they own it: no other administrator can remove them, and only they can end it. */
+  readonly owner?: boolean;
 }
 
 /** Someone in a group, as its members see them: never whether they share, which is their own. */
@@ -47,6 +49,7 @@ export interface GroupMember {
   readonly username: string;
   readonly name: string;
   readonly admin: boolean;
+  readonly owner?: boolean;
   readonly joinedAt: Date;
 }
 
@@ -84,7 +87,15 @@ export interface GroupLink {
  * `removed` (an administrator took them out, and has not let them back in),
  * `busy` (it could not be reached; nothing changed).
  */
-export type GroupProblem = 'taken' | 'name' | 'gone' | 'admin' | 'full' | 'removed' | 'busy';
+export type GroupProblem =
+  | 'taken'
+  | 'name'
+  | 'gone'
+  | 'admin'
+  | 'owner'
+  | 'full'
+  | 'removed'
+  | 'busy';
 
 /**
  * The person's groups, kept by the service. Each acts as the home's own person; the service checks

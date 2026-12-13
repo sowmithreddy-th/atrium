@@ -31,6 +31,8 @@ export const GROUP_PROBLEMS: Record<GroupProblem | 'expired' | 'title', string> 
   name: 'Use lowercase letters, numbers and dashes for the address, up to 63, starting and ending with a letter or number.',
   gone: 'That is no longer there. The group may have ended, or the person may have left.',
   admin: 'Only the group’s administrators can do that.',
+  owner:
+    'Only the group’s owner can do that, and nobody can remove the owner or dismiss them as an administrator.',
   full: 'This group already has as many people as a group can have.',
   removed: 'You were taken out of this group, so its link does not let you back in.',
   busy: 'The group could not be reached, so nothing was changed. Please try again.',
@@ -82,7 +84,7 @@ export function groupsPage(input: {
       ? `<ul class="group-list">${input.groups
           .map(
             (group) =>
-              `<li><a href="/g/${encodeURIComponent(group.name)}"><strong>${escapeHtml(group.title)}</strong>${group.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${people(group.members)} · ${group.shares ? 'You share with them' : 'You don’t share with them'}</span></a></li>`,
+              `<li><a href="/g/${encodeURIComponent(group.name)}"><strong>${escapeHtml(group.title)}</strong>${group.owner ? '<span class="badge">Owner</span>' : group.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${people(group.members)} · ${group.shares ? 'You share with them' : 'You don’t share with them'}</span></a></li>`,
           )
           .join('')}</ul>`
       : '<p class="empty">You are in no groups yet. Start one below, or open an invitation link someone sent you.</p>';
@@ -141,8 +143,9 @@ export function groupPage(input: {
     const you = person.username === input.username;
     const fields = { person: person.username };
     // An administrator's choices for someone else, in one "⋯" menu, as WhatsApp's group info has.
+    // The owner has none: nobody can remove them or dismiss them.
     const menu =
-      group.admin && !you
+      group.admin && !you && !person.owner
         ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">⋯</summary><div class="menu">${
             person.admin
               ? action(form, `${base}/admins/dismiss`, 'Dismiss as admin', { fields })
@@ -154,7 +157,7 @@ export function groupPage(input: {
         : '';
     const id = input.personId?.(person.username) ?? person.username;
     // One small control ("⋯") stays beside the name on a phone, where its menu has room to open.
-    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}</span></span></span>${menu}</li>`;
+    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}</span></span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>
@@ -174,6 +177,10 @@ export function groupPage(input: {
       : '<p>The link could not be loaded just now. Reload the page to try again.</p>'
   }
 </section>`;
+  const owner = group.people.find((person) => person.owner);
+  // Who takes over if the owner leaves: the administrator in longest, else whoever is in longest.
+  const others = group.people.filter((person) => person.username !== input.username);
+  const heir = others.find((person) => person.admin) ?? others[0];
   // Just started, with nobody else in it yet: inviting is the one thing to do.
   const alone = group.members === 1;
   const manage = group.admin
@@ -184,10 +191,14 @@ export function groupPage(input: {
     <input name="title" aria-label="The group’s name" required maxlength="100" value="${escapeHtml(group.title)}">
     <button type="submit">Save name</button>
   </form>
-  <p class="hint">Ending the group takes everyone out of it, for good. Each person keeps all their memories.</p>
+  ${
+    group.owner
+      ? `<p class="hint">Ending the group takes everyone out of it, for good. Each person keeps all their memories.</p>
   ${confirmed(form, `${base}/end`, 'End the group', 'End it for everyone', {
     question: `End ${group.title} for everyone? Nobody’s memories are deleted; they just stop seeing each other’s here.`,
-  })}
+  })}`
+      : `<p class="hint">Only ${escapeHtml(owner?.name ?? 'the owner')}, who owns the group, can end it. Nobody can remove the owner or dismiss them as an administrator.</p>`
+  }
 </section>`
     : '';
   return renderPage({
@@ -228,7 +239,11 @@ ${alone ? '' : invite}
 ${manage}
 <section aria-labelledby="leave">
   <h2 id="leave">Leave</h2>
-  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, ask someone in it for the link.</p>
+  <p>They stop seeing what you share, and you stop seeing theirs. Your memories stay yours. To come back, ask someone in it for the link.</p>${
+    group.owner && heir
+      ? `\n  <p>You own this group. If you leave, ${escapeHtml(heir.name)} becomes its owner.</p>`
+      : ''
+  }
   ${confirmed(form, `${base}/leave`, 'Leave the group', 'Leave it', {
     question: `Leave ${group.title}? Your memories stay yours.`,
   })}

@@ -24,9 +24,20 @@ interface Kept {
   readonly username: string;
   name: string;
   admin: boolean;
+  /**
+   * The group's owner (WhatsApp's group creator): no other administrator can remove them or
+   * dismiss them, and only they can end the group. Groups kept before owners had none marked; for
+   * them it is the administrator who has been in longest (see `ownerOf`).
+   */
+  owner?: boolean;
   shares: boolean;
   /** ISO time. */
   readonly joinedAt: string;
+}
+
+/** The owner: marked, or the administrator in longest, or for a group with none, the first in. */
+function ownerOf(members: readonly Kept[]): Kept | undefined {
+  return members.find((kept) => kept.owner) ?? members.find((kept) => kept.admin) ?? members[0];
 }
 
 interface Info {
@@ -117,7 +128,7 @@ export class GroupBook {
     }
     const at = this.#now().toISOString();
     this.#kv.put(INFO, { name, title, createdAt: at } satisfies Info);
-    this.#save([{ ...founder, admin: true, shares: true, joinedAt: at }]);
+    this.#save([{ ...founder, admin: true, owner: true, shares: true, joinedAt: at }]);
     this.#newLink();
     return undefined;
   }
@@ -146,6 +157,7 @@ export class GroupBook {
           username: kept.username,
           name: kept.name,
           admin: kept.admin,
+          owner: kept === ownerOf(members),
           joinedAt: new Date(kept.joinedAt),
         }),
       ),
@@ -246,19 +258,25 @@ export class GroupBook {
   }
 
   /**
-   * Takes `username` out. The last administrator to go hands the group to whoever has been in it
-   * longest, so a group is never left with nobody to invite; the last person to go ends it.
+   * Takes `username` out. An owner who goes hands the group on, never leaving it without one (as
+   * Telegram's ownerless groups are): to the administrator in it longest, else whoever has been in
+   * it longest, who becomes an administrator too. The last person to go ends it.
    * Returns true when that ended the group.
    */
   #without(username: string): boolean {
-    const members = this.#members().filter((kept) => kept.username !== username);
+    const all = this.#members();
+    const wasOwner = ownerOf(all)?.username === username;
+    const members = all.filter((kept) => kept.username !== username);
     if (members.length === 0) {
       this.#end();
       return true;
     }
-    const first = members[0];
-    if (first && !members.some((kept) => kept.admin)) {
-      first.admin = true;
+    if (wasOwner) {
+      const next = members.find((kept) => kept.admin) ?? members[0];
+      if (next) {
+        next.admin = true;
+        next.owner = true;
+      }
     }
     this.#save(members);
     return false;
@@ -277,6 +295,7 @@ export class GroupBook {
     if (!me.admin) return 'admin';
     const them = this.#member(username);
     if (by === username || !them) return 'gone';
+    if (ownerOf(this.#members())?.username === username) return 'owner';
     this.#without(username);
     // The link everyone shares must not undo this: they come back only when an administrator says.
     this.#kv.put(REMOVED, [
@@ -321,6 +340,7 @@ export class GroupBook {
     const members = this.#members();
     const them = members.find((kept) => kept.username === username);
     if (!them || by === username) return 'gone';
+    if (ownerOf(members) === them) return 'owner';
     them.admin = false;
     this.#save(members);
     return undefined;
@@ -336,12 +356,13 @@ export class GroupBook {
     return undefined;
   }
 
-  /** For an administrator: ends it for everyone. Returns who was in it, so their lists can drop it. */
+  /** For the owner: ends it for everyone. Returns who was in it, so their lists can drop it. */
   end(by: string): { people: string[] } | GroupProblem {
     const me = this.#member(by);
     if (!me) return 'gone';
-    if (!me.admin) return 'admin';
-    const people = this.#members().map((kept) => kept.username);
+    const members = this.#members();
+    if (ownerOf(members)?.username !== by) return me.admin ? 'owner' : 'admin';
+    const people = members.map((kept) => kept.username);
     this.#end();
     return { people };
   }
@@ -362,6 +383,7 @@ function summary(info: Info, members: readonly Kept[], me: Kept): GroupSummary {
     members: members.length,
     shares: me.shares,
     admin: me.admin,
+    owner: ownerOf(members) === me,
   };
 }
 

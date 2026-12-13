@@ -707,6 +707,43 @@ describe('a group’s own rules', () => {
     expect(await g.join(next.secret, { username: 'kiran', name: 'Kiran' }, true)).toBeUndefined();
   });
 
+  it('keeps its owner: no administrator removes or dismisses them, only they end it', async () => {
+    const g = new GroupBook(kv());
+    g.create('sharmas', 'The Sharmas', { username: 'priya', name: 'Priya' });
+    const link = g.invite('priya');
+    if (typeof link === 'string') throw new Error(link);
+    for (const [username, name] of [
+      ['ravi', 'Ravi'],
+      ['meera', 'Meera'],
+      ['kiran', 'Kiran'],
+    ]) {
+      await g.join(link.secret, { username: username ?? '', name: name ?? '' }, true);
+    }
+    expect(g.makeAdmin('priya', 'meera')).toBeUndefined();
+    expect(g.view('meera')?.people.map((p) => [p.username, p.admin, p.owner])).toEqual([
+      ['priya', true, true],
+      ['ravi', false, false],
+      ['meera', true, false],
+      ['kiran', false, false],
+    ]);
+    // An administrator cannot take the group from its owner, nor end it.
+    expect(g.dismissAdmin('meera', 'priya')).toBe('owner');
+    expect(g.remove('meera', 'priya')).toBe('owner');
+    expect(g.end('meera')).toBe('owner');
+    expect(g.end('ravi')).toBe('admin');
+    expect(g.view('priya')?.members).toBe(4);
+    // But still runs the rest of it.
+    expect(g.remove('meera', 'kiran')).toBeUndefined();
+    // The owner leaving hands it to the administrator in longest, not to whoever is in longest.
+    expect(g.leave('priya')).toBeUndefined();
+    expect(g.view('meera')).toMatchObject({ owner: true, admin: true });
+    expect(g.dismissAdmin('meera', 'ravi')).toBeUndefined();
+    // With no administrator left to take it, whoever is in longest becomes owner and administrator.
+    expect(g.leave('meera')).toBeUndefined();
+    expect(g.view('ravi')).toMatchObject({ owner: true, admin: true });
+    expect(g.end('ravi')).toEqual({ people: ['ravi'] });
+  });
+
   it('never tells one member whether another shares', () => {
     const g = new GroupBook(kv());
     g.create('sharmas', 'The Sharmas', { username: 'priya', name: 'Priya' });
