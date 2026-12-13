@@ -726,7 +726,7 @@ describe('the page', () => {
     );
   });
 
-  it('shows the first people of a long list, and the rest one press away', async () => {
+  it('shows the first people of a long list, and all of them on their own page', async () => {
     const mom = await signedIn('mom');
     for (const handle of ['ann', 'ben', 'cal', 'dee', 'eve', 'fay', 'gus']) {
       await atrium.addMember({ handle, displayName: handle });
@@ -734,8 +734,11 @@ describe('the page', () => {
 
     const page = await mom.page();
     const people = page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
-    expect(people).toContain('<span class="when-closed">Show 2 more</span>');
-    expect(people).toContain('gus');
+    expect(people).toContain('<a href="/account/people">See all 7 people</a>');
+
+    const all = await (await mom.get('/account/people')).text();
+    expect(all).toContain('7 people on this Atrium.');
+    expect(all).toContain('gus');
   });
 
   it('moves memories between two servers through the page', async () => {

@@ -125,7 +125,8 @@ export function createAccountRoutes(options: {
     }
   });
 
-  app.get('/', signedIn, async (c) => {
+  /** The account page, or with `peopleAll` its People list on a page of its own. */
+  const showAccount = (peopleAll: boolean) => async (c: Context<WebEnv>) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
     // In a home, the people are those in the person's groups now, kept up to date as cards first.
@@ -226,9 +227,12 @@ export function createAccountRoutes(options: {
           refused: c.req.query('after') !== undefined && c.req.query('saved') === '0.0.1',
         },
         ...(home ? { home: await homeView() } : {}),
+        ...(peopleAll ? { peopleAll } : {}),
       }),
     );
-  });
+  };
+  app.get('/', signedIn, showAccount(false));
+  app.get('/people', signedIn, showAccount(true));
 
   /** What a home's pages show of its groups. */
   async function homeView() {
@@ -1015,6 +1019,9 @@ function back(c: Context, query: string, section: Section, to?: string) {
  * those pages, and only their own fields, so a form cannot send anyone elsewhere.
  */
 function returnTo(value: string | undefined): string | undefined {
+  if (value === '/account/people') {
+    return value;
+  }
   const match = /^\/account\/memories\/(shared|private)(?:\?(.*))?$/.exec(value ?? '');
   if (!match) {
     return undefined;

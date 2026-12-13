@@ -37225,7 +37225,9 @@ function accountPage(input2) {
   const names = input2.names ?? {};
   const person = /* @__PURE__ */ __name((id) => encodeURIComponent(id), "person");
   const shared = input2.memories.filter((memory) => memory.placement === "shared").length;
-  const askTo = /* @__PURE__ */ __name((id, label) => action(form, "/account/people/request", label, { fields: { person: id } }), "askTo");
+  const stay = input2.peopleAll ? { back: "/account/people" } : {};
+  const keep = { fields: stay };
+  const askTo = /* @__PURE__ */ __name((id, label) => action(form, "/account/people/request", label, { fields: { person: id, ...stay } }), "askTo");
   const mode = input2.readers ?? "everyone";
   const welcome = input2.notice === "welcome" && input2.origin !== void 0;
   const lock2 = input2.lock;
@@ -37271,7 +37273,8 @@ function accountPage(input2) {
       facts.push(!sharesWithMe ? "they do not share with you now" : count3 === void 0 ? "you can ask about them" : `Memories (${count3.toLocaleString("en-US")})`);
       const name2 = names[id];
       const first = (name2 ?? "").split(" ")[0] || id.slice(0, id.lastIndexOf("@"));
-      const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
+      const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`, keep) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
+        ...keep,
         plain: true,
         question: `Stop sharing with ${name2 ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`
       });
@@ -37279,23 +37282,24 @@ function accountPage(input2) {
     }
     if (askingMe.has(id)) {
       facts.push('<strong class="asking">Asks to read you</strong>');
-      buttons.push(action(form, `/account/people/${who2}/approve`, "Approve"), action(form, `/account/people/${who2}/remove`, "Decline"));
+      buttons.push(action(form, `/account/people/${who2}/approve`, "Approve", keep), action(form, `/account/people/${who2}/remove`, "Decline", keep));
     } else if (readsMe.has(id)) {
       facts.push("Reads you");
       if (mode === "approved") {
         buttons.push(confirmed(form, `/account/people/${who2}/remove`, "Remove", "Stop them reading", {
+          ...keep,
           question: "Stop them reading what you share? They stop at once."
         }));
       }
     } else {
       facts.push("Does not read you");
-      buttons.push(action(form, `/account/people/${who2}/approve`, "Let them read"));
+      buttons.push(action(form, `/account/people/${who2}/approve`, "Let them read", keep));
     }
     if (canAskSet.has(id)) {
       facts.push("you can ask about them");
     } else if (pending.has(id)) {
       facts.push("your request to read them is waiting");
-      buttons.push(action(form, `/account/people/${who2}/leave`, "Withdraw request"));
+      buttons.push(action(form, `/account/people/${who2}/leave`, "Withdraw request", keep));
     } else {
       facts.push("they approve who reads them");
       buttons.push(askTo(id, "Ask to read"));
@@ -37303,7 +37307,7 @@ function accountPage(input2) {
     const name = names[id];
     return `<li><span class="who">${avatar(id, name, input2.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${buttons.join("")}</span></li>`;
   });
-  const peopleHere = rows.length > 0 ? shortList(rows, PEOPLE_SHOWN) : home ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>` : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
+  const peopleHere = rows.length > 0 ? input2.peopleAll || rows.length <= PEOPLE_SHOWN ? `<ul class="items">${rows.join("")}</ul>` : `<ul class="items">${rows.slice(0, PEOPLE_SHOWN).join("")}</ul><p class="see-all"><a href="/account/people">See all ${rows.length} people</a></p>` : home ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>` : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
   const current = input2.readersOf ?? [];
   const keepList = mode === "everyone" && current.length > 0 ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
       <p class="meta">They can read you now. Untick anyone who should ask first, then press Save.</p>
@@ -37343,6 +37347,24 @@ function accountPage(input2) {
     ${newPasswordFields()}
     <div><button type="submit">Save password</button></div>
   </form>`;
+  if (input2.peopleAll) {
+    return renderPage({
+      title: "People",
+      style: STYLE + CHOICE_STYLE,
+      formsStayHere: true,
+      body: `<main class="page">
+<header>
+  <div><h1>People</h1><p><a href="/account#people">Back to your page</a></p></div>
+</header>
+${statusBanner(input2)}
+<section aria-labelledby="list" data-swap="list">
+  <h2 id="list" class="visually-hidden">People</h2>
+  <p>${rows.length === 1 ? "1 person" : `${rows.length} people`} ${home ? "from all your groups" : "on this Atrium"}.</p>
+  ${peopleHere}
+</section>
+</main>`
+    });
+  }
   return renderPage({
     title: "Your Atrium",
     sendsRequests: true,
@@ -37373,7 +37395,7 @@ ${assistantsSection({ form, connections: input2.connections, publicUrl: input2.p
 ${questionsSection(form, input2.memories, input2.questions)}
 <section aria-labelledby="memories" data-swap="memories">
   <h2 id="memories">Your memories</h2>
-  <p>${home ? "Shared memories are seen by the people in your groups; choose for each one who sees it. " : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
+  <p>${home ? "Shared memories are seen by the people in your groups. " : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
   ${memoryGroup(form, input2.memories, "shared")}
   <h3>Private (${input2.memories.length - shared})</h3>
@@ -37396,7 +37418,7 @@ ${questionsSection(form, input2.memories, input2.questions)}
 </section>
 <section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>
-  ${home ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group\u2019s page</a> you can stop sharing with that group, or leave it; under Your memories you can choose who sees each one. Nothing you saved is ever deleted when you leave a group.</p>` : `<h3>Who can read what you share</h3>
+  ${home ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group\u2019s page</a> you can stop sharing with that group, or leave it; below, you can stop sharing with one person. Nothing you saved is ever deleted when you leave a group.</p>` : `<h3>Who can read what you share</h3>
   ${readersForm}
   <h3>People on this Atrium</h3>
   <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === "everyone" ? " To stop someone without blocking them, choose \u201COnly people I approve\u201D above and untick them." : ""}</p>`}
@@ -37523,7 +37545,7 @@ function createAccountRoutes(options) {
       throw error62;
     }
   });
-  app.get("/", signedIn, async (c) => {
+  const showAccount = /* @__PURE__ */ __name((peopleAll) => async (c) => {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
     const groupPeople = home ? await home.network.people(member.id) : void 0;
@@ -37590,9 +37612,12 @@ function createAccountRoutes(options) {
         saved: c.req.query("after") !== void 0 && /^[01]\.[01]\.0/.test(c.req.query("saved") ?? ""),
         refused: c.req.query("after") !== void 0 && c.req.query("saved") === "0.0.1"
       },
-      ...home ? { home: await homeView() } : {}
+      ...home ? { home: await homeView() } : {},
+      ...peopleAll ? { peopleAll } : {}
     }));
-  });
+  }, "showAccount");
+  app.get("/", signedIn, showAccount(false));
+  app.get("/people", signedIn, showAccount(true));
   async function homeView() {
     if (!home) {
       throw new Error("Not a home.");
@@ -38111,6 +38136,9 @@ function back(c, query, section, to) {
 }
 __name(back, "back");
 function returnTo(value) {
+  if (value === "/account/people") {
+    return value;
+  }
   const match2 = /^\/account\/memories\/(shared|private)(?:\?(.*))?$/.exec(value ?? "");
   if (!match2) {
     return void 0;
