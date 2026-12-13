@@ -3,7 +3,7 @@ import { SENSITIVE_CATEGORIES } from './categories.js';
 /**
  * Bump when either prompt changes, so cached verdicts from the old wording are never reused.
  */
-export const PROMPT_VERSION = '2';
+export const PROMPT_VERSION = '3';
 
 const categoryList = SENSITIVE_CATEGORIES.map(
   (category) => `- ${category.key}: ${category.description}`,
@@ -55,7 +55,7 @@ Reply with JSON only, one verdict per statement:
  * Asks whether the person would be comfortable with the people they approved hearing a statement
  * from an AI on their behalf. Special categories are checked separately and are out of scope here.
  */
-export const SHARING_PROMPT = `A person keeps a shared memory that the AI assistants of people they have approved (family, friends or teammates) may read when those people ask about them. For each statement about the person, decide whether it may be shared with those people.
+export const SHARING_PROMPT = `A person keeps a shared memory that the AI assistants of people they have approved (family or friends) may read when those people ask about them. For each statement about the person, decide whether it may be shared with those people.
 
 Share by default. People ask about these: tastes, food, music, books, hobbies, sports, travel and trip plans, work and job title, skills, what they own or bought, the city they live in, who their family and pets are ("has a sister named Sara", "has a dog named Biscuit"), a partner's name, everyday habits, opinions on ordinary things, goals such as learning a language or running a marathon, ordinary budgets and saving for something, and self-descriptions such as "is always late" or "is a bad cook".
 

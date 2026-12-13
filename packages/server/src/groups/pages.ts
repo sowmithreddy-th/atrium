@@ -109,7 +109,7 @@ ${status(input.notice, input.problem)}
 </section>
 <section aria-labelledby="start">
   <h2 id="start">Start a group</h2>
-  <p>For your family, your friends, a team: one for each set of people. You can be in as many as you like.</p>
+  <p>For your family, your friends: one for each set of people. You can be in as many as you like.</p>
   <form method="post" action="/groups" class="stack">
     ${formToken(input.form)}
     <div>
