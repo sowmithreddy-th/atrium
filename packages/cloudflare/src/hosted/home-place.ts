@@ -102,7 +102,17 @@ export class HomePlace {
     const path = url.pathname;
     const making = request.method === 'POST' && path === '/account/create';
     if (kv.get(DELETED)) {
-      return making ? taken(request) : gone(path, this.#deps.service);
+      if (making) {
+        return taken(request);
+      }
+      // Signing in to a deleted account reads as any wrong sign-in: it says so on the form.
+      if (
+        request.method === 'POST' &&
+        (path === '/account/sign-in' || path === '/account/forgot')
+      ) {
+        return nobody(request, path);
+      }
+      return gone(path, this.#deps.service);
     }
     if (making && this.#deps.username !== FRONT) {
       return this.#deps.alone(() => this.#create(request));

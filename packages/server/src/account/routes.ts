@@ -51,7 +51,8 @@ type Section =
   | 'assistants'
   | 'name'
   | 'password'
-  | 'blocked';
+  | 'blocked'
+  | 'delete-account';
 
 /**
  * The members' web page at `/account`. Members sign in with their username and password, or with
@@ -384,16 +385,16 @@ export function createAccountRoutes(options: {
     app.post('/delete', signedIn, async (c) => {
       const form = await formFields(c);
       if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
-        return back(c, 'error=expired', 'password');
+        return back(c, 'error=expired', 'delete-account');
       }
       try {
         await atrium.accounts.unlock({ username: home.username, password: form.password ?? '' });
       } catch (error) {
-        if (
-          error instanceof AtriumError &&
-          (error.code === 'forbidden' || error.code === 'rate_limited')
-        ) {
-          return back(c, `error=${problemFor(error)}`, 'password');
+        if (error instanceof AtriumError && error.code === 'forbidden') {
+          return back(c, 'error=delete-wrong-password', 'delete-account');
+        }
+        if (error instanceof AtriumError && error.code === 'rate_limited') {
+          return back(c, `error=${problemFor(error)}`, 'delete-account');
         }
         throw error;
       }
@@ -586,6 +587,23 @@ export function createAccountRoutes(options: {
     ),
   );
 
+  // A memory the filter could not check, asked about again.
+  app.post(
+    '/memories/:id/recheck',
+    signedIn,
+    act(
+      (_c, form) => (form.section === 'questions' ? 'questions' : 'memories'),
+      async (c) => {
+        const { outcome } = await atrium.recheck(
+          c.var.member.id,
+          c.req.param('id') ?? '',
+          c.var.key,
+        );
+        return `done=recheck-${outcome}`;
+      },
+    ),
+  );
+
   app.post(
     '/memories/:id/delete',
     signedIn,
@@ -754,7 +772,7 @@ export function createAccountRoutes(options: {
     signedIn,
     act('blocked', async (c) => {
       await atrium.unblock(c.var.member.id, c.req.param('person') ?? '');
-      return 'done=unblocked';
+      return home ? 'done=unblocked-groups' : 'done=unblocked';
     }),
   );
 
@@ -795,7 +813,7 @@ export function createAccountRoutes(options: {
     if (!c.var.key) {
       return back(c, 'error=not-open', 'password');
     }
-    return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key)));
+    return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key), home?.service));
   });
 
   app.post(

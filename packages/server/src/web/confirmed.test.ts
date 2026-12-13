@@ -24,7 +24,8 @@ describe('a destructive action asks first', () => {
   });
 
   it('is wired in the page script: the browser’s box, then the form is sent', () => {
-    expect(PAGE_SCRIPT).toContain("document.querySelectorAll('details[data-confirm]')");
+    // One listener for the whole page, so a box drawn by an in-place update asks too.
+    expect(PAGE_SCRIPT).toContain("closest('details[data-confirm] > summary')");
     expect(PAGE_SCRIPT).toContain('confirm(ask.dataset.confirm)');
     expect(PAGE_SCRIPT).toContain('form.requestSubmit(');
   });

@@ -71,7 +71,11 @@ export function renderPage(input: {
   style: string;
   formsStayHere?: boolean;
   passwordForms?: boolean;
-  /** The page's script sends requests back to this server (an import in parts). */
+  /**
+   * The page's script sends requests back to this server (an import in parts). A page with a part
+   * that changes in place (`data-swap`) is given this on its own: without it the browser refuses
+   * the script's requests and the part's buttons would never answer.
+   */
   sendsRequests?: boolean;
   /** Trusted markup for the head, such as a refresh; never anything a person typed. */
   head?: string;
@@ -100,7 +104,7 @@ ${input.body}
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...(input.formsStayHere ? ["form-action 'self'"] : []),
-    ...(input.sendsRequests ? ["connect-src 'self'"] : []),
+    ...(input.sendsRequests || input.body.includes('data-swap') ? ["connect-src 'self'"] : []),
     "frame-ancestors 'none'",
     "base-uri 'none'",
   ].join('; ');

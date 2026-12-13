@@ -18,7 +18,9 @@ export const STYLE = `
   .who { display: flex; gap: 12px; flex: 1; min-width: 0; align-items: flex-start; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 600; font-size: 17px; }
   .avatar.large { width: 64px; height: 64px; font-size: 26px; }
-  header .who { align-items: center; }
+  /* On a phone the name takes the row and the buttons go under it, never over it. */
+  header .who { align-items: center; flex: 1 1 260px; }
+  header .who > div { min-width: 0; overflow-wrap: anywhere; }
   .meta { display: block; font-size: 13px; color: var(--muted); }
   label .meta { display: inline; margin-left: 6px; font-weight: 400; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 2px; }
@@ -28,6 +30,8 @@ export const STYLE = `
   details { position: relative; }
   summary { list-style: none; cursor: pointer; padding: 6px 12px; font-size: 14px; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; color: var(--danger); }
   summary.plain { color: inherit; }
+  /* As wide as its words, like every other button: never a bar across the card. */
+  details[data-confirm] > summary { display: inline-block; }
   summary::-webkit-details-marker { display: none; }
   details[open] > summary { margin-bottom: 8px; }
   details.more { margin-top: 2px; }
@@ -96,7 +100,7 @@ export const STYLE = `
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .narrow { max-width: 480px; margin: 8vh auto 0; }
   .narrow button.primary { width: 100%; margin-top: 16px; }
-  @media (max-width: 560px) { body { padding: 16px; } section { padding: 16px; } ul.items li { flex-direction: column; } .row-actions { justify-content: flex-start; } .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { body { padding: 16px; } section { padding: 16px; } ul.items li { flex-direction: column; } .row-actions { justify-content: flex-start; } ul.items li.keep-row { flex-direction: row; align-items: center; } .grid-2 { grid-template-columns: 1fr; } }
 `;
 
 export function formToken(token: string): string {
@@ -147,10 +151,11 @@ export function confirmed(
   path: string,
   label: string,
   confirm: string,
-  options: { fields?: Record<string, string>; question?: string } = {},
+  options: { fields?: Record<string, string>; question?: string; plain?: boolean } = {},
 ): string {
-  const { question = `${confirm}?`, ...rest } = options;
-  return `<details data-confirm="${escapeHtml(question)}"><summary>${escapeHtml(label)}</summary>${action(form, path, confirm, { danger: true, ...rest })}</details>`;
+  // `plain`: asks first, but is not destructive (a new link), so it is not drawn in red.
+  const { question = `${confirm}?`, plain = false, ...rest } = options;
+  return `<details data-confirm="${escapeHtml(question)}"><summary${plain ? ' class="plain"' : ''}>${escapeHtml(label)}</summary>${action(form, path, confirm, { danger: !plain, ...rest })}</details>`;
 }
 
 /**

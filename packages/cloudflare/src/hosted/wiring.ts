@@ -47,6 +47,7 @@ export interface GroupDoor {
   leave(username: string): Promise<GroupProblem | undefined>;
   remove(by: string, username: string): Promise<GroupProblem | undefined>;
   makeAdmin(by: string, username: string): Promise<GroupProblem | undefined>;
+  dismissAdmin(by: string, username: string): Promise<GroupProblem | undefined>;
   letBack(by: string, username: string): Promise<GroupProblem | undefined>;
   rename(by: string, title: string): Promise<GroupProblem | undefined>;
   end(by: string): Promise<{ people: string[] } | GroupProblem>;
@@ -265,6 +266,7 @@ export function wire(deps: WiringDeps) {
         return removed;
       }),
     makeAdmin: (name, other) => attempt(() => deps.group(name).makeAdmin(username, other)),
+    dismissAdmin: (name, other) => attempt(() => deps.group(name).dismissAdmin(username, other)),
     letBack: (name, other) => attempt(() => deps.group(name).letBack(username, other)),
     rename: (name, title) => attempt(() => deps.group(name).rename(username, title)),
     end: (name) =>

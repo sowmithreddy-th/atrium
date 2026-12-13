@@ -93,6 +93,7 @@ function world() {
       leave: (u) => reach(() => it.leave(u)),
       remove: (by, u) => reach(() => it.remove(by, u)),
       makeAdmin: (by, u) => reach(() => it.makeAdmin(by, u)),
+      dismissAdmin: (by, u) => reach(() => it.dismissAdmin(by, u)),
       rename: (by, title) => reach(() => it.rename(by, title)),
       end: (by) => reach(() => it.end(by)),
     };

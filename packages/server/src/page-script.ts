@@ -80,41 +80,80 @@ export const PAGE_SCRIPT = `(() => {
       });
     }
   }
-  for (const time of document.querySelectorAll('time[data-local]')) {
-    const at = new Date(time.getAttribute('datetime'));
-    if (Number.isNaN(at.getTime())) continue;
-    time.textContent = time.dataset.local === 'day'
-      ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
-      : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  }
-  for (const ask of document.querySelectorAll('details[data-confirm]')) {
-    const summary = ask.querySelector('summary');
-    const form = ask.querySelector('form');
-    if (!summary || !form) continue;
-    summary.addEventListener('click', (event) => {
-      event.preventDefault();
-      if (form.dataset.busy === 'sent' || !confirm(ask.dataset.confirm)) return;
-      form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
-    });
-  }
-  // Menus ("⋯"): one open at a time, closed by a press outside or Escape.
-  const menus = [...document.querySelectorAll('details.person-more')];
-  for (const menu of menus) {
-    menu.addEventListener('toggle', () => {
-      if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
-    });
-  }
+  // Also run on parts that change in place, which arrive written in UTC like the page did.
+  const localTimes = (root) => {
+    for (const time of root.querySelectorAll('time[data-local]')) {
+      const at = new Date(time.getAttribute('datetime'));
+      if (Number.isNaN(at.getTime())) continue;
+      time.textContent = time.dataset.local === 'day'
+        ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
+        : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    }
+  };
+  localTimes(document);
+  // Listened for on the whole page, so parts that change in place (people, lists) keep working.
   document.addEventListener('click', (event) => {
-    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+    const summary = event.target instanceof Element && event.target.closest('details[data-confirm] > summary');
+    if (!summary) return;
+    const ask = summary.parentElement;
+    const form = ask.querySelector('form');
+    if (!form) return;
+    event.preventDefault();
+    if (form.dataset.busy === 'sent' || !confirm(ask.dataset.confirm)) return;
+    const menu = ask.closest('details.person-more');
+    if (menu) menu.open = false;
+    form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
+  });
+  // Menus ("⋯"): one open at a time, closed by a press outside or Escape.
+  const menus = () => document.querySelectorAll('details.person-more');
+  document.addEventListener('toggle', (event) => {
+    const menu = event.target;
+    if (!(menu instanceof HTMLDetailsElement) || !menu.classList.contains('person-more') || !menu.open) return;
+    for (const other of menus()) if (other !== menu) other.open = false;
+  }, true);
+  document.addEventListener('click', (event) => {
+    for (const menu of menus()) if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    for (const menu of menus) {
+    for (const menu of menus()) {
       if (!menu.open) continue;
       menu.open = false;
       menu.querySelector('summary').focus();
     }
   });
+  // A bar of the page's parts (nav.jump): marks the part being read, keeps it in view in the bar,
+  // and fades the bar's right edge while more of it is out of sight.
+  for (const bar of document.querySelectorAll('nav.jump')) {
+    const links = [...bar.querySelectorAll('a[href^="#"]')];
+    const parts = links.map((link) => document.getElementById(link.hash.slice(1))).map((h) => h && (h.closest('section') || h));
+    let shown = -1;
+    const edge = () => bar.classList.toggle('more-right', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
+    const spy = () => {
+      // The part being read is the one crossing a line a third of the way down what shows under the
+      // bar, not the sliver of the one above it; at the very bottom, the last part that shows.
+      const top = bar.getBoundingClientRect().bottom;
+      const line = top + (innerHeight - top) / 3;
+      const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      let at = -1;
+      parts.forEach((part, i) => { if (part && part.getBoundingClientRect().top <= (end ? innerHeight - 40 : line)) at = i; });
+      if (at === shown) return;
+      shown = at;
+      links.forEach((link, i) => { if (i === at) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current'); });
+      const link = links[at];
+      if (link) {
+        const left = link.offsetLeft - bar.offsetLeft;
+        if (left < bar.scrollLeft || left + link.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+          bar.scrollTo({ left: Math.max(0, left - 24), behavior: 'smooth' });
+        }
+      }
+    };
+    bar.addEventListener('scroll', edge, { passive: true });
+    addEventListener('scroll', spy, { passive: true });
+    addEventListener('resize', () => { edge(); spy(); });
+    edge();
+    spy();
+  }
   for (const form of document.querySelectorAll('form[data-switch]')) {
     const save = form.querySelector('[data-switch-save]');
     if (save) save.hidden = true;
@@ -171,19 +210,32 @@ export const PAGE_SCRIPT = `(() => {
   // Status a page was sent back with; once shown, it is taken out of the address.
   const STATUS = ['done', 'error', 'saved', 'after', 'imported'];
   const live = () => document.querySelectorAll('[data-swap]');
-  const swap = async (part, url, init) => {
+  // A page read for its parts. Its style block is left out: the browser would refuse it under this
+  // page's policy (its nonce is the other page's) and say so in the console on every action.
+  const parse = (text) => new DOMParser().parseFromString(text.replace(/<style[^>]*>[\\s\\S]*?<\\/style>/g, ''), 'text/html');
+  // Opens a page as without the script. A change only after the "#" opens nothing, so that reloads.
+  const open = (url) => {
+    const next = new URL(url, location.href);
+    if (next.pathname === location.pathname && next.search === location.search) {
+      history.replaceState(history.state, '', next.href);
+      location.reload();
+    } else {
+      location.assign(next.href);
+    }
+  };
+  const swap = async (part, url, init, form) => {
     part.setAttribute('aria-busy', 'true');
     let response;
     try {
       response = await fetch(url, Object.assign({ credentials: 'same-origin' }, init));
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const page = parse(await response.text());
       const at = new URL(response.url);
       const found = (name) => page.querySelector('[data-swap="' + name + '"]');
       if (!response.ok || at.pathname !== location.pathname || !found(part.dataset.swap)) throw new Error('not this page');
       // Every live part is brought up to date together, so counts elsewhere never go stale.
       for (const each of live()) {
         const next = found(each.dataset.swap);
-        if (next) each.replaceChildren(...next.childNodes);
+        if (next) { each.replaceChildren(...next.childNodes); localTimes(each); }
       }
       // An action's own message is shown here, where the person acted.
       const notice = page.querySelector('main > .notice[data-result]');
@@ -200,7 +252,9 @@ export const PAGE_SCRIPT = `(() => {
       const field = part.querySelector('.now textarea, .now input');
       if (field) field.focus({ preventScroll: true });
     } catch {
-      location.assign(response && response.redirected ? response.url : (init ? location.pathname + '#' + part.dataset.swap : url));
+      // Never reached the server (offline, refused): the form is sent as without the script.
+      if (!response && form) { form.submit(); return; }
+      open(response && response.redirected ? response.url : (init ? location.pathname + '#' + part.dataset.swap : url));
     } finally {
       part.removeAttribute('aria-busy');
     }
@@ -243,7 +297,7 @@ export const PAGE_SCRIPT = `(() => {
     try {
       const response = await fetch(entry.action, { method: 'POST', body: new URLSearchParams(entry.body), credentials: 'same-origin' });
       at = new URL(response.url);
-      page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      page = parse(await response.text());
       if (!response.ok || at.pathname !== location.pathname || at.searchParams.has('error') || !page.querySelector('[data-swap]')) page = undefined;
     } catch {
       page = undefined;
@@ -254,7 +308,7 @@ export const PAGE_SCRIPT = `(() => {
       for (const each of live()) {
         if (each.dataset.swap === 'questions') continue;
         const next = page.querySelector('[data-swap="' + each.dataset.swap + '"]');
-        if (next) each.replaceChildren(...next.childNodes);
+        if (next) { each.replaceChildren(...next.childNodes); localTimes(each); }
       }
       said = at.searchParams.get('saved') === '0.0.1'
         ? 'Your answer to “' + entry.question + '” was not saved: it held something Atrium never keeps, such as a password or an ID number.'
@@ -281,6 +335,9 @@ export const PAGE_SCRIPT = `(() => {
       part.addEventListener('submit', (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || (form.method || '').toLowerCase() !== 'post') return;
+        // A form's own script (passwords, photos, imports) has taken this submit, and sends it again
+        // when it is ready; sending it now as well raced two requests and lost a password change.
+        if (event.defaultPrevented) return;
         event.preventDefault();
         const button = event.submitter;
         const body = new URLSearchParams(new FormData(form, button || undefined));
@@ -296,7 +353,7 @@ export const PAGE_SCRIPT = `(() => {
           button.setAttribute('aria-busy', 'true');
           button.disabled = true;
         }
-        swap(part, form.action, { method: 'POST', body });
+        swap(part, form.action, { method: 'POST', body }, form);
       });
     }
   }

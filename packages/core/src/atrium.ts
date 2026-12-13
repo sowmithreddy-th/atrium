@@ -1015,6 +1015,58 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /**
+     * Asks the filter again about a memory it could not check (the model was down or too slow), so
+     * the person is not left to decide alone. It moves where the answer says, as a new save would:
+     * shared, private, or deleted when it is something never kept. Still unchecked, it stays private.
+     */
+    async recheck(
+      actor: PersonId,
+      id: string,
+      key?: OpenKey,
+    ): Promise<{ outcome: 'shared' | 'private' | 'unchecked' | 'refused'; memory: Memory }> {
+      const memory = await openMemory(actor, id, key);
+      if (memory.locked) {
+        throw new AtriumError(
+          'forbidden',
+          'This private memory is locked. Sign in with your password to check it again.',
+        );
+      }
+      if (
+        memory.placedBy !== 'filter' ||
+        !memory.reasons.some((reason) => reason.kind === 'check_failed')
+      ) {
+        throw new AtriumError(
+          'invalid',
+          'Only a memory the filter could not check is checked again.',
+        );
+      }
+      const [decision] = await placer.placeMany([memory.text]);
+      if (!decision || decision.reasons.some((reason) => reason.kind === 'check_failed')) {
+        return { outcome: 'unchecked', memory };
+      }
+      if (decision.placement === 'never_store') {
+        await store.deleteMemory(id);
+        return { outcome: 'refused', memory };
+      }
+      const moved: Memory = {
+        ...memory,
+        placement: decision.placement,
+        placedBy: 'filter',
+        reasons: decision.reasons,
+        updatedAt: now(),
+      };
+      const [stored] = await vaults.protect([moved], key);
+      await store.setPlacement(id, {
+        placement: moved.placement,
+        placedBy: 'filter',
+        updatedAt: moved.updatedAt,
+        text: stored?.text ?? moved.text,
+        reasons: moved.reasons,
+      });
+      return { outcome: moved.placement === 'shared' ? 'shared' : 'private', memory: moved };
+    },
+
+    /**
      * Chooses who sees one of the actor's shared memories, where people share through groups:
      * everyone they share with (`undefined`), or only people in these groups.
      */

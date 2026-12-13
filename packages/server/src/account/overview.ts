@@ -222,9 +222,9 @@ const SECTIONS: readonly (readonly [string, string])[] = [
   ['questions', 'Questions'],
   ['memories', 'Memories'],
   ['people', 'People'],
-  ['reads', 'Questions answered'],
-  ['password', 'Password'],
-  ['blocked', 'Blocked'],
+  ['reads', 'Who asked'],
+  // Your name, password, blocked people and deleting the account: one place, as an app's settings.
+  ['name', 'Settings'],
 ];
 
 export function overview(input: OverviewInput): string {
@@ -261,5 +261,11 @@ export const OVERVIEW_STYLE = `
   nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
   nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
   nav.jump a:hover { color: var(--ink); background: var(--panel); }
+  /* The part of the page being read (page script), so the bar says where you are. */
+  nav.jump a[aria-current] { color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px 0 var(--accent); }
+  /* More to the right: the last words fade, so the bar reads as one that scrolls. */
+  /* Drawn over the bar, not cut out of it, so nothing behind the bar shows through. */
+  nav.jump::after { content: ''; position: sticky; right: -4px; flex: 0 0 40px; margin-left: -40px; background: linear-gradient(to right, transparent, var(--ground) 80%); pointer-events: none; opacity: 0; transition: opacity .15s; }
+  nav.jump.more-right::after { opacity: 1; }
   @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go, .step-post { margin-left: 40px; } .step-post .step-go { margin-left: 0; } }
 `;

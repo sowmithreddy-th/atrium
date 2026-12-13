@@ -301,6 +301,49 @@ describe('memories', () => {
     await expect(world.atrium.listMemories(MOM)).resolves.toEqual([]);
   });
 
+  it('checks again a memory the filter could not check, and moves it where the answer says', async () => {
+    let down = true;
+    const store = new InMemoryStore();
+    const failed = {
+      placement: 'private',
+      reasons: [{ kind: 'check_failed', check: 'sharing' }],
+    } as const;
+    const atrium = createAtrium({
+      store,
+      serverName: 'home.example',
+      placer: {
+        async placeMany(statements) {
+          return down ? statements.map(() => failed) : placer.placeMany(statements);
+        },
+      },
+    });
+    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    const results = await atrium.remember(MOM, [
+      'Loves gardening',
+      'Has a secret plan',
+      'My PIN is 1234',
+    ]);
+    const [garden, secret, pin] = results.map((r) => (r.status === 'stored' ? r.memory.id : ''));
+
+    // Still down: nothing moves, and it says so.
+    expect((await atrium.recheck(MOM, garden ?? '')).outcome).toBe('unchecked');
+    down = false;
+    expect(await atrium.recheck(MOM, garden ?? '')).toMatchObject({
+      outcome: 'shared',
+      memory: { placement: 'shared', placedBy: 'filter', reasons: [] },
+    });
+    expect((await atrium.recheck(MOM, secret ?? '')).outcome).toBe('private');
+    // Something never kept is deleted, as a new save would refuse it.
+    expect((await atrium.recheck(MOM, pin ?? '')).outcome).toBe('refused');
+    expect((await atrium.listMemories(MOM)).map((m) => m.text).sort()).toEqual([
+      'Has a secret plan',
+      'Loves gardening',
+    ]);
+    // Only an unchecked memory, and only its owner's.
+    expect((await rejection(atrium.recheck(MOM, garden ?? ''))).code).toBe('invalid');
+    expect((await rejection(atrium.recheck(RAVI, secret ?? ''))).code).toBe('not_found');
+  });
+
   it('recalls my own shared and private memories, most relevant first, and no one else', async () => {
     const { atrium } = world;
     await atrium.remember(MOM, [

@@ -1,6 +1,6 @@
 import type { GroupInvitation, GroupProblem, GroupSummary, GroupView } from '../home.js';
 import { escapeHtml, type Page, renderPage } from '../html.js';
-import { action, banner, confirmed, copyBox, day, formToken, STYLE } from '../web/ui.js';
+import { action, avatar, banner, confirmed, copyBox, day, formToken, STYLE } from '../web/ui.js';
 
 /**
  * The pages of a person's groups, in their home (see home.ts): their list of groups, one group,
@@ -18,6 +18,7 @@ export const GROUP_NOTICES = {
   left: 'You left the group. Your memories are all still yours.',
   removed: 'Done. They are no longer in this group, and its link will not let them back in.',
   'admin-made': 'Done. They are an administrator of this group too.',
+  'admin-dismissed': 'Done. They are no longer an administrator. They are still in the group.',
   'let-back': 'Done. They can join again with the link.',
   renamed: 'Saved.',
   ended: 'The group is ended. Nobody’s memories were deleted.',
@@ -48,6 +49,8 @@ const GROUP_STYLE = `
   .address { display: flex; align-items: center; gap: 6px; }
   .address span { color: var(--muted); white-space: nowrap; }
   .address input { flex: 1; min-width: 0; }
+  .back { display: inline-block; margin-bottom: 8px; font-weight: 600; text-decoration: none; }
+  header h1 { margin: 0 0 2px; }
 `;
 
 function status(notice: string | undefined, problem: string | undefined): string {
@@ -123,6 +126,10 @@ export function groupPage(input: {
   form: string;
   group: GroupView;
   username: string;
+  /** Photo versions by person id, when photos are on; everyone else gets the first letter. */
+  photos?: ReadonlyMap<string, string> | undefined;
+  /** A username's person id, for its photo. */
+  personId?: ((username: string) => string) | undefined;
   /** The group's invitation link, for everyone in it; undefined when it could not be had. */
   invite?: { url: string; expiresAt: Date } | undefined;
   notice?: string | undefined;
@@ -132,20 +139,22 @@ export function groupPage(input: {
   const base = `/g/${encodeURIComponent(group.name)}`;
   const rows = group.people.map((person) => {
     const you = person.username === input.username;
-    const buttons =
+    const fields = { person: person.username };
+    // An administrator's choices for someone else, in one "⋯" menu, as WhatsApp's group info has.
+    const menu =
       group.admin && !you
-        ? `<span class="row-actions">${person.admin ? '' : action(form, `${base}/admins`, 'Make admin', { fields: { person: person.username } })}${confirmed(
-            form,
-            `${base}/remove`,
-            'Remove',
-            'Remove from the group',
-            {
-              fields: { person: person.username },
-              question: `Take ${person.name} out of ${group.title}? They stop seeing what the group shares, and the group stops seeing theirs. Nobody’s memories are deleted.`,
-            },
-          )}</span>`
+        ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">⋯</summary><div class="menu">${
+            person.admin
+              ? action(form, `${base}/admins/dismiss`, 'Dismiss as admin', { fields })
+              : action(form, `${base}/admins`, 'Make admin', { fields })
+          }${confirmed(form, `${base}/remove`, 'Remove from the group', 'Remove from the group', {
+            fields,
+            question: `Take ${person.name} out of ${group.title}? They stop seeing what the group shares, and the group stops seeing theirs. Nobody’s memories are deleted.`,
+          })}</div></details></span>`
         : '';
-    return `<li><span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}</span></span>${buttons}</li>`;
+    const id = input.personId?.(person.username) ?? person.username;
+    // One small control ("⋯") stays beside the name on a phone, where its menu has room to open.
+    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}</span></span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>
@@ -156,6 +165,7 @@ export function groupPage(input: {
   ${
     group.admin
       ? confirmed(form, `${base}/invite`, 'Make a new link', 'Make a new link', {
+          plain: true,
           question:
             'Make a new link? The old one stops working at once; people already in the group stay in.',
         })
@@ -185,7 +195,7 @@ export function groupPage(input: {
     style: STYLE + GROUP_STYLE,
     formsStayHere: true,
     body: `<main class="page">
-<header><div><h1>${escapeHtml(group.title)}</h1><p>${people(group.members)} · <a href="/groups">Your groups</a></p></div></header>
+<header><div><a class="back" href="/groups">← Your groups</a><h1>${escapeHtml(group.title)}</h1><p class="meta">${people(group.members)}</p></div></header>
 ${status(input.notice, input.problem)}
 ${alone ? invite : ''}
 <section aria-labelledby="sharing">
@@ -208,7 +218,7 @@ ${alone ? invite : ''}
   <ul class="items">${group.removed
     .map(
       (gone) =>
-        `<li><span class="item-text"><strong>${escapeHtml(gone.name)}</strong><span class="meta">${escapeHtml(gone.username)}</span></span><span class="row-actions">${action(form, `${base}/let-back`, 'Let back in', { fields: { person: gone.username } })}</span></li>`,
+        `<li class="keep-row"><span class="who">${avatar(input.personId?.(gone.username) ?? gone.username, gone.name, input.photos)}<span class="item-text"><strong>${escapeHtml(gone.name)}</strong><span class="meta">${escapeHtml(gone.username)}</span></span></span><span class="row-actions">${action(form, `${base}/let-back`, 'Let back in', { fields: { person: gone.username } })}</span></li>`,
     )
     .join('')}</ul>`
       : ''

@@ -228,6 +228,14 @@ function fakeGroups(
       person.admin = true;
       return undefined;
     },
+    dismissAdmin: async (name, who) => {
+      const found = asAdmin(name);
+      if (typeof found === 'string') return found;
+      const person = found.group.people.get(who);
+      if (!person) return 'gone';
+      person.admin = false;
+      return undefined;
+    },
     rename: async (name, title) => {
       const found = asAdmin(name);
       if (typeof found === 'string') return found;
@@ -544,7 +552,8 @@ describe('a home’s groups', () => {
     await b.post('/account/memories', { form: accountForm, statements: 'Loves jazz' });
     const form = await formToken(await b.go('/g/family'));
     const off = await b.post('/g/family/sharing', { form, on: 'off' });
-    expect(off.headers.get('location')).toBe('/g/family?done=sharing-off');
+    // Back to the part of the page where they acted.
+    expect(off.headers.get('location')).toBe('/g/family?done=sharing-off#sharing');
     expect(groups.state.get('family')?.people.get('priya')?.shares).toBe(false);
     await b.post('/g/family/sharing', { form, on: 'on' });
     expect(groups.state.get('family')?.people.get('priya')?.shares).toBe(true);
@@ -565,15 +574,22 @@ describe('a home’s groups', () => {
     const form = await formToken(await b.go('/g/family'));
     const where = async (path: string, fields: Record<string, string> = {}) =>
       (await b.post(path, { form, ...fields })).headers.get('location');
-    expect(await where('/g/family/invite')).toBe('/g/family?error=admin');
+    expect(await where('/g/family/invite')).toBe('/g/family?error=admin#invite');
     expect(await where('/g/family/remove', { person: 'ravi' })).toBe('/g/family?error=admin');
     const me = groups.state.get('family')?.people.get('priya');
     if (!me) throw new Error('not in it');
     me.admin = true;
     const [before] = groups.state.get('family')?.invites ?? [];
-    expect(await where('/g/family/invite')).toBe('/g/family?done=new-link');
+    expect(await where('/g/family/invite')).toBe('/g/family?done=new-link#invite');
     const [after] = groups.state.get('family')?.invites ?? [];
     expect(after).not.toBe(before);
+    // An administrator can make someone an administrator, and dismiss them again; they stay in.
+    expect(await where('/g/family/admins', { person: 'ravi' })).toMatch(/done=admin-made/);
+    expect(groups.state.get('family')?.people.get('ravi')?.admin).toBe(true);
+    expect(await where('/g/family/admins/dismiss', { person: 'ravi' })).toMatch(
+      /done=admin-dismissed/,
+    );
+    expect(groups.state.get('family')?.people.get('ravi')).toMatchObject({ admin: false });
     await where('/g/family/remove', { person: 'ravi' });
     expect(groups.state.get('family')?.people.has('ravi')).toBe(false);
     expect(await where('/g/family/end')).toBe('/groups?done=ended');

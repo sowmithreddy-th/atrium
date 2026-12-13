@@ -190,6 +190,9 @@ export class Group extends DurableObject<HostedEnv> {
   makeAdmin(by: string, username: string) {
     return this.#book.makeAdmin(by, username);
   }
+  dismissAdmin(by: string, username: string) {
+    return this.#book.dismissAdmin(by, username);
+  }
   rename(by: string, title: string) {
     return this.#book.rename(by, title);
   }

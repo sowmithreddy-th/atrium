@@ -12257,6 +12257,44 @@ function createAtrium(options) {
       return moved;
     },
     /**
+     * Asks the filter again about a memory it could not check (the model was down or too slow), so
+     * the person is not left to decide alone. It moves where the answer says, as a new save would:
+     * shared, private, or deleted when it is something never kept. Still unchecked, it stays private.
+     */
+    async recheck(actor, id, key) {
+      const memory = await openMemory(actor, id, key);
+      if (memory.locked) {
+        throw new AtriumError("forbidden", "This private memory is locked. Sign in with your password to check it again.");
+      }
+      if (memory.placedBy !== "filter" || !memory.reasons.some((reason) => reason.kind === "check_failed")) {
+        throw new AtriumError("invalid", "Only a memory the filter could not check is checked again.");
+      }
+      const [decision] = await placer.placeMany([memory.text]);
+      if (!decision || decision.reasons.some((reason) => reason.kind === "check_failed")) {
+        return { outcome: "unchecked", memory };
+      }
+      if (decision.placement === "never_store") {
+        await store.deleteMemory(id);
+        return { outcome: "refused", memory };
+      }
+      const moved = {
+        ...memory,
+        placement: decision.placement,
+        placedBy: "filter",
+        reasons: decision.reasons,
+        updatedAt: now()
+      };
+      const [stored] = await vaults.protect([moved], key);
+      await store.setPlacement(id, {
+        placement: moved.placement,
+        placedBy: "filter",
+        updatedAt: moved.updatedAt,
+        text: stored?.text ?? moved.text,
+        reasons: moved.reasons
+      });
+      return { outcome: moved.placement === "shared" ? "shared" : "private", memory: moved };
+    },
+    /**
      * Chooses who sees one of the actor's shared memories, where people share through groups:
      * everyone they share with (`undefined`), or only people in these groups.
      */
@@ -35365,41 +35403,80 @@ var PAGE_SCRIPT = `(() => {
       });
     }
   }
-  for (const time of document.querySelectorAll('time[data-local]')) {
-    const at = new Date(time.getAttribute('datetime'));
-    if (Number.isNaN(at.getTime())) continue;
-    time.textContent = time.dataset.local === 'day'
-      ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
-      : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  }
-  for (const ask of document.querySelectorAll('details[data-confirm]')) {
-    const summary = ask.querySelector('summary');
-    const form = ask.querySelector('form');
-    if (!summary || !form) continue;
-    summary.addEventListener('click', (event) => {
-      event.preventDefault();
-      if (form.dataset.busy === 'sent' || !confirm(ask.dataset.confirm)) return;
-      form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
-    });
-  }
-  // Menus ("\u22EF"): one open at a time, closed by a press outside or Escape.
-  const menus = [...document.querySelectorAll('details.person-more')];
-  for (const menu of menus) {
-    menu.addEventListener('toggle', () => {
-      if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
-    });
-  }
+  // Also run on parts that change in place, which arrive written in UTC like the page did.
+  const localTimes = (root) => {
+    for (const time of root.querySelectorAll('time[data-local]')) {
+      const at = new Date(time.getAttribute('datetime'));
+      if (Number.isNaN(at.getTime())) continue;
+      time.textContent = time.dataset.local === 'day'
+        ? at.toLocaleDateString(undefined, { dateStyle: 'medium' })
+        : at.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    }
+  };
+  localTimes(document);
+  // Listened for on the whole page, so parts that change in place (people, lists) keep working.
   document.addEventListener('click', (event) => {
-    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+    const summary = event.target instanceof Element && event.target.closest('details[data-confirm] > summary');
+    if (!summary) return;
+    const ask = summary.parentElement;
+    const form = ask.querySelector('form');
+    if (!form) return;
+    event.preventDefault();
+    if (form.dataset.busy === 'sent' || !confirm(ask.dataset.confirm)) return;
+    const menu = ask.closest('details.person-more');
+    if (menu) menu.open = false;
+    form.requestSubmit(form.querySelector('button[type="submit"]') || undefined);
+  });
+  // Menus ("\u22EF"): one open at a time, closed by a press outside or Escape.
+  const menus = () => document.querySelectorAll('details.person-more');
+  document.addEventListener('toggle', (event) => {
+    const menu = event.target;
+    if (!(menu instanceof HTMLDetailsElement) || !menu.classList.contains('person-more') || !menu.open) return;
+    for (const other of menus()) if (other !== menu) other.open = false;
+  }, true);
+  document.addEventListener('click', (event) => {
+    for (const menu of menus()) if (menu.open && !menu.contains(event.target)) menu.open = false;
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    for (const menu of menus) {
+    for (const menu of menus()) {
       if (!menu.open) continue;
       menu.open = false;
       menu.querySelector('summary').focus();
     }
   });
+  // A bar of the page's parts (nav.jump): marks the part being read, keeps it in view in the bar,
+  // and fades the bar's right edge while more of it is out of sight.
+  for (const bar of document.querySelectorAll('nav.jump')) {
+    const links = [...bar.querySelectorAll('a[href^="#"]')];
+    const parts = links.map((link) => document.getElementById(link.hash.slice(1))).map((h) => h && (h.closest('section') || h));
+    let shown = -1;
+    const edge = () => bar.classList.toggle('more-right', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
+    const spy = () => {
+      // The part being read is the one crossing a line a third of the way down what shows under the
+      // bar, not the sliver of the one above it; at the very bottom, the last part that shows.
+      const top = bar.getBoundingClientRect().bottom;
+      const line = top + (innerHeight - top) / 3;
+      const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      let at = -1;
+      parts.forEach((part, i) => { if (part && part.getBoundingClientRect().top <= (end ? innerHeight - 40 : line)) at = i; });
+      if (at === shown) return;
+      shown = at;
+      links.forEach((link, i) => { if (i === at) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current'); });
+      const link = links[at];
+      if (link) {
+        const left = link.offsetLeft - bar.offsetLeft;
+        if (left < bar.scrollLeft || left + link.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+          bar.scrollTo({ left: Math.max(0, left - 24), behavior: 'smooth' });
+        }
+      }
+    };
+    bar.addEventListener('scroll', edge, { passive: true });
+    addEventListener('scroll', spy, { passive: true });
+    addEventListener('resize', () => { edge(); spy(); });
+    edge();
+    spy();
+  }
   for (const form of document.querySelectorAll('form[data-switch]')) {
     const save = form.querySelector('[data-switch-save]');
     if (save) save.hidden = true;
@@ -35456,19 +35533,32 @@ var PAGE_SCRIPT = `(() => {
   // Status a page was sent back with; once shown, it is taken out of the address.
   const STATUS = ['done', 'error', 'saved', 'after', 'imported'];
   const live = () => document.querySelectorAll('[data-swap]');
-  const swap = async (part, url, init) => {
+  // A page read for its parts. Its style block is left out: the browser would refuse it under this
+  // page's policy (its nonce is the other page's) and say so in the console on every action.
+  const parse = (text) => new DOMParser().parseFromString(text.replace(/<style[^>]*>[\\s\\S]*?<\\/style>/g, ''), 'text/html');
+  // Opens a page as without the script. A change only after the "#" opens nothing, so that reloads.
+  const open = (url) => {
+    const next = new URL(url, location.href);
+    if (next.pathname === location.pathname && next.search === location.search) {
+      history.replaceState(history.state, '', next.href);
+      location.reload();
+    } else {
+      location.assign(next.href);
+    }
+  };
+  const swap = async (part, url, init, form) => {
     part.setAttribute('aria-busy', 'true');
     let response;
     try {
       response = await fetch(url, Object.assign({ credentials: 'same-origin' }, init));
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const page = parse(await response.text());
       const at = new URL(response.url);
       const found = (name) => page.querySelector('[data-swap="' + name + '"]');
       if (!response.ok || at.pathname !== location.pathname || !found(part.dataset.swap)) throw new Error('not this page');
       // Every live part is brought up to date together, so counts elsewhere never go stale.
       for (const each of live()) {
         const next = found(each.dataset.swap);
-        if (next) each.replaceChildren(...next.childNodes);
+        if (next) { each.replaceChildren(...next.childNodes); localTimes(each); }
       }
       // An action's own message is shown here, where the person acted.
       const notice = page.querySelector('main > .notice[data-result]');
@@ -35485,7 +35575,9 @@ var PAGE_SCRIPT = `(() => {
       const field = part.querySelector('.now textarea, .now input');
       if (field) field.focus({ preventScroll: true });
     } catch {
-      location.assign(response && response.redirected ? response.url : (init ? location.pathname + '#' + part.dataset.swap : url));
+      // Never reached the server (offline, refused): the form is sent as without the script.
+      if (!response && form) { form.submit(); return; }
+      open(response && response.redirected ? response.url : (init ? location.pathname + '#' + part.dataset.swap : url));
     } finally {
       part.removeAttribute('aria-busy');
     }
@@ -35528,7 +35620,7 @@ var PAGE_SCRIPT = `(() => {
     try {
       const response = await fetch(entry.action, { method: 'POST', body: new URLSearchParams(entry.body), credentials: 'same-origin' });
       at = new URL(response.url);
-      page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      page = parse(await response.text());
       if (!response.ok || at.pathname !== location.pathname || at.searchParams.has('error') || !page.querySelector('[data-swap]')) page = undefined;
     } catch {
       page = undefined;
@@ -35539,7 +35631,7 @@ var PAGE_SCRIPT = `(() => {
       for (const each of live()) {
         if (each.dataset.swap === 'questions') continue;
         const next = page.querySelector('[data-swap="' + each.dataset.swap + '"]');
-        if (next) each.replaceChildren(...next.childNodes);
+        if (next) { each.replaceChildren(...next.childNodes); localTimes(each); }
       }
       said = at.searchParams.get('saved') === '0.0.1'
         ? 'Your answer to \u201C' + entry.question + '\u201D was not saved: it held something Atrium never keeps, such as a password or an ID number.'
@@ -35566,6 +35658,9 @@ var PAGE_SCRIPT = `(() => {
       part.addEventListener('submit', (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || (form.method || '').toLowerCase() !== 'post') return;
+        // A form's own script (passwords, photos, imports) has taken this submit, and sends it again
+        // when it is ready; sending it now as well raced two requests and lost a password change.
+        if (event.defaultPrevented) return;
         event.preventDefault();
         const button = event.submitter;
         const body = new URLSearchParams(new FormData(form, button || undefined));
@@ -35581,7 +35676,7 @@ var PAGE_SCRIPT = `(() => {
           button.setAttribute('aria-busy', 'true');
           button.disabled = true;
         }
-        swap(part, form.action, { method: 'POST', body });
+        swap(part, form.action, { method: 'POST', body }, form);
       });
     }
   }
@@ -35863,7 +35958,7 @@ ${input2.body}
     `style-src 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
     ...input2.formsStayHere ? ["form-action 'self'"] : [],
-    ...input2.sendsRequests ? ["connect-src 'self'"] : [],
+    ...input2.sendsRequests || input2.body.includes("data-swap") ? ["connect-src 'self'"] : [],
     "frame-ancestors 'none'",
     "base-uri 'none'"
   ].join("; ");
@@ -35889,7 +35984,9 @@ var STYLE = `
   .who { display: flex; gap: 12px; flex: 1; min-width: 0; align-items: flex-start; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 600; font-size: 17px; }
   .avatar.large { width: 64px; height: 64px; font-size: 26px; }
-  header .who { align-items: center; }
+  /* On a phone the name takes the row and the buttons go under it, never over it. */
+  header .who { align-items: center; flex: 1 1 260px; }
+  header .who > div { min-width: 0; overflow-wrap: anywhere; }
   .meta { display: block; font-size: 13px; color: var(--muted); }
   label .meta { display: inline; margin-left: 6px; font-weight: 400; }
   .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: 2px; }
@@ -35899,6 +35996,8 @@ var STYLE = `
   details { position: relative; }
   summary { list-style: none; cursor: pointer; padding: 6px 12px; font-size: 14px; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; color: var(--danger); }
   summary.plain { color: inherit; }
+  /* As wide as its words, like every other button: never a bar across the card. */
+  details[data-confirm] > summary { display: inline-block; }
   summary::-webkit-details-marker { display: none; }
   details[open] > summary { margin-bottom: 8px; }
   details.more { margin-top: 2px; }
@@ -35967,7 +36066,7 @@ var STYLE = `
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .narrow { max-width: 480px; margin: 8vh auto 0; }
   .narrow button.primary { width: 100%; margin-top: 16px; }
-  @media (max-width: 560px) { body { padding: 16px; } section { padding: 16px; } ul.items li { flex-direction: column; } .row-actions { justify-content: flex-start; } .grid-2 { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { body { padding: 16px; } section { padding: 16px; } ul.items li { flex-direction: column; } .row-actions { justify-content: flex-start; } ul.items li.keep-row { flex-direction: row; align-items: center; } .grid-2 { grid-template-columns: 1fr; } }
 `;
 function formToken(token) {
   return `<input type="hidden" name="form" value="${escapeHtml(token)}">`;
@@ -35994,8 +36093,8 @@ function action(form, path4, label, options = {}) {
 }
 __name(action, "action");
 function confirmed(form, path4, label, confirm, options = {}) {
-  const { question = `${confirm}?`, ...rest } = options;
-  return `<details data-confirm="${escapeHtml(question)}"><summary>${escapeHtml(label)}</summary>${action(form, path4, confirm, { danger: true, ...rest })}</details>`;
+  const { question = `${confirm}?`, plain = false, ...rest } = options;
+  return `<details data-confirm="${escapeHtml(question)}"><summary${plain ? ' class="plain"' : ""}>${escapeHtml(label)}</summary>${action(form, path4, confirm, { danger: !plain, ...rest })}</details>`;
 }
 __name(confirmed, "confirmed");
 function shortList(items, shown) {
@@ -36291,7 +36390,8 @@ function recoverySection(form, lock2) {
   ${confirmed(form, "/account/recovery-key", "Make a new recovery key", "Make a new one; the old one stops working", { question: "Make a new recovery key? The one you have now stops working." })}`;
 }
 __name(recoverySection, "recoverySection");
-function recoveryKeyPage(recoveryKey) {
+function recoveryKeyPage(recoveryKey, service) {
+  const how = service ? `If you forget your password, choose \u201CForgot your password?\u201D when you sign in, and type this key there to set a new one. It is the only way back into your account and your private memories: nobody else can open them, not even ${escapeHtml(service)}.` : "If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.";
   return renderPage({
     title: "Your recovery key",
     style: `${STYLE}
@@ -36301,7 +36401,7 @@ function recoveryKeyPage(recoveryKey) {
 <p class="warning">This is the only time it is shown. Write it on paper, or save it in your password manager.</p>
 <p id="recovery-key" class="recovery">${escapeHtml(recoveryKey)}</p>
 ${copyButton("recovery-key", "Copy")}
-<p>If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.</p>
+<p>${how}</p>
 <p>Keep it to yourself. With your password reset, anyone who has it could read your private memories.</p>
 <form method="get" action="/account" class="spaced"><input type="hidden" name="done" value="recovery-key-saved"><button type="submit" class="primary">I have saved it</button></form>
 </section></main>`
@@ -36432,9 +36532,9 @@ var SECTIONS = [
   ["questions", "Questions"],
   ["memories", "Memories"],
   ["people", "People"],
-  ["reads", "Questions answered"],
-  ["password", "Password"],
-  ["blocked", "Blocked"]
+  ["reads", "Who asked"],
+  // Your name, password, blocked people and deleting the account: one place, as an app's settings.
+  ["name", "Settings"]
 ];
 function overview(input2) {
   return `${guide(input2)}
@@ -36470,6 +36570,12 @@ var OVERVIEW_STYLE = `
   nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
   nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
   nav.jump a:hover { color: var(--ink); background: var(--panel); }
+  /* The part of the page being read (page script), so the bar says where you are. */
+  nav.jump a[aria-current] { color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px 0 var(--accent); }
+  /* More to the right: the last words fade, so the bar reads as one that scrolls. */
+  /* Drawn over the bar, not cut out of it, so nothing behind the bar shows through. */
+  nav.jump::after { content: ''; position: sticky; right: -4px; flex: 0 0 40px; margin-left: -40px; background: linear-gradient(to right, transparent, var(--ground) 80%); pointer-events: none; opacity: 0; transition: opacity .15s; }
+  nav.jump.more-right::after { opacity: 1; }
   @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; } ol.guide-steps li { flex-wrap: wrap; } .step-text { flex-basis: calc(100% - 40px); } .step-go, .step-post { margin-left: 40px; } .step-post .step-go { margin-left: 0; } }
 `;
 
@@ -36760,6 +36866,10 @@ var NOTICES = {
   "readers-everyone": "Everyone on this Atrium can now read what you share. Your private memories stay private.",
   "readers-approved": "Now only people you approve can read what you share.",
   "memory-private": "Made private. Only you can see it now.",
+  "recheck-shared": "Checked. It is safe to share, so it is shared now.",
+  "recheck-private": "Checked. It stays private: the filter keeps this kind of thing to you.",
+  "recheck-unchecked": "The filter still could not check it, so it stays private. Try again in a little while.",
+  "recheck-refused": "Checked. It is something Atrium never keeps, such as a password or an ID number, so it is deleted.",
   "memory-deleted": "Deleted for good.",
   "memory-restored": "Restored. It is used again, beside the fact that replaced it. Delete whichever one is wrong.",
   approved: "Approved. They can now read what you share.",
@@ -36768,6 +36878,7 @@ var NOTICES = {
   left: "Done. You no longer read what they share.",
   blocked: "Blocked. Neither of you can reach the other now.",
   unblocked: "Unblocked. Approvals between you are not restored.",
+  "unblocked-groups": "Unblocked. In any group you are both in, you see what each other shares again.",
   disconnected: "Disconnected. That assistant can no longer act for you.",
   "keys-revoked": "Your keys no longer work. Programs that used them are disconnected.",
   "name-saved": "Saved. Everyone on this Atrium now sees your new name.",
@@ -36788,6 +36899,7 @@ var PROBLEMS = {
   expired: "This page was open too long, or came from somewhere else. Please try again.",
   internal: "Something went wrong on the server. Please try again.",
   "wrong-password": "Your current password is not right.",
+  "delete-wrong-password": "That password is not right, so nothing was deleted.",
   rate_limited: "Too many wrong passwords. Wait a few minutes, then try again.",
   "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   "password-mismatch": "The two new passwords are not the same.",
@@ -36869,6 +36981,8 @@ function memoryItems(form, list, returnTo2, groups) {
       fields: { placement: "private", ...back3 }
     }) : action(form, `${base}/placement`, "Share", { fields: { placement: "shared", ...back3 } });
     const why = placement === "private" ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : "";
+    const unchecked = memory.placedBy === "filter" && memory.reasons.some((reason) => reason.kind === "check_failed");
+    const again = unchecked ? action(form, `${base}/recheck`, "Check again", { fields: back3 }) : "";
     const via = savedViaText(memory.savedVia);
     if (memory.locked) {
       return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date5(memory.createdAt)}</span></span><span class="row-actions">${remove}</span></li>`;
@@ -36876,7 +36990,7 @@ function memoryItems(form, list, returnTo2, groups) {
     const answer = splitAnswer(memory.text);
     const text5 = answer ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>` : escapeHtml(memory.text);
     const audience = groups && placement === "shared" ? audienceChooser(form, memory, groups, back3) : "";
-    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span>${audience}</span><span class="row-actions">${move}${remove}</span></li>`;
+    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span>${audience}</span><span class="row-actions">${again}${move}${remove}</span></li>`;
   });
 }
 __name(memoryItems, "memoryItems");
@@ -36976,16 +37090,17 @@ ${banner(input2.notice ? { text: NOTICES[input2.notice] } : input2.problem ? { t
   });
 }
 __name(memoriesPage, "memoriesPage");
-function personName(id, names) {
+function personName(id, names, handle = false) {
   const name = names[id];
-  return name ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id);
+  const shown = handle && id.includes("@") ? id.slice(0, id.lastIndexOf("@")) : id;
+  return name ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(shown)}</span>` : escapeHtml(shown);
 }
 __name(personName, "personName");
-function personList(people2, empty, names, photos) {
+function personList(people2, empty, names, photos, handle = false) {
   if (people2.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
-  const items = people2.map((person) => `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span></span><span class="row-actions">${person.actions}</span></li>`);
+  const items = people2.map((person) => `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names, handle)}${person.at ? `<span class="meta">Since ${date5(person.at)}</span>` : ""}</span></span><span class="row-actions">${person.actions}</span></li>`);
   return shortList(items, PEOPLE_SHOWN);
 }
 __name(personList, "personList");
@@ -37225,7 +37340,7 @@ function accountPage(input2) {
     id: item.blocked,
     at: item.createdAt,
     actions: action(form, `/account/blocks/${person(item.blocked)}/remove`, "Unblock")
-  })), "You have not blocked anyone.", names, input2.photos);
+  })), "You have not blocked anyone.", names, input2.photos, Boolean(home));
   const reads = readsSection({ answered: input2.answered });
   const password = input2.accountUrl ? `<p>Your password and recovery key are on your Atrium account, the same for every Atrium you are in.</p>
   <p><a href="${escapeHtml(input2.accountUrl)}">Open your account</a></p>` : input2.hasPassword ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
@@ -37253,7 +37368,7 @@ function accountPage(input2) {
     passwordForms: true,
     body: `<main class="page">
 <header>
-  <div class="who">${avatar(member.id, member.displayName, input2.photos, "large")}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div></div>
+  <div class="who">${avatar(member.id, member.displayName, input2.photos, "large")}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(home ? member.id.slice(0, member.id.lastIndexOf("@")) : member.id)}</p></div></div>
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ""}${home ? `<a href="${escapeHtml(home.groupsUrl)}">Your groups</a>` : ""}${action(form, "/account/sign-out", "Sign out")}</nav>
 </header>
 ${welcome ? keepAddress(input2.origin ?? "", member) : statusBanner(input2)}
@@ -37604,13 +37719,16 @@ function createAccountRoutes(options) {
     app.post("/delete", signedIn, async (c) => {
       const form = await formFields(c);
       if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
-        return back(c, "error=expired", "password");
+        return back(c, "error=expired", "delete-account");
       }
       try {
         await atrium.accounts.unlock({ username: home.username, password: form.password ?? "" });
       } catch (error62) {
-        if (error62 instanceof AtriumError && (error62.code === "forbidden" || error62.code === "rate_limited")) {
-          return back(c, `error=${problemFor(error62)}`, "password");
+        if (error62 instanceof AtriumError && error62.code === "forbidden") {
+          return back(c, "error=delete-wrong-password", "delete-account");
+        }
+        if (error62 instanceof AtriumError && error62.code === "rate_limited") {
+          return back(c, `error=${problemFor(error62)}`, "delete-account");
         }
         throw error62;
       }
@@ -37737,6 +37855,10 @@ function createAccountRoutes(options) {
       return `done=memory-${placement}`;
     }
   ));
+  app.post("/memories/:id/recheck", signedIn, act((_c, form) => form.section === "questions" ? "questions" : "memories", async (c) => {
+    const { outcome } = await atrium.recheck(c.var.member.id, c.req.param("id") ?? "", c.var.key);
+    return `done=recheck-${outcome}`;
+  }));
   app.post("/memories/:id/delete", signedIn, act("memories", async (c) => {
     await atrium.forget(c.var.member.id, c.req.param("id") ?? "");
     return "done=memory-deleted";
@@ -37837,7 +37959,7 @@ function createAccountRoutes(options) {
   }));
   app.post("/blocks/:person/remove", signedIn, act("blocked", async (c) => {
     await atrium.unblock(c.var.member.id, c.req.param("person") ?? "");
-    return "done=unblocked";
+    return home ? "done=unblocked-groups" : "done=unblocked";
   }));
   app.post("/assistants/:id/remove", signedIn, act("assistants", async (c) => {
     await atrium.connections.remove(c.var.member.id, c.req.param("id") ?? "");
@@ -37863,7 +37985,7 @@ function createAccountRoutes(options) {
     if (!c.var.key) {
       return back(c, "error=not-open", "password");
     }
-    return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key)));
+    return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key), home?.service));
   });
   app.post(
     "/unlock",
@@ -38725,6 +38847,7 @@ var GROUP_NOTICES = {
   left: "You left the group. Your memories are all still yours.",
   removed: "Done. They are no longer in this group, and its link will not let them back in.",
   "admin-made": "Done. They are an administrator of this group too.",
+  "admin-dismissed": "Done. They are no longer an administrator. They are still in the group.",
   "let-back": "Done. They can join again with the link.",
   renamed: "Saved.",
   ended: "The group is ended. Nobody\u2019s memories were deleted."
@@ -38751,6 +38874,8 @@ var GROUP_STYLE = `
   .address { display: flex; align-items: center; gap: 6px; }
   .address span { color: var(--muted); white-space: nowrap; }
   .address input { flex: 1; min-width: 0; }
+  .back { display: inline-block; margin-bottom: 8px; font-weight: 600; text-decoration: none; }
+  header h1 { margin: 0 0 2px; }
 `;
 function status(notice, problem2) {
   if (notice && notice in GROUP_NOTICES) {
@@ -38808,17 +38933,20 @@ function groupPage(input2) {
   const base = `/g/${encodeURIComponent(group.name)}`;
   const rows = group.people.map((person) => {
     const you = person.username === input2.username;
-    const buttons = group.admin && !you ? `<span class="row-actions">${person.admin ? "" : action(form, `${base}/admins`, "Make admin", { fields: { person: person.username } })}${confirmed(form, `${base}/remove`, "Remove", "Remove from the group", {
-      fields: { person: person.username },
+    const fields = { person: person.username };
+    const menu = group.admin && !you ? `<span class="row-actions"><details class="person-more"><summary class="plain" aria-label="More for ${escapeHtml(person.name)}" title="More">\u22EF</summary><div class="menu">${person.admin ? action(form, `${base}/admins/dismiss`, "Dismiss as admin", { fields }) : action(form, `${base}/admins`, "Make admin", { fields })}${confirmed(form, `${base}/remove`, "Remove from the group", "Remove from the group", {
+      fields,
       question: `Take ${person.name} out of ${group.title}? They stop seeing what the group shares, and the group stops seeing theirs. Nobody\u2019s memories are deleted.`
-    })}</span>` : "";
-    return `<li><span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}</span></span>${buttons}</li>`;
+    })}</div></details></span>` : "";
+    const id = input2.personId?.(person.username) ?? person.username;
+    return `<li class="keep-row"><span class="who">${avatar(id, person.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}</span></span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>
   ${input2.invite ? `${copyBox("invite-link", "Send this link to everyone you want in the group", input2.invite.url, { share: `Join ${group.title} on Atrium:` })}
   <p class="hint">Anyone with it can join until ${day(input2.invite.expiresAt)}, so send it only to people you want in the group. They make an account first if they have none.</p>
   ${group.admin ? confirmed(form, `${base}/invite`, "Make a new link", "Make a new link", {
+    plain: true,
     question: "Make a new link? The old one stops working at once; people already in the group stay in."
   }) : ""}` : "<p>The link could not be loaded just now. Reload the page to try again.</p>"}
 </section>`;
@@ -38840,7 +38968,7 @@ function groupPage(input2) {
     style: STYLE + GROUP_STYLE,
     formsStayHere: true,
     body: `<main class="page">
-<header><div><h1>${escapeHtml(group.title)}</h1><p>${people(group.members)} \xB7 <a href="/groups">Your groups</a></p></div></header>
+<header><div><a class="back" href="/groups">\u2190 Your groups</a><h1>${escapeHtml(group.title)}</h1><p class="meta">${people(group.members)}</p></div></header>
 ${status(input2.notice, input2.problem)}
 ${alone ? invite : ""}
 <section aria-labelledby="sharing">
@@ -38854,7 +38982,7 @@ ${alone ? invite : ""}
   <ul class="items">${rows.join("")}</ul>
   ${group.removed && group.removed.length > 0 ? `<h3>Taken out</h3>
   <p class="hint">The link does not let them back in.</p>
-  <ul class="items">${group.removed.map((gone) => `<li><span class="item-text"><strong>${escapeHtml(gone.name)}</strong><span class="meta">${escapeHtml(gone.username)}</span></span><span class="row-actions">${action(form, `${base}/let-back`, "Let back in", { fields: { person: gone.username } })}</span></li>`).join("")}</ul>` : ""}
+  <ul class="items">${group.removed.map((gone) => `<li class="keep-row"><span class="who">${avatar(input2.personId?.(gone.username) ?? gone.username, gone.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(gone.name)}</strong><span class="meta">${escapeHtml(gone.username)}</span></span></span><span class="row-actions">${action(form, `${base}/let-back`, "Let back in", { fields: { person: gone.username } })}</span></li>`).join("")}</ul>` : ""}
 </section>
 ${alone ? "" : invite}
 ${manage}
@@ -38927,9 +39055,9 @@ function createGroupRoutes(options) {
   for (const path4 of ["/groups", "/g/*"]) {
     app.use(path4, noStore, sameSiteForms);
   }
-  const to = /* @__PURE__ */ __name((c, path4, query) => c.redirect(`${path4}?${query}`, 303), "to");
+  const to = /* @__PURE__ */ __name((c, path4, query, part) => c.redirect(`${path4}?${query}${part ? `#${part}` : ""}`, 303), "to");
   const result2 = /* @__PURE__ */ __name((problem2, done) => problem2 ? `error=${problem2}` : `done=${done}`, "result");
-  const act = /* @__PURE__ */ __name((run) => async (c) => {
+  const act = /* @__PURE__ */ __name((run, part) => async (c) => {
     const name = c.req.param("name") ?? "";
     const form = await formFields(c);
     const path4 = `/g/${encodeURIComponent(name)}`;
@@ -38937,10 +39065,11 @@ function createGroupRoutes(options) {
       return to(c, "/groups", "error=gone");
     }
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
-      return to(c, path4, "error=expired");
+      return to(c, path4, "error=expired", part);
     }
     const query = await run(c, name, form);
-    return to(c, query === "done=left" || query === "done=ended" ? "/groups" : path4, query);
+    const out = query === "done=left" || query === "done=ended";
+    return to(c, out ? "/groups" : path4, query, out ? void 0 : part);
   }, "act");
   app.get("/groups", signedIn, async (c) => {
     sessions.keep(c, c.var.session);
@@ -38996,6 +39125,8 @@ function createGroupRoutes(options) {
       form: sessions.formToken(c.var.session),
       group,
       username: home.username,
+      photos: options.photos ? await options.photos().catch(() => void 0) : void 0,
+      personId: options.personId,
       invite: typeof link2 === "string" ? void 0 : {
         url: `${origin}/g/${name}/join?${new URLSearchParams({ invite: link2.secret })}`,
         expiresAt: link2.expiresAt
@@ -39007,7 +39138,7 @@ function createGroupRoutes(options) {
   app.post("/g/:name/invite", signedIn, act(async (_c, name) => {
     const link2 = await groups.newLink(name);
     return typeof link2 === "string" ? `error=${link2}` : "done=new-link";
-  }));
+  }, "invite"));
   app.get("/g/:name/join", async (c) => {
     const name = c.req.param("name");
     const token = c.req.query("invite") ?? "";
@@ -39063,10 +39194,11 @@ function createGroupRoutes(options) {
   app.post("/g/:name/sharing", signedIn, act(async (_c, name, form) => {
     const on = form.on === "on";
     return result2(await groups.share(name, on), on ? "sharing-on" : "sharing-off");
-  }));
+  }, "sharing"));
   app.post("/g/:name/leave", signedIn, act(async (_c, name) => result2(await groups.leave(name), "left")));
   app.post("/g/:name/remove", signedIn, act(async (_c, name, form) => result2(await groups.remove(name, form.person ?? ""), "removed")));
   app.post("/g/:name/admins", signedIn, act(async (_c, name, form) => result2(await groups.makeAdmin(name, form.person ?? ""), "admin-made")));
+  app.post("/g/:name/admins/dismiss", signedIn, act(async (_c, name, form) => result2(await groups.dismissAdmin(name, form.person ?? ""), "admin-dismissed")));
   app.post("/g/:name/let-back", signedIn, act(async (_c, name, form) => result2(await groups.letBack(name, form.person ?? ""), "let-back")));
   app.post("/g/:name/rename", signedIn, act(async (_c, name, form) => {
     const title = (form.title ?? "").trim();
@@ -39074,7 +39206,7 @@ function createGroupRoutes(options) {
       return "error=title";
     }
     return result2(await groups.rename(name, title), "renamed");
-  }));
+  }, "manage"));
   app.post("/g/:name/end", signedIn, act(async (_c, name) => result2(await groups.end(name), "ended")));
   return app;
 }
@@ -50609,7 +50741,19 @@ function createApp(options) {
     home
   }));
   if (home) {
-    app.route("/", createGroupRoutes({ home, sessions, publicUrl }));
+    const photosOn = options.photos !== false;
+    app.route("/", createGroupRoutes({
+      home,
+      sessions,
+      publicUrl,
+      personId: /* @__PURE__ */ __name((username) => atrium.personId(username), "personId"),
+      photos: photosOn ? async () => {
+        const all = new Map(await home.photoVersions());
+        for (const [id, version3] of await atrium.photoVersions())
+          all.set(id, version3);
+        return all;
+      } : void 0
+    }));
   }
   if (!home) {
     app.route("/join", createJoinRoutes({ atrium, sessions, publicUrl }));

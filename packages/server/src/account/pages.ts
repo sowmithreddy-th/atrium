@@ -58,6 +58,12 @@ export const NOTICES = {
     'Everyone on this Atrium can now read what you share. Your private memories stay private.',
   'readers-approved': 'Now only people you approve can read what you share.',
   'memory-private': 'Made private. Only you can see it now.',
+  'recheck-shared': 'Checked. It is safe to share, so it is shared now.',
+  'recheck-private': 'Checked. It stays private: the filter keeps this kind of thing to you.',
+  'recheck-unchecked':
+    'The filter still could not check it, so it stays private. Try again in a little while.',
+  'recheck-refused':
+    'Checked. It is something Atrium never keeps, such as a password or an ID number, so it is deleted.',
   'memory-deleted': 'Deleted for good.',
   'memory-restored':
     'Restored. It is used again, beside the fact that replaced it. Delete whichever one is wrong.',
@@ -67,6 +73,8 @@ export const NOTICES = {
   left: 'Done. You no longer read what they share.',
   blocked: 'Blocked. Neither of you can reach the other now.',
   unblocked: 'Unblocked. Approvals between you are not restored.',
+  'unblocked-groups':
+    'Unblocked. In any group you are both in, you see what each other shares again.',
   disconnected: 'Disconnected. That assistant can no longer act for you.',
   'keys-revoked': 'Your keys no longer work. Programs that used them are disconnected.',
   'name-saved': 'Saved. Everyone on this Atrium now sees your new name.',
@@ -100,6 +108,7 @@ export const PROBLEMS = {
   expired: 'This page was open too long, or came from somewhere else. Please try again.',
   internal: 'Something went wrong on the server. Please try again.',
   'wrong-password': 'Your current password is not right.',
+  'delete-wrong-password': 'That password is not right, so nothing was deleted.',
   rate_limited: 'Too many wrong passwords. Wait a few minutes, then try again.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
@@ -244,6 +253,11 @@ function memoryItems(
         : action(form, `${base}/placement`, 'Share', { fields: { placement: 'shared', ...back } });
     const why =
       placement === 'private' ? `<span class="meta">${escapeHtml(reasonText(memory))}</span>` : '';
+    // The filter could not check it: ask it again before the person has to decide alone.
+    const unchecked =
+      memory.placedBy === 'filter' &&
+      memory.reasons.some((reason) => reason.kind === 'check_failed');
+    const again = unchecked ? action(form, `${base}/recheck`, 'Check again', { fields: back }) : '';
     const via = savedViaText(memory.savedVia);
     if (memory.locked) {
       return `<li><span class="item-text"><span class="lock-text">${LOCKED_TEXT}</span><span class="meta">Saved ${date(memory.createdAt)}</span></span><span class="row-actions">${remove}</span></li>`;
@@ -254,7 +268,7 @@ function memoryItems(
       : escapeHtml(memory.text);
     const audience =
       groups && placement === 'shared' ? audienceChooser(form, memory, groups, back) : '';
-    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span>${audience}</span><span class="row-actions">${move}${remove}</span></li>`;
+    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span>${audience}</span><span class="row-actions">${again}${move}${remove}</span></li>`;
   });
 }
 
@@ -394,11 +408,13 @@ ${banner(input.notice ? { text: NOTICES[input.notice] } : input.problem ? { text
 }
 
 /** A person as people know them: their name, with their address under it. */
-function personName(id: string, names: Readonly<Record<string, string>>): string {
+/** A person's name over how they are found: their address, or in a home just their username. */
+function personName(id: string, names: Readonly<Record<string, string>>, handle = false): string {
   const name = names[id];
+  const shown = handle && id.includes('@') ? id.slice(0, id.lastIndexOf('@')) : id;
   return name
-    ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(id)}</span>`
-    : escapeHtml(id);
+    ? `<strong>${escapeHtml(name)}</strong><span class="meta">${escapeHtml(shown)}</span>`
+    : escapeHtml(shown);
 }
 
 function personList(
@@ -406,13 +422,14 @@ function personList(
   empty: string,
   names: Readonly<Record<string, string>>,
   photos?: ReadonlyMap<string, string>,
+  handle = false,
 ): string {
   if (people.length === 0) {
     return `<p class="empty">${escapeHtml(empty)}</p>`;
   }
   const items = people.map(
     (person) =>
-      `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names)}${person.at ? `<span class="meta">Since ${date(person.at)}</span>` : ''}</span></span><span class="row-actions">${person.actions}</span></li>`,
+      `<li><span class="who">${avatar(person.id, names[person.id], photos)}<span class="item-text">${personName(person.id, names, handle)}${person.at ? `<span class="meta">Since ${date(person.at)}</span>` : ''}</span></span><span class="row-actions">${person.actions}</span></li>`,
   );
   return shortList(items, PEOPLE_SHOWN);
 }
@@ -800,6 +817,7 @@ export function accountPage(input: {
     'You have not blocked anyone.',
     names,
     input.photos,
+    Boolean(home),
   );
   const reads = readsSection({ answered: input.answered });
   const password = input.accountUrl
@@ -842,7 +860,7 @@ export function accountPage(input: {
     passwordForms: true,
     body: `<main class="page">
 <header>
-  <div class="who">${avatar(member.id, member.displayName, input.photos, 'large')}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(member.id)}</p></div></div>
+  <div class="who">${avatar(member.id, member.displayName, input.photos, 'large')}<div><h1>${escapeHtml(member.displayName)}</h1><p>${escapeHtml(home ? member.id.slice(0, member.id.lastIndexOf('@')) : member.id)}</p></div></div>
   <nav>${member.admin ? '<a href="/admin">Administration</a>' : ''}${home ? `<a href="${escapeHtml(home.groupsUrl)}">Your groups</a>` : ''}${action(form, '/account/sign-out', 'Sign out')}</nav>
 </header>
 ${welcome ? keepAddress(input.origin ?? '', member) : statusBanner(input)}

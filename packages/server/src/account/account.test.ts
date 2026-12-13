@@ -349,17 +349,13 @@ describe('the page', () => {
     expect(page).toMatch(
       /class="tile alert-tile" href="#people"><span class="tile-value">1<\/span><span class="tile-label">Person asking/,
     );
-    for (const id of [
-      'add',
-      'questions',
-      'memories',
-      'people',
-      'reads',
-      'assistants',
-      'password',
-      'blocked',
-    ]) {
+    for (const id of ['add', 'questions', 'memories', 'people', 'reads', 'assistants', 'name']) {
       expect(page).toContain(`href="#${id}"`);
+      expect(page).toContain(`id="${id}"`);
+    }
+    // Name, password and blocks sit under one Settings link, each still a part of its own.
+    expect(page).toContain('href="#name">Settings</a>');
+    for (const id of ['password', 'blocked']) {
       expect(page).toContain(`id="${id}"`);
     }
     expect(page).toContain('<div class="brand">');
@@ -594,6 +590,8 @@ describe('the page', () => {
     // The page may send requests back to this server, and the form says how many memories a part holds.
     expect(page.headers.get('content-security-policy')).toContain("connect-src 'self'");
     const html = await page.text();
+    // Without it, every button that updates the page in place waited on "One moment…" for ever.
+    expect(html).toContain('data-swap=');
     expect(html).toContain('data-import-parts="50"');
     expect(html).toContain('data-import-progress');
 

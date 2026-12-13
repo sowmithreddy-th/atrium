@@ -219,7 +219,23 @@ export function createApp(options: AppOptions) {
     }),
   );
   if (home) {
-    app.route('/', createGroupRoutes({ home, sessions, publicUrl }));
+    const photosOn = options.photos !== false;
+    app.route(
+      '/',
+      createGroupRoutes({
+        home,
+        sessions,
+        publicUrl,
+        personId: (username) => atrium.personId(username),
+        photos: photosOn
+          ? async () => {
+              const all = new Map(await home.photoVersions());
+              for (const [id, version] of await atrium.photoVersions()) all.set(id, version);
+              return all;
+            }
+          : undefined,
+      }),
+    );
   }
   // A home is joined through the service's groups, and nobody administers it.
   if (!home) {

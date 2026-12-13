@@ -310,6 +310,22 @@ export class GroupBook {
     return undefined;
   }
 
+  /**
+   * For an administrator: someone else stops being one (WhatsApp's "Dismiss as admin"). Yourself
+   * never: an administrator steps down by leaving, so a group always keeps one.
+   */
+  dismissAdmin(by: string, username: string): GroupProblem | undefined {
+    const me = this.#member(by);
+    if (!me) return 'gone';
+    if (!me.admin) return 'admin';
+    const members = this.#members();
+    const them = members.find((kept) => kept.username === username);
+    if (!them || by === username) return 'gone';
+    them.admin = false;
+    this.#save(members);
+    return undefined;
+  }
+
   rename(by: string, title: string): GroupProblem | undefined {
     const me = this.#member(by);
     const info = this.#info();

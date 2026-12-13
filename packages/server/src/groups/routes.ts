@@ -47,6 +47,9 @@ export function createGroupRoutes(options: {
   home: HomeHosting;
   sessions: WebSessions;
   publicUrl?: string | undefined;
+  /** Photo versions by person id, when photos are on. */
+  photos?: (() => Promise<ReadonlyMap<string, string>>) | undefined;
+  personId?: ((username: string) => string) | undefined;
 }) {
   const { home, sessions } = options;
   const groups = home.groups;
@@ -58,13 +61,18 @@ export function createGroupRoutes(options: {
   }
 
   /** Back to a page with a result, as a word the page turns into a sentence. */
-  const to = (c: Context, path: string, query: string) => c.redirect(`${path}?${query}`, 303);
+  const to = (c: Context, path: string, query: string, part?: string) =>
+    c.redirect(`${path}?${query}${part ? `#${part}` : ''}`, 303);
   const result = (problem: GroupProblem | undefined, done: string) =>
     problem ? `error=${problem}` : `done=${done}`;
 
   /** A form for one group: the form token checked, the name checked, then `run`. */
+  // `part`: the section the press came from, so the page opens there again with its message.
   const act =
-    (run: (c: Context<WebEnv>, name: string, form: Record<string, string>) => Promise<string>) =>
+    (
+      run: (c: Context<WebEnv>, name: string, form: Record<string, string>) => Promise<string>,
+      part?: string,
+    ) =>
     async (c: Context<WebEnv>) => {
       const name = c.req.param('name') ?? '';
       const form = await formFields(c);
@@ -73,11 +81,12 @@ export function createGroupRoutes(options: {
         return to(c, '/groups', 'error=gone');
       }
       if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
-        return to(c, path, 'error=expired');
+        return to(c, path, 'error=expired', part);
       }
       const query = await run(c, name, form);
       // Out of the group: its page is not theirs any more.
-      return to(c, query === 'done=left' || query === 'done=ended' ? '/groups' : path, query);
+      const out = query === 'done=left' || query === 'done=ended';
+      return to(c, out ? '/groups' : path, query, out ? undefined : part);
     };
 
   app.get('/groups', signedIn, async (c) => {
@@ -149,6 +158,8 @@ export function createGroupRoutes(options: {
         form: sessions.formToken(c.var.session),
         group,
         username: home.username,
+        photos: options.photos ? await options.photos().catch(() => undefined) : undefined,
+        personId: options.personId,
         invite:
           typeof link === 'string'
             ? undefined
@@ -169,7 +180,7 @@ export function createGroupRoutes(options: {
     act(async (_c, name) => {
       const link = await groups.newLink(name);
       return typeof link === 'string' ? `error=${link}` : 'done=new-link';
-    }),
+    }, 'invite'),
   );
 
   app.get('/g/:name/join', async (c) => {
@@ -236,7 +247,7 @@ export function createGroupRoutes(options: {
     act(async (_c, name, form) => {
       const on = form.on === 'on';
       return result(await groups.share(name, on), on ? 'sharing-on' : 'sharing-off');
-    }),
+    }, 'sharing'),
   );
   app.post(
     '/g/:name/leave',
@@ -256,6 +267,13 @@ export function createGroupRoutes(options: {
     ),
   );
   app.post(
+    '/g/:name/admins/dismiss',
+    signedIn,
+    act(async (_c, name, form) =>
+      result(await groups.dismissAdmin(name, form.person ?? ''), 'admin-dismissed'),
+    ),
+  );
+  app.post(
     '/g/:name/let-back',
     signedIn,
     act(async (_c, name, form) =>
@@ -271,7 +289,7 @@ export function createGroupRoutes(options: {
         return 'error=title';
       }
       return result(await groups.rename(name, title), 'renamed');
-    }),
+    }, 'manage'),
   );
   app.post(
     '/g/:name/end',

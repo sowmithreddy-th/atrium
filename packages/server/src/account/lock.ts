@@ -94,8 +94,14 @@ export function recoverySection(form: string, lock: LockState): string {
   ${confirmed(form, '/account/recovery-key', 'Make a new recovery key', 'Make a new one; the old one stops working', { question: 'Make a new recovery key? The one you have now stops working.' })}`;
 }
 
-/** The recovery key, shown once. */
-export function recoveryKeyPage(recoveryKey: string): Page {
+/**
+ * The recovery key, shown once. `service`: on a hosted service people reset their own password
+ * with it (Forgot your password?); on an Atrium of your own, whoever runs it sends a sign-in link.
+ */
+export function recoveryKeyPage(recoveryKey: string, service?: string): Page {
+  const how = service
+    ? `If you forget your password, choose “Forgot your password?” when you sign in, and type this key there to set a new one. It is the only way back into your account and your private memories: nobody else can open them, not even ${escapeHtml(service)}.`
+    : 'If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.';
   return renderPage({
     title: 'Your recovery key',
     style: `${STYLE}
@@ -105,7 +111,7 @@ export function recoveryKeyPage(recoveryKey: string): Page {
 <p class="warning">This is the only time it is shown. Write it on paper, or save it in your password manager.</p>
 <p id="recovery-key" class="recovery">${escapeHtml(recoveryKey)}</p>
 ${copyButton('recovery-key', 'Copy')}
-<p>If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.</p>
+<p>${how}</p>
 <p>Keep it to yourself. With your password reset, anyone who has it could read your private memories.</p>
 <form method="get" action="/account" class="spaced"><input type="hidden" name="done" value="recovery-key-saved"><button type="submit" class="primary">I have saved it</button></form>
 </section></main>`,

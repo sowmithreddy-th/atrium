@@ -115,6 +115,8 @@ export interface HomeGroups {
   letBack(name: string, username: string): Promise<GroupProblem | undefined>;
   /** For an administrator: makes someone else an administrator too. */
   makeAdmin(name: string, username: string): Promise<GroupProblem | undefined>;
+  /** For an administrator: someone else stops being one. Never yourself: you leave instead. */
+  dismissAdmin(name: string, username: string): Promise<GroupProblem | undefined>;
   /** For an administrator: what the group is called. */
   rename(name: string, title: string): Promise<GroupProblem | undefined>;
   /** For an administrator: ends the group for everyone. Nobody's memories are deleted. */
