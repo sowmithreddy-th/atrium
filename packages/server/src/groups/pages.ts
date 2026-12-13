@@ -8,7 +8,8 @@ import { action, avatar, banner, confirmed, copyBox, day, formToken, STYLE } fro
  * own home, so nothing here deletes anyone's memories.
  */
 
-const things = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'thing' : 'things'}`;
+/** How many memories, as short as a tab: "Memories (6)". */
+const memories = (n: number) => `Memories (${n.toLocaleString('en-US')})`;
 
 export const GROUP_NOTICES = {
   started:
@@ -203,11 +204,11 @@ export function groupPage(input: {
       ? ''
       : you
         ? group.shares
-          ? `You share ${things(counts.mine)} with this group`
-          : 'You don’t share with this group'
+          ? memories(counts.mine)
+          : 'Not sharing with this group'
         : shared === undefined
-          ? 'Doesn’t share with you now'
-          : `${things(shared)} shared with you`;
+          ? 'Not sharing now'
+          : memories(shared);
     // One small control ("⋯") stays beside the name on a phone, where its menu has room to open.
     return `<li class="keep-row${quiet ? ' quiet' : ''}"><span class="who">${avatar(id, person.name, input.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? ' (you)' : ''}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ''}<span class="meta">${escapeHtml(person.username)} · joined ${day(person.joinedAt)}${held ? ' · <strong>You don’t share with them</strong>' : ''}</span>${amount ? `<span class="meta amount">${amount}</span>` : ''}</span></span>${menu}</li>`;
   });

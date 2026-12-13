@@ -397,8 +397,8 @@ describe('the hosted service', () => {
 
     // Beside each name, how much they share with you, counted in their own home.
     const before = await (await ravi.go('/g/friends')).text();
-    expect(before).toMatch(/Priya[\s\S]*?1 thing shared with you/);
-    expect(before).toMatch(/You share 1 thing with this group/);
+    expect(before).toMatch(/Priya[\s\S]*?Memories \(1\)/);
+    expect(before).toMatch(/\(you\)[\s\S]*?Memories \(1\)/);
 
     // From Ravi's row in one group: he reads nothing of Priya's through either group.
     const stop = await priya.post('/g/friends/withhold', {
@@ -413,10 +413,8 @@ describe('the hosted service', () => {
 
     // Her row is faint for him, saying only that she does not share now, never why.
     const after = await (await ravi.go('/g/friends')).text();
-    expect(after).toMatch(/class="keep-row quiet"[\s\S]*?Priya[\s\S]*?Doesn’t share with you now/);
-    expect(await (await meera.go('/g/friends')).text()).toMatch(
-      /Priya[\s\S]*?1 thing shared with you/,
-    );
+    expect(after).toMatch(/class="keep-row quiet"[\s\S]*?Priya[\s\S]*?Not sharing now/);
+    expect(await (await meera.go('/g/friends')).text()).toMatch(/Priya[\s\S]*?Memories \(1\)/);
     // His page says only what is true, as when she stops sharing with a whole group.
     expect(await (await ravi.go('/account')).text()).toMatch(
       /Priya[\s\S]*?they do not share with you now/,

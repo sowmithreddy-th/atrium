@@ -762,7 +762,7 @@ export function accountPage(input: {
           ? 'they do not share with you now'
           : count === undefined
             ? 'you can ask about them'
-            : `${count.toLocaleString('en-US')} ${count === 1 ? 'thing' : 'things'} shared with you`,
+            : `Memories (${count.toLocaleString('en-US')})`,
       );
       const name = names[id];
       // Named, so it never reads as the whole group's switch.

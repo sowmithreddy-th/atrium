@@ -10822,14 +10822,14 @@ __name(cleanPhoto, "cleanPhoto");
 var MEMORIES_FORMAT = "atrium-memories";
 var MEMORIES_FORMAT_VERSION = 2;
 var MEMORIES_FILE_LIMIT = 5e3;
-function memoriesFile(member, memories, at, photo) {
+function memoriesFile(member, memories2, at, photo) {
   return {
     format: MEMORIES_FORMAT,
     version: MEMORIES_FORMAT_VERSION,
     exportedAt: at.toISOString(),
     member: { id: member.id, name: member.displayName },
     ...photo ? { photo: { type: "image/jpeg", data: Buffer.from(photo.data).toString("base64") } } : {},
-    memories: memories.map((memory) => ({
+    memories: memories2.map((memory) => ({
       id: memory.id,
       text: memory.text,
       placement: memory.placement,
@@ -10842,9 +10842,9 @@ function memoriesFile(member, memories, at, photo) {
   };
 }
 __name(memoriesFile, "memoriesFile");
-function memoriesText(member, memories, at) {
-  const shared = memories.filter((memory) => memory.placement === "shared");
-  const kept = memories.filter((memory) => memory.placement === "private");
+function memoriesText(member, memories2, at) {
+  const shared = memories2.filter((memory) => memory.placement === "shared");
+  const kept = memories2.filter((memory) => memory.placement === "private");
   const lines = /* @__PURE__ */ __name((list) => list.length ? list.map((memory) => `- ${oneLine3(memory.text)}`).join("\n") : "(none)", "lines");
   return `What ${oneLine3(member.displayName)} keeps about themselves, ${at.toISOString().slice(0, 10)}
 
@@ -11564,10 +11564,10 @@ function createVaults(deps) {
       return made.key;
     },
     /** Locks the private ones among new memories before they are stored. */
-    async protect(memories, key) {
+    async protect(memories2, key) {
       const vaults = /* @__PURE__ */ new Map();
       const out = [];
-      for (const memory of memories) {
+      for (const memory of memories2) {
         if (memory.placement !== "private" || isMembersOwn(memory.text)) {
           out.push(memory);
           continue;
@@ -11586,8 +11586,8 @@ function createVaults(deps) {
       return out;
     },
     /** Opens what this key can; a memory it cannot open comes back marked locked, with no text. */
-    async reveal(memories, key) {
-      return Promise.all(memories.map(async (memory) => {
+    async reveal(memories2, key) {
+      return Promise.all(memories2.map(async (memory) => {
         if (!isMembersOwn(memory.text)) {
           return memory;
         }
@@ -12185,7 +12185,7 @@ function createAtrium(options) {
       for (let start2 = 0; start2 < fresh.length; start2 += LIMITS.statementsPerCall) {
         const batch = fresh.slice(start2, start2 + LIMITS.statementsPerCall);
         const results = await place(actor, batch.map((memory) => memory.text), void 0);
-        const memories = [];
+        const memories2 = [];
         results.forEach((result2, index) => {
           const from = batch[index];
           if (!from || result2.status === "refused") {
@@ -12199,9 +12199,9 @@ function createAtrium(options) {
             updatedAt: at
           };
           counts[memory.placement] += 1;
-          memories.push(memory);
+          memories2.push(memory);
         });
-        await store.addMemories(await vaults.protect(memories, key));
+        await store.addMemories(await vaults.protect(memories2, key));
       }
       return { ...counts, refused, alreadyThere };
     },
@@ -12490,19 +12490,19 @@ function createAtrium(options) {
       const shared = (await store.listMemories(subject, { placement: "shared" })).filter((memory) => seenThrough(memory, groups)).map(forReader);
       const question = (input2.question ?? "").trim();
       const ranked = rankByQuestion(shared, question);
-      let memories = ranked.slice(0, limit3);
+      let memories2 = ranked.slice(0, limit3);
       if (question && placer.selectRelevant && ranked.length > 0) {
         const candidates = ranked.slice(0, JUDGED_FACTS);
         const picked = await placer.selectRelevant(question, candidates.map((memory) => memory.text), limit3).catch(() => void 0);
         if (picked === void 0) {
           return { about: await requireMember(subject), memories: [], unchecked: true };
         }
-        memories = picked.map((index) => candidates[index]).filter((memory) => memory !== void 0).slice(0, limit3);
+        memories2 = picked.map((index) => candidates[index]).filter((memory) => memory !== void 0).slice(0, limit3);
       }
-      if (memories.length > 0) {
+      if (memories2.length > 0) {
         await store.addAnswer(subject, now());
       }
-      return { about: await requireMember(subject), memories };
+      return { about: await requireMember(subject), memories: memories2 };
     },
     /**
      * Asks about several people at once, each checked on their own, as one question for a group
@@ -12545,11 +12545,11 @@ function createAtrium(options) {
 }
 __name(createAtrium, "createAtrium");
 var COMPARED_FACTS = 40;
-function earlierToCompare(statements, memories) {
-  if (memories.length <= COMPARED_FACTS) {
-    return [...memories];
+function earlierToCompare(statements, memories2) {
+  if (memories2.length <= COMPARED_FACTS) {
+    return [...memories2];
   }
-  return rankByQuestion(memories, statements.join(" ")).slice(0, COMPARED_FACTS);
+  return rankByQuestion(memories2, statements.join(" ")).slice(0, COMPARED_FACTS);
 }
 __name(earlierToCompare, "earlierToCompare");
 function sameWords(text5) {
@@ -36405,8 +36405,8 @@ function lockNotice(form, member, lock2) {
   return "";
 }
 __name(lockNotice, "lockNotice");
-function unlockLine(form, member, lock2, memories) {
-  const locked = memories.filter((memory) => memory.locked).length;
+function unlockLine(form, member, lock2, memories2) {
+  const locked = memories2.filter((memory) => memory.locked).length;
   if (lock2.status !== "open" || lock2.opened || locked === 0) {
     return "";
   }
@@ -36658,9 +36658,9 @@ var QUESTIONS_STYLE = `
   .answer-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .answer-actions .skip { font-weight: 600; }
 `;
-function currentAnswers(memories) {
+function currentAnswers(memories2) {
   const answers = /* @__PURE__ */ new Map();
-  for (const memory of memories) {
+  for (const memory of memories2) {
     const split = splitAnswer(memory.text);
     if (split && !answers.has(split.question.id)) {
       answers.set(split.question.id, {
@@ -36720,8 +36720,8 @@ function nextUnanswered(answered, after) {
   return void 0;
 }
 __name(nextUnanswered, "nextUnanswered");
-function questionsSection(form, memories, view = {}) {
-  const answers = currentAnswers(memories);
+function questionsSection(form, memories2, view = {}) {
+  const answers = currentAnswers(memories2);
   const answeredIds = new Set(answers.keys());
   const chosen = view.q ? QUESTIONS.find((question) => question.id === view.q) : void 0;
   const asked = chosen ?? nextUnanswered(/* @__PURE__ */ new Set([...answeredIds, ...view.saving ?? []]), view.after);
@@ -36785,12 +36785,12 @@ function savedViaText(via) {
   }
 }
 __name(savedViaText, "savedViaText");
-function summarizeSaves(memories, now) {
+function summarizeSaves(memories2, now) {
   const today = Math.floor(now.getTime() / DAY_MS);
   const first = today - (SAVES_WINDOW_DAYS - 1);
   const counts = new Array(SAVES_WINDOW_DAYS).fill(0);
   const byName = /* @__PURE__ */ new Map();
-  for (const memory of memories) {
+  for (const memory of memories2) {
     const via = memory.savedVia;
     if (via?.kind !== "assistant")
       continue;
@@ -37039,8 +37039,8 @@ var EMPTY = {
   shared: "Nothing shared yet.",
   private: "Nothing private."
 };
-function memoryGroup(form, memories, placement, groups) {
-  const list = memories.filter((memory) => memory.placement === placement);
+function memoryGroup(form, memories2, placement, groups) {
+  const list = memories2.filter((memory) => memory.placement === placement);
   if (list.length === 0) {
     return `<p class="empty">${EMPTY[placement]}</p>`;
   }
@@ -37337,7 +37337,7 @@ function accountPage(input2) {
       facts.push(held ? "You don\u2019t share with them" : readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
       const count3 = input2.sharedWithMe?.get(id);
       const sharesWithMe = canAskSet.has(id);
-      facts.push(!sharesWithMe ? "they do not share with you now" : count3 === void 0 ? "you can ask about them" : `${count3.toLocaleString("en-US")} ${count3 === 1 ? "thing" : "things"} shared with you`);
+      facts.push(!sharesWithMe ? "they do not share with you now" : count3 === void 0 ? "you can ask about them" : `Memories (${count3.toLocaleString("en-US")})`);
       const name2 = names[id];
       const first = (name2 ?? "").split(" ")[0] || id.slice(0, id.lastIndexOf("@"));
       const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
@@ -37596,7 +37596,7 @@ function createAccountRoutes(options) {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
     const groupPeople = home ? await home.network.people(member.id) : void 0;
-    const [memories, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos, withheld, sharedWithMe] = await Promise.all([
+    const [memories2, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos, withheld, sharedWithMe] = await Promise.all([
       atrium.listMemories(member.id, {}, c.var.key),
       atrium.accessOverview(member.id),
       atrium.listBlocks(member.id),
@@ -37626,7 +37626,7 @@ function createAccountRoutes(options) {
     return page(c, accountPage({
       form: sessions.formToken(c.var.session),
       member,
-      memories,
+      memories: memories2,
       replaced,
       access,
       blocks,
@@ -37821,12 +37821,12 @@ function createAccountRoutes(options) {
     }
     sessions.keep(c, c.var.session);
     const query = c.req.query();
-    const memories = await atrium.listMemories(c.var.member.id, { placement }, c.var.key);
+    const memories2 = await atrium.listMemories(c.var.member.id, { placement }, c.var.key);
     const { notice, problem: problem2 } = readStatus(query);
     return page(c, memoriesPage({
       form: sessions.formToken(c.var.session),
       member: c.var.member,
-      memories,
+      memories: memories2,
       placement,
       query: (query.q ?? "").slice(0, 200),
       page: Number.parseInt(query.page ?? "1", 10) || 1,
@@ -37837,19 +37837,19 @@ function createAccountRoutes(options) {
   });
   app.get("/export", signedIn, async (c) => {
     const member = c.var.member;
-    const memories = (await atrium.listMemories(member.id, {}, c.var.key)).filter((memory) => !memory.locked);
+    const memories2 = (await atrium.listMemories(member.id, {}, c.var.key)).filter((memory) => !memory.locked);
     const at = /* @__PURE__ */ new Date();
     const handle = member.id.slice(0, member.id.lastIndexOf("@")).replace(/[^a-z0-9._-]/gi, "-");
     const name = `atrium-${handle}-${at.toISOString().slice(0, 10)}`;
     if (c.req.query("as") === "text") {
       c.header("Content-Type", "text/plain; charset=utf-8");
       c.header("Content-Disposition", `attachment; filename="${name}.txt"`);
-      return c.body(memoriesText(member, memories, at));
+      return c.body(memoriesText(member, memories2, at));
     }
     c.header("Content-Type", "application/json; charset=utf-8");
     c.header("Content-Disposition", `attachment; filename="${name}.json"`);
     const photo = photosOn ? await atrium.photo(member.id) : void 0;
-    return c.body(JSON.stringify(memoriesFile(member, memories, at, photo), null, 2));
+    return c.body(JSON.stringify(memoriesFile(member, memories2, at, photo), null, 2));
   });
   app.post("/import", signedIn, async (c) => {
     const inParts = (c.req.header("accept") ?? "").includes("application/json");
@@ -38902,7 +38902,7 @@ function problemFor2(error62) {
 __name(problemFor2, "problemFor");
 
 // ../server/dist/groups/pages.js
-var things = /* @__PURE__ */ __name((n) => `${n.toLocaleString("en-US")} ${n === 1 ? "thing" : "things"}`, "things");
+var memories = /* @__PURE__ */ __name((n) => `Memories (${n.toLocaleString("en-US")})`, "memories");
 var GROUP_NOTICES = {
   started: "Your group is started. Send its link to everyone you want in it: one message to the family chat is enough.",
   "new-link": "Here is a new link. The old one no longer works.",
@@ -39019,7 +39019,7 @@ function groupPage(input2) {
     const counts = input2.counts;
     const shared = counts ? you ? group.shares ? counts.mine : void 0 : counts.others.get(id) : void 0;
     const quiet = counts !== void 0 && shared === void 0;
-    const amount = !counts ? "" : you ? group.shares ? `You share ${things(counts.mine)} with this group` : "You don\u2019t share with this group" : shared === void 0 ? "Doesn\u2019t share with you now" : `${things(shared)} shared with you`;
+    const amount = !counts ? "" : you ? group.shares ? memories(counts.mine) : "Not sharing with this group" : shared === void 0 ? "Not sharing now" : memories(shared);
     return `<li class="keep-row${quiet ? " quiet" : ""}"><span class="who">${avatar(id, person.name, input2.photos)}<span class="item-text"><strong>${escapeHtml(person.name)}</strong>${you ? " (you)" : ""}${person.owner ? '<span class="badge">Owner</span>' : person.admin ? '<span class="badge">Admin</span>' : ""}<span class="meta">${escapeHtml(person.username)} \xB7 joined ${day(person.joinedAt)}${held ? " \xB7 <strong>You don\u2019t share with them</strong>" : ""}</span>${amount ? `<span class="meta amount">${amount}</span>` : ""}</span></span>${menu}</li>`;
   });
   const invite = `<section aria-labelledby="invite">
@@ -50109,9 +50109,9 @@ function createMcpServer(atrium, caller, version2) {
     },
     annotations: { readOnlyHint: true, openWorldHint: false }
   }, ({ question }) => guarded(async () => {
-    const memories = await atrium.recall(member, { question }, caller.key);
+    const memories2 = await atrium.recall(member, { question }, caller.key);
     return result({
-      memories: memories.map((memory) => ({
+      memories: memories2.map((memory) => ({
         text: memory.text,
         placement: memory.placement
       }))
@@ -50125,9 +50125,9 @@ function createMcpServer(atrium, caller, version2) {
     },
     annotations: { readOnlyHint: true, openWorldHint: false }
   }, ({ placement }) => guarded(async () => {
-    const memories = (await atrium.listMemories(member, { placement }, caller.key)).filter((memory) => !memory.locked);
+    const memories2 = (await atrium.listMemories(member, { placement }, caller.key)).filter((memory) => !memory.locked);
     return result({
-      memories: memories.map((memory) => ({
+      memories: memories2.map((memory) => ({
         text: memory.text,
         placement: memory.placement,
         savedAt: memory.createdAt.toISOString()
@@ -50925,17 +50925,17 @@ function createApp(options) {
   });
   v1.get("/memories/export", async (c) => {
     const member = await atrium.getMember(c.var.member);
-    const memories = (await atrium.listMemories(c.var.member, {}, c.var.key)).filter((memory) => !memory.locked);
+    const memories2 = (await atrium.listMemories(c.var.member, {}, c.var.key)).filter((memory) => !memory.locked);
     const photo = options.photos === false ? void 0 : await atrium.photo(member.id);
-    return c.json(memoriesFile(member, memories, /* @__PURE__ */ new Date(), photo));
+    return c.json(memoriesFile(member, memories2, /* @__PURE__ */ new Date(), photo));
   });
   v1.post("/memories/import", async (c) => {
     return c.json(await atrium.importMemories(c.var.member, await jsonBody(c), c.var.key));
   });
   v1.get("/memories", async (c) => {
     const query = parse5(schemas.memoryQuery, c.req.query());
-    const memories = await atrium.listMemories(c.var.member, query, c.var.key);
-    return c.json({ memories: memories.map(memoryView) });
+    const memories2 = await atrium.listMemories(c.var.member, query, c.var.key);
+    return c.json({ memories: memories2.map(memoryView) });
   });
   v1.patch("/memories/:id", async (c) => {
     const { placement } = parse5(schemas.setPlacement, await jsonBody(c));
@@ -107887,10 +107887,10 @@ var SqlStore = class _SqlStore {
   async revokeTokens(member) {
     return this.#db.prepare("DELETE FROM tokens WHERE member = ?").run(member).changes;
   }
-  async addMemories(memories) {
+  async addMemories(memories2) {
     const insert = this.#db.prepare(`INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, audience, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    const locked = await Promise.all(memories.map(async (memory) => ({
+    const locked = await Promise.all(memories2.map(async (memory) => ({
       memory,
       text: await this.#locker.lock(memory.text, memoryText(memory.id)),
       reasons: await this.#locker.lock(JSON.stringify(memory.reasons), memoryReasons(memory.id))
@@ -108098,14 +108098,14 @@ async function lockEverything(db, locker, keyed) {
       throw new Error("This encryption key does not open this database.");
     }
   }
-  const memories = db.prepare("SELECT id, text, reasons FROM memories").all().filter((row) => !isLocked(row.text) || !isLocked(row.reasons));
+  const memories2 = db.prepare("SELECT id, text, reasons FROM memories").all().filter((row) => !isLocked(row.text) || !isLocked(row.reasons));
   const settings = db.prepare("SELECT name, value FROM settings").all().filter((row) => !isLocked(row.value));
   const photos = db.prepare("SELECT member, version, data FROM photos").all().filter((row) => !isLocked(row.data));
-  if (check2 && memories.length === 0 && settings.length === 0 && photos.length === 0) {
+  if (check2 && memories2.length === 0 && settings.length === 0 && photos.length === 0) {
     return false;
   }
   const lock2 = /* @__PURE__ */ __name(async (value, place) => isLocked(value) ? value : locker.lock(value, place), "lock");
-  const lockedMemories = await Promise.all(memories.map(async (row) => {
+  const lockedMemories = await Promise.all(memories2.map(async (row) => {
     const id = row.id;
     return {
       id,
@@ -108139,7 +108139,7 @@ async function lockEverything(db, locker, keyed) {
       db.prepare("INSERT INTO settings (name, value) VALUES (?, ?)").run(KEY_CHECK, keyCheck);
     }
   });
-  return memories.length > 0 || settings.length > 0 || photos.length > 0;
+  return memories2.length > 0 || settings.length > 0 || photos.length > 0;
 }
 __name(lockEverything, "lockEverything");
 function isLockedDatabase(db) {
