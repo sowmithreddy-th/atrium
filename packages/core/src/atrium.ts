@@ -80,9 +80,6 @@ export interface Network {
   ): Promise<{ about: Member; memories: Memory[]; unchecked?: true } | undefined>;
 }
 
-/** A group's name, as an audience names it. */
-const GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-
 export interface AtriumOptions {
   readonly store: AtriumStore;
   readonly placer: Placer;
@@ -281,26 +278,6 @@ export function createAtrium(options: AtriumOptions) {
         'Here, the groups you are in decide who sees what you share.',
       );
     }
-  }
-
-  /** Whether a memory may be seen through these groups (`undefined`: no groups here). */
-  function seenThrough(memory: Memory, groups: readonly string[] | undefined): boolean {
-    return (
-      groups === undefined ||
-      memory.audience === undefined ||
-      memory.audience.some((group) => groups.includes(group))
-    );
-  }
-
-  /** A memory as it leaves for someone else: which groups it is for stays with its owner. */
-  function forReader(memory: Memory): Memory {
-    const { audience: _, ...rest } = memory;
-    return rest;
-  }
-
-  /** A new form of a memory keeps who the earlier one was for. */
-  function keepAudience(memory: Memory, earlier: Memory | undefined): Memory {
-    return earlier?.audience ? { ...memory, audience: earlier.audience } : memory;
   }
 
   async function authenticateKey(
@@ -751,12 +728,10 @@ export function createAtrium(options: AtriumOptions) {
             return result;
           }
           // A fact its owner chose to keep private stays private in its new form.
-          const memory: Memory = keepAudience(
+          const memory: Memory =
             replaces.placedBy === 'owner' && replaces.placement === 'private'
               ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
-              : result.memory,
-            replaces,
-          );
+              : result.memory;
           return { status: 'stored', memory, replaces };
         },
       );
@@ -861,12 +836,9 @@ export function createAtrium(options: AtriumOptions) {
       const keptPrivate = [...earlier, ...(replaces ? [replaces] : [])].some(
         (memory) => memory.placedBy === 'owner' && memory.placement === 'private',
       );
-      const memory: Memory = keepAudience(
-        keptPrivate
-          ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
-          : result.memory,
-        earlier[0] ?? replaces,
-      );
+      const memory: Memory = keptPrivate
+        ? { ...result.memory, placement: 'private', placedBy: 'owner', reasons: [] }
+        : result.memory;
       await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
@@ -1073,35 +1045,6 @@ export function createAtrium(options: AtriumOptions) {
     },
 
     /**
-     * Chooses who sees one of the actor's shared memories, where people share through groups:
-     * everyone they share with (`undefined`), or only people in these groups.
-     */
-    async setAudience(
-      actor: PersonId,
-      id: string,
-      groups: readonly string[] | undefined,
-    ): Promise<Memory> {
-      if (!options.network) {
-        throw new AtriumError('invalid', 'This Atrium has no groups to choose from.');
-      }
-      const memory = await ownMemory(actor, id);
-      let audience: string[] | undefined;
-      if (groups !== undefined) {
-        audience = [...new Set(groups.map((group) => group.trim().toLowerCase()))];
-        if (
-          audience.length === 0 ||
-          audience.length > 100 ||
-          audience.some((group) => !GROUP_NAME.test(group))
-        ) {
-          throw new AtriumError('invalid', 'Choose everyone, or one or more of your groups.');
-        }
-      }
-      await store.setAudience(id, audience);
-      const { audience: _, ...rest } = memory;
-      return audience ? { ...rest, audience } : rest;
-    },
-
-    /**
      * Keeps a card for someone kept elsewhere, where people share through groups, so blocks can
      * name them. The network calls this; nobody signs in as a card.
      */
@@ -1252,16 +1195,13 @@ export function createAtrium(options: AtriumOptions) {
       if (groups && groups.length === 0) {
         return undefined;
       }
-      return (await store.listMemories(subject, { placement: 'shared' })).filter((memory) =>
-        seenThrough(memory, groups),
-      ).length;
+      // A memory is private or shared, nothing between: every shared one, to everyone who may read.
+      return (await store.listMemories(subject, { placement: 'shared' })).length;
     },
 
-    /** How many of the actor's shared memories one group of theirs may see. */
-    async sharedWithGroup(actor: PersonId, group: string): Promise<number> {
-      return (await store.listMemories(actor, { placement: 'shared' })).filter((memory) =>
-        seenThrough(memory, [group]),
-      ).length;
+    /** How many shared memories the actor has: what every group they share with sees. */
+    async sharedTotal(actor: PersonId): Promise<number> {
+      return (await store.listMemories(actor, { placement: 'shared' })).length;
     },
 
     /**
@@ -1293,16 +1233,13 @@ export function createAtrium(options: AtriumOptions) {
       if (!(await mayReadHere(actor, subject))) {
         throw new AtriumError('not_available', 'That person cannot be reached.');
       }
-      // Where people share through groups, only through a group the two share now, and only the
-      // memories meant for one of those groups.
+      // Where people share through groups, only through a group the two share now.
       const groups = network ? await network.sharedGroups(actor, subject) : undefined;
       if (groups && groups.length === 0) {
         throw new AtriumError('not_available', 'That person cannot be reached.');
       }
 
-      const shared = (await store.listMemories(subject, { placement: 'shared' }))
-        .filter((memory) => seenThrough(memory, groups))
-        .map(forReader);
+      const shared = await store.listMemories(subject, { placement: 'shared' });
       const question = (input.question ?? '').trim();
       const ranked = rankByQuestion(shared, question);
       let memories = ranked.slice(0, limit);

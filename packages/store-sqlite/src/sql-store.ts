@@ -455,8 +455,8 @@ export class SqlStore implements AtriumStore {
 
   async addMemories(memories: readonly Memory[]) {
     const insert = this.#db.prepare(
-      `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, audience, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     // Locked first: a transaction cannot wait.
     const locked = await Promise.all(
@@ -478,7 +478,6 @@ export class SqlStore implements AtriumStore {
           reasons,
           via?.kind ?? null,
           via?.kind === 'assistant' ? via.name : null,
-          memory.audience ? JSON.stringify(memory.audience) : null,
           memory.createdAt.getTime(),
           memory.updatedAt.getTime(),
         );
@@ -518,12 +517,6 @@ export class SqlStore implements AtriumStore {
             .all(owner)
     ) as Row[];
     return Promise.all(rows.map((row) => this.#toMemory(row)));
-  }
-
-  async setAudience(id: string, audience: readonly string[] | undefined) {
-    this.#db
-      .prepare('UPDATE memories SET audience = ? WHERE id = ?')
-      .run(audience ? JSON.stringify(audience) : null, id);
   }
 
   async setReplaced(id: string, replaced: { by: string; at: Date } | undefined) {
@@ -1028,9 +1021,6 @@ async function toMemory(row: Row, locker: Locker): Promise<Memory> {
       await locker.open(row.reasons as string, memoryReasons(id)),
     ) as Memory['reasons'],
     ...savedVia(row),
-    ...(typeof row.audience === 'string'
-      ? { audience: JSON.parse(row.audience) as readonly string[] }
-      : {}),
     ...(typeof row.replaced_by === 'string'
       ? { replaced: { by: row.replaced_by, at: new Date(row.replaced_at as number) } }
       : {}),

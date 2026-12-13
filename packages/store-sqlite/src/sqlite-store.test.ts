@@ -184,7 +184,7 @@ describe('SqliteStore', () => {
     db.close();
   });
 
-  it('keeps cards for people kept elsewhere, and who each shared memory is for', async () => {
+  it('keeps cards for people kept elsewhere', async () => {
     const store = await memoryStore();
     const at = new Date('2026-12-11T00:00:00Z');
     await store.addMember({ id: MOM, displayName: 'Mom', admin: false, createdAt: at });
@@ -198,25 +198,37 @@ describe('SqliteStore', () => {
       createdAt: at,
     });
     expect(await store.getMember(RAVI)).toMatchObject({ displayName: 'Ravi K', elsewhere: true });
+  });
 
-    await store.addMemories([
-      {
-        id: 'a',
-        owner: MOM,
-        text: 'Loves jazz',
-        placement: 'shared',
-        placedBy: 'filter',
-        reasons: [],
-        audience: ['family'],
-        createdAt: at,
-        updatedAt: at,
-      },
-    ]);
-    expect((await store.getMemory('a'))?.audience).toEqual(['family']);
-    await store.setAudience('a', ['family', 'friends']);
-    expect((await store.getMemory('a'))?.audience).toEqual(['family', 'friends']);
-    await store.setAudience('a', undefined);
-    expect((await store.getMemory('a'))?.audience).toBeUndefined();
+  it('makes a memory once meant for only some groups private, and forgets the groups', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    folders.push(folder);
+    const path = join(folder, 'atrium.db');
+    const db = new Database(path);
+    const before = MIGRATIONS.length - 1;
+    for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
+    db.prepare(
+      "INSERT INTO members (id, display_name, created_at) VALUES ('mom@home.example', 'Mom', 1)",
+    ).run();
+    const add = db.prepare(
+      "INSERT INTO memories (id, owner, text, placement, placed_by, reasons, audience, created_at, updated_at) VALUES (?, 'mom@home.example', ?, 'shared', 'filter', '[]', ?, 1, 1)",
+    );
+    add.run('limited', 'Is planning a surprise', '["friends"]');
+    add.run('everyone', 'Loves jazz', null);
+    db.pragma(`user_version = ${before}`);
+    db.close();
+
+    const store = await SqliteStore.open(path);
+    open.push(store);
+    expect(await store.getMemory('limited')).toMatchObject({
+      placement: 'private',
+      placedBy: 'owner',
+    });
+    expect(await store.getMemory('everyone')).toMatchObject({
+      placement: 'shared',
+      placedBy: 'filter',
+    });
+    expect(Object.keys((await store.getMemory('limited')) ?? {})).not.toContain('audience');
   });
 
   it('remembers that a member hid the getting-started steps', async () => {

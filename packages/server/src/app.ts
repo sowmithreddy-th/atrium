@@ -247,8 +247,7 @@ export function createApp(options: AppOptions) {
         counts: home.sharedCounts
           ? {
               others: () => home.sharedCounts?.() ?? Promise.resolve(new Map()),
-              mine: (group) =>
-                atrium.sharedWithGroup(atrium.personId(home.username) as PersonId, group),
+              mine: () => atrium.sharedTotal(atrium.personId(home.username) as PersonId),
             }
           : undefined,
         photos: photosOn

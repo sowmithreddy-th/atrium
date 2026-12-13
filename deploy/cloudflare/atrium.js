@@ -11609,7 +11609,6 @@ __name(payload, "payload");
 
 // ../core/dist/atrium.js
 var SEPARATE2 = { relation: "separate" };
-var GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var LIMITS = {
   statementsPerCall: 50,
   statementLength: 1e3,
@@ -11721,19 +11720,6 @@ function createAtrium(options) {
     }
   }
   __name(noApprovalsOnNetwork, "noApprovalsOnNetwork");
-  function seenThrough(memory, groups) {
-    return groups === void 0 || memory.audience === void 0 || memory.audience.some((group) => groups.includes(group));
-  }
-  __name(seenThrough, "seenThrough");
-  function forReader(memory) {
-    const { audience: _, ...rest } = memory;
-    return rest;
-  }
-  __name(forReader, "forReader");
-  function keepAudience(memory, earlier) {
-    return earlier?.audience ? { ...memory, audience: earlier.audience } : memory;
-  }
-  __name(keepAudience, "keepAudience");
   async function authenticateKey(token) {
     if (!token.startsWith(TOKEN_PREFIX)) {
       return void 0;
@@ -12079,7 +12065,7 @@ function createAtrium(options) {
         if (result2.status !== "stored" || !replaces) {
           return result2;
         }
-        const memory = keepAudience(replaces.placedBy === "owner" && replaces.placement === "private" ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory, replaces);
+        const memory = replaces.placedBy === "owner" && replaces.placement === "private" ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory;
         return { status: "stored", memory, replaces };
       });
       await store.addMemories(await vaults.protect(placed2.flatMap((result2) => result2.status === "stored" ? [result2.memory] : []), key));
@@ -12140,7 +12126,7 @@ function createAtrium(options) {
       const [relation] = placer.relateMany && compared.length > 0 ? await placer.relateMany([text5], compared.map((memory2) => memory2.text)).catch(() => [SEPARATE2]) : [SEPARATE2];
       const replaces = relation?.relation === "updates" ? compared[relation.earlier] : void 0;
       const keptPrivate = [...earlier, ...replaces ? [replaces] : []].some((memory2) => memory2.placedBy === "owner" && memory2.placement === "private");
-      const memory = keepAudience(keptPrivate ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory, earlier[0] ?? replaces);
+      const memory = keptPrivate ? { ...result2.memory, placement: "private", placedBy: "owner", reasons: [] } : result2.memory;
       await store.addMemories(await vaults.protect([memory], key));
       for (const old of earlier) {
         await store.deleteMemory(old.id);
@@ -12298,26 +12284,6 @@ function createAtrium(options) {
       return { outcome: moved.placement === "shared" ? "shared" : "private", memory: moved };
     },
     /**
-     * Chooses who sees one of the actor's shared memories, where people share through groups:
-     * everyone they share with (`undefined`), or only people in these groups.
-     */
-    async setAudience(actor, id, groups) {
-      if (!options.network) {
-        throw new AtriumError("invalid", "This Atrium has no groups to choose from.");
-      }
-      const memory = await ownMemory(actor, id);
-      let audience;
-      if (groups !== void 0) {
-        audience = [...new Set(groups.map((group) => group.trim().toLowerCase()))];
-        if (audience.length === 0 || audience.length > 100 || audience.some((group) => !GROUP_NAME.test(group))) {
-          throw new AtriumError("invalid", "Choose everyone, or one or more of your groups.");
-        }
-      }
-      await store.setAudience(id, audience);
-      const { audience: _, ...rest } = memory;
-      return audience ? { ...rest, audience } : rest;
-    },
-    /**
      * Keeps a card for someone kept elsewhere, where people share through groups, so blocks can
      * name them. The network calls this; nobody signs in as a card.
      */
@@ -12452,11 +12418,11 @@ function createAtrium(options) {
       if (groups && groups.length === 0) {
         return void 0;
       }
-      return (await store.listMemories(subject, { placement: "shared" })).filter((memory) => seenThrough(memory, groups)).length;
+      return (await store.listMemories(subject, { placement: "shared" })).length;
     },
-    /** How many of the actor's shared memories one group of theirs may see. */
-    async sharedWithGroup(actor, group) {
-      return (await store.listMemories(actor, { placement: "shared" })).filter((memory) => seenThrough(memory, [group])).length;
+    /** How many shared memories the actor has: what every group they share with sees. */
+    async sharedTotal(actor) {
+      return (await store.listMemories(actor, { placement: "shared" })).length;
     },
     /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
@@ -12487,7 +12453,7 @@ function createAtrium(options) {
       if (groups && groups.length === 0) {
         throw new AtriumError("not_available", "That person cannot be reached.");
       }
-      const shared = (await store.listMemories(subject, { placement: "shared" })).filter((memory) => seenThrough(memory, groups)).map(forReader);
+      const shared = await store.listMemories(subject, { placement: "shared" });
       const question = (input2.question ?? "").trim();
       const ranked = rankByQuestion(shared, question);
       let memories2 = ranked.slice(0, limit3);
@@ -36927,8 +36893,7 @@ var NOTICES = {
   "photo-removed": "Your photo is removed.",
   "password-changed": "Password saved. Every other browser was signed out; your assistants stay connected.",
   unlocked: "Your private memories are open.",
-  "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again.",
-  "audience-saved": "Saved. Only the people you chose see that memory now."
+  "started-again": "Done. You have a new lock. Make your recovery key below, then connect your assistants again."
 };
 var IMPORT_PART = LIMITS.statementsPerCall;
 var PROBLEMS = {
@@ -36951,8 +36916,7 @@ var PROBLEMS = {
   "not-open": "Open your private memories first, with your password.",
   "import-unreadable": "That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.",
   "import-newer": "That file is from a newer Atrium. Ask your administrator to update this one first.",
-  "import-too-large": `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString("en")} memories at a time.`,
-  "audience-none": "Choose at least one group, or Everyone in your groups."
+  "import-too-large": `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString("en")} memories at a time.`
 };
 var CHOICE_STYLE = `
   label.choice { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
@@ -36977,39 +36941,7 @@ var CHOICE_STYLE = `
 var MEMORIES_SHOWN = 5;
 var MEMORIES_PER_PAGE = 100;
 var PEOPLE_SHOWN = 5;
-var AUDIENCE_STYLE = `
-  details.audience { margin-top: 4px; }
-  details.audience > summary { cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
-  details.audience > summary::-webkit-details-marker { display: none; }
-  details.audience > summary::after { content: ' \u25BE'; }
-  details.audience[open] > summary::after { content: ' \u25B4'; }
-  details.audience form { margin-top: 8px; }
-  details.audience fieldset { border: 0; padding: 0 0 0 26px; margin: 0; }
-`;
-function audienceText(memory, groups) {
-  if (!memory.audience) {
-    return "Everyone in your groups";
-  }
-  const chosen = groups.filter((group) => memory.audience?.includes(group.name));
-  return chosen.length > 0 ? `Only ${chosen.map((group) => group.title).join(", ")}` : "No one now: you are no longer in the groups it was for";
-}
-__name(audienceText, "audienceText");
-function audienceChooser(form, memory, groups, back3) {
-  const some = memory.audience !== void 0;
-  const boxes = groups.map((group) => `<label class="choice"><input type="checkbox" name="group:${escapeHtml(group.name)}" value="1"${memory.audience?.includes(group.name) ? " checked" : ""}><span>${escapeHtml(group.title)}</span></label>`).join("");
-  const fields = Object.entries(back3).map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`).join("");
-  return `<details class="audience"><summary>Seen by: ${escapeHtml(audienceText(memory, groups))}</summary>
-  <form method="post" action="/account/memories/${encodeURIComponent(memory.id)}/audience" class="stack">
-    ${formToken(form)}${fields}
-    <label class="choice"><input type="radio" name="audience" value="everyone"${some ? "" : " checked"}><span>Everyone in your groups</span></label>
-    <label class="choice"><input type="radio" name="audience" value="some"${some ? " checked" : ""}><span>Only these groups</span></label>
-    ${groups.length > 0 ? `<fieldset>${boxes}</fieldset>` : '<p class="hint">You are in no groups yet.</p>'}
-    <div><button type="submit">Save</button></div>
-  </form>
-</details>`;
-}
-__name(audienceChooser, "audienceChooser");
-function memoryItems(form, list, returnTo2, groups) {
+function memoryItems(form, list, returnTo2) {
   const back3 = returnTo2 ? { back: returnTo2 } : {};
   return list.map((memory) => {
     const placement = memory.placement;
@@ -37030,8 +36962,7 @@ function memoryItems(form, list, returnTo2, groups) {
     }
     const answer = splitAnswer(memory.text);
     const text5 = answer ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>` : escapeHtml(memory.text);
-    const audience = groups && placement === "shared" ? audienceChooser(form, memory, groups, back3) : "";
-    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span>${audience}</span><span class="row-actions">${again}${move}${remove}</span></li>`;
+    return `<li><span class="item-text">${text5}${why}<span class="meta">Saved ${date5(memory.createdAt)}${via ? ` ${via}` : ""}</span></span><span class="row-actions">${again}${move}${remove}</span></li>`;
   });
 }
 __name(memoryItems, "memoryItems");
@@ -37039,12 +36970,12 @@ var EMPTY = {
   shared: "Nothing shared yet.",
   private: "Nothing private."
 };
-function memoryGroup(form, memories2, placement, groups) {
+function memoryGroup(form, memories2, placement) {
   const list = memories2.filter((memory) => memory.placement === placement);
   if (list.length === 0) {
     return `<p class="empty">${EMPTY[placement]}</p>`;
   }
-  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN), void 0, groups);
+  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN));
   const all = list.length > MEMORIES_SHOWN ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>` : "";
   return `<ul class="items">${rows.join("")}</ul>${all}`;
 }
@@ -37101,12 +37032,12 @@ function memoriesPage(input2) {
   const title = placement === "shared" ? "Shared memories" : "Private memories";
   const locked = words3.length > 0 && all.some((memory) => memory.locked);
   const summary = words3.length > 0 ? `<p>${found.length} of ${all.length} match \u201C${escapeHtml(input2.query)}\u201D. <a href="${address(1).split("?")[0]}">Show all</a></p>` : `<p>${all.length} in all, newest first.</p>`;
-  const list = shown.length > 0 ? `<ul class="items">${memoryItems(form, shown, here, input2.groups).join("")}</ul>` : `<p class="empty">${words3.length > 0 ? "Nothing matches." : EMPTY[placement]}</p>`;
+  const list = shown.length > 0 ? `<ul class="items">${memoryItems(form, shown, here).join("")}</ul>` : `<p class="empty">${words3.length > 0 ? "Nothing matches." : EMPTY[placement]}</p>`;
   const paging = pages > 1 ? `<nav class="paging">${page3 > 1 ? `<a href="${address(page3 - 1)}">Newer</a>` : ""}<span class="meta">Page ${page3} of ${pages}</span>${page3 < pages ? `<a href="${address(page3 + 1)}">Older</a>` : ""}</nav>` : "";
   const other = placement === "shared" ? "private" : "shared";
   return renderPage({
     title,
-    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}${CHOICE_STYLE}${AUDIENCE_STYLE}
+    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}${CHOICE_STYLE}
   .search { display: flex; gap: 8px; } .search input { flex: 1; }
   nav.paging { display: flex; gap: 16px; align-items: baseline; margin-top: 16px; }`,
     formsStayHere: true,
@@ -37415,7 +37346,7 @@ function accountPage(input2) {
   return renderPage({
     title: "Your Atrium",
     sendsRequests: true,
-    style: STYLE + CHOICE_STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE + ANNOUNCEMENT_STYLE + AUDIENCE_STYLE,
+    style: STYLE + CHOICE_STYLE + OVERVIEW_STYLE + KEY_STYLE + QUESTIONS_STYLE + SAVES_STYLE + LOCK_STYLE + ANNOUNCEMENT_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -37444,7 +37375,7 @@ ${questionsSection(form, input2.memories, input2.questions)}
   <h2 id="memories">Your memories</h2>
   <p>${home ? "Shared memories are seen by the people in your groups; choose for each one who sees it. " : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
-  ${memoryGroup(form, input2.memories, "shared", home?.groups)}
+  ${memoryGroup(form, input2.memories, "shared")}
   <h3>Private (${input2.memories.length - shared})</h3>
   ${input2.lock ? unlockLine(form, member.id, input2.lock, input2.memories) : ""}
   ${memoryGroup(form, input2.memories, "private")}
@@ -37831,8 +37762,7 @@ function createAccountRoutes(options) {
       query: (query.q ?? "").slice(0, 200),
       page: Number.parseInt(query.page ?? "1", 10) || 1,
       ...notice ? { notice } : {},
-      ...problem2 ? { problem: problem2 } : {},
-      ...home && placement === "shared" ? { groups: (await homeView()).groups } : {}
+      ...problem2 ? { problem: problem2 } : {}
     }));
   });
   app.get("/export", signedIn, async (c) => {
@@ -37885,20 +37815,6 @@ function createAccountRoutes(options) {
       return fail(error62 instanceof AtriumError ? "import-unreadable" : problemFor(error62));
     }
   });
-  if (home) {
-    app.post("/memories/:id/audience", signedIn, act("memories", async (c, form) => {
-      let groups;
-      if (form.audience !== "everyone") {
-        const mine = new Set((await home.groups.list()).map((group) => group.name));
-        groups = Object.keys(form).filter((field) => field.startsWith("group:")).map((field) => field.slice("group:".length)).filter((name) => mine.has(name));
-        if (groups.length === 0) {
-          return "error=audience-none";
-        }
-      }
-      await atrium.setAudience(c.var.member.id, c.req.param("id") ?? "", groups);
-      return "done=audience-saved";
-    }));
-  }
   app.post("/memories/:id/placement", signedIn, act(
     // A button beside a question's answer returns to that question's section.
     (_c, form) => form.section === "questions" ? "questions" : "memories",
@@ -39120,7 +39036,7 @@ function groupGonePage(input2) {
 __name(groupGonePage, "groupGonePage");
 
 // ../server/dist/groups/routes.js
-var GROUP_NAME2 = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+var GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
 function addressFrom(title) {
   const words3 = title.normalize("NFKD").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
@@ -39146,7 +39062,7 @@ function createGroupRoutes(options) {
     const name = c.req.param("name") ?? "";
     const form = await formFields(c);
     const path4 = `/g/${encodeURIComponent(name)}`;
-    if (!GROUP_NAME2.test(name)) {
+    if (!GROUP_NAME.test(name)) {
       return to(c, "/groups", "error=gone");
     }
     if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
@@ -39182,7 +39098,7 @@ function createGroupRoutes(options) {
     if (!title || title.length > 100) {
       return again("title");
     }
-    if (chosen && !GROUP_NAME2.test(chosen)) {
+    if (chosen && !GROUP_NAME.test(chosen)) {
       return again("name");
     }
     const tries = chosen ? [chosen] : addressesFor(title, () => Math.random().toString(36).slice(2, 8));
@@ -39199,7 +39115,7 @@ function createGroupRoutes(options) {
   });
   app.get("/g/:name", signedIn, async (c) => {
     const name = c.req.param("name");
-    const group = GROUP_NAME2.test(name) ? await groups.view(name) : void 0;
+    const group = GROUP_NAME.test(name) ? await groups.view(name) : void 0;
     if (!group) {
       return page(c, notInIt(), 404);
     }
@@ -39229,7 +39145,7 @@ function createGroupRoutes(options) {
   app.get("/g/:name/join", async (c) => {
     const name = c.req.param("name");
     const token = c.req.query("invite") ?? "";
-    if (!GROUP_NAME2.test(name) || !INVITE.test(token)) {
+    if (!GROUP_NAME.test(name) || !INVITE.test(token)) {
       return page(c, linkGone(), 404);
     }
     const next = `/g/${name}/join?${new URLSearchParams({ invite: token })}`;
@@ -39259,7 +39175,7 @@ function createGroupRoutes(options) {
     const name = c.req.param("name");
     const form = await formFields(c);
     const token = form.invite ?? "";
-    if (!GROUP_NAME2.test(name) || !INVITE.test(token)) {
+    if (!GROUP_NAME.test(name) || !INVITE.test(token)) {
       return page(c, linkGone(), 404);
     }
     const back3 = `/g/${name}/join?${new URLSearchParams({ invite: token })}`;
@@ -50861,7 +50777,7 @@ function createApp(options) {
       },
       counts: home.sharedCounts ? {
         others: /* @__PURE__ */ __name(() => home.sharedCounts?.() ?? Promise.resolve(/* @__PURE__ */ new Map()), "others"),
-        mine: /* @__PURE__ */ __name((group) => atrium.sharedWithGroup(atrium.personId(home.username), group), "mine")
+        mine: /* @__PURE__ */ __name(() => atrium.sharedTotal(atrium.personId(home.username)), "mine")
       } : void 0,
       photos: photosOn ? async () => {
         const all = new Map(await home.photoVersions());
@@ -107626,6 +107542,12 @@ var MIGRATIONS = [
     PRIMARY KEY (owner, person)
   ) STRICT;
   CREATE INDEX withheld_by_person ON withheld (person);
+  `,
+  // A memory is private or shared, nothing between: one meant for only some groups becomes
+  // private, the safe side, and the choice of groups is gone.
+  `
+  UPDATE memories SET placement = 'private', placed_by = 'owner' WHERE audience IS NOT NULL;
+  ALTER TABLE memories DROP COLUMN audience;
   `
 ];
 
@@ -107888,8 +107810,8 @@ var SqlStore = class _SqlStore {
     return this.#db.prepare("DELETE FROM tokens WHERE member = ?").run(member).changes;
   }
   async addMemories(memories2) {
-    const insert = this.#db.prepare(`INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, audience, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insert = this.#db.prepare(`INSERT INTO memories (id, owner, text, placement, placed_by, reasons, saved_via, saved_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const locked = await Promise.all(memories2.map(async (memory) => ({
       memory,
       text: await this.#locker.lock(memory.text, memoryText(memory.id)),
@@ -107898,7 +107820,7 @@ var SqlStore = class _SqlStore {
     this.#db.transaction(() => {
       for (const { memory, text: text5, reasons } of locked) {
         const via = memory.savedVia;
-        insert.run(memory.id, memory.owner, text5, memory.placement, memory.placedBy, reasons, via?.kind ?? null, via?.kind === "assistant" ? via.name : null, memory.audience ? JSON.stringify(memory.audience) : null, memory.createdAt.getTime(), memory.updatedAt.getTime());
+        insert.run(memory.id, memory.owner, text5, memory.placement, memory.placedBy, reasons, via?.kind ?? null, via?.kind === "assistant" ? via.name : null, memory.createdAt.getTime(), memory.updatedAt.getTime());
       }
     });
   }
@@ -107910,9 +107832,6 @@ var SqlStore = class _SqlStore {
     const replaced = filter.replaced === "include" ? "" : filter.replaced === "only" ? " AND replaced_by IS NOT NULL" : " AND replaced_by IS NULL";
     const rows = filter.placement ? this.#db.prepare(`SELECT * FROM memories WHERE owner = ? AND placement = ?${replaced} ORDER BY created_at DESC, rowid DESC`).all(owner, filter.placement) : this.#db.prepare(`SELECT * FROM memories WHERE owner = ?${replaced} ORDER BY created_at DESC, rowid DESC`).all(owner);
     return Promise.all(rows.map((row) => this.#toMemory(row)));
-  }
-  async setAudience(id, audience) {
-    this.#db.prepare("UPDATE memories SET audience = ? WHERE id = ?").run(audience ? JSON.stringify(audience) : null, id);
   }
   async setReplaced(id, replaced) {
     this.#db.prepare("UPDATE memories SET replaced_by = ?, replaced_at = ? WHERE id = ?").run(replaced?.by ?? null, replaced?.at.getTime() ?? null, id);
@@ -108202,7 +108121,6 @@ async function toMemory(row, locker) {
     placedBy: row.placed_by,
     reasons: JSON.parse(await locker.open(row.reasons, memoryReasons(id))),
     ...savedVia(row),
-    ...typeof row.audience === "string" ? { audience: JSON.parse(row.audience) } : {},
     ...typeof row.replaced_by === "string" ? { replaced: { by: row.replaced_by, at: new Date(row.replaced_at) } } : {},
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at)

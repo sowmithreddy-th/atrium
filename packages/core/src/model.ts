@@ -72,11 +72,6 @@ export interface Memory {
   /** Absent for memories saved before this was recorded. */
   readonly savedVia?: SavedVia | undefined;
   /**
-   * Who sees a shared memory where people share through groups (see `Network`): only people in
-   * these groups. Absent: everyone the owner shares with.
-   */
-  readonly audience?: readonly string[] | undefined;
-  /**
    * A private memory locked with its owner's own key, which this request does not hold: its text
    * and reasons are empty. See `vault.ts`.
    */

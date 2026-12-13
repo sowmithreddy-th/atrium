@@ -88,7 +88,6 @@ export const NOTICES = {
   unlocked: 'Your private memories are open.',
   'started-again':
     'Done. You have a new lock. Make your recovery key below, then connect your assistants again.',
-  'audience-saved': 'Saved. Only the people you chose see that memory now.',
 } as const;
 
 export type Notice = keyof typeof NOTICES;
@@ -126,7 +125,6 @@ export const PROBLEMS = {
   'import-newer':
     'That file is from a newer Atrium. Ask your administrator to update this one first.',
   'import-too-large': `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString('en')} memories at a time.`,
-  'audience-none': 'Choose at least one group, or Everyone in your groups.',
 } as const;
 
 export type Problem = keyof typeof PROBLEMS;
@@ -181,65 +179,10 @@ export interface GroupChoice {
   readonly members?: number;
 }
 
-const AUDIENCE_STYLE = `
-  details.audience { margin-top: 4px; }
-  details.audience > summary { cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
-  details.audience > summary::-webkit-details-marker { display: none; }
-  details.audience > summary::after { content: ' ▾'; }
-  details.audience[open] > summary::after { content: ' ▴'; }
-  details.audience form { margin-top: 8px; }
-  details.audience fieldset { border: 0; padding: 0 0 0 26px; margin: 0; }
-`;
-
-/** Who sees a shared memory, in words: everyone in their groups, the groups chosen, or no one now. */
-function audienceText(memory: Memory, groups: readonly GroupChoice[]): string {
-  if (!memory.audience) {
-    return 'Everyone in your groups';
-  }
-  const chosen = groups.filter((group) => memory.audience?.includes(group.name));
-  return chosen.length > 0
-    ? `Only ${chosen.map((group) => group.title).join(', ')}`
-    : 'No one now: you are no longer in the groups it was for';
-}
-
-/** The choice of who sees one shared memory, folded under the words for who sees it now. */
-function audienceChooser(
-  form: string,
-  memory: Memory,
-  groups: readonly GroupChoice[],
-  back: Record<string, string>,
-): string {
-  const some = memory.audience !== undefined;
-  const boxes = groups
-    .map(
-      (group) =>
-        `<label class="choice"><input type="checkbox" name="group:${escapeHtml(group.name)}" value="1"${memory.audience?.includes(group.name) ? ' checked' : ''}><span>${escapeHtml(group.title)}</span></label>`,
-    )
-    .join('');
-  const fields = Object.entries(back)
-    .map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`)
-    .join('');
-  return `<details class="audience"><summary>Seen by: ${escapeHtml(audienceText(memory, groups))}</summary>
-  <form method="post" action="/account/memories/${encodeURIComponent(memory.id)}/audience" class="stack">
-    ${formToken(form)}${fields}
-    <label class="choice"><input type="radio" name="audience" value="everyone"${some ? '' : ' checked'}><span>Everyone in your groups</span></label>
-    <label class="choice"><input type="radio" name="audience" value="some"${some ? ' checked' : ''}><span>Only these groups</span></label>
-    ${groups.length > 0 ? `<fieldset>${boxes}</fieldset>` : '<p class="hint">You are in no groups yet.</p>'}
-    <div><button type="submit">Save</button></div>
-  </form>
-</details>`;
-}
-
 /**
- * Rows for memories of one placement. `returnTo` is where their buttons come back to; `groups`,
- * in a home, lets each shared memory choose who sees it.
+ * Rows for memories of one placement. `returnTo` is where their buttons come back to.
  */
-function memoryItems(
-  form: string,
-  list: readonly Memory[],
-  returnTo?: string,
-  groups?: readonly GroupChoice[],
-): string[] {
+function memoryItems(form: string, list: readonly Memory[], returnTo?: string): string[] {
   const back: Record<string, string> = returnTo ? { back: returnTo } : {};
   return list.map((memory) => {
     const placement = memory.placement;
@@ -269,9 +212,7 @@ function memoryItems(
     const text = answer
       ? `${escapeHtml(answer.reason ? `${answer.answer}, because ${answer.reason}` : answer.answer)}<span class="meta">Your answer to: ${escapeHtml(answer.question.text)}</span>`
       : escapeHtml(memory.text);
-    const audience =
-      groups && placement === 'shared' ? audienceChooser(form, memory, groups, back) : '';
-    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span>${audience}</span><span class="row-actions">${again}${move}${remove}</span></li>`;
+    return `<li><span class="item-text">${text}${why}<span class="meta">Saved ${date(memory.createdAt)}${via ? ` ${via}` : ''}</span></span><span class="row-actions">${again}${move}${remove}</span></li>`;
   });
 }
 
@@ -281,17 +222,12 @@ const EMPTY: Record<Placement, string> = {
 };
 
 /** The newest few of one placement on the main page, and a way to all of them. */
-function memoryGroup(
-  form: string,
-  memories: readonly Memory[],
-  placement: Placement,
-  groups?: readonly GroupChoice[],
-) {
+function memoryGroup(form: string, memories: readonly Memory[], placement: Placement) {
   const list = memories.filter((memory) => memory.placement === placement);
   if (list.length === 0) {
     return `<p class="empty">${EMPTY[placement]}</p>`;
   }
-  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN), undefined, groups);
+  const rows = memoryItems(form, list.slice(0, MEMORIES_SHOWN));
   const all =
     list.length > MEMORIES_SHOWN
       ? `<p class="see-all"><a href="/account/memories/${placement}">See all ${list.length} ${placement} memories, or search them</a></p>`
@@ -350,8 +286,6 @@ export function memoriesPage(input: {
   page: number;
   notice?: Notice;
   problem?: Problem;
-  /** In a home: the groups each shared memory can be meant for. */
-  groups?: readonly GroupChoice[];
 }): Page {
   const { form, placement } = input;
   const all = input.memories.filter((memory) => memory.placement === placement);
@@ -376,7 +310,7 @@ export function memoriesPage(input: {
       : `<p>${all.length} in all, newest first.</p>`;
   const list =
     shown.length > 0
-      ? `<ul class="items">${memoryItems(form, shown, here, input.groups).join('')}</ul>`
+      ? `<ul class="items">${memoryItems(form, shown, here).join('')}</ul>`
       : `<p class="empty">${words.length > 0 ? 'Nothing matches.' : EMPTY[placement]}</p>`;
   const paging =
     pages > 1
@@ -385,7 +319,7 @@ export function memoriesPage(input: {
   const other = placement === 'shared' ? 'private' : 'shared';
   return renderPage({
     title,
-    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}${CHOICE_STYLE}${AUDIENCE_STYLE}
+    style: `${STYLE}${SAVES_STYLE}${LOCK_STYLE}${CHOICE_STYLE}
   .search { display: flex; gap: 8px; } .search input { flex: 1; }
   nav.paging { display: flex; gap: 16px; align-items: baseline; margin-top: 16px; }`,
     formsStayHere: true,
@@ -894,8 +828,7 @@ export function accountPage(input: {
       QUESTIONS_STYLE +
       SAVES_STYLE +
       LOCK_STYLE +
-      ANNOUNCEMENT_STYLE +
-      AUDIENCE_STYLE,
+      ANNOUNCEMENT_STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
@@ -924,7 +857,7 @@ ${questionsSection(form, input.memories, input.questions)}
   <h2 id="memories">Your memories</h2>
   <p>${home ? 'Shared memories are seen by the people in your groups; choose for each one who sees it. ' : 'Shared memories can be read by the people listed under <a href="#people">People</a>. '}Private memories are only for you and the assistants you connect.</p>
   <h3>Shared (${shared})</h3>
-  ${memoryGroup(form, input.memories, 'shared', home?.groups)}
+  ${memoryGroup(form, input.memories, 'shared')}
   <h3>Private (${input.memories.length - shared})</h3>
   ${input.lock ? unlockLine(form, member.id, input.lock, input.memories) : ''}
   ${memoryGroup(form, input.memories, 'private')}

@@ -481,7 +481,6 @@ export function createAccountRoutes(options: {
         page: Number.parseInt(query.page ?? '1', 10) || 1,
         ...(notice ? { notice } : {}),
         ...(problem ? { problem } : {}),
-        ...(home && placement === 'shared' ? { groups: (await homeView()).groups } : {}),
       }),
     );
   });
@@ -552,29 +551,6 @@ export function createAccountRoutes(options: {
       return fail(error instanceof AtriumError ? 'import-unreadable' : problemFor(error));
     }
   });
-
-  if (home) {
-    // Who sees one shared memory: everyone in the person's groups, or only the groups ticked.
-    app.post(
-      '/memories/:id/audience',
-      signedIn,
-      act('memories', async (c, form) => {
-        let groups: string[] | undefined;
-        if (form.audience !== 'everyone') {
-          const mine = new Set((await home.groups.list()).map((group) => group.name));
-          groups = Object.keys(form)
-            .filter((field) => field.startsWith('group:'))
-            .map((field) => field.slice('group:'.length))
-            .filter((name) => mine.has(name));
-          if (groups.length === 0) {
-            return 'error=audience-none';
-          }
-        }
-        await atrium.setAudience(c.var.member.id, c.req.param('id') ?? '', groups);
-        return 'done=audience-saved';
-      }),
-    );
-  }
 
   app.post(
     '/memories/:id/placement',

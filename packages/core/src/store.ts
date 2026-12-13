@@ -128,8 +128,6 @@ export interface AtriumStore {
       replaced?: 'include' | 'only' | undefined;
     },
   ): Promise<Memory[]>;
-  /** Sets who sees a shared memory (`Memory.audience`); undefined for everyone. */
-  setAudience(id: string, audience: readonly string[] | undefined): Promise<void>;
   /** Marks a memory replaced by another, or, with `undefined`, current again. */
   setReplaced(id: string, replaced: { by: string; at: Date } | undefined): Promise<void>;
   /** Changes where a memory lives; `text` and `reasons` replace the stored ones when given. */

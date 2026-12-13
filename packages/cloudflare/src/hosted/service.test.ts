@@ -446,38 +446,6 @@ describe('the hosted service', () => {
     expect(await ask(w, raviKey, 'priya')).toEqual(['Loves mango ice cream']);
   });
 
-  it('keeps a memory meant for one group from another', async () => {
-    const w = world();
-    const { priya, raviKey } = await family(w);
-    await remember(priya, 'Is planning a surprise for Ravi');
-    const friends = await startGroup(priya, 'friends', 'Friends');
-    const meera = await signUp(w, 'meera', 'Meera');
-    await join(meera, await friends());
-    const meeraKey = await accessKey(meera);
-
-    const page = await (await priya.go('/account')).text();
-    const id =
-      /\/account\/memories\/([^/"]+)\/audience"[\s\S]*?Is planning a surprise|Is planning a surprise[\s\S]*?\/account\/memories\/([^/"]+)\/audience/.exec(
-        page,
-      );
-    const memory = id?.[1] ?? id?.[2];
-    if (!memory) throw new Error('No audience form');
-    const saved = await priya.post(`/account/memories/${memory}/audience`, {
-      form: await priya.token('/account'),
-      audience: 'some',
-      'group:friends': '1',
-    });
-    expect(saved.headers.get('location')).toContain('done=audience-saved');
-
-    expect(await ask(w, raviKey, 'priya')).toEqual(['Loves mango ice cream']);
-    expect(await ask(w, meeraKey, 'priya')).toEqual([
-      'Is planning a surprise for Ravi',
-      'Loves mango ice cream',
-    ]);
-    // Meera and Ravi share no group: neither can ask about the other.
-    expect(await ask(w, meeraKey, 'ravi')).toBeTypeOf('number');
-  });
-
   it('leaving a group ends the sharing both ways, and deletes nothing', async () => {
     const w = world();
     const { ravi, raviKey, priyaKey } = await family(w);

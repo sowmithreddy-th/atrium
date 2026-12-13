@@ -197,4 +197,10 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
   CREATE INDEX withheld_by_person ON withheld (person);
   `,
+  // A memory is private or shared, nothing between: one meant for only some groups becomes
+  // private, the safe side, and the choice of groups is gone.
+  `
+  UPDATE memories SET placement = 'private', placed_by = 'owner' WHERE audience IS NOT NULL;
+  ALTER TABLE memories DROP COLUMN audience;
+  `,
 ];

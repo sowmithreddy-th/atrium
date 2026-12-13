@@ -161,28 +161,18 @@ describe('people kept in their own homes, sharing through groups', () => {
     expect(await texts(ravi, 'ravi', 'priya')).toEqual(['Loves mango ice cream']);
   });
 
-  it('shows a memory meant for one group only through that group, and never says which', async () => {
+  it('shows every shared memory to everyone in any group with them: shared or private, nothing between', async () => {
     const s = service();
     const priya = await s.person('priya', 'Priya');
     const ravi = await s.person('ravi', 'Ravi');
     const asha = await s.person('asha', 'Asha');
-    const [, onlyFamily] = await priya.remember(id('priya'), [
-      'Loves jazz',
-      'Is training for a marathon',
-    ]);
-    if (onlyFamily?.status !== 'stored') throw new Error('not stored');
-    await priya.setAudience(id('priya'), onlyFamily.memory.id, ['family']);
+    await priya.remember(id('priya'), ['Loves jazz', 'Is training for a marathon']);
     s.group('family', 'priya', 'ravi');
     s.group('friends', 'priya', 'asha');
 
-    expect(await texts(ravi, 'ravi', 'priya')).toEqual([
-      'Is training for a marathon',
-      'Loves jazz',
-    ]);
-    expect(await texts(asha, 'asha', 'priya')).toEqual(['Loves jazz']);
-    const [answer] = await ravi.askMany(id('ravi'), { people: ['priya'], question: '' });
-    if (answer?.status !== 'answered') throw new Error('not answered');
-    expect(answer.memories.every((memory) => memory.audience === undefined)).toBe(true);
+    const both = ['Is training for a marathon', 'Loves jazz'];
+    expect(await texts(ravi, 'ravi', 'priya')).toEqual(both);
+    expect(await texts(asha, 'asha', 'priya')).toEqual(both);
   });
 
   it('turns sharing off for one group without leaving it', async () => {
@@ -230,35 +220,6 @@ describe('people kept in their own homes, sharing through groups', () => {
     await ravi.block(id('ravi'), id('priya'));
     expect(await texts(ravi, 'ravi', 'priya')).toBe('not_available');
     expect(await texts(priya, 'priya', 'ravi')).toBe('not_available');
-  });
-
-  it('keeps who a memory is for when a newer form replaces it', async () => {
-    const s = service();
-    const priya = await s.person('priya', 'Priya');
-    const [first] = await priya.remember(id('priya'), ['Lives in Pune']);
-    if (first?.status !== 'stored') throw new Error('not stored');
-    await priya.setAudience(id('priya'), first.memory.id, ['family']);
-
-    const [second] = await priya.remember(id('priya'), ['Now lives in Delhi']);
-    expect(second?.status === 'stored' && second.memory.audience).toEqual(['family']);
-  });
-
-  it('checks the groups a memory is for, and can go back to everyone', async () => {
-    const s = service();
-    const priya = await s.person('priya', 'Priya');
-    const [kept] = await priya.remember(id('priya'), ['Loves jazz']);
-    if (kept?.status !== 'stored') throw new Error('not stored');
-    const memoryId = kept.memory.id;
-
-    for (const bad of [[], ['Not A Name'], ['-x']]) {
-      await expect(priya.setAudience(id('priya'), memoryId, bad)).rejects.toThrow(AtriumError);
-    }
-    expect(
-      (await priya.setAudience(id('priya'), memoryId, ['family', 'Family '])).audience,
-    ).toEqual(['family']);
-    expect((await priya.setAudience(id('priya'), memoryId, undefined)).audience).toBeUndefined();
-    const [stored] = await priya.listMemories(id('priya'));
-    expect(stored?.audience).toBeUndefined();
   });
 
   it('has no approvals: the groups decide', async () => {
@@ -312,9 +273,6 @@ describe('people kept in their own homes, sharing through groups', () => {
     const [kept] = await atrium.remember(id('priya'), ['Loves jazz']);
     if (kept?.status !== 'stored') throw new Error('not stored');
 
-    await expect(atrium.setAudience(id('priya'), kept.memory.id, ['family'])).rejects.toThrow(
-      AtriumError,
-    );
     await expect(atrium.putCard(id('ravi'), 'Ravi')).rejects.toThrow(AtriumError);
     expect(routeOf(await atrium.issueToken(id('priya')))).toBeUndefined();
   });

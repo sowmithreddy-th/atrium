@@ -11,7 +11,7 @@ import {
 } from '../web/session.js';
 import { groupGonePage, groupPage, groupsPage, joinGroupPage } from './pages.js';
 
-/** A group's name in its address: what core takes as an audience. */
+/** A group's name in its address. */
 export const GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /** An invitation link's secret. */

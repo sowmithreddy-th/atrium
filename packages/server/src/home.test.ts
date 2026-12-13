@@ -363,31 +363,18 @@ describe('a home', () => {
     expect(out.headers.get('location')).toBe('/');
   });
 
-  it('chooses who sees a shared memory, only among the person’s own groups', async () => {
+  it('has no choice of groups for a memory: it is shared or private', async () => {
     const { b, store } = await signedUp('priya', { groups: ['family', 'friends'] });
     const form = await formToken(await b.go('/account'));
     await b.post('/account/memories', { form, statements: 'Loves jazz' });
     const [memory] = await store.listMemories('priya@atrium.example' as PersonId);
     if (!memory) throw new Error('not saved');
-    const page = await (await b.go('/account')).text();
-    expect(page).toContain('Seen by: Everyone in your groups');
-
-    await b.post(`/account/memories/${memory.id}/audience`, {
-      form,
-      audience: 'some',
-      'group:family': '1',
-      'group:strangers': '1',
-    });
-    expect((await store.getMemory(memory.id))?.audience).toEqual(['family']);
-    expect(await (await b.go('/account')).text()).toContain('Seen by: Only FAMILY');
-
-    const none = await b.post(`/account/memories/${memory.id}/audience`, {
+    expect(await (await b.go('/account')).text()).not.toContain('Seen by');
+    const gone = await b.post(`/account/memories/${memory.id}/audience`, {
       form,
       audience: 'some',
     });
-    expect(none.headers.get('location')).toContain('error=audience-none');
-    await b.post(`/account/memories/${memory.id}/audience`, { form, audience: 'everyone' });
-    expect((await store.getMemory(memory.id))?.audience).toBeUndefined();
+    expect(gone.status).toBe(404);
   });
 
   it('deletes the account only with the password', async () => {
