@@ -222,13 +222,13 @@ export function copyBox(
   id: string,
   label: string,
   value: string,
-  options: { share?: string } = {},
+  options: { share?: string; hideLabel?: boolean } = {},
 ): string {
   const share =
     options.share === undefined
       ? ''
       : `<button type="button" data-share="${id}" data-share-text="${escapeHtml(options.share)}" hidden>Share</button>`;
-  return `<label for="${id}">${escapeHtml(label)}</label><div class="copy-row"><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off"><button type="button" class="primary" data-copy="${id}" hidden>Copy</button>${share}</div>`;
+  return `<label for="${id}"${options.hideLabel ? ' class="visually-hidden"' : ''}>${escapeHtml(label)}</label><div class="copy-row"><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off"><button type="button" class="primary" data-copy="${id}" hidden>Copy</button>${share}</div>`;
 }
 
 /** A Copy button under a longer read-only text, such as words to paste into an assistant. */

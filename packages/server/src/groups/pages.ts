@@ -216,16 +216,15 @@ export function groupPage(input: {
   <h2 id="invite">Invite people</h2>
   ${
     input.invite
-      ? `${copyBox('invite-link', 'Send this link to everyone you want in the group', input.invite.url, { share: `Join ${group.title} on Atrium:` })}
-  <p class="hint">Anyone with it can join until ${day(input.invite.expiresAt)}, so send it only to people you want in the group. They make an account first if they have none.</p>
+      ? `${copyBox('invite-link', 'Invite link', input.invite.url, { share: `Join ${group.title} on Atrium:`, hideLabel: true })}
+  <p class="hint">Anyone with this link can join until ${day(input.invite.expiresAt)}. Only share it with people you trust.</p>
   ${
     group.admin
-      ? `<p class="hint">Sent it to the wrong person, or it was passed on? Reset it: the old link stops working at once, and everyone already in stays in.</p>
-  ${confirmed(form, `${base}/invite`, 'Reset link', 'Reset link', {
-    plain: true,
-    question:
-      'Reset the link? The old one stops working at once, so anyone who has it but has not joined cannot join with it. Everyone already in the group stays in.',
-  })}`
+      ? `${confirmed(form, `${base}/invite`, 'Reset link', 'Reset link', {
+          plain: true,
+          question:
+            'Reset the link? The old one stops working at once, so anyone who has it but has not joined cannot join with it. Everyone already in the group stays in.',
+        })}`
       : ''
   }`
       : '<p>The link could not be loaded just now. Reload the page to try again.</p>'

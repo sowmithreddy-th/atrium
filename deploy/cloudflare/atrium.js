@@ -36169,7 +36169,7 @@ function formError(message) {
 __name(formError, "formError");
 function copyBox(id, label, value, options = {}) {
   const share = options.share === void 0 ? "" : `<button type="button" data-share="${id}" data-share-text="${escapeHtml(options.share)}" hidden>Share</button>`;
-  return `<label for="${id}">${escapeHtml(label)}</label><div class="copy-row"><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off"><button type="button" class="primary" data-copy="${id}" hidden>Copy</button>${share}</div>`;
+  return `<label for="${id}"${options.hideLabel ? ' class="visually-hidden"' : ""}>${escapeHtml(label)}</label><div class="copy-row"><input id="${id}" type="text" readonly value="${escapeHtml(value)}" spellcheck="false" autocomplete="off"><button type="button" class="primary" data-copy="${id}" hidden>Copy</button>${share}</div>`;
 }
 __name(copyBox, "copyBox");
 function copyButton(id, label = "Copy") {
@@ -39024,10 +39024,9 @@ function groupPage(input2) {
   });
   const invite = `<section aria-labelledby="invite">
   <h2 id="invite">Invite people</h2>
-  ${input2.invite ? `${copyBox("invite-link", "Send this link to everyone you want in the group", input2.invite.url, { share: `Join ${group.title} on Atrium:` })}
-  <p class="hint">Anyone with it can join until ${day(input2.invite.expiresAt)}, so send it only to people you want in the group. They make an account first if they have none.</p>
-  ${group.admin ? `<p class="hint">Sent it to the wrong person, or it was passed on? Reset it: the old link stops working at once, and everyone already in stays in.</p>
-  ${confirmed(form, `${base}/invite`, "Reset link", "Reset link", {
+  ${input2.invite ? `${copyBox("invite-link", "Invite link", input2.invite.url, { share: `Join ${group.title} on Atrium:`, hideLabel: true })}
+  <p class="hint">Anyone with this link can join until ${day(input2.invite.expiresAt)}. Only share it with people you trust.</p>
+  ${group.admin ? `${confirmed(form, `${base}/invite`, "Reset link", "Reset link", {
     plain: true,
     question: "Reset the link? The old one stops working at once, so anyone who has it but has not joined cannot join with it. Everyone already in the group stays in."
   })}` : ""}` : "<p>The link could not be loaded just now. Reload the page to try again.</p>"}
