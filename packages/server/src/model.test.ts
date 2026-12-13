@@ -90,3 +90,40 @@ describe('the model fields', () => {
     expect(html).toContain('value="own" checked');
   });
 });
+
+describe('where the model is, as the pages say it', () => {
+  it('calls only this computer or the home network your own server', async () => {
+    const { describeModel, isLocalModel } = await import('./settings.js');
+    for (const local of [
+      'http://localhost:11434/v1',
+      'http://127.0.0.1:11434/v1',
+      'http://192.168.1.20:11434/v1',
+      'http://10.0.0.5/v1',
+      'http://172.20.0.3:11434/v1',
+      'http://ollama:11434/v1',
+      'http://host.docker.internal:11434/v1',
+      'http://nas.local:8080/v1',
+      'http://[::1]:11434/v1',
+    ]) {
+      expect(isLocalModel(local), local).toBe(true);
+    }
+    for (const away of [
+      'https://api.openai.com/v1',
+      'https://openrouter.ai/api/v1',
+      'http://172.32.0.1/v1',
+      'https://8.8.8.8/v1',
+    ]) {
+      expect(isLocalModel(away), away).toBe(false);
+    }
+    expect(
+      describeModel({
+        provider: 'openai',
+        id: 'gpt-5.4-mini',
+        baseURL: 'https://api.openai.com/v1',
+      }),
+    ).toBe('gpt-5.4-mini at api.openai.com');
+    expect(
+      describeModel({ provider: 'openai', id: 'llama3', baseURL: 'http://localhost:11434/v1' }),
+    ).toBe('llama3 on your own server at http://localhost:11434/v1');
+  });
+});

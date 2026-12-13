@@ -184,10 +184,45 @@ export function readModelForm(
   };
 }
 
+/**
+ * Whether a model's address is this computer or the home network, so what it sorts never leaves:
+ * a loopback or private address, a `.local`/`.internal`/`.localhost` name, or a bare name such as
+ * a Docker service. Anything else, such as a provider's own API, is somewhere else.
+ */
+export function isLocalModel(baseURL: string): boolean {
+  let host: string;
+  try {
+    host = new URL(baseURL).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    host === 'localhost' ||
+    host === '::1' ||
+    /\.(localhost|local|internal|lan|home\.arpa)$/.test(host) ||
+    /^(127|10)\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^f[cd][0-9a-f]{2}:/.test(host) ||
+    !/[.:]/.test(host)
+  );
+}
+
+/** Where a model at `baseURL` is, as a person reads it: its host name. */
+export function modelHost(baseURL: string): string {
+  try {
+    return new URL(baseURL).host;
+  } catch {
+    return baseURL;
+  }
+}
+
 /** What the pages say about a model. Never includes the key. */
 export function describeModel(model: ModelSettings): string {
   if (model.baseURL) {
-    return `${model.id} on your own server at ${model.baseURL}`;
+    return isLocalModel(model.baseURL)
+      ? `${model.id} on your own server at ${model.baseURL}`
+      : `${model.id} at ${modelHost(model.baseURL)}`;
   }
   return `${model.id} from ${model.provider === 'openai' ? 'OpenAI' : 'Anthropic'}`;
 }

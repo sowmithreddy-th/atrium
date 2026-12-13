@@ -726,6 +726,36 @@ describe('the page', () => {
     );
   });
 
+  it('lets a member delete their own account with their password, but not the only administrator', async () => {
+    const password = (id: string) => `pk1:${'k'.repeat(43)}:${id}`;
+    await atrium.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
+    await atrium.accounts.setPassword(
+      'boss@home.example' as PersonId,
+      password('boss@home.example'),
+    );
+    const ben = await signedIn('ben');
+    await atrium.accounts.setPassword('ben@home.example' as PersonId, password('ben@home.example'));
+    const page = await ben.page();
+    expect(page).toContain('Delete your account');
+    expect(page).toContain('You leave this Atrium.');
+
+    const wrong = await ben.submit('/account/delete', {
+      password: password('someone@home.example'),
+    });
+    expect(wrong.headers.get('location')).toBe(
+      '/account?error=delete-wrong-password#delete-account',
+    );
+    const right = await ben.submit('/account/delete', { password: password('ben@home.example') });
+    expect(right.headers.get('location')).toBe('/account/sign-in?done=deleted');
+    expect((await atrium.listMembers()).map((m) => m.id)).not.toContain('ben@home.example');
+
+    const boss = new Browser();
+    await boss.post('/account/sign-in', { key: await atrium.issueToken('boss@home.example') });
+    const only = await boss.submit('/account/delete', { password: password('boss@home.example') });
+    expect(only.headers.get('location')).toBe('/account?error=delete-only-admin#delete-account');
+    expect((await atrium.listMembers()).map((m) => m.id)).toContain('boss@home.example');
+  });
+
   it('shows the first people of a long list, and all of them on their own page', async () => {
     const mom = await signedIn('mom');
     for (const handle of ['ann', 'ben', 'cal', 'dee', 'eve', 'fay', 'gus']) {

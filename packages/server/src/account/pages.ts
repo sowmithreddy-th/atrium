@@ -111,6 +111,8 @@ export const PROBLEMS = {
   internal: 'Something went wrong on the server. Please try again.',
   'wrong-password': 'Your current password is not right.',
   'delete-wrong-password': 'That password is not right, so nothing was deleted.',
+  'delete-only-admin':
+    'You are the only administrator, so nothing was deleted. Make someone else an administrator first, under Administration.',
   rate_limited: 'Too many wrong passwords. Wait a few minutes, then try again.',
   'weak-password': `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   'password-mismatch': 'The two new passwords are not the same.',
@@ -421,6 +423,8 @@ export function signInPage(input: {
   next: string;
   username?: string;
   error?: string;
+  /** They just deleted their account here. */
+  deleted?: boolean;
 }): Page {
   return renderPage({
     title: 'Sign in to Atrium',
@@ -429,6 +433,7 @@ export function signInPage(input: {
     passwordForms: true,
     body: `<main class="page narrow"><section>
 <h1>Sign in to Atrium</h1>
+${input.deleted ? banner({ text: 'Your account is deleted, with everything of yours.' }) : ''}
 <p>See and manage what <strong>${escapeHtml(input.serverName)}</strong> keeps about you, and who can read it.</p>
 <form method="post" action="/account/sign-in" class="stack" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
   <input type="hidden" name="next" value="${escapeHtml(input.next)}">
@@ -948,17 +953,25 @@ ${questionsSection(form, input.memories, input.questions)}
     <button type="submit" class="danger">Block</button>
   </form>
 </section>
-${home ? deleteAccountSection(form, member) : ''}
+${deleteAccountSection(form, member, home !== undefined, input.photosOn !== false)}
 <p class="hint">Member since ${day(member.createdAt)}.</p>
 </main>`,
   });
 }
 
-/** Deleting the whole account, in a home: with the password, after saying what goes. */
-function deleteAccountSection(form: string, member: Member): string {
+/** Deleting the whole account: with the password, after saying what goes. */
+function deleteAccountSection(
+  form: string,
+  member: Member,
+  inHome: boolean,
+  photos: boolean,
+): string {
+  const leaves = inHome
+    ? 'You leave every group. Your username is never given to anyone else.'
+    : `You leave this Atrium.${member.admin ? ' If you are its only administrator, make someone else one first, under Administration.' : ''}`;
   return `<section aria-labelledby="delete-account">
   <h2 id="delete-account">Delete your account</h2>
-  <p>Everything of yours goes for good: every memory, your assistants’ connections and your photo. You leave every group. Your username is never given to anyone else. Download your memories first if you want to keep them.</p>
+  <p>Everything of yours goes for good: every memory${photos ? ', your assistants’ connections and your photo' : ' and your assistants’ connections'}. ${leaves} Download your memories first if you want to keep them.</p>
   <details class="more"><summary>Delete my account</summary>
   <form method="post" action="/account/delete" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}

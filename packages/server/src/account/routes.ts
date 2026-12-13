@@ -85,7 +85,14 @@ export function createAccountRoutes(options: {
     if (home) {
       return c.redirect(home.links.signIn(next), 303);
     }
-    return page(c, signInPage({ serverName: atrium.serverName, next }));
+    return page(
+      c,
+      signInPage({
+        serverName: atrium.serverName,
+        next,
+        deleted: c.req.query('done') === 'deleted',
+      }),
+    );
   });
 
   app.post('/sign-in', async (c) => {
@@ -387,32 +394,48 @@ export function createAccountRoutes(options: {
         throw error;
       }
     });
+  }
 
-    /**
-     * Deletes the account when its person asks, with their password: they leave every group,
-     * and everything of theirs goes, for good.
-     */
-    app.post('/delete', signedIn, async (c) => {
-      const form = await formFields(c);
-      if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
-        return back(c, 'error=expired', 'delete-account');
+  /**
+   * Deletes the account when its person asks, with their password: everything of theirs goes, for
+   * good. In a home they leave every group; on a shared server they leave it, unless they are its
+   * only administrator.
+   */
+  app.post('/delete', signedIn, async (c) => {
+    const form = await formFields(c);
+    if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
+      return back(c, 'error=expired', 'delete-account');
+    }
+    try {
+      await atrium.accounts.unlock({
+        username: home ? home.username : c.var.member.id,
+        password: form.password ?? '',
+      });
+    } catch (error) {
+      if (error instanceof AtriumError && error.code === 'forbidden') {
+        return back(c, 'error=delete-wrong-password', 'delete-account');
       }
-      try {
-        await atrium.accounts.unlock({ username: home.username, password: form.password ?? '' });
-      } catch (error) {
-        if (error instanceof AtriumError && error.code === 'forbidden') {
-          return back(c, 'error=delete-wrong-password', 'delete-account');
-        }
-        if (error instanceof AtriumError && error.code === 'rate_limited') {
-          return back(c, `error=${problemFor(error)}`, 'delete-account');
-        }
-        throw error;
+      if (error instanceof AtriumError && error.code === 'rate_limited') {
+        return back(c, `error=${problemFor(error)}`, 'delete-account');
       }
+      throw error;
+    }
+    if (home) {
       sessions.clear(c);
       await home.deleteHome();
       return c.redirect(`${home.links.front}?done=deleted`, 303);
-    });
-  }
+    }
+    try {
+      await atrium.removeMember(c.var.member.id);
+    } catch (error) {
+      if (error instanceof AtriumError && error.code === 'forbidden') {
+        return back(c, 'error=delete-only-admin', 'delete-account');
+      }
+      throw error;
+    }
+    sessions.clear(c);
+    return c.redirect('/account/sign-in?done=deleted', 303);
+  });
 
   app.post(
     '/memories',

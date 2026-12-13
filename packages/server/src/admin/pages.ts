@@ -1,6 +1,12 @@
 import { isStandIn, type Member, type MemberAccount } from '@atrium-ai/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
-import { describeModel, type ModelSettings, type ServerSettings } from '../settings.js';
+import {
+  describeModel,
+  isLocalModel,
+  type ModelSettings,
+  modelHost,
+  type ServerSettings,
+} from '../settings.js';
 import type { UpdateStatus } from '../updates.js';
 import {
   action,
@@ -340,7 +346,9 @@ function serverSection(
   const model = settings.model
     ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${
         settings.model.baseURL
-          ? 'Nothing leaves your server to be sorted.'
+          ? isLocalModel(settings.model.baseURL)
+            ? 'Nothing leaves your server to be sorted.'
+            : `Each fact saved is sent to ${escapeHtml(modelHost(settings.model.baseURL))} to be sorted.`
           : `Each fact saved is sent to ${settings.model.provider === 'openai' ? 'OpenAI' : 'Anthropic'} to be sorted.`
       }</p>`
     : '';

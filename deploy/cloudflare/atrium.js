@@ -36906,6 +36906,7 @@ var PROBLEMS = {
   internal: "Something went wrong on the server. Please try again.",
   "wrong-password": "Your current password is not right.",
   "delete-wrong-password": "That password is not right, so nothing was deleted.",
+  "delete-only-admin": "You are the only administrator, so nothing was deleted. Make someone else an administrator first, under Administration.",
   rate_limited: "Too many wrong passwords. Wait a few minutes, then try again.",
   "weak-password": `Use at least ${PASSWORD_LENGTH.min} characters for your password, and not your username. A few words with spaces between them is easiest to remember.`,
   "password-mismatch": "The two new passwords are not the same.",
@@ -37121,6 +37122,7 @@ function signInPage(input2) {
     passwordForms: true,
     body: `<main class="page narrow"><section>
 <h1>Sign in to Atrium</h1>
+${input2.deleted ? banner({ text: "Your account is deleted, with everything of yours." }) : ""}
 <p>See and manage what <strong>${escapeHtml(input2.serverName)}</strong> keeps about you, and who can read it.</p>
 <form method="post" action="/account/sign-in" class="stack" data-password data-username="username" data-server="${escapeHtml(input2.serverName)}">
   <input type="hidden" name="next" value="${escapeHtml(input2.next)}">
@@ -37456,16 +37458,17 @@ ${questionsSection(form, input2.memories, input2.questions)}
     <button type="submit" class="danger">Block</button>
   </form>
 </section>
-${home ? deleteAccountSection(form, member) : ""}
+${deleteAccountSection(form, member, home !== void 0, input2.photosOn !== false)}
 <p class="hint">Member since ${day(member.createdAt)}.</p>
 </main>`
   });
 }
 __name(accountPage, "accountPage");
-function deleteAccountSection(form, member) {
+function deleteAccountSection(form, member, inHome, photos) {
+  const leaves = inHome ? "You leave every group. Your username is never given to anyone else." : `You leave this Atrium.${member.admin ? " If you are its only administrator, make someone else one first, under Administration." : ""}`;
   return `<section aria-labelledby="delete-account">
   <h2 id="delete-account">Delete your account</h2>
-  <p>Everything of yours goes for good: every memory, your assistants\u2019 connections and your photo. You leave every group. Your username is never given to anyone else. Download your memories first if you want to keep them.</p>
+  <p>Everything of yours goes for good: every memory${photos ? ", your assistants\u2019 connections and your photo" : " and your assistants\u2019 connections"}. ${leaves} Download your memories first if you want to keep them.</p>
   <details class="more"><summary>Delete my account</summary>
   <form method="post" action="/account/delete" class="stack" data-password data-member="${escapeHtml(member.id)}">
     ${formToken(form)}
@@ -37516,7 +37519,11 @@ function createAccountRoutes(options) {
     if (home) {
       return c.redirect(home.links.signIn(next), 303);
     }
-    return page(c, signInPage({ serverName: atrium.serverName, next }));
+    return page(c, signInPage({
+      serverName: atrium.serverName,
+      next,
+      deleted: c.req.query("done") === "deleted"
+    }));
   });
   app.post("/sign-in", async (c) => {
     const form = await formFields(c);
@@ -37728,27 +37735,42 @@ function createAccountRoutes(options) {
         throw error62;
       }
     });
-    app.post("/delete", signedIn, async (c) => {
-      const form = await formFields(c);
-      if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
-        return back(c, "error=expired", "delete-account");
+  }
+  app.post("/delete", signedIn, async (c) => {
+    const form = await formFields(c);
+    if (!sessions.checkFormToken(c.var.session, form.form ?? "")) {
+      return back(c, "error=expired", "delete-account");
+    }
+    try {
+      await atrium.accounts.unlock({
+        username: home ? home.username : c.var.member.id,
+        password: form.password ?? ""
+      });
+    } catch (error62) {
+      if (error62 instanceof AtriumError && error62.code === "forbidden") {
+        return back(c, "error=delete-wrong-password", "delete-account");
       }
-      try {
-        await atrium.accounts.unlock({ username: home.username, password: form.password ?? "" });
-      } catch (error62) {
-        if (error62 instanceof AtriumError && error62.code === "forbidden") {
-          return back(c, "error=delete-wrong-password", "delete-account");
-        }
-        if (error62 instanceof AtriumError && error62.code === "rate_limited") {
-          return back(c, `error=${problemFor(error62)}`, "delete-account");
-        }
-        throw error62;
+      if (error62 instanceof AtriumError && error62.code === "rate_limited") {
+        return back(c, `error=${problemFor(error62)}`, "delete-account");
       }
+      throw error62;
+    }
+    if (home) {
       sessions.clear(c);
       await home.deleteHome();
       return c.redirect(`${home.links.front}?done=deleted`, 303);
-    });
-  }
+    }
+    try {
+      await atrium.removeMember(c.var.member.id);
+    } catch (error62) {
+      if (error62 instanceof AtriumError && error62.code === "forbidden") {
+        return back(c, "error=delete-only-admin", "delete-account");
+      }
+      throw error62;
+    }
+    sessions.clear(c);
+    return c.redirect("/account/sign-in?done=deleted", 303);
+  });
   app.post("/memories", signedIn, act("add", async (c, form) => {
     const statements = (form.statements ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
@@ -38321,9 +38343,27 @@ function readModelForm(form, previous) {
   };
 }
 __name(readModelForm, "readModelForm");
+function isLocalModel(baseURL) {
+  let host;
+  try {
+    host = new URL(baseURL).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  } catch {
+    return false;
+  }
+  return host === "localhost" || host === "::1" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host) || /^(127|10)\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^f[cd][0-9a-f]{2}:/.test(host) || !/[.:]/.test(host);
+}
+__name(isLocalModel, "isLocalModel");
+function modelHost(baseURL) {
+  try {
+    return new URL(baseURL).host;
+  } catch {
+    return baseURL;
+  }
+}
+__name(modelHost, "modelHost");
 function describeModel(model) {
   if (model.baseURL) {
-    return `${model.id} on your own server at ${model.baseURL}`;
+    return isLocalModel(model.baseURL) ? `${model.id} on your own server at ${model.baseURL}` : `${model.id} at ${modelHost(model.baseURL)}`;
   }
   return `${model.id} from ${model.provider === "openai" ? "OpenAI" : "Anthropic"}`;
 }
@@ -38537,7 +38577,7 @@ function serverSection(form, settings, origin, updates, cloudflare, modelTry, ty
     </div>
     <div><button type="submit">Save address</button></div>
   </form>`;
-  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${settings.model.baseURL ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
+  const model = settings.model ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(settings.model))}</strong>. ${settings.model.baseURL ? isLocalModel(settings.model.baseURL) ? "Nothing leaves your server to be sorted." : `Each fact saved is sent to ${escapeHtml(modelHost(settings.model.baseURL))} to be sorted.` : `Each fact saved is sent to ${settings.model.provider === "openai" ? "OpenAI" : "Anthropic"} to be sorted.`}</p>` : "";
   const modelForm = settings.fixed.model ? "<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server\u2019s environment; change it there.</p>" : `<details class="more"${modelTry ? " open" : ""}><summary>Change the model</summary>
   <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model\u2026 this can take a minute">
     ${formToken(form)}
