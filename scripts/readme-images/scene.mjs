@@ -1,14 +1,15 @@
-// Builds the family from the website's weekend story in a real Atrium, in memory, and returns the
-// pages and answers the README pictures are made from. Nothing is staged: the facts go through
-// the real privacy filter, the member pages are the server's own HTML, and Ravi's lookup is a real
-// MCP call.
+// Builds Ravi's people (his dad and two friends) in a real Atrium, in memory, and returns the pages
+// and answers the README pictures are made from. Nothing is staged: the facts go through the real
+// privacy filter, the member pages are the server's own HTML, and Ravi's lookups are real MCP calls.
 //
-// The filter runs on a local Ollama model, so it costs nothing. Its verdicts are kept in
-// verdicts.json beside this file: a rebuild reads them back and asks the model only about a fact
-// it has not seen. Delete the file to have every fact judged again.
+// With OPENAI_API_KEY set, the filter and the replies run on OpenAI's gpt-5.4-mini, the model a
+// real Atrium uses (a few cents). Without it they run on a local Ollama model, which costs nothing
+// (gemma4:e4b). ATRIUM_DEMO_MODEL picks another model. The replies stand in for each person's own
+// assistant, so with a key they are written by gpt-5.4 (ATRIUM_DEMO_ANSWER_MODEL to change it). The verdicts are kept in verdicts.json and
+// the replies in answer.json beside this file: a rebuild reads them back and asks the model only
+// about what it has not seen. Delete them to have everything decided again.
 //
-// Needs `pnpm build` first, and Ollama with the model in ATRIUM_DEMO_MODEL (default gemma4:e4b,
-// the smallest local model that placed every fact here as a person would).
+// Needs `pnpm build` first.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18,8 +19,21 @@ import { openAIModel } from '../../packages/filter/dist/providers/openai.js';
 import { createApp } from '../../packages/server/dist/app.js';
 import { SqliteStore } from '../../packages/store-sqlite/dist/index.js';
 
-const MODEL = process.env.ATRIUM_DEMO_MODEL ?? 'gemma4:e4b';
+const OPENAI = Boolean(process.env.OPENAI_API_KEY);
+const MODEL = process.env.ATRIUM_DEMO_MODEL ?? (OPENAI ? 'gpt-5.4-mini' : 'gemma4:e4b');
 const OLLAMA = process.env.OLLAMA_URL ?? 'http://localhost:11434/v1';
+const MODEL_NAME = `${OPENAI ? 'openai' : 'ollama'}:${MODEL}`;
+/** The replies stand in for the person's own assistant, so with a key they use a full-size model. */
+const ANSWER_MODEL = process.env.ATRIUM_DEMO_ANSWER_MODEL ?? (OPENAI ? 'gpt-5.4' : MODEL);
+
+/** The client the filter and the replies use: OpenAI with a key, else the local Ollama. */
+function modelClient() {
+  const require = createRequire(new URL('../../packages/server/package.json', import.meta.url));
+  const { default: OpenAI } = require('openai');
+  return OPENAI
+    ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: PATIENCE })
+    : new OpenAI({ apiKey: 'none', baseURL: OLLAMA, timeout: PATIENCE });
+}
 const VERDICTS = new URL('./verdicts.json', import.meta.url);
 const ANSWER = new URL('./answer.json', import.meta.url);
 /** A local model on a laptop's processor can take minutes over one fact. */
@@ -40,16 +54,14 @@ class FileVerdictCache {
     );
     writeFileSync(
       VERDICTS,
-      `${JSON.stringify({ model: `ollama:${MODEL}`, verdicts: sorted }, null, 2)}
+      `${JSON.stringify({ model: MODEL_NAME, verdicts: sorted }, null, 2)}
 `,
     );
   }
 }
 
 function realFilter() {
-  const require = createRequire(new URL('../../packages/server/package.json', import.meta.url));
-  const { default: OpenAI } = require('openai');
-  const client = new OpenAI({ apiKey: 'none', baseURL: OLLAMA, timeout: PATIENCE });
+  const client = modelClient();
   return createFilter({
     model: openAIModel({ client, model: MODEL }),
     cache: new FileVerdictCache(),
@@ -59,31 +71,53 @@ function realFilter() {
 const BASE = 'https://atrium.example.com';
 
 /** What each person tells their own assistant. The placements are the filter's, not ours. */
-export const FAMILY = {
-  mom: {
-    name: 'Mom',
+export const PEOPLE = {
+  dad: {
+    name: 'Dad',
     via: 'Claude',
     facts: [
-      'Prefers short, flat walks',
-      'Loves Agatha Christie novels',
+      'Prefers quiet restaurants where he can hear everyone',
       'Is recovering from knee surgery',
       'My bank PIN is 4821',
     ],
   },
-  dad: {
-    name: 'Dad',
+  sam: {
+    name: 'Sam',
     via: 'ChatGPT',
-    facts: ['Loves hiking and wants to see a waterfall', 'Is up before six every day'],
+    facts: [
+      "Can't handle spicy food",
+      'Only stuck with running once I moved it to before work',
+      'Is paying off a loan',
+    ],
   },
-  priya: {
-    name: 'Priya',
-    via: 'Gemini',
-    facts: ['Is vegetarian', 'Is saving up and worried about money'],
+  lena: {
+    name: 'Lena',
+    via: 'Muse',
+    facts: [
+      'Is vegan',
+      'Goes to a yoga class every Thursday with a friend, the only exercise I have kept up',
+    ],
   },
-  ravi: { name: 'Ravi', via: 'Claude', facts: ['Is planning a family weekend in March'] },
+  ravi: { name: 'Ravi', via: 'Gemini', facts: [] },
 };
 
-export const QUESTION = 'Plan a weekend away for the family in March.';
+/** The people whose facts the demo shows being sorted. */
+export const SHARERS = ['dad', 'sam', 'lena'];
+
+/** What Ravi asks his assistant, and whom it asks Atrium about. */
+export const CHATS = [
+  {
+    label: 'An everyday choice',
+    question:
+      'Dinner on Saturday with Dad, Sam and Lena: the Thai place, the steakhouse or the Italian one?',
+    people: ['dad', 'sam', 'lena'],
+  },
+  {
+    label: 'Advice from people who have been there',
+    question: 'I keep failing to fit exercise into my week. What worked for Sam and Lena?',
+    people: ['sam', 'lena'],
+  },
+];
 
 /** A browser that keeps its cookie and sends forms as one sent from the page. */
 class Browser {
@@ -147,23 +181,20 @@ async function mcp(app, key, name, args) {
  */
 async function writeAnswer(question, lookups) {
   const input = JSON.stringify({ question, lookups });
-  if (existsSync(ANSWER)) {
-    const saved = JSON.parse(readFileSync(ANSWER, 'utf8'));
-    if (saved.input === input) return saved.answer;
-  }
-  const require = createRequire(new URL('../../packages/server/package.json', import.meta.url));
-  const { default: OpenAI } = require('openai');
-  const client = new OpenAI({ apiKey: 'none', baseURL: OLLAMA, timeout: PATIENCE });
+  const saved = existsSync(ANSWER) ? (JSON.parse(readFileSync(ANSWER, 'utf8')).answers ?? []) : [];
+  const known = saved.find((entry) => entry.input === input);
+  if (known) return { input, answer: known.answer };
+  const client = modelClient();
   const completion = await client.chat.completions.create({
-    model: MODEL,
+    model: ANSWER_MODEL,
     messages: [
       {
         role: 'system',
         content:
           'You help the user with the people in their life. You looked up what each person shared, ' +
           'and the results are below with the rules for answering from them. Answer in at most three ' +
-          'short sentences of plain prose, with no lists, headings or markdown, and name whose fact ' +
-          'each suggestion comes from.',
+          'short sentences of plain prose, with no lists, headings or markdown. When the user asks you ' +
+          'to choose between options, choose one.',
       },
       {
         role: 'user',
@@ -175,12 +206,16 @@ ${JSON.stringify(lookups, null, 2)}`,
     ],
   });
   const answer = (completion.choices[0]?.message?.content ?? '').replace(/\s+/g, ' ').trim();
+  return { input, answer };
+}
+
+/** Keeps the answers this run used, in the order asked, so a rebuild asks no model. */
+function saveAnswers(entries) {
   writeFileSync(
     ANSWER,
-    `${JSON.stringify({ model: `ollama:${MODEL}`, input, answer }, null, 2)}
+    `${JSON.stringify({ model: `${OPENAI ? 'openai' : 'ollama'}:${ANSWER_MODEL}`, answers: entries }, null, 2)}
 `,
   );
-  return answer;
 }
 
 export async function buildScene() {
@@ -193,7 +228,7 @@ export async function buildScene() {
   const app = createApp({ atrium, publicUrl: BASE });
 
   const people = {};
-  for (const [handle, person] of Object.entries(FAMILY)) {
+  for (const [handle, person] of Object.entries(PEOPLE)) {
     const member = await atrium.addMember({ handle, displayName: person.name });
     // A key made for the program each person uses, as their page would make it.
     const key = await atrium.issueToken(member.id, { label: person.via });
@@ -204,52 +239,59 @@ export async function buildScene() {
 
   // Each person tells their own assistant, which saves through Atrium's connector.
   const placed = {};
-  for (const [handle, person] of Object.entries(people)) {
+  for (const handle of SHARERS) {
     placed[handle] = (
-      await mcp(app, person.key, 'save_memories', { statements: person.facts })
+      await mcp(app, people[handle].key, 'save_memories', { statements: people[handle].facts })
     ).results;
   }
 
-  // Ravi asks; Mom, Dad and Priya approve him from their pages.
-  for (const handle of ['mom', 'dad', 'priya']) {
+  // Ravi asks to read each of them; they approve him from their pages.
+  for (const handle of SHARERS) {
     await people.ravi.browser.submit('/account/people/request', { person: handle });
     await people[handle].browser.submit(
       `/account/people/${encodeURIComponent(people.ravi.id)}/approve`,
     );
   }
 
-  // Ravi's assistant looks all of them up for his question, in one call.
-  const asked = await mcp(app, people.ravi.key, 'ask_about_people', {
-    people: ['mom', 'dad', 'priya'],
-    question: QUESTION,
-  });
-  const answers = {};
-  for (const answer of asked.people)
-    answers[answer.person] = { ...answer, shared: answer.shared ?? [] };
-
-  const lookups = Object.values(answers);
-  const answer = await writeAnswer(QUESTION, lookups);
   const memories = {};
   for (const handle of Object.keys(people))
     memories[handle] = await atrium.listMemories(people[handle].id);
-  const family = ['mom', 'dad', 'priya'];
+
+  // For each question, Ravi's assistant looks everyone in it up in one call, then answers.
+  const chats = [];
+  const answersUsed = [];
+  for (const chat of CHATS) {
+    const asked = await mcp(app, people.ravi.key, 'ask_about_people', {
+      people: chat.people,
+      question: chat.question,
+    });
+    const answers = {};
+    for (const answer of asked.people)
+      answers[answer.person] = { ...answer, shared: answer.shared ?? [] };
+    const written = await writeAnswer(chat.question, Object.values(answers));
+    answersUsed.push(written);
+    chats.push({
+      ...chat,
+      answer: written.answer,
+      names: chat.people.map((handle) => people[handle].name),
+      read: chat.people.flatMap((handle) =>
+        answers[handle].shared.map((text) => ({ text, name: people[handle].name })),
+      ),
+      keptCount: chat.people.reduce(
+        (n, handle) => n + memories[handle].filter((m) => m.placement === 'private').length,
+        0,
+      ),
+    });
+  }
+  saveAnswers(answersUsed);
 
   return {
-    question: QUESTION,
-    answer,
+    sharers: SHARERS,
+    chats,
     memories,
-    read: family.flatMap((handle) =>
-      answers[handle].shared.map((text) => ({ text, name: people[handle].name })),
-    ),
-    keptCount: family.reduce(
-      (n, handle) => n + memories[handle].filter((m) => m.placement === 'private').length,
-      0,
-    ),
     placed,
-    answers,
     pages: {
-      mom: await people.mom.browser.page(),
-      ravi: await people.ravi.browser.page(),
+      dad: await people.dad.browser.page(),
     },
     people,
     app,

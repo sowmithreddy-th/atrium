@@ -3,7 +3,7 @@ import { SENSITIVE_CATEGORIES } from './categories.js';
 /**
  * Bump when either prompt changes, so cached verdicts from the old wording are never reused.
  */
-export const PROMPT_VERSION = '3';
+export const PROMPT_VERSION = '4';
 
 const categoryList = SENSITIVE_CATEGORIES.map(
   (category) => `- ${category.key}: ${category.description}`,
@@ -62,7 +62,7 @@ Share by default. People ask about these: tastes, food, music, books, hobbies, s
 Keep private only what a reasonable person would not want those people, or their employer, to hear from an AI on their behalf:
 - something they asked to keep secret, said they have not told people, or worded as secret ("don't tell anyone", "between us", "hasn't told their manager", "quietly", "secretly");
 - a job search or interviews elsewhere;
-- money trouble: debt they are struggling with, being broke, missed payments;
+- money owed or money trouble: a loan or debt of any kind they are paying off or owe, being broke, missed payments;
 - dating and romance: looking for a partner, a crush, an affair, relationship or marriage trouble, plans to separate;
 - legal trouble, police, lawsuits, immigration problems;
 - overly personal matters that would embarrass them: bodily functions, hygiene, intimate habits, insecurities about their body or looks, a fight or falling-out with family or friends, how much they earn, and anything the statement says embarrasses them or that they would rather people did not know.

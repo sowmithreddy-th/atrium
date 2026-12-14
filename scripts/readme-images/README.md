@@ -3,26 +3,28 @@
 `pnpm readme-images` makes every picture in the README, light and dark, from a real Atrium built in
 memory. Nothing is staged:
 
-- Mom, Dad, Priya and Ravi each save their facts through the MCP connector, and Atrium's real filter
-  places them.
-- Ravi asks to read the others from his page, and they approve him from theirs.
-- Ravi's assistant looks all of them up with one real `ask_about_people` call.
-- Its reply is written by a model from exactly what Atrium returned and the answering rules that came
-  with it.
-- Mom's page is the server's own HTML, with the parts not being shown hidden.
+- Dad, Sam and Lena each save their facts through the MCP connector, and Atrium's real filter places
+  them.
+- Ravi asks to read them from his page, and they approve him from theirs.
+- For each of Ravi's two questions (where to eat, how to fit exercise in), his assistant looks up
+  everyone in it with one real `ask_about_people` call.
+- Each reply is written by a model from exactly what Atrium returned and the answering rules that
+  came with it.
+- Dad's page is the server's own HTML, with the parts not being shown hidden.
 
-The filter and the reply run on a local [Ollama](https://ollama.com) model (`gemma4:e4b` by
-default, `ATRIUM_DEMO_MODEL` to change it), so making the pictures costs nothing. What the model
-decided is kept in `verdicts.json` and `answer.json`, so a rebuild needs no model at all and comes
-out the same. Delete them to have everything decided again; on a laptop's processor that takes about
-half an hour.
+With `OPENAI_API_KEY` set, the filter runs on `gpt-5.4-mini`, the model a real Atrium uses, and the
+replies on `gpt-5.4`, standing in for each person's own assistant: a few cents a run. Without a key,
+both run on a local [Ollama](https://ollama.com) model (`gemma4:e4b`), which costs nothing but takes
+about half an hour on a laptop's processor. `ATRIUM_DEMO_MODEL` and `ATRIUM_DEMO_ANSWER_MODEL` pick
+other models. What the models decided is kept in `verdicts.json` and `answer.json`, so a rebuild
+needs no model at all and comes out the same. Delete them to have everything decided again.
 
 You need `pnpm build` first, Chrome or Edge (set `CHROME` if it is not found), and Python with
 Pillow (`pip install pillow`).
 
 | File          | What it does                                                |
 | ------------- | ----------------------------------------------------------- |
-| `scene.mjs`   | Builds the family in a real Atrium                          |
+| `scene.mjs`   | Builds Ravi's people in a real Atrium                       |
 | `banner.mjs`  | The banner, and the picture a link to the website shows     |
 | `demo.mjs`    | The frames of the demo                                      |
 | `browser.mjs` | Screenshots with a headless Chrome or Edge                  |

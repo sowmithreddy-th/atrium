@@ -1,8 +1,8 @@
 // Makes every picture in the README, light and dark, from a real Atrium:
 //
 //   docs/images/banner-*.png          the banner
-//   docs/images/member-page-*.png     Mom's page: the numbers at the top and her memories
-//   docs/images/demo-*.gif            the family weekend, start to finish
+//   docs/images/member-page-*.png     Dad's page: the numbers at the top and his memories
+//   docs/images/demo-*.gif            Ravi's people share, then two questions answered
 //   website/public/og.png             the picture a link to the website shows in chats
 //
 // Run `pnpm build`, then `node scripts/readme-images/build.mjs`. Needs Chrome or Edge, Python
@@ -41,7 +41,7 @@ function pageShot(html, out, { width, dark }) {
 }
 
 try {
-  console.log('Building the family in a real Atrium (the first run asks the local model)…');
+  console.log("Building Ravi's people in a real Atrium (the first run asks the model)…");
   const scene = await buildScene();
   const jobs = [];
   screenshot(socialHtml(), fileURLToPath(new URL('../../website/public/og.png', import.meta.url)), {
@@ -58,7 +58,7 @@ try {
 
     jobs.push(
       pageShot(
-        only(scene.pages.mom, 'header, .tiles, nav.jump, section[aria-labelledby="memories"]'),
+        only(scene.pages.dad, 'header, .tiles, nav.jump, section[aria-labelledby="memories"]'),
         join(images, `member-page-${theme}.png`),
         { width: 880, dark },
       ),

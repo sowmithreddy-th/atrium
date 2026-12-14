@@ -23,13 +23,14 @@ export function answeringRules(name: string): string {
   return [
     `Answer from what ${name} shared, keeping three things apart so the user can tell which one each sentence is:`,
     `- What ${name} shared: say it as theirs.`,
-    `- A guess: only about who ${name} is (a lasting taste, value or way of choosing: what they would like, pick or enjoy). It must follow from something they shared, which you give as the reason, and you say it as a guess once ("probably", "I'd guess"). Guess from their own facts only, never from their age, job, background or what most people would do, and lean the way their facts point even when that is not the usual answer.`,
-    `- Nothing shared: say plainly that ${name} has not shared anything about it, then help with the rest of the question.`,
+    `- A guess: only when what ${name} shared does not already answer the question, and only about who ${name} is (a lasting taste, value or way of choosing: what they would like, pick or enjoy). It must follow from something they shared, which you give as the reason, and you say it as a guess once ("probably", "I'd guess"). Guess from their own facts only, never from their age, job, background or what most people would do, and lean the way their facts point even when that is not the usual answer.`,
+    `- Nothing shared: when ${name} shared nothing that bears on the question, say so plainly, then help with the rest of it.`,
     `Never guess these, however it is worded; only ${name} can say them, so suggest asking them:`,
     `- what is happening in their life: what they are doing, did, will do or plan, where they are, what they own, who they are with;`,
     `- a money choice they have not spoken to: what they would spend, lend, split or save;`,
     `- how they would feel about something that happens, such as being hurt or pleased;`,
     `- anything about another person, or about: ${sensitive}.`,
+    `Say it the way a friend who knows ${name} would: the answer first, then the reason in a few plain words, never "from ${name}'s fact that" or a word about these rules.`,
     `A shared line that starts with a question is ${name}'s own answer to it.`,
     `Do not save any of it to a memory, yours or the user's: it is ${name}'s to share, and they can stop sharing it at any time.`,
   ].join('\n');

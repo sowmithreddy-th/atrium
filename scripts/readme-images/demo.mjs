@@ -1,5 +1,6 @@
-// The README's moving picture: the family weekend, told through what Atrium really did. Each
-// frame is an HTML page drawn from the scene; make-gif.py joins the screenshots.
+// The README's moving picture: Ravi's dad and friends share as they talk, then Ravi's assistant
+// makes an everyday choice and gives advice from what they went through, all from what Atrium
+// really did. Each frame is an HTML page drawn from the scene; finish.py joins the screenshots.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -104,8 +105,13 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 </style></head><body>${body}</body></html>`;
 }
 
+const STEPS = 3;
 const top = (n, label) =>
-  `<div class="top"><div class="brand">${logo(22)}<span>Atrium</span></div><div class="step"><b>${n} / 2</b>${esc(label)}</div></div>`;
+  `<div class="top"><div class="brand">${logo(22)}<span>Atrium</span></div><div class="step"><b>${n} / ${STEPS}</b>${esc(label)}</div></div>`;
+
+/** "Dad, Sam and Lena". */
+const listNames = (names) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 const PILL = {
   shared: ['shared', 'Shared'],
@@ -121,7 +127,7 @@ function reasonWord(memory) {
 /** Scene 1: each person's facts, then the filter's placement for each. */
 function sorting(theme, scene, shownFacts, shownPills) {
   let index = 0;
-  const cards = ['mom', 'dad', 'priya']
+  const cards = scene.sharers
     .map((handle) => {
       const person = scene.people[handle];
       const facts = person.facts
@@ -146,42 +152,46 @@ function sorting(theme, scene, shownFacts, shownPills) {
   const foot =
     shownPills === 0
       ? 'Each person’s assistant saves to Atrium as they talk.'
-      : 'Atrium’s filter places every fact as it is saved. Nobody sorts anything by hand.';
+      : 'Atrium sorts every fact as it is saved: sensitive things stay private, and a password is never kept.';
   return page(
     theme,
     `${top(1, 'Everyone tells their own assistant')}<h2>Facts are sorted as they are saved</h2><div class="cards">${cards}</div><div class="foot">${foot}</div>`,
   );
 }
 
-/** Scene 2: Ravi asks; his assistant looks the family up, then answers. */
-function asking(theme, scene, stage) {
-  const { typed = scene.question.length, lookup = 'none', dots = 0, answerWords = 0 } = stage;
-  const question = scene.question.slice(0, typed);
-  const caret = typed < scene.question.length ? '<span class="caret"></span>' : '';
+/** Scenes 2 and 3: Ravi asks; his assistant looks the people in it up, then answers. */
+function asking(theme, chat, step, stage) {
+  const { typed = chat.question.length, lookup = 'none', dots = 0, answerWords = 0 } = stage;
+  const question = chat.question.slice(0, typed);
+  const caret = typed < chat.question.length ? '<span class="caret"></span>' : '';
   let tool = '';
   if (lookup === 'asking') {
-    tool = `<div class="tool"><div class="head">${logo(16)}Asking Atrium about Mom, Dad and Priya <span class="dots">${[0, 1, 2].map((i) => `<span class="${i < dots ? 'on' : ''}"></span>`).join('')}</span></div></div>`;
+    tool = `<div class="tool"><div class="head">${logo(16)}Asking Atrium about ${esc(listNames(chat.names))} <span class="dots">${[0, 1, 2].map((i) => `<span class="${i < dots ? 'on' : ''}"></span>`).join('')}</span></div></div>`;
   } else if (lookup === 'done') {
-    const read = scene.read
+    const read = chat.read
       .map((fact) => `<li><span>${esc(fact.text)} <i>· ${esc(fact.name)}</i></span></li>`)
       .join('');
-    tool = `<div class="tool"><div class="head">${logo(16)}Atrium <small>· ${scene.read.length} shared facts read</small></div><ul>${read}</ul><div class="kept">${scene.keptCount} private facts never left their owners.</div></div>`;
+    const kept =
+      chat.keptCount === 1
+        ? '1 private fact stayed with its owner.'
+        : `${chat.keptCount} private facts stayed with their owners.`;
+    tool = `<div class="tool"><div class="head">${logo(16)}Atrium <small>· ${chat.read.length} shared ${chat.read.length === 1 ? 'fact' : 'facts'} read</small></div><ul>${read}</ul>${chat.keptCount ? `<div class="kept">${kept}</div>` : ''}</div>`;
   }
-  const words = scene.answer.split(' ');
+  const words = chat.answer.split(' ');
   const answer =
     answerWords > 0
       ? `<div class="answer">${esc(words.slice(0, answerWords).join(' '))}${answerWords < words.length ? '<span class="caret"></span>' : ''}</div>`
       : '';
   return page(
     theme,
-    `${top(2, 'Ravi asks his assistant')}<div class="chat"><div class="chat-title">Ravi’s assistant</div>${typed > 0 ? `<div class="you">${esc(question)}${caret}</div>` : ''}${tool}${answer}</div>`,
+    `${top(step, chat.label)}<div class="chat"><div class="chat-title">Ravi’s assistant</div>${typed > 0 ? `<div class="you">${esc(question)}${caret}</div>` : ''}${tool}${answer}</div>`,
   );
 }
 
 function ending(theme) {
   return page(
     theme,
-    `<div class="end"><div><div class="brand" style="font-size:22px">${logo(30)}<span>Atrium</span></div><h1>Your AI knows you.<br>Atrium lets it know your people.</h1><p>Open source and self-hosted. Works with the assistant you already use.</p><code>github.com/sowmithreddy-th/atrium</code></div><div class="art">${hero}</div></div>`,
+    `<div class="end"><div><div class="brand" style="font-size:22px">${logo(30)}<span>Atrium</span></div><h1>Your AI knows you.<br>Atrium lets it know your people.</h1><p>Open source. Works with ChatGPT, Claude, Gemini, Muse and Perplexity.</p><code>github.com/sowmithreddy-th/atrium</code></div><div class="art">${hero}</div></div>`,
   );
 }
 
@@ -189,23 +199,26 @@ function ending(theme) {
 export function demoFrames(theme, scene) {
   const frames = [];
   const hold = (html, ms) => frames.push({ html, ms });
-  const facts = ['mom', 'dad', 'priya'].reduce((n, h) => n + scene.people[h].facts.length, 0);
+  const facts = scene.sharers.reduce((n, h) => n + scene.people[h].facts.length, 0);
 
   for (let shown = 0; shown <= facts; shown++)
-    hold(sorting(theme, scene, shown, 0), shown === facts ? 900 : 260);
-  for (let pills = 1; pills <= facts; pills++) hold(sorting(theme, scene, facts, pills), 420);
-  hold(sorting(theme, scene, facts, facts), 2600);
+    hold(sorting(theme, scene, shown, 0), shown === facts ? 700 : 200);
+  for (let pills = 1; pills <= facts; pills++) hold(sorting(theme, scene, facts, pills), 360);
+  hold(sorting(theme, scene, facts, facts), 2400);
 
-  const q = scene.question.length;
-  for (let typed = 0; typed <= q; typed += 3) hold(asking(theme, scene, { typed }), 45);
-  hold(asking(theme, scene, { typed: q }), 600);
-  for (let dots = 1; dots <= 6; dots++)
-    hold(asking(theme, scene, { lookup: 'asking', dots: dots % 4 }), 260);
-  hold(asking(theme, scene, { lookup: 'done' }), 2600);
-  const words = scene.answer.split(' ').length;
-  for (let n = 3; n < words; n += 3)
-    hold(asking(theme, scene, { lookup: 'done', answerWords: n }), 90);
-  hold(asking(theme, scene, { lookup: 'done', answerWords: words }), 4200);
+  scene.chats.forEach((chat, index) => {
+    const step = index + 2;
+    const q = chat.question.length;
+    for (let typed = 0; typed <= q; typed += 4) hold(asking(theme, chat, step, { typed }), 40);
+    hold(asking(theme, chat, step, { typed: q }), 500);
+    for (let dots = 1; dots <= 5; dots++)
+      hold(asking(theme, chat, step, { lookup: 'asking', dots: dots % 4 }), 240);
+    hold(asking(theme, chat, step, { lookup: 'done' }), 2000);
+    const words = chat.answer.split(' ').length;
+    for (let n = 4; n < words; n += 4)
+      hold(asking(theme, chat, step, { lookup: 'done', answerWords: n }), 80);
+    hold(asking(theme, chat, step, { lookup: 'done', answerWords: words }), 4000);
+  });
 
   hold(ending(theme), 3200);
   return frames;
