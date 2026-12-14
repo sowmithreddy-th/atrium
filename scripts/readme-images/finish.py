@@ -14,16 +14,17 @@ def trim(path: str) -> None:
     ground = Image.new("RGB", image.size, image.getpixel((image.width - 1, image.height - 1)))
     box = ImageChops.difference(image, ground).getbbox()
     if box:
-        image.crop((0, 0, image.width, min(image.height, box[3] + MARGIN))).save(path, optimize=True)
+        bottom = min(image.height, box[3] + MARGIN)
+        image.crop((0, 0, image.width, bottom)).save(path, optimize=True)
 
 
 def gif(out: str, frames: list[dict]) -> None:
     # Each frame gets its own palette: a shared one, drawn from a few frames, lost the colours
     # only some scenes have (the green of "shared" turned teal).
     frames_p = [
-        Image.open(frame["file"]).convert("RGB").quantize(
-            colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
-        )
+        Image.open(frame["file"])
+        .convert("RGB")
+        .quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         for frame in frames
     ]
     frames_p[0].save(
