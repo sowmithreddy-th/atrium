@@ -12,7 +12,7 @@ const inter = pathToFileURL(
   ).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
 ).href;
 
-export const BANNER = { width: 1280, height: 400 };
+export const BANNER = { width: 1280, height: 260 };
 
 const THEMES = {
   light: {
@@ -34,20 +34,15 @@ export function bannerHtml(theme) {
 @font-face { font-family: Inter; src: url("${inter}") format("woff2"); font-weight: 100 900; }
 html, body { margin: 0; width: ${BANNER.width}px; height: ${BANNER.height}px; overflow: hidden; }
 body { background: ${t.ground}; color: ${t.ink}; font-family: Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: space-between; padding: 0 80px; box-sizing: border-box; }
-.text { max-width: 860px; }
-.brand { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 30px; }
-h1 { margin: 0 0 18px; font-size: 46px; line-height: 1.08; font-weight: 750; letter-spacing: -.025em; }
-p { margin: 0 0 26px; font-size: 21px; line-height: 1.45; color: ${t.muted}; max-width: 640px; }
-.tags { display: flex; gap: 10px; flex-wrap: wrap; }
-.tags span { font-size: 15px; font-weight: 600; color: ${t.accent}; border: 1.5px solid ${t.line}; border-radius: 999px; padding: 6px 14px; }
-.art { width: 300px; height: 300px; flex-shrink: 0; }
+.text { max-width: 900px; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 22px; }
+h1 { margin: 0; font-size: 46px; line-height: 1.08; font-weight: 750; letter-spacing: -.025em; }
+.art { width: 190px; height: 190px; flex-shrink: 0; }
 .art svg { width: 100%; height: 100%; }
 </style></head><body>
 <div class="text">
   <div class="brand">${logo('#C4553A')}<span>Atrium</span></div>
   <h1>Your AI knows you.<br>Atrium lets it know your people.</h1>
-  <p>Your assistant draws on what the people you know chose to share, to plan, decide and get things right for each of them.</p>
-  <div class="tags"><span>Open source</span><span>Self-hosted</span><span>Works with ChatGPT, Claude, Gemini and Perplexity</span></div>
 </div>
 <div class="art">${hero}</div>
 </body></html>`;

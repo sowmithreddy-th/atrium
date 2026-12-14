@@ -3,10 +3,6 @@
   <img alt="Atrium: your AI knows you, Atrium lets it know your people." src="docs/images/banner-light.png" width="100%">
 </picture>
 
-# Atrium
-
-**Your AI knows you. Atrium lets it know your people.**
-
 The internet solved access: every product, place and answer is one search away. What it hasn't
 solved is **choosing**, and most choices aren't yours alone. A meal everyone at the table will love.
 A gift that feels made for them. A trip that fits everyone. A job offer, a move, a big
