@@ -31,4 +31,4 @@ repository is public. `ATRIUM_SITE_URL` and `ATRIUM_SITE_BASE` change where it i
 
 ## License
 
-[GNU Affero General Public License v3.0](../LICENSE), like the server.
+[Apache License 2.0](../LICENSE), like the rest of Atrium.

@@ -1,7 +1,7 @@
 # Trademark Policy
 
 The name "Atrium" as used for this project, and its logo, are trademarks of the project owner. They are
-not licensed under the GNU Affero General Public License or the Apache License, which cover the code only.
+not licensed under the Apache License, which covers the code only.
 
 ## You may
 

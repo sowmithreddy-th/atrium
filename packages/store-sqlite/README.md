@@ -19,4 +19,4 @@ Back up the file while the server is stopped, or with SQLite's `.backup` command
 
 ## License
 
-[GNU Affero General Public License v3.0](../../LICENSE).
+[Apache License 2.0](../../LICENSE).

@@ -1,23 +1,18 @@
 ---
 
 title: License
-description: How Atrium is licensed, and what you may do with each part.
+description: How Atrium is licensed, and what you may do with it.
 ---
 
-| Part                                           | License                                                                                   |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The server, core and storage                   | [GNU AGPL v3.0](https://github.com/sowmithreddy-th/atrium/blob/main/LICENSE)              |
-| The filter (`@atrium-ai/filter`)               | [Apache 2.0](https://github.com/sowmithreddy-th/atrium/blob/main/packages/filter/LICENSE) |
-| The clients (`@atrium-ai/client`, `atrium-ai`) | Apache 2.0                                                                                |
-| The benchmarks and examples                    | Apache 2.0                                                                                |
+All of Atrium is licensed under the
+[Apache License 2.0](https://github.com/sowmithreddy-th/atrium/blob/main/LICENSE): the server, core
+and storage, the filter, the clients, the benchmarks and the examples.
 
 **What this means in practice.**
 
-- You may run the Atrium server for yourself, your family or your company, free of charge.
-- If you change the server and let others use your changed version over a network, the AGPL asks you
-  to offer them its source.
-- The filter, the clients, the benchmarks and the examples may be built into any software, open or
-  closed, under the Apache License.
+- You may run Atrium for yourself, your family or your friends, free of charge.
+- You may change it, and build any part of it into other software, open or closed.
+- Keep the license and the copyright notice with any copy you pass on, and say what you changed.
 
-The name "Atrium" and its logo are not covered by either license; see
+The name "Atrium" and its logo are not covered by the license; see
 [TRADEMARK.md](https://github.com/sowmithreddy-th/atrium/blob/main/TRADEMARK.md).

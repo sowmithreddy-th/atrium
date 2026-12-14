@@ -20,7 +20,7 @@ the rest is shared with your people, and a password is never kept at all. You ne
 thing yourself.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
@@ -173,11 +173,11 @@ friends](docs/hosting.md) explains how it works and how to run it.
 | Package                                            | Description                                                         | License    |
 | -------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
 | [`@atrium-ai/filter`](packages/filter)             | Places each fact as shared, private or never stored                 | Apache-2.0 |
-| [`@atrium-ai/core`](packages/core)                 | Memory model, permission rules and the service                      | AGPL-3.0   |
-| [`@atrium-ai/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                 | AGPL-3.0   |
+| [`@atrium-ai/core`](packages/core)                 | Memory model, permission rules and the service                      | Apache-2.0 |
+| [`@atrium-ai/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                 | Apache-2.0 |
 | [`@atrium-ai/client`](packages/client)             | Typed client for apps and agents                                    | Apache-2.0 |
 | [`atrium-ai`](python) (Python)                     | The same client for Python, sync and async                          | Apache-2.0 |
-| [`@atrium-ai/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | AGPL-3.0   |
+| [`@atrium-ai/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | Apache-2.0 |
 
 The [placement benchmark](benchmarks/placement) measures the filter on invented people, the
 [leak benchmark](benchmarks/leak) measures whether tricky wording or planted instructions make it
@@ -211,9 +211,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
-Atrium is licensed under the [GNU Affero General Public License v3.0](LICENSE), except the parts
-other software builds on: the filter (`packages/filter`), the clients (`packages/client` and
-`python`), the benchmarks (`benchmarks`) and the examples (`examples`). These are
-licensed under the [Apache License 2.0](packages/filter/LICENSE) so they can be used in any
-application. The name "Atrium" and its logo are not covered by either license; see
+All of Atrium is licensed under the [Apache License 2.0](LICENSE): the server, the filter, the
+clients, the benchmarks and the examples, so any of it can be used in any application, open or
+closed. The name "Atrium" and its logo are not covered by the license; see
 [TRADEMARK.md](TRADEMARK.md).

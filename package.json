@@ -2,7 +2,7 @@
   "name": "atrium-monorepo",
   "private": true,
   "description": "Lets people's AI assistants ask about each other and hear only what each person chose to share.",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sowmithreddy-th/atrium.git"

@@ -48,5 +48,5 @@ Atrium is built to fit Cloudflare's free plan: a family uses a tiny part of its 
 If your Atrium ever stops answering with a "limit" message, it is back the next day, or you can
 move to Cloudflare's paid Workers plan, which costs a few dollars a month.
 
-Atrium is open source, under the GNU Affero General Public License 3.0. The source is at
+Atrium is open source, under the Apache License 2.0. The source is at
 https://github.com/sowmithreddy-th/atrium.
