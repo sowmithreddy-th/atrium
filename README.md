@@ -168,7 +168,40 @@ memories, and a group is only a list of who shares with whom: one invite link br
 leaving a group stops the sharing without deleting anything. [Running Atrium for families and
 friends](docs/hosting.md) explains how it works and how to run it.
 
-## Packages
+## For developers
+
+Two ways in.
+
+**Use the privacy filter in your own app.** Any app that remembers things about people has to decide
+what that memory may tell someone else. `@atrium-ai/filter` answers it for one fact at a time:
+`shared`, `private` or `never_store`, with the reason. Fixed-shape secrets (card numbers, PINs,
+API keys) are refused before any model sees them, and when the model is unsure, the fact stays
+private. It works with OpenAI, Anthropic or a local model.
+
+```ts
+import OpenAI from 'openai';
+import { createFilter, MemoryVerdictCache } from '@atrium-ai/filter';
+import { openAIModel } from '@atrium-ai/filter/openai';
+
+const filter = createFilter({
+  model: openAIModel({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
+  cache: new MemoryVerdictCache(),
+});
+
+(await filter.place('Loves thriller movies')).placement; // 'shared'
+(await filter.place('Is paying off a car loan')).placement; // 'private'
+(await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
+```
+
+It is measured, not promised: the [leak benchmark](benchmarks/leak) tries tricky wording and
+instructions planted in the text to make it share what should stay private, and publishes every
+run with its 95% range.
+
+**Build on Atrium.** Your app or agent can save to an Atrium and ask it about people, through the
+[TypeScript](packages/client) or [Python](python) client, the [HTTP API](docs/api.md) or the
+[MCP connector](docs/mcp.md). Run one for yourself with the Docker command above to try it.
+
+### Packages
 
 | Package                                            | Description                                                         | License    |
 | -------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
