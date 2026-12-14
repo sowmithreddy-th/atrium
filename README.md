@@ -8,8 +8,8 @@
 **Your AI knows you. Atrium lets it know your people.**
 
 The internet solved access: every product, place and answer is one search away. What it hasn't
-solved is **choosing**, and most choices aren't yours alone. A dinner everyone at the table will eat.
-A gift your loved ones will actually use. A trip everyone will enjoy. A job offer, a move, a big
+solved is **choosing**, and most choices aren't yours alone. A meal everyone at the table will love.
+A gift that feels made for them. A trip that fits everyone. A job offer, a move, a big
 purchase, weighed the way the people you trust would weigh it. Your AI can list a hundred options,
 but it doesn't know the people you're choosing with, so the hard part is still yours.
 
