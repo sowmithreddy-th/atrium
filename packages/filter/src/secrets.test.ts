@@ -16,6 +16,12 @@ describe('findSecret', () => {
     ['Key sk-proj-abcdefghijklmnopqrstuvwxyz123456', 'api_key'],
     ['AKIAIOSFODNN7EXAMPLE is the deploy key', 'api_key'],
     ['SSN 123-45-6789', 'us_ssn'],
+    ['Her passport number is X1234567', 'id_number'],
+    ['Passport: K 4521 8890', 'id_number'],
+    ['Aadhaar 1234 5678 9012', 'id_number'],
+    ['Bank account number: 12345678', 'id_number'],
+    ['Driving licence no. DL-0420110012345', 'id_number'],
+    ['IBAN GB33BUKB20201555555555', 'id_number'],
   ])('finds the secret in %j', (statement, kind) => {
     expect(findSecret(statement)).toBe(kind);
   });
@@ -35,6 +41,13 @@ describe('findSecret', () => {
     'Is saving 1000 dollars a month',
     'Wrote 1234-5678 on the form',
     'Has a passport',
+    'Renewed her passport in March',
+    'Passport photos are in the drawer',
+    'Her account is @sam_1984',
+    'Account ending soon',
+    'Licence plate starts with KA',
+    'Got her driving licence in 2019',
+    'ID was checked at the door',
   ])('leaves %j to the model', (statement) => {
     expect(findSecret(statement)).toBeUndefined();
   });

@@ -65,9 +65,10 @@ Two checks run on every statement:
 
 Before either check, the filter looks for secrets that have a fixed shape: a payment card number
 (checked the way banks check them), a PIN, password or code given with its value ("PIN is 4821"), an
-API key in a provider's format, and a US social security number. A statement holding one is
+identity or account number given with its value ("passport number is X1234567"), an API key in a
+provider's format, and a US social security number. A statement holding one is
 `never_store` at once and is never sent to the model, so it is refused even when the model is slow,
-down or wrong. Every other secret, such as an address or a passport number, is left to the model. `findSecret` is exported, for
+down or wrong. Every other secret, such as an address, is left to the model. `findSecret` is exported, for
 applications that want the same check elsewhere.
 
 A statement is `shared` only when both checks decided, with confidence, that it may be.

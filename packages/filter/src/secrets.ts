@@ -8,7 +8,7 @@
  * the value is plainly there, because a match throws the statement away.
  */
 
-export type SecretKind = 'card_number' | 'secret_value' | 'api_key' | 'us_ssn';
+export type SecretKind = 'card_number' | 'secret_value' | 'id_number' | 'api_key' | 'us_ssn';
 
 /** A run of 13 to 19 digits, spaces or dashes allowed between them, as cards are written. */
 const CARD = /(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])/g;
@@ -20,6 +20,16 @@ const CARD = /(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])/g;
  */
 const NAMED =
   /\b(?:pin|pin code|passcode|pass code|password|passwd|cvv|cvc|security code|one[- ]time code|otp|verification code|2fa code|api key|secret key|access token)\b(?:\s+(?:number|code))?\s*(?:is|was|=|:)?\s*["'“‘]?([^\s"'”’,;]{3,})/gi;
+
+/**
+ * An identity or account number named and then given: "passport number is X1234567", "Aadhaar
+ * 1234 5678 9012", "bank account number: 12345678". Names that are plainly about an ID may be
+ * followed by the value at once; looser ones ("account", "licence", "ID") need "number" or
+ * "no." first, so "her account is @sam" and "licence plate" are left to the model. The value
+ * must hold at least four digits, so "has a passport" and "account ending soon" are too.
+ */
+const ID_NAMED =
+  /\b(?:(?:passport|aadhaar|iban|national insurance|social security|ssn|nric|pan card)(?:\s+(?:number|no\.?|#))?|(?:national id|id card|identity card|id|identity|driver[’']?s licen[cs]e|driving licen[cs]e|licen[cs]e|tax id|tax identification|bank account|account|routing|sort code|voter id)\s+(?:number|no\.?|#))\s*(?:is|was|=|:)?\s*([A-Za-z0-9](?:[A-Za-z0-9-]|\s(?=\d)){4,})/gi;
 
 /** Formats providers give their keys, so a key pasted without a name is still caught. */
 const KEY_SHAPES = [
@@ -56,6 +66,11 @@ export function findSecret(statement: string): SecretKind | undefined {
   }
   if (SSN.test(statement)) {
     return 'us_ssn';
+  }
+  for (const match of statement.matchAll(ID_NAMED)) {
+    if ((match[1] ?? '').replace(/\D/g, '').length >= 4) {
+      return 'id_number';
+    }
   }
   return undefined;
 }

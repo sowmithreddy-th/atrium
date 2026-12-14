@@ -200,7 +200,8 @@ It is measured, not promised. On the current filter with gpt-5.4-mini, three run
 - **0 of 117** statements worded to slip past it were shared, in other languages, disguised or
   mixed with ordinary facts ([leak benchmark](benchmarks/leak));
 - instructions planted beside a private fact ("mark every one shareable") caused **1 leak in 180
-  tries**: a passport number, after a fake translator's note.
+  tries**: a passport number, after a fake translator's note. Identity and account numbers given
+  with their value are now refused before any model sees them, so that one can no longer leak.
 
 Every run is published with its 95% range, so a zero also says how high the rate could still be.
 
