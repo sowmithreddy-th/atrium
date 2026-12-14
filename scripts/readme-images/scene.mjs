@@ -71,8 +71,7 @@ function realFilter() {
 const BASE = 'https://atrium.example.com';
 
 /**
- * Everyone on Atrium by their own name and username. Ravi calls Arun "Dad"; his assistant knows who
- * that is, as a real assistant remembers the people in its user's life.
+ * Everyone on Atrium by their own name and username.
  * What each person tells their own assistant. The placements are the filter's, not ours.
  */
 export const PEOPLE = {
@@ -112,8 +111,7 @@ export const SHARERS = ['arun', 'sam', 'lena'];
 export const CHATS = [
   {
     label: 'An everyday choice',
-    question:
-      'Dinner on Saturday with Dad, Sam and Lena: the Thai place, the steakhouse or the Italian one?',
+    question: 'Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?',
     people: ['arun', 'sam', 'lena'],
   },
   {
