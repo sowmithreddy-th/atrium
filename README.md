@@ -73,13 +73,18 @@ it is used, never who asked.
 
 ## How it is different
 
-- **Memory for one assistant** (Mem0, Zep, Letta) helps an app remember its own user. Atrium sits
-  between people: each person's own assistant saves to it, and the assistants of the people on the same Atrium
-  ask it.
-- **An AI version of yourself** (Second Me) is built to act and speak as you. Atrium speaks for
-  nobody: it hands over only what a person chose to share.
-- **Sharing by hand**, in a note or a group chat, means deciding fact by fact what others may know.
-  Atrium sorts each fact as it is saved, and when it is unsure, it keeps the fact private.
+- **Your assistant's own memory** (ChatGPT, Claude, Gemini) knows only you. Even in ChatGPT's group
+  chats, your memory is never shared with anyone. Atrium is the memory of the people around you,
+  across whichever assistants they use.
+- **Memory that follows you between apps** (Mem0's OpenMemory, Supermemory, Zep, Letta) carries one
+  person's memory from one tool to another. Atrium connects people, not tools: everyone keeps their
+  own assistant and their own memories, and shares only what they choose.
+- **Digital minds of experts and creators** (Delphi) let one well-known person answer a large
+  audience, in their own voice. Atrium is for everyone else: the friends and family whose tastes,
+  experience and judgement shape your choices, shared only with the people they know.
+- **Sharing by hand**, in a note or a group chat, means deciding fact by fact what others may know,
+  and remembering to keep it up to date. Atrium sorts each fact as it is saved, and when it is
+  unsure, it keeps the fact private.
 
 ## How it works
 
