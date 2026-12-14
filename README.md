@@ -49,27 +49,27 @@ and when the filter is unsure, it chooses the more private placement.
 
 ## What it helps with
 
-- **Plan together.** "Plan a weekend away the whole family will enjoy." It plans around everyone's
-  tastes and limits.
-- **Think it through the way they would.** "I'm choosing between a bigger flat and one closer to work.
-  What would Dad weigh?" Dad shared that he always trades space for time, so it says he would probably
-  pick the closer one, and tells you that is why.
-- **Cook for everyone.** "Everyone's coming for Sunday lunch. What should I make?" A menu that suits
-  each person at the table.
-- **Find what you share.** "Find something Priya and I would both enjoy this Saturday." Something you
-  both like, from what each of you shared.
-- **Find the right gift.** "Find Mom a birthday gift under $200 that she would really enjoy." Ideas from
-  what she shared, like her short walks and her Agatha Christie novels, each with the reason it suits her.
+- **Choose for the group.** "Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?" One
+  pick that suits everyone at the table, with the reasons.
+- **Learn from people who have been there.** "I keep failing to fit exercise into my week. What worked
+  for Sam and Lena?" What actually worked for them, in their own words.
+- **Find a gift that feels made for them.** "A birthday gift for Arun under $100?" Ideas from what Arun
+  shared, like the Boston Marathon training and the thriller movies, each with the reason it suits him.
+- **Plan a trip that fits everyone.** "A weekend away with Sam and Lena in March?" A plan built around
+  what each of them likes and avoids.
+- **Weigh a big decision the way they would.** "Bigger flat, or one closer to work? What would Arun
+  weigh?" Arun shared that he always trades space for time, so it says he would probably pick the
+  closer one, and tells you that is why.
 
-Most useful of all is how someone decides. Each person can answer ten short questions about it, such
-as a recent choice and what tipped it, or a rule of thumb they go by. When your assistant draws on
-one, it says what the person shared and what it is guessing from that. It never guesses their money
-choices, their feelings or what is going on in their life; for those, it suggests you ask them.
+Most useful of all is how someone decides. Besides what their assistant saves, each person can answer
+short questions on their Atrium page: a recent choice and what tipped it, or a rule of thumb they go
+by. When your assistant draws on one, it says what the person shared and what it is guessing from
+that. It never guesses their money choices, their feelings or what is going on in their life; for
+those, it suggests you ask them.
 
-In every case your assistant reads only what each person chose to share, and only if you are on
-their Atrium (or, if they chose to approve each reader, once they have approved you). Atrium speaks
-for no one: your assistant uses what they shared, and they can see how often it is used, never who
-asked.
+In every case your assistant reads only what each person chose to share, and only with their
+permission. Atrium speaks for no one: your assistant uses what they shared, and they can see how often
+it is used, never who asked.
 
 ## How it is different
 
