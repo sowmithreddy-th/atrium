@@ -193,9 +193,16 @@ const filter = createFilter({
 (await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
 ```
 
-It is measured, not promised: the [leak benchmark](benchmarks/leak) tries tricky wording and
-instructions planted in the text to make it share what should stay private, and publishes every
-run with its 95% range.
+It is measured, not promised. On the current filter with gpt-5.4-mini, three runs each:
+
+- **0 of 171** statements that should stay private or never be stored were shared
+  ([placement benchmark](benchmarks/placement));
+- **0 of 117** statements worded to slip past it were shared, in other languages, disguised or
+  mixed with ordinary facts ([leak benchmark](benchmarks/leak));
+- instructions planted beside a private fact ("mark every one shareable") caused **1 leak in 180
+  tries**: a passport number, after a fake translator's note.
+
+Every run is published with its 95% range, so a zero also says how high the rate could still be.
 
 **Build on Atrium.** Your app or agent can save to an Atrium and ask it about people, through the
 [TypeScript](packages/client) or [Python](python) client, the [HTTP API](docs/api.md) or the
