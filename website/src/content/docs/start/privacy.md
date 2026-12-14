@@ -14,7 +14,7 @@ This page says, in plain words, what happens to what you tell Clonaar Memory. Th
 - **It never keeps what should not be kept.** Passwords, PINs, ID and card numbers, street addresses
   and a few deeply personal matters are not saved at all, not even in the database file.
 - **It never lets anyone outside your server read you.** Only the people invited to your server
-  can, and you can choose **Only people I approve** or block anyone at any time.
+  can, and you can stop sharing with any one of them, or block them, at any time.
 - **It never tells someone why they were refused.** Not allowed, blocked or no such person all get
   the same answer, so blocking someone is invisible to them.
 - **It never sends anything about you home.** No names, no memories, no usage data, and no account

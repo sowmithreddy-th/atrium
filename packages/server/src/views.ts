@@ -1,4 +1,4 @@
-import type { Access, Block, Connection, Member, Memory } from '@clonaar/core';
+import type { Block, Connection, Member, Memory, Withheld } from '@clonaar/core';
 
 /** How each record appears in API responses. Dates are ISO 8601 strings. */
 
@@ -27,12 +27,10 @@ export const sharedMemoryView = (memory: Memory) => ({
   createdAt: memory.createdAt.toISOString(),
 });
 
-export const accessView = (access: Access) => ({
-  owner: access.owner,
-  viewer: access.viewer,
-  state: access.state,
-  createdAt: access.createdAt.toISOString(),
-  updatedAt: access.updatedAt.toISOString(),
+/** Someone the member stopped sharing with. */
+export const stoppedView = (withheld: Withheld) => ({
+  person: withheld.person,
+  createdAt: withheld.createdAt.toISOString(),
 });
 
 export const blockView = (block: Block) => ({

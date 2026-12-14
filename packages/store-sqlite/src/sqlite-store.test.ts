@@ -55,11 +55,9 @@ async function withFamily() {
 }
 
 describe('SqliteStore', () => {
-  it('runs the full flow: remember, approve, ask, count', async () => {
+  it('runs the full flow: remember, ask, count', async () => {
     const { clonaar } = await withFamily();
     await clonaar.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
-    await clonaar.requestAccess(RAVI, 'mom');
-    await clonaar.approve(MOM, 'ravi');
 
     const answer = await clonaar.ask(RAVI, { about: 'mom', question: 'garden gifts' });
 
@@ -140,11 +138,10 @@ describe('SqliteStore', () => {
     const meera = 'meera@home.example' as PersonId;
     await clonaar.addMember({ handle: 'aunt', displayName: 'Auntie' });
     await clonaar.accounts.createLink(aunt, MOM);
-    await clonaar.requestAccess(RAVI, 'aunt');
+    await clonaar.withhold(RAVI, 'aunt');
     await clonaar.block(aunt, 'mom');
     await store.addAnswer(aunt, new Date());
     await clonaar.hideGuide(aunt);
-    await clonaar.setReaders(aunt, 'approved');
 
     await expect(store.changeIdBeforeJoining(aunt, RAVI)).resolves.toBe('taken');
     await expect(store.changeIdBeforeJoining(aunt, meera)).resolves.toBe('changed');
@@ -155,7 +152,7 @@ describe('SqliteStore', () => {
     await expect(store.countAnswers(meera, new Date(0))).resolves.toBe(1);
     await expect(store.listAccountEvents(meera, 5)).resolves.toHaveLength(1);
     await expect(store.guideHidden(meera)).resolves.toBe(true);
-    await expect(store.getReaders(meera)).resolves.toBe('approved');
+    await expect(store.isWithheld(RAVI, meera)).resolves.toBe(true);
     const [{ member }] = await store
       .listMemberAccounts(new Date())
       .then((all) => all.filter((account) => account.member.id === meera && account.linkExpiresAt));
@@ -208,7 +205,7 @@ describe('SqliteStore', () => {
     folders.push(folder);
     const path = join(folder, 'clonaar-memory.db');
     const db = new Database(path);
-    const before = MIGRATIONS.length - 1;
+    const before = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN audience'));
     for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
     db.prepare(
       "INSERT INTO members (id, display_name, created_at) VALUES ('mom@home.example', 'Mom', 1)",
@@ -243,14 +240,11 @@ describe('SqliteStore', () => {
     await expect(clonaar.guideHidden(RAVI)).resolves.toBe(false);
   });
 
-  it('blocks atomically: access both ways is removed with the block', async () => {
+  it('blocks: neither reads the other', async () => {
     const { store, clonaar } = await withFamily();
-    await clonaar.approve(MOM, 'ravi');
-    await clonaar.approve(RAVI, 'mom');
 
     await clonaar.block(RAVI, 'mom');
 
-    await expect(store.listAccess({})).resolves.toEqual([]);
     await expect(store.isBlockedEitherWay(MOM, RAVI)).resolves.toBe(true);
     const error = await clonaar
       .ask(MOM, { about: 'ravi' })
@@ -258,14 +252,54 @@ describe('SqliteStore', () => {
     expect(error).toMatchObject({ code: 'not_available' });
   });
 
-  it('keeps an access request when it is approved, updating its state', async () => {
-    const { store, clonaar } = await withFamily();
-    const requested = await clonaar.requestAccess(RAVI, 'mom');
+  it('turns "only people I approve" into stopping sharing with everyone else, then drops approvals', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
+    folders.push(folder);
+    const path = join(folder, 'clonaar-memory.db');
+    const db = new Database(path);
+    const before = MIGRATIONS.findIndex((migration) => migration.includes('DROP TABLE access'));
+    for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
+    const member = db.prepare(
+      'INSERT INTO members (id, display_name, created_at, readers) VALUES (?, ?, 1, ?)',
+    );
+    member.run('mom@home.example', 'Mom', 'approved');
+    member.run('ravi@home.example', 'Ravi', 'everyone');
+    member.run('uncle@home.example', 'Uncle', 'everyone');
+    member.run('aunt@home.example', 'Aunt', 'everyone');
+    const access = db.prepare(
+      "INSERT INTO access (owner, viewer, state, created_at, updated_at) VALUES ('mom@home.example', ?, ?, 1, 1)",
+    );
+    access.run('ravi@home.example', 'approved');
+    access.run('uncle@home.example', 'requested');
+    // Aunt already did not get Mom's memories, and Ravi had stopped sharing with Uncle himself.
+    db.prepare(
+      "INSERT INTO withheld (owner, person, created_at) VALUES ('ravi@home.example', 'uncle@home.example', 5)",
+    ).run();
+    db.pragma(`user_version = ${before}`);
+    db.close();
 
-    await clonaar.approve(MOM, 'ravi');
-
-    const [access] = await store.listAccess({ owner: MOM });
-    expect(access).toMatchObject({ state: 'approved', createdAt: requested.createdAt });
+    const store = await SqliteStore.open(path);
+    open.push(store);
+    // Mom approved only Ravi: Uncle (who only asked) and Aunt see nothing of hers, as before.
+    expect((await store.listWithheld(MOM)).map((one) => one.person).sort()).toEqual([
+      'aunt@home.example',
+      'uncle@home.example',
+    ]);
+    await expect(store.isWithheld(MOM, RAVI)).resolves.toBe(false);
+    // Someone who let everyone read keeps doing so, and their own choices stay.
+    expect((await store.listWithheld(RAVI)).map((one) => one.person)).toEqual([
+      'uncle@home.example',
+    ]);
+    const reopened = new Database(path, { readonly: true });
+    const tables = reopened
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'access'")
+      .all();
+    const columns = (reopened.pragma('table_info(members)') as { name: string }[]).map(
+      (column) => column.name,
+    );
+    reopened.close();
+    expect(tables).toEqual([]);
+    expect(columns).not.toContain('readers');
   });
 
   it('counts answers from a given moment', async () => {

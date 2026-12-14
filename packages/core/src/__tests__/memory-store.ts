@@ -1,5 +1,4 @@
 import type {
-  Access,
   AccountEvent,
   Block,
   Connection,
@@ -17,7 +16,7 @@ import type { Photo } from '../photo.js';
 import type { ClonaarMemoryStore } from '../store.js';
 import type { VaultRecord } from '../vault.js';
 
-/** An `ClonaarMemoryStore` held in memory, for tests of the service rules. */
+/** A `ClonaarMemoryStore` held in memory, for tests of the service rules. */
 export class InMemoryStore implements ClonaarMemoryStore {
   readonly members = new Map<PersonId, Member>();
   readonly tokens = new Map<string, PersonId>();
@@ -25,11 +24,9 @@ export class InMemoryStore implements ClonaarMemoryStore {
   readonly tokenVaults = new Map<string, string>();
   readonly vaults = new Map<PersonId, VaultRecord>();
   readonly guidesHidden = new Set<PersonId>();
-  readonly readers = new Map<PersonId, Readers>();
   readonly closed = new Map<PersonId, string>();
   readonly photos = new Map<PersonId, Photo>();
   readonly memories = new Map<string, Memory>();
-  readonly access = new Map<string, Access>();
   readonly blocks = new Map<string, Block>();
   readonly withheld = new Map<string, Withheld>();
   readonly answers: { subject: PersonId; at: Date }[] = [];
@@ -90,19 +87,9 @@ export class InMemoryStore implements ClonaarMemoryStore {
       this.closed.delete(from);
       this.closed.set(to, closed);
     }
-    const readers = this.readers.get(from);
-    if (readers) {
-      this.readers.delete(from);
-      this.readers.set(to, readers);
-    }
     for (const [key, owner] of this.tokens) this.tokens.set(key, move(owner));
     for (const [key, memory] of this.memories) {
       this.memories.set(key, { ...memory, owner: move(memory.owner) });
-    }
-    for (const [key, access] of [...this.access]) {
-      this.access.delete(key);
-      const moved = { ...access, owner: move(access.owner), viewer: move(access.viewer) };
-      this.access.set(`${moved.owner}|${moved.viewer}`, moved);
     }
     for (const [key, block] of [...this.blocks]) {
       this.blocks.delete(key);
@@ -151,27 +138,17 @@ export class InMemoryStore implements ClonaarMemoryStore {
   async photoVersions() {
     return new Map([...this.photos].map(([id, photo]) => [id, photo.version]));
   }
-  async getReaders(id: PersonId) {
-    return this.readers.get(id) ?? 'everyone';
-  }
-  async setReaders(id: PersonId, readers: Readers) {
-    if (this.members.has(id)) this.readers.set(id, readers);
-  }
   async removeMember(id: PersonId) {
     if (!this.members.delete(id)) {
       return false;
     }
     this.guidesHidden.delete(id);
-    this.readers.delete(id);
     this.closed.delete(id);
     this.photos.delete(id);
     const mine = (owner: PersonId) => owner === id;
     for (const [key, owner] of this.tokens) if (mine(owner)) this.tokens.delete(key);
     this.vaults.delete(id);
     for (const [key, memory] of this.memories) if (mine(memory.owner)) this.memories.delete(key);
-    for (const [key, access] of this.access) {
-      if (mine(access.owner) || mine(access.viewer)) this.access.delete(key);
-    }
     for (const [key, block] of this.blocks) {
       if (mine(block.blocker) || mine(block.blocked)) this.blocks.delete(key);
     }
@@ -336,27 +313,8 @@ export class InMemoryStore implements ClonaarMemoryStore {
     return this.memories.delete(id);
   }
 
-  async getAccess(owner: PersonId, viewer: PersonId) {
-    return this.access.get(`${owner}|${viewer}`);
-  }
-  async putAccess(access: Access) {
-    this.access.set(`${access.owner}|${access.viewer}`, access);
-  }
-  async deleteAccess(owner: PersonId, viewer: PersonId) {
-    return this.access.delete(`${owner}|${viewer}`);
-  }
-  async listAccess(query: { owner?: PersonId; viewer?: PersonId }) {
-    return [...this.access.values()].filter(
-      (access) =>
-        (!query.owner || access.owner === query.owner) &&
-        (!query.viewer || access.viewer === query.viewer),
-    );
-  }
-
   async block(block: Block) {
     this.blocks.set(`${block.blocker}|${block.blocked}`, block);
-    this.access.delete(`${block.blocker}|${block.blocked}`);
-    this.access.delete(`${block.blocked}|${block.blocker}`);
   }
   async unblock(blocker: PersonId, blocked: PersonId) {
     return this.blocks.delete(`${blocker}|${blocked}`);

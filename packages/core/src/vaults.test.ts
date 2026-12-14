@@ -232,7 +232,6 @@ describe('each member’s own lock', () => {
     });
     await clonaar.setPlacement(MOM, memory.id, 'shared', key);
     expect(stored()[0]?.text).toBe(PRIVATE);
-    await clonaar.approve(MOM, 'priya');
     expect((await clonaar.ask(PRIYA, { about: 'mom' })).memories.map((m) => m.text)).toEqual([
       PRIVATE,
     ]);

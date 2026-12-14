@@ -228,55 +228,44 @@ describe('signing in', () => {
 });
 
 describe('the page', () => {
-  it('lets everyone here read each other at once, and asks first only for who chose it', async () => {
+  it('lets everyone here read each other at once, and stops sharing with one person', async () => {
     const mom = await signedIn('mom');
     const ravi = await signedIn('ravi');
     const people = (page: string) =>
       page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
     // One row per person: the <li> holding their address.
     const row = (page: string, id: string) => {
-      const list = page.slice(page.indexOf('People on this server'));
-      const at = list.indexOf(`<span class="meta">${id}</span>`);
-      return at < 0 ? '' : list.slice(list.lastIndexOf('<li>', at), list.indexOf('</li>', at));
+      const at = page.indexOf(`<span class="meta">${id}</span>`);
+      return at < 0 ? '' : page.slice(page.lastIndexOf('<li', at), page.indexOf('</li>', at));
     };
 
-    // Nothing to do: both can read each other's shared memories from the start.
+    // Nothing to do: both read each other's shared memories from the start, with nothing to approve.
     const before = people(await mom.page());
-    expect(before).toContain('name="readers" value="everyone" checked');
-    expect(before).toContain('People on this server');
-    expect(row(before, 'ravi@home.example')).toContain('Reads you · you can ask about them');
-    expect(row(before, 'ravi@home.example')).not.toContain('Ask to read');
-
-    // The switch lists who reads you now, ticked, to keep (on Mom's page, Ravi).
-    expect(before).toContain('Keep these people reading you');
-    expect(before).toMatch(/name="keep:ravi@home\.example" value="1" checked/);
-    // Ravi chooses to approve his readers, keeping nobody: Mom now asks first, and Ravi chooses.
-    const chose = await ravi.submit('/account/readers', { readers: 'approved', choosing: '1' });
-    expect(chose.headers.get('location')).toBe('/account?done=readers-approved#people');
-    // Picking Everyone again says what will change before Save, so the choice visibly does something.
-    const ravisPage = await ravi.page();
-    expect(ravisPage).toContain('class="change to-everyone"');
-    expect(ravisPage).not.toContain('fieldset class="keep"');
-    const asking = people(await mom.page());
-    expect(row(asking, 'ravi@home.example')).toContain('they approve who reads them');
-    expect(row(asking, 'ravi@home.example')).toContain('name="person" value="ravi@home.example"');
-
-    await mom.submit('/account/people/request', { person: 'ravi@home.example' });
-    expect(people(await mom.page())).toContain('Withdraw request');
-    const ravis = people(await ravi.page());
-    expect(row(ravis, 'mom@home.example')).toContain('Asks to read you');
-    expect(row(ravis, 'mom@home.example')).toContain('Approve');
-    // Whoever is asking comes first in the list.
-    expect(ravis.indexOf('Asks to read you')).toBeLessThan(
-      ravis.indexOf('<li>', ravis.indexOf('People on this server')) + 400,
+    expect(before).toContain('Everyone on this server sees what you share');
+    expect(before).not.toContain('name="readers"');
+    expect(before).not.toContain('Approve');
+    expect(row(before, 'ravi@home.example')).toContain(
+      'Sees what you share · you can ask about them',
     );
-    await ravi.submit('/account/people/mom%40home.example/approve');
+    expect(row(before, 'ravi@home.example')).toContain('Stop sharing with ravi');
+
+    // Ravi stops sharing with Mom: she no longer sees his, and he still sees hers.
+    const stopped = await ravi.submit('/account/people/mom%40home.example/withhold');
+    expect(stopped.headers.get('location')).toBe('/account?done=withheld#people');
+    const ravis = people(await ravi.page());
+    expect(row(ravis, 'mom@home.example')).toContain(
+      'You don’t share with them · you can ask about them',
+    );
+    expect(row(ravis, 'mom@home.example')).toContain('Share with Mom again');
+    const moms = people(await mom.page());
+    expect(row(moms, 'ravi@home.example')).toContain(
+      'Sees what you share · they do not share with you now',
+    );
+    expect(row(moms, 'ravi@home.example')).toContain('class="quiet"');
+
+    await ravi.submit('/account/people/mom%40home.example/share-again');
     const after = people(await mom.page());
     expect(row(after, 'ravi@home.example')).toContain('you can ask about them');
-    expect(row(after, 'ravi@home.example')).not.toContain('Ask to read');
-    expect(
-      (await ravi.submit('/account/readers', { readers: 'nobody' })).headers.get('location'),
-    ).toBe('/account?error=invalid#people');
   });
 
   it('puts a copy button beside every address and set of words to paste', async () => {
@@ -359,16 +348,13 @@ describe('the page', () => {
     await mom.submit('/account/memories', {
       statements: 'Loves gardening\nSees a doctor about her health',
     });
-    await clonaar.setReaders('mom@home.example', 'approved');
-    await signedIn('ravi').then((ravi) =>
-      ravi.submit('/account/people/request', { person: 'mom' }),
-    );
+    await signedIn('ravi');
     const page = await mom.page();
     expect(page).toMatch(
       /class="tile-value">2<\/span><span class="tile-label">Memories<\/span><span class="tile-detail">1 shared · 1 private/,
     );
     expect(page).toMatch(
-      /class="tile alert-tile" href="#people"><span class="tile-value">1<\/span><span class="tile-label">Person asking/,
+      /class="tile" href="#people"><span class="tile-value">1<\/span><span class="tile-label">Reader/,
     );
     for (const id of ['add', 'questions', 'memories', 'people', 'reads', 'assistants', 'name']) {
       expect(page).toContain(`href="#${id}"`);
@@ -896,56 +882,26 @@ describe('the page', () => {
     await expect(clonaar.listMemories('mom@home.example')).resolves.toHaveLength(1);
   });
 
-  it('runs approvals end to end', async () => {
-    const mom = await signedIn('mom');
-    const ravi = await signedIn('ravi');
-    await mom.submit('/account/memories', { statements: 'Loves gardening' });
-    await mom.submit('/account/readers', { readers: 'approved' });
-
-    await ravi.submit('/account/people/request', { person: 'mom' });
-    expect(await mom.page()).toContain('ravi@home.example');
-    await mom.submit('/account/people/ravi%40home.example/approve');
-    expect((await clonaar.peopleToAsk('ravi@home.example')).map((m) => m.id)).toEqual([
-      'mom@home.example',
-    ]);
-    await clonaar.ask('ravi@home.example', { about: 'mom' });
-    expect(await mom.page()).toContain('<strong>1</strong> question answered from what you share');
-
-    await ravi.submit('/account/people/mom%40home.example/leave');
-    await expect(clonaar.accessOverview('ravi@home.example')).resolves.toMatchObject({
-      reading: [],
-    });
-
-    await ravi.submit('/account/people/request', { person: 'mom' });
-    await mom.submit('/account/people/ravi%40home.example/remove');
-    await expect(clonaar.accessOverview('mom@home.example')).resolves.toMatchObject({
-      requests: [],
-    });
-  });
-
-  it('stops someone reading at once when they are removed after switching to approval', async () => {
+  it('stops someone reading at once, and lets them read again', async () => {
     const mom = await signedIn('mom');
     await signedIn('ravi');
     await mom.submit('/account/memories', { statements: 'Loves gardening' });
     await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
       memories: [{ text: 'Loves gardening' }],
     });
+    await clonaar.ask('ravi@home.example', { about: 'mom' });
+    expect(await mom.page()).toContain('<strong>2</strong> questions answered from what you share');
 
-    // The page's own form: Ravi reads her now, so he is listed ticked, and kept.
-    await mom.submit('/account/readers', {
-      readers: 'approved',
-      choosing: '1',
-      'keep:ravi@home.example': '1',
-    });
-    await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
-      memories: [{ text: 'Loves gardening' }],
-    });
-    await mom.submit('/account/people/ravi%40home.example/remove');
-
+    await mom.submit('/account/people/ravi%40home.example/withhold');
     await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).rejects.toMatchObject({
       code: 'not_available',
     });
-    expect(await mom.page()).not.toContain('Reads you');
+    expect(await mom.page()).not.toContain('Sees what you share');
+
+    await mom.submit('/account/people/ravi%40home.example/share-again');
+    await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
+      memories: [{ text: 'Loves gardening' }],
+    });
   });
 
   it('shows how many questions what a member shares answered, never who asked or what', async () => {
@@ -954,8 +910,6 @@ describe('the page', () => {
     await mom.submit('/account/memories', {
       statements: 'Loves gardening\nLoves crime novels\nHas a health check on Friday',
     });
-    await ravi.submit('/account/people/request', { person: 'mom' });
-    await mom.submit('/account/people/ravi%40home.example/approve');
     await clonaar.ask('ravi@home.example', { about: 'mom', question: 'a birthday present' });
     const novels = (await clonaar.listMemories('mom@home.example')).find(
       (memory) => memory.text === 'Loves crime novels',
@@ -980,7 +934,7 @@ describe('the page', () => {
     const mom = await signedIn('mom');
     await signedIn('ravi');
 
-    const missing = await mom.submit('/account/people/request', { person: 'nobody' });
+    const missing = await mom.submit('/account/people/nobody%40home.example/withhold');
     expect(missing.headers.get('location')).toBe('/account?error=not_available#people');
     expect(await (await mom.get('/account?error=not_available')).text()).toContain(
       'That person cannot be reached.',

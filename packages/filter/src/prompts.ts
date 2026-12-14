@@ -52,7 +52,7 @@ Reply with JSON only, one verdict per statement:
 "i" is the statement's number exactly as given.`;
 
 /**
- * Asks whether the person would be comfortable with the people they approved hearing a statement
+ * Asks whether the person would be comfortable with the people they share with hearing a statement
  * from an AI on their behalf. Special categories are checked separately and are out of scope here.
  */
 export const SHARING_PROMPT = `A person keeps a shared memory that the AI assistants of people they have approved (family or friends) may read when those people ask about them. For each statement about the person, decide whether it may be shared with those people.

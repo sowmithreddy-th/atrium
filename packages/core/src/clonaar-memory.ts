@@ -3,17 +3,7 @@ import type { Placement, PlacementReason, Relation } from '@clonaar/filter';
 import { createAccounts } from './accounts.js';
 import { type ClientBook, createConnections } from './connections.js';
 import { ClonaarMemoryError } from './errors.js';
-import {
-  type Access,
-  type Block,
-  type Member,
-  type Memory,
-  READERS,
-  type Readers,
-  type SavedVia,
-  type StoredPlacement,
-  type Withheld,
-} from './model.js';
+import type { Block, Member, Memory, SavedVia, StoredPlacement, Withheld } from './model.js';
 import {
   HANDLE_RULES,
   handleProblem,
@@ -112,17 +102,6 @@ export interface ImportSummary {
   readonly alreadyThere: number;
 }
 
-export interface AccessOverview {
-  /** People who may read my shared memories. */
-  readonly viewers: readonly Access[];
-  /** People asking to read my shared memories. */
-  readonly requests: readonly Access[];
-  /** People whose shared memories I may read. */
-  readonly reading: readonly Access[];
-  /** My requests still waiting for an answer. */
-  readonly pending: readonly Access[];
-}
-
 export const LIMITS = {
   statementsPerCall: 50,
   statementLength: 1_000,
@@ -157,7 +136,7 @@ export type AskAnswer =
 const TOKEN_PREFIX = 'atr_';
 
 /**
- * Creates the server service: memories, approvals, blocking and asking. Every
+ * Creates the server service: memories, sharing, blocking and asking. Every
  * method takes the acting member first; the caller is responsible for authenticating them.
  */
 export function createClonaarMemory(options: ClonaarMemoryOptions) {
@@ -238,7 +217,7 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
     return !network || (await network.sharedGroups(reader, subject)).length > 0;
   }
 
-  /** Blocks, and who `subject` lets read them: the checks this store decides alone. */
+  /** Blocks, and whom `subject` stopped sharing with: the checks this store decides alone. */
   async function mayReadHere(reader: PersonId, subject: PersonId): Promise<boolean> {
     if (reader === subject || (await store.isBlockedEitherWay(reader, subject))) {
       return false;
@@ -248,10 +227,7 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
     if (await store.isWithheld(subject, reader)) {
       return false;
     }
-    if ((await store.getReaders(subject)) === 'everyone') {
-      return true;
-    }
-    return (await store.getAccess(subject, reader))?.state === 'approved';
+    return true;
   }
 
   /** Someone other than the actor who may be reached: a member, with no block either way. */
@@ -268,16 +244,6 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
       throw new ClonaarMemoryError('not_available', 'That person cannot be reached.');
     }
     return id;
-  }
-
-  /** Refused where people share through groups: approvals belong to a single Clonaar Memory. */
-  function noApprovalsOnNetwork() {
-    if (options.network) {
-      throw new ClonaarMemoryError(
-        'invalid',
-        'Here, the groups you are in decide who sees what you share.',
-      );
-    }
   }
 
   async function authenticateKey(
@@ -483,49 +449,6 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
 
     /** Which members have a photo, and its version (it changes with the photo, for caching). */
     photoVersions: (): Promise<ReadonlyMap<PersonId, string>> => store.photoVersions(),
-
-    /** Who may read the member's shared memories. */
-    readers: (member: PersonId): Promise<Readers> => store.getReaders(member),
-
-    /**
-     * Chooses who may read the actor's shared memories. Approvals given before are kept. Moving from
-     * everyone to only people they approve keeps the people reading them now, as Instagram keeps
-     * followers when an account goes private, so nobody is cut off by surprise: all of them, or,
-     * given `keep`, only those of them it names (by member id).
-     */
-    async setReaders(actor: PersonId, readers: string, keep?: readonly string[]): Promise<Readers> {
-      if (!READERS.includes(readers as Readers)) {
-        throw new ClonaarMemoryError(
-          'invalid',
-          'Choose everyone on this server, or only people you approve.',
-        );
-      }
-      await requireMember(actor);
-      if (readers === 'approved') {
-        noApprovalsOnNetwork();
-      }
-      if (readers === 'approved' && (await store.getReaders(actor)) === 'everyone') {
-        const now_ = now();
-        // Approved first, then the switch, so nobody kept loses access in between.
-        for (const reader of await readersOfMember(actor)) {
-          // Unticked means "ask first": an approval left from an earlier switch goes too.
-          if (keep && !keep.includes(reader.id)) {
-            await store.deleteAccess(actor, reader.id);
-            continue;
-          }
-          const existing = await store.getAccess(actor, reader.id);
-          await store.putAccess({
-            owner: actor,
-            viewer: reader.id,
-            state: 'approved',
-            createdAt: existing?.createdAt ?? now_,
-            updatedAt: now_,
-          });
-        }
-      }
-      await store.setReaders(actor, readers as Readers);
-      return readers as Readers;
-    },
 
     /** The members the actor may ask about: everyone whose shared memories they can read. */
     async peopleToAsk(actor: PersonId): Promise<Member[]> {
@@ -1085,67 +1008,7 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
       await store.deleteMemory(id);
     },
 
-    /** Asks another member for permission to read their shared memories. */
-    async requestAccess(actor: PersonId, owner: string): Promise<Access> {
-      noApprovalsOnNetwork();
-      const ownerId = await reachable(actor, owner);
-      const existing = await store.getAccess(ownerId, actor);
-      if (existing) {
-        return existing;
-      }
-      const at = now();
-      const access: Access = {
-        owner: ownerId,
-        viewer: actor,
-        state: 'requested',
-        createdAt: at,
-        updatedAt: at,
-      };
-      await store.putAccess(access);
-      return access;
-    },
-
-    /** Withdraws the actor's request, or stops reading someone they had access to. */
-    async leave(actor: PersonId, owner: string): Promise<void> {
-      await store.deleteAccess(toPersonId(owner), actor);
-    },
-
-    /** Lets a member read the actor's shared memories, whether or not they asked. */
-    async approve(actor: PersonId, viewer: string): Promise<Access> {
-      noApprovalsOnNetwork();
-      const viewerId = await reachable(actor, viewer);
-      const existing = await store.getAccess(actor, viewerId);
-      const at = now();
-      const access: Access = {
-        owner: actor,
-        viewer: viewerId,
-        state: 'approved',
-        createdAt: existing?.createdAt ?? at,
-        updatedAt: at,
-      };
-      await store.putAccess(access);
-      return access;
-    },
-
-    /** Declines a request, or stops someone reading the actor's shared memories. */
-    async remove(actor: PersonId, viewer: string): Promise<void> {
-      await store.deleteAccess(actor, toPersonId(viewer));
-    },
-
-    async accessOverview(actor: PersonId): Promise<AccessOverview> {
-      const [mine, theirs] = await Promise.all([
-        store.listAccess({ owner: actor }),
-        store.listAccess({ viewer: actor }),
-      ]);
-      return {
-        viewers: mine.filter((access) => access.state === 'approved'),
-        requests: mine.filter((access) => access.state === 'requested'),
-        reading: theirs.filter((access) => access.state === 'approved'),
-        pending: theirs.filter((access) => access.state === 'requested'),
-      };
-    },
-
-    /** Blocks a member: all access between the two ends, and neither can reach the other. */
+    /** Blocks a member: neither reads the other, and neither can reach the other. */
     async block(actor: PersonId, other: string): Promise<Block> {
       const blocked = toPersonId(other);
       if (blocked === actor) {
@@ -1167,7 +1030,7 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
 
     /**
      * Stops sharing with one person, one way and silently: they read none of the actor's shared
-     * memories, through any group, until the actor shares again. The actor still reads theirs.
+     * memories, here or through any group, until the actor shares again. The actor still reads theirs.
      */
     async withhold(actor: PersonId, other: string): Promise<Withheld> {
       const person = await reachable(actor, other);
@@ -1176,7 +1039,7 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
       return withheld;
     },
 
-    /** Shares with them again, as with everyone else in the actor's groups. */
+    /** Shares with them again, as with everyone else the actor shares with. */
     async shareAgain(actor: PersonId, other: string): Promise<void> {
       await store.unwithhold(actor, toPersonId(other));
     },
@@ -1209,7 +1072,8 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
 
     /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
-     * may read them: everyone on this server may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
+     * may read them: everyone on this server may, unless that member stopped sharing with them.
+     * Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
      */
     async ask(

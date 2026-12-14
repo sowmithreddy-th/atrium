@@ -140,7 +140,6 @@ export function createAccountRoutes(options: {
     const groupPeople = home ? await home.network.people(member.id) : undefined;
     const [
       memories,
-      access,
       blocks,
       connections,
       answered,
@@ -151,7 +150,6 @@ export function createAccountRoutes(options: {
       signIns,
       lockStatus,
       hasRecoveryKey,
-      readers,
       readersOf,
       canAsk,
       replaced,
@@ -161,7 +159,6 @@ export function createAccountRoutes(options: {
       sharedWithMe,
     ] = await Promise.all([
       clonaar.listMemories(member.id, {}, c.var.key),
-      clonaar.accessOverview(member.id),
       clonaar.listBlocks(member.id),
       clonaar.connections.list(member.id),
       clonaar.answersAbout(member.id, new Date(Date.now() - ANSWER_DAYS * 86_400_000)),
@@ -172,7 +169,6 @@ export function createAccountRoutes(options: {
       clonaar.accounts.events(member.id),
       clonaar.vaults.status(member.id),
       clonaar.vaults.hasRecoveryKey(member.id),
-      clonaar.readers(member.id),
       clonaar.readersOf(member.id),
       clonaar.peopleToAsk(member.id),
       clonaar.listMemories(member.id, { replaced: 'only' }, c.var.key),
@@ -201,7 +197,6 @@ export function createAccountRoutes(options: {
         member,
         memories,
         replaced,
-        access,
         blocks,
         connections,
         answered,
@@ -209,7 +204,6 @@ export function createAccountRoutes(options: {
         photos,
         photosOn,
         others,
-        readers,
         readersOf: readersOf.map((other) => other.id),
         canAsk: canAsk.map((other) => other.id),
         withheld: withheld.map((one) => one.person),
@@ -705,31 +699,7 @@ export function createAccountRoutes(options: {
     });
   });
 
-  app.post(
-    '/readers',
-    signedIn,
-    act('people', async (c, form) => {
-      // The page lists who reads you now, ticked; only the ticked ones are kept.
-      const keep = form.choosing
-        ? Object.keys(form)
-            .filter((name) => name.startsWith('keep:'))
-            .map((name) => name.slice('keep:'.length))
-        : undefined;
-      const readers = await clonaar.setReaders(c.var.member.id, form.readers ?? '', keep);
-      return `done=readers-${readers}`;
-    }),
-  );
-
-  app.post(
-    '/people/request',
-    signedIn,
-    act('people', async (c, form) => {
-      await clonaar.requestAccess(c.var.member.id, (form.person ?? '').trim());
-      return 'done=requested';
-    }),
-  );
-
-  // One person who sees nothing of what the member shares, in any group (one way, silent).
+  // One person who sees nothing of what the member shares, here or in any group (one way, silent).
   app.post(
     '/people/:person/withhold',
     signedIn,
@@ -745,33 +715,6 @@ export function createAccountRoutes(options: {
     act('people', async (c) => {
       await clonaar.shareAgain(c.var.member.id, c.req.param('person') ?? '');
       return 'done=shared-again';
-    }),
-  );
-
-  app.post(
-    '/people/:person/approve',
-    signedIn,
-    act('people', async (c) => {
-      await clonaar.approve(c.var.member.id, c.req.param('person') ?? '');
-      return 'done=approved';
-    }),
-  );
-
-  app.post(
-    '/people/:person/remove',
-    signedIn,
-    act('people', async (c) => {
-      await clonaar.remove(c.var.member.id, c.req.param('person') ?? '');
-      return 'done=removed';
-    }),
-  );
-
-  app.post(
-    '/people/:person/leave',
-    signedIn,
-    act('people', async (c) => {
-      await clonaar.leave(c.var.member.id, c.req.param('person') ?? '');
-      return 'done=left';
     }),
   );
 

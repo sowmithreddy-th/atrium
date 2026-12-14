@@ -172,9 +172,8 @@ describe('MCP connector', () => {
     }
   });
 
-  it('asks about an approved person and returns only what they shared', async () => {
+  it('asks about a person and returns only what they shared, and nothing once they stop', async () => {
     const momToken = await member('mom');
-    await clonaar.setReaders('mom@home.example', 'approved');
     const raviToken = await member('ravi');
     const mom = await connect(momToken);
     await call(mom, 'save_memories', {
@@ -182,12 +181,16 @@ describe('MCP connector', () => {
     });
     const ravi = await connect(raviToken);
 
-    const before = await call(ravi, 'ask_about_people', { people: ['mom'], question: 'gift' });
-    expect(before.data).toEqual({ people: [{ person: 'mom', available: false }] });
-    expect(JSON.stringify(before.content)).not.toContain('approve');
-
-    await app.request('/v1/access/viewers/ravi', {
+    await app.request('/v1/sharing/stopped/ravi', {
       method: 'PUT',
+      headers: { authorization: `Bearer ${momToken}` },
+    });
+    const stopped = await call(ravi, 'ask_about_people', { people: ['mom'], question: 'gift' });
+    expect(stopped.data).toEqual({ people: [{ person: 'mom', available: false }] });
+    // Nothing says why: not that she stopped sharing, and no request to make.
+    expect(JSON.stringify(stopped.content)).not.toMatch(/stopp|approve|request/i);
+    await app.request('/v1/sharing/stopped/ravi', {
+      method: 'DELETE',
       headers: { authorization: `Bearer ${momToken}` },
     });
 
@@ -212,7 +215,7 @@ describe('MCP connector', () => {
     const momToken = await member('mom');
     const dadToken = await member('dad');
     const raviToken = await member('ravi');
-    await clonaar.setReaders('dad@home.example', 'approved', []);
+    await clonaar.withhold('dad@home.example', 'ravi');
     await call(await connect(momToken), 'save_memories', { statements: ['Loves gardening'] });
     await call(await connect(dadToken), 'save_memories', { statements: ['Collects old maps'] });
     const ravi = await connect(raviToken);
@@ -222,7 +225,7 @@ describe('MCP connector', () => {
       question: 'a present',
     });
 
-    // Dad reads only people he approved, and ghost is no one: both read the same, and Mom once.
+    // Dad stopped sharing with Ravi, and ghost is no one: both read the same, and Mom once.
     expect(answer.data).toEqual({
       people: [
         {

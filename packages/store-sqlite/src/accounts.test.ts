@@ -45,10 +45,10 @@ describe('members and administrators', () => {
     await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
     await clonaar.remember(MOM, ['Grows tomatoes']);
     await clonaar.remember(RAVI, ['Plays cricket']);
-    await clonaar.approve(MOM, 'ravi');
-    await clonaar.approve(RAVI, 'mom');
     await clonaar.ask(RAVI, { about: 'mom' });
     await clonaar.ask(MOM, { about: 'ravi' });
+    await clonaar.withhold(MOM, 'ravi');
+    await clonaar.withhold(RAVI, 'mom');
     await clonaar.issueToken(RAVI);
     await clonaar.sessions.startFor(RAVI);
     await clonaar.accounts.createLink(RAVI, MOM);
@@ -60,8 +60,8 @@ describe('members and administrators', () => {
     expect(await store.removeMember(RAVI)).toBe(true);
     expect(await store.removeMember(RAVI)).toBe(false);
     expect(await store.listMemories(RAVI)).toEqual([]);
-    expect(await store.listAccess({ viewer: RAVI })).toEqual([]);
-    expect(await store.listAccess({ owner: RAVI })).toEqual([]);
+    expect(await store.listWithheld(MOM)).toEqual([]);
+    expect(await store.listWithheld(RAVI)).toEqual([]);
     expect(await store.countTokens(RAVI)).toBe(0);
     expect(await store.countAnswers(RAVI, new Date(0))).toBe(0);
     expect(await store.listAccountEvents(RAVI, 10)).toEqual([]);

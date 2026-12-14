@@ -1,5 +1,4 @@
 import type {
-  Access,
   AccountEvent,
   Block,
   ClonaarMemoryStore,
@@ -11,7 +10,6 @@ import type {
   PersonId,
   Photo,
   PlacedBy,
-  Readers,
   RegisteredClient,
   SavedVia,
   SignInLink,
@@ -62,7 +60,6 @@ export const MEMBER_COLUMNS = [
   'admin',
   'password_hash',
   'guide_hidden_at',
-  'readers',
   'announcement_closed',
   'elsewhere',
 ] as const;
@@ -71,8 +68,6 @@ export const MEMBER_COLUMNS = [
 export const MEMBER_REFERENCES = [
   ['tokens', 'member'],
   ['memories', 'owner'],
-  ['access', 'owner'],
-  ['access', 'viewer'],
   ['blocks', 'blocker'],
   ['blocks', 'blocked'],
   ['withheld', 'owner'],
@@ -234,17 +229,6 @@ export class SqlStore implements ClonaarMemoryStore {
   async photoVersions(): Promise<ReadonlyMap<PersonId, string>> {
     const rows = this.#db.prepare('SELECT member, version FROM photos').all() as Row[];
     return new Map(rows.map((row) => [row.member as PersonId, row.version as string]));
-  }
-
-  async getReaders(id: PersonId): Promise<Readers> {
-    const row = this.#db.prepare('SELECT readers FROM members WHERE id = ?').get(id) as
-      | { readers: string }
-      | undefined;
-    return row?.readers === 'approved' ? 'approved' : 'everyone';
-  }
-
-  async setReaders(id: PersonId, readers: Readers) {
-    this.#db.prepare('UPDATE members SET readers = ? WHERE id = ?').run(readers, id);
   }
 
   async guideHidden(id: PersonId) {
@@ -560,64 +544,12 @@ export class SqlStore implements ClonaarMemoryStore {
     return this.#db.prepare('DELETE FROM memories WHERE id = ?').run(id).changes === 1;
   }
 
-  async getAccess(owner: PersonId, viewer: PersonId) {
-    const row = this.#db
-      .prepare('SELECT * FROM access WHERE owner = ? AND viewer = ?')
-      .get(owner, viewer) as Row | undefined;
-    return row && toAccess(row);
-  }
-
-  async putAccess(access: Access) {
+  async block(block: Block) {
     this.#db
       .prepare(
-        `INSERT INTO access (owner, viewer, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (owner, viewer) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+        'INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
       )
-      .run(
-        access.owner,
-        access.viewer,
-        access.state,
-        access.createdAt.getTime(),
-        access.updatedAt.getTime(),
-      );
-  }
-
-  async deleteAccess(owner: PersonId, viewer: PersonId) {
-    return (
-      this.#db.prepare('DELETE FROM access WHERE owner = ? AND viewer = ?').run(owner, viewer)
-        .changes === 1
-    );
-  }
-
-  async listAccess(query: { owner?: PersonId; viewer?: PersonId }) {
-    const rows = this.#db
-      .prepare(
-        `SELECT * FROM access
-         WHERE (? IS NULL OR owner = ?) AND (? IS NULL OR viewer = ?)
-         ORDER BY created_at, owner, viewer`,
-      )
-      .all(
-        query.owner ?? null,
-        query.owner ?? null,
-        query.viewer ?? null,
-        query.viewer ?? null,
-      ) as Row[];
-    return rows.map(toAccess);
-  }
-
-  async block(block: Block) {
-    this.#db.transaction(() => {
-      this.#db
-        .prepare(
-          'INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
-        )
-        .run(block.blocker, block.blocked, block.createdAt.getTime());
-      this.#db
-        .prepare(
-          'DELETE FROM access WHERE (owner = ? AND viewer = ?) OR (owner = ? AND viewer = ?)',
-        )
-        .run(block.blocker, block.blocked, block.blocked, block.blocker);
-    });
+      .run(block.blocker, block.blocked, block.createdAt.getTime());
   }
 
   async unblock(blocker: PersonId, blocked: PersonId) {
@@ -1041,16 +973,6 @@ function savedVia(row: Row): { savedVia?: SavedVia } {
     default:
       return {};
   }
-}
-
-function toAccess(row: Row): Access {
-  return {
-    owner: row.owner as PersonId,
-    viewer: row.viewer as PersonId,
-    state: row.state as Access['state'],
-    createdAt: new Date(row.created_at as number),
-    updatedAt: new Date(row.updated_at as number),
-  };
 }
 
 function toConnection(row: Row): Connection {

@@ -30,12 +30,12 @@ import {
 import { createOAuthRoutes, resourceMetadataUrl, resourceUrl } from './oauth/routes.js';
 import { problem, problemFromError } from './problems.js';
 import {
-  accessView,
   blockView,
   connectionView,
   memberView,
   memoryView,
   sharedMemoryView,
+  stoppedView,
 } from './views.js';
 import { createWebSessions, page } from './web/session.js';
 import { notFoundPage } from './web/ui.js';
@@ -105,8 +105,6 @@ const schemas = {
     question: z.string().max(LIMITS.statementLength).optional(),
     limit: z.number().int().min(1).max(LIMITS.answerSize).optional(),
   }),
-  person: z.object({ person: z.string().min(1).max(320) }),
-  readers: z.object({ readers: z.enum(['everyone', 'approved']) }),
   memoryQuery: z.object({ placement: placementSchema.optional() }),
 };
 
@@ -378,33 +376,25 @@ export function createApp(options: AppOptions) {
     return c.body(null, 204);
   });
 
-  v1.get('/access', async (c) => {
-    const overview = await clonaar.accessOverview(c.var.member);
+  // Everyone on this server reads what a member shares, except people the member stopped sharing
+  // with: one way and silently, undone by sharing again. Blocking is the stronger step.
+  v1.get('/sharing', async (c) => {
+    const [readers, stopped, canAsk] = await Promise.all([
+      clonaar.readersOf(c.var.member),
+      clonaar.listWithheld(c.var.member),
+      clonaar.peopleToAsk(c.var.member),
+    ]);
     return c.json({
-      viewers: overview.viewers.map(accessView),
-      requests: overview.requests.map(accessView),
-      reading: overview.reading.map(accessView),
-      pending: overview.pending.map(accessView),
-      readers: await clonaar.readers(c.var.member),
+      sharedWith: readers.map((member) => member.id),
+      stopped: stopped.map(stoppedView),
+      canAsk: canAsk.map((member) => member.id),
     });
   });
-  v1.put('/access/readers', async (c) => {
-    const { readers } = parse(schemas.readers, await jsonBody(c));
-    return c.json({ readers: await clonaar.setReaders(c.var.member, readers) });
+  v1.put('/sharing/stopped/:person', async (c) => {
+    return c.json(stoppedView(await clonaar.withhold(c.var.member, c.req.param('person'))));
   });
-  v1.post('/access/requests', async (c) => {
-    const { person } = parse(schemas.person, await jsonBody(c));
-    return c.json(accessView(await clonaar.requestAccess(c.var.member, person)), 201);
-  });
-  v1.delete('/access/reading/:person', async (c) => {
-    await clonaar.leave(c.var.member, c.req.param('person'));
-    return c.body(null, 204);
-  });
-  v1.put('/access/viewers/:person', async (c) => {
-    return c.json(accessView(await clonaar.approve(c.var.member, c.req.param('person'))));
-  });
-  v1.delete('/access/viewers/:person', async (c) => {
-    await clonaar.remove(c.var.member, c.req.param('person'));
+  v1.delete('/sharing/stopped/:person', async (c) => {
+    await clonaar.shareAgain(c.var.member, c.req.param('person'));
     return c.body(null, 204);
   });
 

@@ -228,18 +228,6 @@ describe('people kept in their own homes, sharing through groups', () => {
     expect(await texts(priya, 'priya', 'ravi')).toBe('not_available');
   });
 
-  it('has no approvals: the groups decide', async () => {
-    const s = service();
-    const priya = await s.person('priya', 'Priya');
-    await s.person('ravi', 'Ravi');
-    s.group('family', 'priya', 'ravi');
-    await priya.peopleToAsk(id('priya'));
-
-    await expect(priya.setReaders(id('priya'), 'approved')).rejects.toThrow(ClonaarMemoryError);
-    await expect(priya.approve(id('priya'), id('ravi'))).rejects.toThrow(ClonaarMemoryError);
-    await expect(priya.requestAccess(id('priya'), id('ravi'))).rejects.toThrow(ClonaarMemoryError);
-  });
-
   it('a card never replaces the owner, and is removed only as a card', async () => {
     const s = service();
     const priya = await s.person('priya', 'Priya');

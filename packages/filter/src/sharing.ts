@@ -6,7 +6,7 @@ const MAX_REASON_LENGTH = 80;
 /** The reason given when a statement is mainly about someone else. */
 export const ABOUT_SOMEONE_ELSE = 'about someone else';
 
-/** Whether one statement may be shared with the people the person approved. */
+/** Whether one statement may be shared with the people the person shares with. */
 export interface SharingVerdict {
   readonly status: 'decided';
   readonly share: boolean;

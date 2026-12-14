@@ -270,8 +270,8 @@ describe('sign-in links', { timeout: 30_000 }, () => {
     await clonaar.addMember({ handle: 'aunt', displayName: 'Auntie' });
     const aunt = 'aunt@home.example' as PersonId;
     const { token } = await clonaar.accounts.createLink(aunt, MOM);
-    // Someone asked about her before she joined, and Ravi asked to read her: both follow her.
-    await clonaar.requestAccess(RAVI, 'aunt');
+    // Someone asked about her before she joined, and Mom stopped sharing with her: both follow her.
+    await clonaar.withhold(MOM, 'aunt');
     await store.addAnswer(aunt, new Date(clock));
 
     expect(
@@ -305,9 +305,7 @@ describe('sign-in links', { timeout: 30_000 }, () => {
     const key = await derivePasswordKey(PASSWORD, meera);
     expect((await clonaar.accounts.useLink(token, key)).member).toBe(meera);
     expect(await clonaar.accounts.signIn({ username: 'meera', password: PASSWORD })).toBe(meera);
-    expect((await store.listAccess({ owner: meera })).map((access) => access.viewer)).toEqual([
-      RAVI,
-    ]);
+    expect((await clonaar.listWithheld(MOM)).map((one) => one.person)).toEqual([meera]);
     expect(await store.countAnswers(meera, new Date(0))).toBe(1);
     expect((await clonaar.accounts.events(meera)).map((event) => event.kind)).toEqual([
       'password-set-with-link',
@@ -406,13 +404,13 @@ describe('administrators and members', { timeout: 30_000 }, () => {
 
   it('remove a member with everything that is theirs', async () => {
     await clonaar.remember(RAVI, ['Plays cricket']);
-    await clonaar.requestAccess(RAVI, 'mom');
-    await clonaar.approve(MOM, 'ravi');
+    await clonaar.withhold(MOM, 'ravi');
     await clonaar.issueToken(RAVI);
     await clonaar.removeMember(RAVI);
     expect((await failure(clonaar.getMember(RAVI))).code).toBe('not_found');
     expect(await clonaar.listMemories(RAVI)).toEqual([]);
-    expect((await clonaar.accessOverview(MOM)).viewers).toEqual([]);
+    expect(await clonaar.listWithheld(MOM)).toEqual([]);
+    expect(await clonaar.readersOf(MOM)).toEqual([]);
     expect(await clonaar.countKeys(RAVI)).toBe(0);
   });
 

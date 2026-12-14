@@ -1,4 +1,4 @@
-import type { Access, Connection, Memory, Readers } from '@clonaar/core';
+import type { Connection, Memory } from '@clonaar/core';
 import { escapeHtml } from '../html.js';
 import { action, formToken } from '../web/ui.js';
 
@@ -11,14 +11,6 @@ import { action, formToken } from '../web/ui.js';
 export interface OverviewInput {
   readonly form: string;
   readonly memories: readonly Memory[];
-  readonly access: {
-    readonly viewers: readonly Access[];
-    readonly requests: readonly Access[];
-    readonly reading: readonly Access[];
-    readonly pending: readonly Access[];
-  };
-  /** Who may read the member's shared memories. */
-  readonly readers: Readers;
   /** How many members may read them. */
   readonly readerCount: number;
   readonly connections: readonly Connection[];
@@ -181,8 +173,8 @@ function guide(input: OverviewInput): string {
 </section>`;
 }
 
-function tile(href: string, value: string, label: string, detail: string, alert = false): string {
-  return `<a class="tile${alert ? ' alert-tile' : ''}" href="${href}"><span class="tile-value">${value}</span><span class="tile-label">${label}</span><span class="tile-detail">${detail}</span></a>`;
+function tile(href: string, value: string, label: string, detail: string): string {
+  return `<a class="tile" href="${href}"><span class="tile-value">${value}</span><span class="tile-label">${label}</span><span class="tile-detail">${detail}</span></a>`;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -190,28 +182,12 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 function tiles(input: OverviewInput): string {
   const shared = input.memories.filter((memory) => memory.placement === 'shared').length;
   const kept = input.memories.length - shared;
-  const asking = input.readers === 'approved' ? input.access.requests.length : 0;
   const readers = input.readerCount;
   const assistants = input.connections.length;
   const answered = input.answered;
   return `<div class="tiles" data-swap="tiles">
   ${tile('#memories', String(input.memories.length), input.memories.length === 1 ? 'Memory' : 'Memories', `${shared} shared · ${kept} private`)}
-  ${
-    asking > 0
-      ? tile(
-          '#people',
-          String(asking),
-          asking === 1 ? 'Person asking' : 'People asking',
-          'to read what you share',
-          true,
-        )
-      : tile(
-          '#people',
-          String(readers),
-          readers === 1 ? 'Reader' : 'Readers',
-          'can read what you share',
-        )
-  }
+  ${tile('#people', String(readers), readers === 1 ? 'Reader' : 'Readers', 'can read what you share')}
   ${tile('#assistants', String(assistants), assistants === 1 ? 'Assistant' : 'Assistants', assistants > 0 ? 'connected by signing in' : input.keys > 0 ? count(input.keys, 'access key made', 'access keys made') : 'none connected yet')}
   ${tile('#reads', String(answered), answered === 1 ? 'Question answered' : 'Questions answered', 'from what you share, last 30 days')}
 </div>`;
@@ -257,8 +233,6 @@ export const OVERVIEW_STYLE = `
   .tile-value { font-size: 26px; font-weight: 700; line-height: 1.1; }
   .tile-label { font-weight: 600; font-size: 14px; }
   .tile-detail { font-size: 13px; color: var(--muted); }
-  .alert-tile { border-color: var(--accent); }
-  .alert-tile .tile-value { color: var(--accent); }
   nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
   nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
   nav.jump a:hover { color: var(--ink); background: var(--panel); }

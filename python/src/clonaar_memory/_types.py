@@ -9,9 +9,6 @@ PersonId: TypeAlias = str
 
 Placement: TypeAlias = Literal["shared", "private"]
 
-Readers: TypeAlias = Literal["everyone", "approved"]
-"""Who may read a member's shared memories: everyone on the server, or only people they approved."""
-
 PlacementReason: TypeAlias = dict[str, Any]
 """Why the filter kept a memory private or refused a statement, such as ``{"kind": "unsure"}``."""
 
@@ -66,26 +63,21 @@ class Answer:
 
 
 @dataclass(frozen=True, slots=True)
-class Access:
-    owner: PersonId
-    viewer: PersonId
-    state: Literal["requested", "approved"]
+class Stopped:
+    """Someone the member stopped sharing with."""
+
+    person: PersonId
     created_at: datetime
-    updated_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
-class AccessOverview:
-    readers: Readers
-    """Who may read my shared memories: everyone here (the default) or only ``viewers``."""
-    viewers: tuple[Access, ...]
-    """People I approved, who may read my shared memories whichever ``readers`` I chose."""
-    requests: tuple[Access, ...]
-    """People asking to read my shared memories."""
-    reading: tuple[Access, ...]
-    """People who approved me. Anyone on the server who lets everyone read may be asked too."""
-    pending: tuple[Access, ...]
-    """My requests still waiting for an answer."""
+class SharingOverview:
+    shared_with: tuple[PersonId, ...]
+    """Who reads my shared memories now: everyone on the server but those I stopped sharing with."""
+    stopped: tuple[Stopped, ...]
+    """People I stopped sharing with. They are not told, and I still read what they share."""
+    can_ask: tuple[PersonId, ...]
+    """People whose shared memories I may read, and so may ask about."""
 
 
 @dataclass(frozen=True, slots=True)

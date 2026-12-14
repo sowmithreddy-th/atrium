@@ -1,7 +1,5 @@
 import { segment, Transport, type TransportOptions } from './http.js';
 import type {
-  Access,
-  AccessOverview,
   Answer,
   Block,
   Connection,
@@ -10,9 +8,10 @@ import type {
   PersonId,
   Placement,
   PlacementReason,
-  Readers,
   SaveResult,
   SharedMemory,
+  SharingOverview,
+  Stopped,
 } from './types.js';
 
 type Wire<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] };
@@ -30,11 +29,7 @@ const sharedMemory = (raw: Wire<SharedMemory>): SharedMemory => ({
   createdAt: new Date(raw.createdAt),
 });
 
-const access = (raw: Wire<Access>): Access => ({
-  ...raw,
-  createdAt: new Date(raw.createdAt),
-  updatedAt: new Date(raw.updatedAt),
-});
+const stopped = (raw: Wire<Stopped>): Stopped => ({ ...raw, createdAt: new Date(raw.createdAt) });
 
 const block = (raw: Wire<Block>): Block => ({ ...raw, createdAt: new Date(raw.createdAt) });
 
@@ -106,40 +101,27 @@ export class ClonaarMemoryClient {
       this.#http.request('DELETE', `/v1/memories/${segment(id)}`),
   };
 
-  readonly access = {
-    overview: async (): Promise<AccessOverview> => {
-      const raw = await this.#http.request<
-        Record<Exclude<keyof AccessOverview, 'readers'>, Wire<Access>[]> & { readers: Readers }
-      >('GET', '/v1/access');
-      return {
-        readers: raw.readers,
-        viewers: raw.viewers.map(access),
-        requests: raw.requests.map(access),
-        reading: raw.reading.map(access),
-        pending: raw.pending.map(access),
-      };
+  /**
+   * Everyone on the server reads what this member shares, except people the member stopped sharing
+   * with: one way and silently. The member still reads what those people share.
+   */
+  readonly sharing = {
+    overview: async (): Promise<SharingOverview> => {
+      const raw = await this.#http.request<{
+        sharedWith: PersonId[];
+        stopped: Wire<Stopped>[];
+        canAsk: PersonId[];
+      }>('GET', '/v1/sharing');
+      return { ...raw, stopped: raw.stopped.map(stopped) };
     },
 
-    /** Chooses who may read my shared memories: everyone on this server, or only people I approve. */
-    setReaders: async (readers: Readers): Promise<Readers> =>
-      (await this.#http.request<{ readers: Readers }>('PUT', '/v1/access/readers', { readers }))
-        .readers,
+    /** Stops sharing with one person: they read none of my shared memories until I share again. */
+    stop: async (person: PersonId): Promise<Stopped> =>
+      stopped(await this.#http.request('PUT', `/v1/sharing/stopped/${segment(person)}`)),
 
-    /** Asks a member for permission to read their shared memories. */
-    request: async (person: PersonId): Promise<Access> =>
-      access(await this.#http.request('POST', '/v1/access/requests', { person })),
-
-    /** Lets a member read my shared memories, whether or not they asked. */
-    approve: async (person: PersonId): Promise<Access> =>
-      access(await this.#http.request('PUT', `/v1/access/viewers/${segment(person)}`)),
-
-    /** Declines a request, or stops a member reading my shared memories. */
-    remove: (person: PersonId): Promise<void> =>
-      this.#http.request('DELETE', `/v1/access/viewers/${segment(person)}`),
-
-    /** Withdraws my request, or stops reading a member's shared memories. */
-    leave: (person: PersonId): Promise<void> =>
-      this.#http.request('DELETE', `/v1/access/reading/${segment(person)}`),
+    /** Shares with them again, as with everyone else. */
+    resume: (person: PersonId): Promise<void> =>
+      this.#http.request('DELETE', `/v1/sharing/stopped/${segment(person)}`),
   };
 
   readonly blocks = {
@@ -148,19 +130,19 @@ export class ClonaarMemoryClient {
       return blocks.map(block);
     },
 
-    /** Ends all access between the member and another, in both directions. */
+    /** Neither the member nor the other reads what the other shares, and neither can reach the other. */
     add: async (person: PersonId): Promise<Block> =>
       block(await this.#http.request('PUT', `/v1/blocks/${segment(person)}`)),
 
-    /** Removes a block. Access is not restored. */
+    /** Removes a block: each reads what the other shares again, unless one stopped sharing. */
     remove: (person: PersonId): Promise<void> =>
       this.#http.request('DELETE', `/v1/blocks/${segment(person)}`),
   };
 
   /**
    * Reads what another member has shared that bears on the question, most useful first. Fails with
-   * `not_available` when this member may not read them (they approve their readers and have not
-   * approved this one, a block, or no such member), whatever the reason.
+   * `not_available` when this member may not read them (they stopped sharing with this one, a
+   * block, or no such member), whatever the reason.
    */
   async ask(about: PersonId, options: { question?: string; limit?: number } = {}): Promise<Answer> {
     const raw = await this.#http.request<{

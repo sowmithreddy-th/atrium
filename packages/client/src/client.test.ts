@@ -75,18 +75,21 @@ describe('ClonaarMemoryClient', () => {
     expect(await mom.memories.list()).toHaveLength(1);
   });
 
-  it('approves, asks and blocks', async () => {
+  it('shares with everyone, stops sharing with one person, asks and blocks', async () => {
     const mom = await memberClient('mom');
-    expect((await mom.access.overview()).readers).toBe('everyone');
-    expect(await mom.access.setReaders('approved')).toBe('approved');
     const ravi = await memberClient('ravi');
     await mom.memories.save(['Is getting back into gardening']);
+    const overview = await mom.sharing.overview();
+    expect(overview.sharedWith).toEqual(['ravi@home.example']);
+    expect(overview.canAsk).toEqual(['ravi@home.example']);
 
+    expect(await mom.sharing.stop('ravi')).toMatchObject({ person: 'ravi@home.example' });
+    expect((await mom.sharing.overview()).stopped.map((one) => one.person)).toEqual([
+      'ravi@home.example',
+    ]);
+    expect((await mom.sharing.overview()).stopped[0]?.createdAt).toBeInstanceOf(Date);
     expect((await apiError(ravi.ask('mom'))).code).toBe('not_available');
-
-    await ravi.access.request('mom');
-    expect((await mom.access.overview()).requests).toHaveLength(1);
-    await mom.access.approve('ravi');
+    await mom.sharing.resume('ravi');
 
     const answer = await ravi.ask('mom', { question: 'gift ideas', limit: 5 });
     expect(answer.about.displayName).toBe('mom');
@@ -98,7 +101,7 @@ describe('ClonaarMemoryClient', () => {
     expect(await mom.blocks.list()).toHaveLength(1);
     expect((await apiError(ravi.ask('mom'))).code).toBe('not_available');
     await mom.blocks.remove('ravi');
-    expect((await apiError(ravi.ask('mom'))).code).toBe('not_available');
+    expect((await ravi.ask('mom')).memories).toHaveLength(1);
   });
 
   it('reports invalid input and a bad token with codes', async () => {

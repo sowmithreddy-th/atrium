@@ -1,7 +1,6 @@
 export { SIGN_IN_LINK_TTL, type SignInProof } from './accounts.js';
 export { answeringRules } from './answering.js';
 export {
-  type AccessOverview,
   ANSWER_FACTS,
   type AskAnswer,
   type ClonaarMemory,
@@ -22,7 +21,6 @@ export {
 } from './connections.js';
 export { ClonaarMemoryError, type ClonaarMemoryErrorCode } from './errors.js';
 export type {
-  Access,
   AccountEvent,
   Block,
   Connection,
@@ -31,7 +29,6 @@ export type {
   MemberAccount,
   Memory,
   PlacedBy,
-  Readers,
   RegisteredClient,
   SavedVia,
   SignInLink,
@@ -39,7 +36,6 @@ export type {
   WebSession,
   Withheld,
 } from './model.js';
-export { READERS } from './model.js';
 export {
   derivePasswordKey,
   hashPasswordKey,

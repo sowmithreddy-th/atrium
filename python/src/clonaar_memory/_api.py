@@ -9,17 +9,16 @@ from typing import Any, Generic, TypeVar
 from urllib.parse import quote
 
 from ._types import (
-    Access,
-    AccessOverview,
     Answer,
     Block,
     Connection,
     Member,
     Memory,
     Placement,
-    Readers,
     SaveResult,
     SharedMemory,
+    SharingOverview,
+    Stopped,
 )
 
 T = TypeVar("T")
@@ -80,14 +79,8 @@ def _shared_memory(raw: Json) -> SharedMemory:
     return SharedMemory(id=raw["id"], text=raw["text"], created_at=_date(raw["createdAt"]))
 
 
-def _access(raw: Json) -> Access:
-    return Access(
-        owner=raw["owner"],
-        viewer=raw["viewer"],
-        state=raw["state"],
-        created_at=_date(raw["createdAt"]),
-        updated_at=_date(raw["updatedAt"]),
-    )
+def _stopped(raw: Json) -> Stopped:
+    return Stopped(person=raw["person"], created_at=_date(raw["createdAt"]))
 
 
 def _block(raw: Json) -> Block:
@@ -141,37 +134,23 @@ def delete_memory(memory_id: str) -> Call[None]:
     return Call("DELETE", f"/v1/memories/{_segment(memory_id)}", _nothing)
 
 
-def access_overview() -> Call[AccessOverview]:
-    def parse(raw: Json) -> AccessOverview:
-        return AccessOverview(
-            readers=raw["readers"],
-            **{
-                key: tuple(_access(item) for item in raw[key])
-                for key in ("viewers", "requests", "reading", "pending")
-            },
+def sharing_overview() -> Call[SharingOverview]:
+    def parse(raw: Json) -> SharingOverview:
+        return SharingOverview(
+            shared_with=tuple(raw["sharedWith"]),
+            stopped=tuple(_stopped(item) for item in raw["stopped"]),
+            can_ask=tuple(raw["canAsk"]),
         )
 
-    return Call("GET", "/v1/access", parse)
+    return Call("GET", "/v1/sharing", parse)
 
 
-def set_readers(readers: Readers) -> Call[Readers]:
-    return Call("PUT", "/v1/access/readers", lambda raw: raw["readers"], body={"readers": readers})
+def stop_sharing(person: str) -> Call[Stopped]:
+    return Call("PUT", f"/v1/sharing/stopped/{_segment(person)}", _stopped)
 
 
-def request_access(person: str) -> Call[Access]:
-    return Call("POST", "/v1/access/requests", _access, body={"person": person})
-
-
-def approve(person: str) -> Call[Access]:
-    return Call("PUT", f"/v1/access/viewers/{_segment(person)}", _access)
-
-
-def remove_viewer(person: str) -> Call[None]:
-    return Call("DELETE", f"/v1/access/viewers/{_segment(person)}", _nothing)
-
-
-def leave(person: str) -> Call[None]:
-    return Call("DELETE", f"/v1/access/reading/{_segment(person)}", _nothing)
+def share_again(person: str) -> Call[None]:
+    return Call("DELETE", f"/v1/sharing/stopped/{_segment(person)}", _nothing)
 
 
 def list_blocks() -> Call[list[Block]]:

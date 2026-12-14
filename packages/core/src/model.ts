@@ -2,14 +2,6 @@ import type { Placement, PlacementReason } from '@clonaar/filter';
 import type { PersonId } from './person-id.js';
 
 /** A person with an account on this server. */
-/**
- * Who may read a member's shared memories: everyone on this server (the default: being invited is
- * the trust step, as in a family circle), or only people the member approved.
- */
-export type Readers = 'everyone' | 'approved';
-
-export const READERS: readonly Readers[] = ['everyone', 'approved'];
-
 export interface Member {
   readonly id: PersonId;
   readonly displayName: string;
@@ -81,18 +73,6 @@ export interface Memory {
    * memory is read by nobody, the owner's assistants included; the owner can restore or delete it.
    */
   readonly replaced?: { readonly by: string; readonly at: Date } | undefined;
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
-}
-
-/**
- * Permission for `viewer` to read `owner`'s shared memories. `requested` until the owner
- * approves it; declining or revoking deletes it.
- */
-export interface Access {
-  readonly owner: PersonId;
-  readonly viewer: PersonId;
-  readonly state: 'requested' | 'approved';
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

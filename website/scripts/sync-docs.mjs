@@ -19,8 +19,7 @@ export const SOURCES = [
     from: 'docs/api.md',
     to: 'reference/http-api',
     title: 'HTTP API',
-    description:
-      'Every route of the Clonaar Memory server: memories, approvals, blocks and asking.',
+    description: 'Every route of the Clonaar Memory server: memories, sharing, blocks and asking.',
   },
   {
     from: 'docs/memories-format.md',

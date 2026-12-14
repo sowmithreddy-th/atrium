@@ -9778,7 +9778,7 @@ var MemoryVerdictCache = class {
 function verdictKey(check2, version2, statement) {
   const normalized = statement.toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "");
   const digest = createHash2("sha256").update(normalized).digest("hex").slice(0, 40);
-  return `clonaar:filter:${check2}:v${version2}:${digest}`;
+  return `atrium:filter:${check2}:v${version2}:${digest}`;
 }
 __name(verdictKey, "verdictKey");
 
@@ -10647,9 +10647,6 @@ function challengeOf(verifier) {
   return createHash3("sha256").update(verifier).digest("base64url");
 }
 __name(challengeOf, "challengeOf");
-
-// ../core/dist/model.js
-var READERS = ["everyone", "approved"];
 
 // ../core/dist/person-id.js
 var HANDLE = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
@@ -11704,10 +11701,7 @@ function createClonaarMemory(options) {
     if (await store.isWithheld(subject, reader)) {
       return false;
     }
-    if (await store.getReaders(subject) === "everyone") {
-      return true;
-    }
-    return (await store.getAccess(subject, reader))?.state === "approved";
+    return true;
   }
   __name(mayReadHere, "mayReadHere");
   async function reachable(actor, other) {
@@ -11724,12 +11718,6 @@ function createClonaarMemory(options) {
     return id;
   }
   __name(reachable, "reachable");
-  function noApprovalsOnNetwork() {
-    if (options.network) {
-      throw new ClonaarMemoryError("invalid", "Here, the groups you are in decide who sees what you share.");
-    }
-  }
-  __name(noApprovalsOnNetwork, "noApprovalsOnNetwork");
   async function authenticateKey(token) {
     if (!token.startsWith(TOKEN_PREFIX)) {
       return void 0;
@@ -11898,42 +11886,6 @@ function createClonaarMemory(options) {
     photo: /* @__PURE__ */ __name((member) => store.getPhoto(member), "photo"),
     /** Which members have a photo, and its version (it changes with the photo, for caching). */
     photoVersions: /* @__PURE__ */ __name(() => store.photoVersions(), "photoVersions"),
-    /** Who may read the member's shared memories. */
-    readers: /* @__PURE__ */ __name((member) => store.getReaders(member), "readers"),
-    /**
-     * Chooses who may read the actor's shared memories. Approvals given before are kept. Moving from
-     * everyone to only people they approve keeps the people reading them now, as Instagram keeps
-     * followers when an account goes private, so nobody is cut off by surprise: all of them, or,
-     * given `keep`, only those of them it names (by member id).
-     */
-    async setReaders(actor, readers, keep) {
-      if (!READERS.includes(readers)) {
-        throw new ClonaarMemoryError("invalid", "Choose everyone on this server, or only people you approve.");
-      }
-      await requireMember(actor);
-      if (readers === "approved") {
-        noApprovalsOnNetwork();
-      }
-      if (readers === "approved" && await store.getReaders(actor) === "everyone") {
-        const now_ = now();
-        for (const reader of await readersOfMember(actor)) {
-          if (keep && !keep.includes(reader.id)) {
-            await store.deleteAccess(actor, reader.id);
-            continue;
-          }
-          const existing = await store.getAccess(actor, reader.id);
-          await store.putAccess({
-            owner: actor,
-            viewer: reader.id,
-            state: "approved",
-            createdAt: existing?.createdAt ?? now_,
-            updatedAt: now_
-          });
-        }
-      }
-      await store.setReaders(actor, readers);
-      return readers;
-    },
     /** The members the actor may ask about: everyone whose shared memories they can read. */
     async peopleToAsk(actor) {
       const people2 = await others(actor);
@@ -12328,62 +12280,7 @@ function createClonaarMemory(options) {
       }
       await store.deleteMemory(id);
     },
-    /** Asks another member for permission to read their shared memories. */
-    async requestAccess(actor, owner) {
-      noApprovalsOnNetwork();
-      const ownerId = await reachable(actor, owner);
-      const existing = await store.getAccess(ownerId, actor);
-      if (existing) {
-        return existing;
-      }
-      const at = now();
-      const access = {
-        owner: ownerId,
-        viewer: actor,
-        state: "requested",
-        createdAt: at,
-        updatedAt: at
-      };
-      await store.putAccess(access);
-      return access;
-    },
-    /** Withdraws the actor's request, or stops reading someone they had access to. */
-    async leave(actor, owner) {
-      await store.deleteAccess(toPersonId(owner), actor);
-    },
-    /** Lets a member read the actor's shared memories, whether or not they asked. */
-    async approve(actor, viewer) {
-      noApprovalsOnNetwork();
-      const viewerId = await reachable(actor, viewer);
-      const existing = await store.getAccess(actor, viewerId);
-      const at = now();
-      const access = {
-        owner: actor,
-        viewer: viewerId,
-        state: "approved",
-        createdAt: existing?.createdAt ?? at,
-        updatedAt: at
-      };
-      await store.putAccess(access);
-      return access;
-    },
-    /** Declines a request, or stops someone reading the actor's shared memories. */
-    async remove(actor, viewer) {
-      await store.deleteAccess(actor, toPersonId(viewer));
-    },
-    async accessOverview(actor) {
-      const [mine, theirs] = await Promise.all([
-        store.listAccess({ owner: actor }),
-        store.listAccess({ viewer: actor })
-      ]);
-      return {
-        viewers: mine.filter((access) => access.state === "approved"),
-        requests: mine.filter((access) => access.state === "requested"),
-        reading: theirs.filter((access) => access.state === "approved"),
-        pending: theirs.filter((access) => access.state === "requested")
-      };
-    },
-    /** Blocks a member: all access between the two ends, and neither can reach the other. */
+    /** Blocks a member: neither reads the other, and neither can reach the other. */
     async block(actor, other) {
       const blocked = toPersonId(other);
       if (blocked === actor) {
@@ -12402,7 +12299,7 @@ function createClonaarMemory(options) {
     listBlocks: /* @__PURE__ */ __name((actor) => store.listBlocks(actor), "listBlocks"),
     /**
      * Stops sharing with one person, one way and silently: they read none of the actor's shared
-     * memories, through any group, until the actor shares again. The actor still reads theirs.
+     * memories, here or through any group, until the actor shares again. The actor still reads theirs.
      */
     async withhold(actor, other) {
       const person = await reachable(actor, other);
@@ -12410,7 +12307,7 @@ function createClonaarMemory(options) {
       await store.withhold(withheld);
       return withheld;
     },
-    /** Shares with them again, as with everyone else in the actor's groups. */
+    /** Shares with them again, as with everyone else the actor shares with. */
     async shareAgain(actor, other) {
       await store.unwithhold(actor, toPersonId(other));
     },
@@ -12436,7 +12333,8 @@ function createClonaarMemory(options) {
     },
     /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
-     * may read them: everyone on this server may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
+     * may read them: everyone on this server may, unless that member stopped sharing with them.
+     * Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
      */
     async ask(actor, input2) {
@@ -36523,21 +36421,20 @@ function guide(input2) {
 </section>`;
 }
 __name(guide, "guide");
-function tile(href, value, label, detail, alert = false) {
-  return `<a class="tile${alert ? " alert-tile" : ""}" href="${href}"><span class="tile-value">${value}</span><span class="tile-label">${label}</span><span class="tile-detail">${detail}</span></a>`;
+function tile(href, value, label, detail) {
+  return `<a class="tile" href="${href}"><span class="tile-value">${value}</span><span class="tile-label">${label}</span><span class="tile-detail">${detail}</span></a>`;
 }
 __name(tile, "tile");
 var count = /* @__PURE__ */ __name((n, one, many) => `${n} ${n === 1 ? one : many}`, "count");
 function tiles(input2) {
   const shared = input2.memories.filter((memory) => memory.placement === "shared").length;
   const kept = input2.memories.length - shared;
-  const asking = input2.readers === "approved" ? input2.access.requests.length : 0;
   const readers = input2.readerCount;
   const assistants = input2.connections.length;
   const answered = input2.answered;
   return `<div class="tiles" data-swap="tiles">
   ${tile("#memories", String(input2.memories.length), input2.memories.length === 1 ? "Memory" : "Memories", `${shared} shared \xB7 ${kept} private`)}
-  ${asking > 0 ? tile("#people", String(asking), asking === 1 ? "Person asking" : "People asking", "to read what you share", true) : tile("#people", String(readers), readers === 1 ? "Reader" : "Readers", "can read what you share")}
+  ${tile("#people", String(readers), readers === 1 ? "Reader" : "Readers", "can read what you share")}
   ${tile("#assistants", String(assistants), assistants === 1 ? "Assistant" : "Assistants", assistants > 0 ? "connected by signing in" : input2.keys > 0 ? count(input2.keys, "access key made", "access keys made") : "none connected yet")}
   ${tile("#reads", String(answered), answered === 1 ? "Question answered" : "Questions answered", "from what you share, last 30 days")}
 </div>`;
@@ -36582,8 +36479,6 @@ var OVERVIEW_STYLE = `
   .tile-value { font-size: 26px; font-weight: 700; line-height: 1.1; }
   .tile-label { font-weight: 600; font-size: 14px; }
   .tile-detail { font-size: 13px; color: var(--muted); }
-  .alert-tile { border-color: var(--accent); }
-  .alert-tile .tile-value { color: var(--accent); }
   nav.jump { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; margin: 0 -4px 16px; padding: 8px 4px; background: var(--ground); scrollbar-width: none; }
   nav.jump a { flex-shrink: 0; border: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-radius: 8px; text-decoration: none; }
   nav.jump a:hover { color: var(--ink); background: var(--panel); }
@@ -36880,8 +36775,6 @@ var NOTICES = {
   "announcement-closed": "Closed. It will not show again.",
   "recovery-key-saved": "Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.",
   "memory-shared": "Shared. The people who can read what you share can now read it.",
-  "readers-everyone": "Everyone on this server can now read what you share. Your private memories stay private.",
-  "readers-approved": "Now only people you approve can read what you share.",
   "memory-private": "Made private. Only you can see it now.",
   "recheck-shared": "Checked. It is safe to share, so it is shared now.",
   "recheck-private": "Checked. It stays private: the filter keeps this kind of thing to you.",
@@ -36889,14 +36782,10 @@ var NOTICES = {
   "recheck-refused": "Checked. It is something Clonaar Memory never keeps, such as a password or an ID number, so it is deleted.",
   "memory-deleted": "Deleted for good.",
   "memory-restored": "Restored. It is used again, beside the fact that replaced it. Delete whichever one is wrong.",
-  approved: "Approved. They can now read what you share.",
-  removed: "Done. They can no longer read what you share.",
-  requested: "Request sent. You can read what they share once they approve you.",
-  left: "Done. You no longer read what they share.",
   blocked: "Blocked. Neither of you can reach the other now.",
-  withheld: "Done. They see nothing you share now, in this group or any other, until you share with them again. They are not told.",
-  "shared-again": "You share with them again, as with everyone else in your groups.",
-  unblocked: "Unblocked. Approvals between you are not restored.",
+  withheld: "Done. They see nothing you share now, until you share with them again. They are not told.",
+  "shared-again": "You share with them again, as with everyone else.",
+  unblocked: "Unblocked. You see what each other shares again.",
   "unblocked-groups": "Unblocked. In any group you are both in, you see what each other shares again.",
   disconnected: "Disconnected. That assistant can no longer act for you.",
   "keys-revoked": "Your keys no longer work. Programs that used them are disconnected.",
@@ -36939,17 +36828,6 @@ var CHOICE_STYLE = `
   .person .meta { display: inline; }
   .status { margin-top: 2px; }
   .status::first-letter { text-transform: uppercase; }
-  .status .asking { color: var(--accent); }
-  /* Shown only while "Only people I approve" is chosen; hidden, its ticks still go with the form. */
-  fieldset.keep { display: none; border: 0; padding: 0 0 0 30px; margin: 0; min-width: 0; }
-  fieldset.keep legend { font-weight: 600; padding: 0; }
-  form:has(input[name="readers"][value="approved"]:checked) fieldset.keep { display: block; }
-  p.change { display: none; margin: 0 0 0 30px; }
-  /* Save lights up once the choice differs from what is saved, so a switch shows what to press. */
-  form.readers[data-current="everyone"]:has(input[name="readers"][value="approved"]:checked) button[type="submit"],
-  form.readers[data-current="approved"]:has(input[name="readers"][value="everyone"]:checked) button[type="submit"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
-  form:has(input[name="readers"][value="everyone"]:checked) p.to-everyone,
-  form:has(input[name="readers"][value="approved"]:checked) p.to-approved { display: block; }
 `;
 var MEMORIES_SHOWN = 5;
 var MEMORIES_PER_PAGE = 100;
@@ -37234,23 +37112,19 @@ function keepAddress(origin, member) {
 }
 __name(keepAddress, "keepAddress");
 function accountPage(input2) {
-  const { form, member, access } = input2;
+  const { form, member } = input2;
   const home = input2.home;
   const names = input2.names ?? {};
   const person = /* @__PURE__ */ __name((id) => encodeURIComponent(id), "person");
   const shared = input2.memories.filter((memory) => memory.placement === "shared").length;
   const stay = input2.peopleAll ? { back: "/account/people" } : {};
   const keep = { fields: stay };
-  const askTo = /* @__PURE__ */ __name((id, label) => action(form, "/account/people/request", label, { fields: { person: id, ...stay } }), "askTo");
-  const mode = input2.readers ?? "everyone";
   const welcome = input2.notice === "welcome" && input2.origin !== void 0;
   const lock2 = input2.lock;
   const recoveryKey = lock2 && lock2.status === "open" && lock2.opened ? { made: lock2.hasRecoveryKey } : void 0;
   const start2 = {
     form,
     memories: input2.memories,
-    access,
-    readers: mode,
     readerCount: (input2.readersOf ?? []).length,
     connections: input2.connections,
     keys: input2.keys,
@@ -37263,80 +37137,30 @@ function accountPage(input2) {
   const canAsk = input2.canAsk ?? [];
   const blocked = new Set(input2.blocks.map((item) => item.blocked));
   const withheld = new Set(input2.withheld ?? []);
-  const pending = new Set(access.pending.map((item) => item.owner));
-  const readsMe = new Set(mode === "approved" ? access.viewers.map((item) => item.viewer) : input2.readersOf ?? []);
-  const askingMe = new Set(mode === "approved" ? access.requests.map((item) => item.viewer) : []);
+  const readsMe = new Set(input2.readersOf ?? []);
   const canAskSet = new Set(canAsk);
   const byName = /* @__PURE__ */ __name((a, b) => (names[a] ?? a).localeCompare(names[b] ?? b), "byName");
-  const here = [
-    .../* @__PURE__ */ new Set([...input2.others ?? [], ...readsMe, ...canAsk, ...askingMe, ...withheld])
-  ].filter((id) => !blocked.has(id));
-  const order2 = [
-    ...here.filter((id) => askingMe.has(id)).sort(byName),
-    ...here.filter((id) => !askingMe.has(id)).sort(byName)
-  ];
+  const order2 = [.../* @__PURE__ */ new Set([...input2.others ?? [], ...readsMe, ...canAsk, ...withheld])].filter((id) => !blocked.has(id)).sort(byName);
   const rows = order2.map((id) => {
     const facts = [];
-    const buttons = [];
     const who2 = person(id);
-    if (home) {
-      const held = withheld.has(id);
-      facts.push(held ? "You don\u2019t share with them" : readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
-      const count3 = input2.sharedWithMe?.get(id);
-      const sharesWithMe = canAskSet.has(id);
-      facts.push(!sharesWithMe ? "they do not share with you now" : count3 === void 0 ? "you can ask about them" : `Memories (${count3.toLocaleString("en-US")})`);
-      const name2 = names[id];
-      const first = (name2 ?? "").split(" ")[0] || id.slice(0, id.lastIndexOf("@"));
-      const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`, keep) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
-        ...keep,
-        plain: true,
-        question: `Stop sharing with ${name2 ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`
-      });
-      return `<li${sharesWithMe ? "" : ' class="quiet"'}><span class="who">${avatar(id, name2, input2.photos)}<span class="item-text"><span class="person">${name2 ? `<strong>${escapeHtml(name2)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf("@")))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${change}</span></li>`;
-    }
-    if (askingMe.has(id)) {
-      facts.push('<strong class="asking">Asks to read you</strong>');
-      buttons.push(action(form, `/account/people/${who2}/approve`, "Approve", keep), action(form, `/account/people/${who2}/remove`, "Decline", keep));
-    } else if (readsMe.has(id)) {
-      facts.push("Reads you");
-      if (mode === "approved") {
-        buttons.push(confirmed(form, `/account/people/${who2}/remove`, "Remove", "Stop them reading", {
-          ...keep,
-          question: "Stop them reading what you share? They stop at once."
-        }));
-      }
-    } else {
-      facts.push("Does not read you");
-      buttons.push(action(form, `/account/people/${who2}/approve`, "Let them read", keep));
-    }
-    if (canAskSet.has(id)) {
-      facts.push("you can ask about them");
-    } else if (pending.has(id)) {
-      facts.push("your request to read them is waiting");
-      buttons.push(action(form, `/account/people/${who2}/leave`, "Withdraw request", keep));
-    } else {
-      facts.push("they approve who reads them");
-      buttons.push(askTo(id, "Ask to read"));
-    }
+    const held = withheld.has(id);
+    facts.push(held ? "You don\u2019t share with them" : readsMe.has(id) ? "Sees what you share" : "Does not see what you share now");
+    const count3 = input2.sharedWithMe?.get(id);
+    const sharesWithMe = canAskSet.has(id);
+    facts.push(!sharesWithMe ? "they do not share with you now" : count3 === void 0 ? "you can ask about them" : `Memories (${count3.toLocaleString("en-US")})`);
     const name = names[id];
-    return `<li><span class="who">${avatar(id, name, input2.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${buttons.join("")}</span></li>`;
+    const handle = id.slice(0, id.lastIndexOf("@"));
+    const first = (name ?? "").split(" ")[0] || handle;
+    const change = held ? action(form, `/account/people/${who2}/share-again`, `Share with ${first} again`, keep) : confirmed(form, `/account/people/${who2}/withhold`, `Stop sharing with ${first}`, `Stop sharing with ${first}`, {
+      ...keep,
+      plain: true,
+      question: `Stop sharing with ${name ?? first}? They stop seeing everything you share${home ? ", in every group you are both in," : ""} until you share with them again. They are not told, and you still see what they share.`
+    });
+    const shown = home ? handle : id;
+    return `<li${sharesWithMe ? "" : ' class="quiet"'}><span class="who">${avatar(id, name, input2.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(shown)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(" \xB7 ")}</span></span></span><span class="row-actions">${change}</span></li>`;
   });
   const peopleHere = rows.length > 0 ? input2.peopleAll || rows.length <= PEOPLE_SHOWN ? `<ul class="items">${rows.join("")}</ul>` : `<ul class="items">${rows.slice(0, PEOPLE_SHOWN).join("")}</ul><p class="see-all"><a href="/account/people">See all ${rows.length} people</a></p>` : home ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>` : '<p class="empty">No one else is on this server yet. Invited people appear here.</p>';
-  const current = input2.readersOf ?? [];
-  const keepList = mode === "everyone" && current.length > 0 ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
-      <p class="meta">They can read you now. Untick anyone who should ask first, then press Save.</p>
-      <input type="hidden" name="choosing" value="1">
-      ${current.map((id) => `<label class="choice"><input type="checkbox" name="keep:${escapeHtml(id)}" value="1" checked><span>${personName(id, names)}</span></label>`).join("")}
-    </fieldset>` : mode === "everyone" ? '<p class="change to-approved">From now on, people ask before they can read what you share, and you choose. Press Save to change.</p>' : "";
-  const toEveryone = mode === "approved" ? `<p class="change to-everyone">Everyone on this server will be able to read what you share, without asking${access.requests.length > 0 ? `, including ${access.requests.length === 1 ? "the person" : `the ${access.requests.length} people`} asking now` : ""}. The people you approved stay approved if you switch back. Press Save to change.</p>` : "";
-  const readersForm = `<form method="post" action="/account/readers" class="stack readers" data-current="${mode}">
-    ${formToken(form)}
-    <label class="choice"><input type="radio" name="readers" value="everyone"${mode === "everyone" ? " checked" : ""}><span><strong>Everyone on this server</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
-    ${toEveryone}
-    <label class="choice"><input type="radio" name="readers" value="approved"${mode === "approved" ? " checked" : ""}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
-    ${keepList}
-    <div><button type="submit">Save</button></div>
-  </form>`;
   const blocks = personList(input2.blocks.map((item) => ({
     id: item.blocked,
     at: item.createdAt,
@@ -37432,10 +37256,7 @@ ${questionsSection(form, input2.memories, input2.questions)}
 </section>
 <section aria-labelledby="people" data-swap="people">
   <h2 id="people">People</h2>
-  ${home ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group\u2019s page</a> you can stop sharing with that group, or leave it; below, you can stop sharing with one person. Nothing you saved is ever deleted when you leave a group.</p>` : `<h3>Who can read what you share</h3>
-  ${readersForm}
-  <h3>People on this server</h3>
-  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === "everyone" ? " To stop someone without blocking them, choose \u201COnly people I approve\u201D above and untick them." : ""}</p>`}
+  ${home ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group\u2019s page</a> you can stop sharing with that group, or leave it; below, you can stop sharing with one person. Nothing you saved is ever deleted when you leave a group.</p>` : "<p>Everyone on this server sees what you share, and you see what they share. Below, you can stop sharing with one person; they are not told, and you can share with them again at any time.</p>"}
   ${peopleHere}
 </section>
 <section aria-labelledby="reads">
@@ -37461,12 +37282,12 @@ ${questionsSection(form, input2.memories, input2.questions)}
 </section>
 <section aria-labelledby="blocked" data-swap="blocked">
   <h2 id="blocked">Blocked</h2>
-  <p>Blocking someone ends all access between you, both ways.</p>
+  <p>Blocking someone stops both of you seeing what the other shares, and neither can ask about the other.</p>
   ${blocks}
   <form method="post" action="/account/blocks" class="inline">
     ${formToken(form)}
     <input name="person" aria-label="Username or address to block" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none" list="block-people">
-    <datalist id="block-people">${here.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(names[id] ?? id)}</option>`).join("")}</datalist>
+    <datalist id="block-people">${order2.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(names[id] ?? id)}</option>`).join("")}</datalist>
     <button type="submit" class="danger">Block</button>
   </form>
 </section>
@@ -37568,9 +37389,8 @@ function createAccountRoutes(options) {
     const member = c.var.member;
     sessions.keep(c, c.var.session);
     const groupPeople = home ? await home.network.people(member.id) : void 0;
-    const [memories2, access, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readers, readersOf, canAsk, replaced, closed, photos, withheld, sharedWithMe] = await Promise.all([
+    const [memories2, blocks, connections, answered, keys, hasPassword, guideHidden, everyone, signIns, lockStatus, hasRecoveryKey, readersOf, canAsk, replaced, closed, photos, withheld, sharedWithMe] = await Promise.all([
       clonaar.listMemories(member.id, {}, c.var.key),
-      clonaar.accessOverview(member.id),
       clonaar.listBlocks(member.id),
       clonaar.connections.list(member.id),
       clonaar.answersAbout(member.id, new Date(Date.now() - ANSWER_DAYS * 864e5)),
@@ -37581,7 +37401,6 @@ function createAccountRoutes(options) {
       clonaar.accounts.events(member.id),
       clonaar.vaults.status(member.id),
       clonaar.vaults.hasRecoveryKey(member.id),
-      clonaar.readers(member.id),
       clonaar.readersOf(member.id),
       clonaar.peopleToAsk(member.id),
       clonaar.listMemories(member.id, { replaced: "only" }, c.var.key),
@@ -37600,7 +37419,6 @@ function createAccountRoutes(options) {
       member,
       memories: memories2,
       replaced,
-      access,
       blocks,
       connections,
       answered,
@@ -37608,7 +37426,6 @@ function createAccountRoutes(options) {
       photos,
       photosOn,
       others,
-      readers,
       readersOf: readersOf.map((other) => other.id),
       canAsk: canAsk.map((other) => other.id),
       withheld: withheld.map((one) => one.person),
@@ -37953,15 +37770,6 @@ function createAccountRoutes(options) {
       "x-content-type-options": "nosniff"
     });
   });
-  app.post("/readers", signedIn, act("people", async (c, form) => {
-    const keep = form.choosing ? Object.keys(form).filter((name) => name.startsWith("keep:")).map((name) => name.slice("keep:".length)) : void 0;
-    const readers = await clonaar.setReaders(c.var.member.id, form.readers ?? "", keep);
-    return `done=readers-${readers}`;
-  }));
-  app.post("/people/request", signedIn, act("people", async (c, form) => {
-    await clonaar.requestAccess(c.var.member.id, (form.person ?? "").trim());
-    return "done=requested";
-  }));
   app.post("/people/:person/withhold", signedIn, act("people", async (c) => {
     await clonaar.withhold(c.var.member.id, c.req.param("person") ?? "");
     return "done=withheld";
@@ -37969,18 +37777,6 @@ function createAccountRoutes(options) {
   app.post("/people/:person/share-again", signedIn, act("people", async (c) => {
     await clonaar.shareAgain(c.var.member.id, c.req.param("person") ?? "");
     return "done=shared-again";
-  }));
-  app.post("/people/:person/approve", signedIn, act("people", async (c) => {
-    await clonaar.approve(c.var.member.id, c.req.param("person") ?? "");
-    return "done=approved";
-  }));
-  app.post("/people/:person/remove", signedIn, act("people", async (c) => {
-    await clonaar.remove(c.var.member.id, c.req.param("person") ?? "");
-    return "done=removed";
-  }));
-  app.post("/people/:person/leave", signedIn, act("people", async (c) => {
-    await clonaar.leave(c.var.member.id, c.req.param("person") ?? "");
-    return "done=left";
   }));
   app.post("/blocks", signedIn, act("blocked", async (c, form) => {
     try {
@@ -50707,13 +50503,10 @@ var sharedMemoryView = /* @__PURE__ */ __name((memory) => ({
   text: memory.text,
   createdAt: memory.createdAt.toISOString()
 }), "sharedMemoryView");
-var accessView = /* @__PURE__ */ __name((access) => ({
-  owner: access.owner,
-  viewer: access.viewer,
-  state: access.state,
-  createdAt: access.createdAt.toISOString(),
-  updatedAt: access.updatedAt.toISOString()
-}), "accessView");
+var stoppedView = /* @__PURE__ */ __name((withheld) => ({
+  person: withheld.person,
+  createdAt: withheld.createdAt.toISOString()
+}), "stoppedView");
 var blockView = /* @__PURE__ */ __name((block) => ({
   blocked: block.blocked,
   createdAt: block.createdAt.toISOString()
@@ -50749,8 +50542,6 @@ var schemas = {
     question: external_exports.string().max(LIMITS.statementLength).optional(),
     limit: external_exports.number().int().min(1).max(LIMITS.answerSize).optional()
   }),
-  person: external_exports.object({ person: external_exports.string().min(1).max(320) }),
-  readers: external_exports.object({ readers: external_exports.enum(["everyone", "approved"]) }),
   memoryQuery: external_exports.object({ placement: placementSchema.optional() })
 };
 function createApp(options) {
@@ -50941,33 +50732,23 @@ function createApp(options) {
     await clonaar.forget(c.var.member, c.req.param("id"));
     return c.body(null, 204);
   });
-  v1.get("/access", async (c) => {
-    const overview2 = await clonaar.accessOverview(c.var.member);
+  v1.get("/sharing", async (c) => {
+    const [readers, stopped, canAsk] = await Promise.all([
+      clonaar.readersOf(c.var.member),
+      clonaar.listWithheld(c.var.member),
+      clonaar.peopleToAsk(c.var.member)
+    ]);
     return c.json({
-      viewers: overview2.viewers.map(accessView),
-      requests: overview2.requests.map(accessView),
-      reading: overview2.reading.map(accessView),
-      pending: overview2.pending.map(accessView),
-      readers: await clonaar.readers(c.var.member)
+      sharedWith: readers.map((member) => member.id),
+      stopped: stopped.map(stoppedView),
+      canAsk: canAsk.map((member) => member.id)
     });
   });
-  v1.put("/access/readers", async (c) => {
-    const { readers } = parse5(schemas.readers, await jsonBody(c));
-    return c.json({ readers: await clonaar.setReaders(c.var.member, readers) });
+  v1.put("/sharing/stopped/:person", async (c) => {
+    return c.json(stoppedView(await clonaar.withhold(c.var.member, c.req.param("person"))));
   });
-  v1.post("/access/requests", async (c) => {
-    const { person } = parse5(schemas.person, await jsonBody(c));
-    return c.json(accessView(await clonaar.requestAccess(c.var.member, person)), 201);
-  });
-  v1.delete("/access/reading/:person", async (c) => {
-    await clonaar.leave(c.var.member, c.req.param("person"));
-    return c.body(null, 204);
-  });
-  v1.put("/access/viewers/:person", async (c) => {
-    return c.json(accessView(await clonaar.approve(c.var.member, c.req.param("person"))));
-  });
-  v1.delete("/access/viewers/:person", async (c) => {
-    await clonaar.remove(c.var.member, c.req.param("person"));
+  v1.delete("/sharing/stopped/:person", async (c) => {
+    await clonaar.shareAgain(c.var.member, c.req.param("person"));
     return c.body(null, 204);
   });
   v1.get("/blocks", async (c) => {
@@ -107640,6 +107421,21 @@ var MIGRATIONS = [
   `
   UPDATE memories SET placement = 'private', placed_by = 'owner' WHERE audience IS NOT NULL;
   ALTER TABLE memories DROP COLUMN audience;
+  `,
+  // Everyone on a server reads what each member shares, except people the member stopped sharing
+  // with. A member who had chosen "only people I approve" stops sharing with everyone they had not
+  // approved, so nobody gains a read they lacked; then the approvals and the choice are gone.
+  `
+  INSERT OR IGNORE INTO withheld (owner, person, created_at)
+    SELECT owner.id, other.id, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+    FROM members AS owner JOIN members AS other ON other.id <> owner.id
+    WHERE owner.readers = 'approved'
+      AND NOT EXISTS (
+        SELECT 1 FROM access
+        WHERE access.owner = owner.id AND access.viewer = other.id AND access.state = 'approved'
+      );
+  DROP TABLE access;
+  ALTER TABLE members DROP COLUMN readers;
   `
 ];
 
@@ -107668,15 +107464,12 @@ var MEMBER_COLUMNS = [
   "admin",
   "password_hash",
   "guide_hidden_at",
-  "readers",
   "announcement_closed",
   "elsewhere"
 ];
 var MEMBER_REFERENCES = [
   ["tokens", "member"],
   ["memories", "owner"],
-  ["access", "owner"],
-  ["access", "viewer"],
   ["blocks", "blocker"],
   ["blocks", "blocked"],
   ["withheld", "owner"],
@@ -107782,13 +107575,6 @@ var SqlStore = class _SqlStore {
   async photoVersions() {
     const rows = this.#db.prepare("SELECT member, version FROM photos").all();
     return new Map(rows.map((row) => [row.member, row.version]));
-  }
-  async getReaders(id) {
-    const row = this.#db.prepare("SELECT readers FROM members WHERE id = ?").get(id);
-    return row?.readers === "approved" ? "approved" : "everyone";
-  }
-  async setReaders(id, readers) {
-    this.#db.prepare("UPDATE members SET readers = ? WHERE id = ?").run(readers, id);
   }
   async guideHidden(id) {
     const row = this.#db.prepare("SELECT guide_hidden_at FROM members WHERE id = ?").get(id);
@@ -107937,28 +107723,8 @@ var SqlStore = class _SqlStore {
   async deleteMemory(id) {
     return this.#db.prepare("DELETE FROM memories WHERE id = ?").run(id).changes === 1;
   }
-  async getAccess(owner, viewer) {
-    const row = this.#db.prepare("SELECT * FROM access WHERE owner = ? AND viewer = ?").get(owner, viewer);
-    return row && toAccess(row);
-  }
-  async putAccess(access) {
-    this.#db.prepare(`INSERT INTO access (owner, viewer, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (owner, viewer) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`).run(access.owner, access.viewer, access.state, access.createdAt.getTime(), access.updatedAt.getTime());
-  }
-  async deleteAccess(owner, viewer) {
-    return this.#db.prepare("DELETE FROM access WHERE owner = ? AND viewer = ?").run(owner, viewer).changes === 1;
-  }
-  async listAccess(query) {
-    const rows = this.#db.prepare(`SELECT * FROM access
-         WHERE (? IS NULL OR owner = ?) AND (? IS NULL OR viewer = ?)
-         ORDER BY created_at, owner, viewer`).all(query.owner ?? null, query.owner ?? null, query.viewer ?? null, query.viewer ?? null);
-    return rows.map(toAccess);
-  }
   async block(block) {
-    this.#db.transaction(() => {
-      this.#db.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(block.blocker, block.blocked, block.createdAt.getTime());
-      this.#db.prepare("DELETE FROM access WHERE (owner = ? AND viewer = ?) OR (owner = ? AND viewer = ?)").run(block.blocker, block.blocked, block.blocked, block.blocker);
-    });
+    this.#db.prepare("INSERT INTO blocks (blocker, blocked, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(block.blocker, block.blocked, block.createdAt.getTime());
   }
   async unblock(blocker, blocked) {
     return this.#db.prepare("DELETE FROM blocks WHERE blocker = ? AND blocked = ?").run(blocker, blocked).changes === 1;
@@ -108232,16 +107998,6 @@ function savedVia(row) {
   }
 }
 __name(savedVia, "savedVia");
-function toAccess(row) {
-  return {
-    owner: row.owner,
-    viewer: row.viewer,
-    state: row.state,
-    createdAt: new Date(row.created_at),
-    updatedAt: new Date(row.updated_at)
-  };
-}
-__name(toAccess, "toAccess");
 function toConnection(row) {
   return {
     id: row.id,
@@ -108277,7 +108033,7 @@ function toWebSession(row) {
 __name(toWebSession, "toWebSession");
 
 // src/durable-database.ts
-var SCHEMA_VERSION = "clonaar:schema_version";
+var SCHEMA_VERSION = "atrium:schema_version";
 function durableDatabase(storage) {
   const { sql } = storage;
   const bind = /* @__PURE__ */ __name((params) => params.map((value) => value instanceof Uint8Array ? value.slice().buffer : value), "bind");

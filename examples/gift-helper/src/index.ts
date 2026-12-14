@@ -24,8 +24,8 @@ const listPeople = betaZodTool({
     'name like "Mom" refers to.',
   inputSchema: z.object({}),
   run: async () => {
-    const { reading } = await clonaar.access.overview();
-    return JSON.stringify(reading.map((access) => access.owner));
+    const { canAsk } = await clonaar.sharing.overview();
+    return JSON.stringify(canAsk);
   },
 });
 

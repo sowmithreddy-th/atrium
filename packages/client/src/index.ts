@@ -5,8 +5,6 @@ export {
   type TransportOptions,
 } from './http.js';
 export type {
-  Access,
-  AccessOverview,
   Answer,
   Block,
   Connection,
@@ -15,8 +13,9 @@ export type {
   PersonId,
   Placement,
   PlacementReason,
-  Readers,
   SavedVia,
   SaveResult,
   SharedMemory,
+  SharingOverview,
+  Stopped,
 } from './types.js';

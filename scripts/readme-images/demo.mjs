@@ -68,7 +68,7 @@ body { background: ${t.ground}; color: ${t.ink}; font: 16px/1.45 Inter, system-u
 h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .card { background: ${t.panel}; border: 1px solid ${t.line}; border-radius: 14px; padding: 16px 16px 10px; min-height: 290px; }
-.who { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .who b { font-size: 18px; }
 .who span { font-size: 13px; color: ${t.muted}; }
 .fact { padding: 9px 0; border-top: 1px solid ${t.line}; font-size: 15px; }

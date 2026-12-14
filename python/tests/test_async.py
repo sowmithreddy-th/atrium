@@ -33,7 +33,6 @@ async def test_the_async_client_does_what_the_sync_one_does(
         [saved] = await mom.memories.save(["Is getting back into gardening"])
         assert saved.memory is not None
         await mom.memories.set_placement(saved.memory.id, "shared")
-        await mom.access.approve(ravi_handle)
 
         answer = await ravi.ask(mom_handle, question="gift ideas")
         assert [memory.text for memory in answer.memories] == ["Is getting back into gardening"]

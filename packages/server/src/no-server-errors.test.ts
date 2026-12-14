@@ -165,7 +165,7 @@ async function family() {
     { kind: 'page' },
     key,
   );
-  await clonaar.requestAccess(RAVI, MOM);
+  await clonaar.withhold(RAVI, MOM);
   const memberKey = await clonaar.issueToken(MOM, { key });
   const { token: link } = await clonaar.accounts.createLink(RAVI, MOM);
   const app = createApp({

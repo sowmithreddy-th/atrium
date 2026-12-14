@@ -75,8 +75,9 @@ These are not up for debate in individual pull requests:
 
 1. **Fail closed.** When the filter or a permission check is unsure or fails, the more private outcome
    wins.
-2. **Nothing leaves without permission.** A person's facts reach another person only through an approval
-   that person gave, and every such read is recorded.
+2. **Nothing leaves without permission.** A person's facts reach another person only when the filter
+   or the person placed them as shared, and only someone on the same server they have not stopped
+   sharing with or blocked. Each read is counted, never who read or what.
 3. **No telemetry.** Clonaar Memory never sends anything about anyone. Its one request of its own is the
    daily check for a new version (`packages/server/src/updates.ts`): a plain download of a public
    file, which the administrator can turn off. Add no other. The same file may carry one

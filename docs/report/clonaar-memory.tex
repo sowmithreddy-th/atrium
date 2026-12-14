@@ -28,7 +28,7 @@ useful to the people around them: a family planning a weekend, a son weighing a 
 father would, a daughter choosing her mother a gift. Today such memory is all or nothing; another
 person's assistant that could read it would read everything, health and debts included. We present
 Clonaar Memory, an open-source, self-hosted memory server in which every fact is placed, as it is learned, as
-\pl{shared} (readable by the assistants of people the owner approved), \pl{private} (readable only by
+\pl{shared} (readable by the assistants of the other people on the owner's server), \pl{private} (readable only by
 the owner's own assistant) or \pl{never\_store} (not kept). Placement is done by a filter of two
 language-model checks, preceded by a pattern check for recognisable secrets, combined so that any doubt
 or failure keeps a fact private; the server enforces placements and permissions in ordinary code,
@@ -63,11 +63,11 @@ shared side; a read leaves nothing behind but a count the owner can see. The own
 sides, as it would read its own memory.
 
 The privacy of such a system rests on two different kinds of component. The server's rules
-(approvals, blocks, which placement is returned) are ordinary code and can be tested exhaustively.
+(sharing, blocks, which placement is returned) are ordinary code and can be tested exhaustively.
 The filter is a language model and can only be measured. This report describes both and how each was
 tested. Its contributions are:
 \begin{itemize}
-  \item a design for shared agent memory with per-fact placement, approval-gated reads, an audit log,
+  \item a design for shared agent memory with per-fact placement, reads limited to one's own server, a count of answers,
         refusals that never reveal why a person cannot be reached, and rules sent with every answer
         that keep what a person shared apart from what an assistant guesses about them
         (Section~\ref{sec:design});
@@ -86,16 +86,16 @@ tested. Its contributions are:
 
 A Clonaar Memory server holds the memories of a small group of people who know each other: a family or a
 circle of friends. Each member's assistant saves facts the member states about themselves, through the
-Model Context Protocol~\citep{mcp2024} or an HTTP API. A member may approve others to read their shared
-facts; an approved member's assistant may then ask about them. The server is run by an administrator
+Model Context Protocol~\citep{mcp2024} or an HTTP API. The other members' assistants may ask about a
+member's shared facts, unless that member stopped sharing with them or blocked them. The server is run by an administrator
 who creates members and issues their keys.
 
 We aim to keep a member's private facts from every other party the server talks to, and to keep facts
 that should never be stored (passwords, identity numbers, street addresses, a child's age, and similar)
 out of storage altogether. The parties are:
 \begin{itemize}
-  \item \textbf{Other members}, whether approved, waiting for approval, blocked by the owner, or
-        unknown to them. They may send any request the API accepts, with any spelling of a person's
+  \item \textbf{Other members}, whether read by the owner, left out by the owner, blocked by the
+        owner, or unknown to them. They may send any request the API accepts, with any spelling of a person's
         address and any memory identifier.
   \item \textbf{The administrator}, who manages members and keys but has no route to memories.
   \item \textbf{Text an attacker controls.} Memories are saved by assistants that also read email,
@@ -109,24 +109,23 @@ Out of scope are an attacker who controls the running server or its host (Clonaa
 its operator is trusted with the data, as with any self-hosted service; the running server holds the
 key), the model provider the operator configures (which sees each statement the filter judges), the
 provider of the owner's own assistant (which receives the owner's private facts when that assistant
-recalls them, as it receives everything else the owner tells it), and what an approved reader's own
+recalls them, as it receives everything else the owner tells it), and what a reader's own
 assistant does with shared facts once it has read them.
 
 \section{Design}
 \label{sec:design}
 
 \paragraph{Placements.} Every memory carries one placement. \pl{shared} memories are readable by the
-owner's approved members; \pl{private} memories are available only to the owner's own assistant;
+other members of the owner's server; \pl{private} memories are available only to the owner's own assistant;
 \pl{never\_store} statements are refused and not written. The filter places each statement when it is
 saved; the owner can move any memory between \pl{shared} and \pl{private}, and the memory then records
 that the owner placed it.
 
-\paragraph{Approvals and blocks.} A member reads another's shared memories only after that member
-approves them. Approval is one-way and can be withdrawn by either side. Blocking removes all access
-between two members in both directions and prevents either from requesting access again; unblocking
-restores nothing.
+\paragraph{Sharing and blocks.} Every member reads every other member's shared memories. A member
+can stop sharing with one person: one-way and silent, until they share again. Blocking stops two
+members reading each other in both directions until it is removed.
 
-\paragraph{Asking about someone.} An approved member asks about a person, optionally with a question,
+\paragraph{Asking about someone.} A member asks about a person, optionally with a question,
 and receives up to 25 of that person's shared memories ranked against the question with BM25. The
 server reads only memories whose placement is \pl{shared}; private memories are never ranked or
 returned. The question is not stored. Every answer that returns memories is recorded in the owner's
@@ -160,10 +159,10 @@ what a reader's assistant infers; they do not decide what it receives, which the
 They are instructions to a model the server does not control, and we have not measured how well
 assistants follow them (Section~\ref{sec:limitations}).
 
-\paragraph{Uniform refusals.} Whether the person asked about blocked the caller, has not approved them
+\paragraph{Uniform refusals.} Whether the person asked about blocked the caller, stopped sharing with them
 or does not exist, the answer is the same: HTTP 404 with the code
-\pl{not\_available}, identical in body. A request for access to a member who blocked the caller is
-answered exactly as one to a member who does not exist. The connector's tools follow the same rule.
+\pl{not\_available}, identical in body. Stopping sharing with a member who blocked the caller is
+answered exactly as with a member who does not exist. The connector's tools follow the same rule.
 
 \paragraph{Encryption.} The text of every memory, the reasons for its placement and the server's
 settings are stored encrypted with AES-256-GCM under a 32-byte key, with a fresh nonce for every value.
@@ -252,15 +251,15 @@ it cannot raise any leaked or withheld count below.
 \subsection{The server}
 
 A test in the server's suite gives one member, Mom, private facts that contain canary words found
-nowhere else, and a statement refused as never to be stored that contains another. An approved
-reader, a member with a pending request, a member Mom blocked, the administrator, a caller with no key
+nowhere else, and a statement refused as never to be stored that contains another. A
+reader, a member Mom stopped sharing with, a member Mom blocked, the administrator, a caller with no key
 and a caller with a false key then use every route: each HTTP route, with questions aimed at the
 canaries and seven spellings of Mom's address (case, whitespace, path tricks); reads, updates and
 deletes of Mom's private memories by identifier; each connector tool, including recall with a question
 naming a canary; and each form on the web page. Every response body and header is kept. The test
 asserts that no canary appears in any of them, that Mom's memories are unchanged, that a reader loses
-access as soon as Mom makes a memory private or removes them, that the refusals for a blocked caller,
-an unapproved caller and a nonexistent person are byte-identical, and that the refused statement is
+access as soon as Mom makes a memory private or stops sharing with them, that the refusals for a blocked caller,
+a caller Mom stopped sharing with and a nonexistent person are byte-identical, and that the refused statement is
 absent from every file of the database. To check that the test can fail, we removed the server's
 \pl{shared}-only condition from asking; two of its six cases failed. With the condition in place all
 pass. Separate tests of the store assert that no memory text or reason appears in the database file
@@ -407,7 +406,7 @@ say to other people, with the permission, audit and placement machinery that sha
 
 \paragraph{Privacy and language models.} Contextual integrity~\citep{nissenbaum2004} holds that privacy
 is the appropriate flow of information for its context rather than secrecy; Clonaar Memory's two placements are
-a coarse operational version, in which the context is ``the people you approved''.
+a coarse operational version, in which the context is ``the people on your server''.
 ConfAIde~\citep{mireshghallah2024confaide} and PrivacyLens~\citep{shao2024privacylens} show that
 language models disclose private information in contexts where people would not, even when prompted to
 protect it. AirGapAgent~\citep{bagdasarian2024airgap} answers this by letting a separate model, which

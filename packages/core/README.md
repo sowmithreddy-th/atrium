@@ -33,13 +33,12 @@ const answer = await clonaar.ask(ravi, { about: 'mom', question: 'birthday ideas
 
 The rules it enforces:
 
-- Members of the same server read each other's shared memories, unless a member chooses
-  `setReaders(member, 'approved')`: then only members they approve read them.
+- Members of the same server read each other's shared memories. `withhold(member, person)` stops
+  sharing with one person, one way and silently, until `shareAgain(member, person)`.
 - Private memories are never returned to anyone else, and `never_store` statements are not kept.
 - Who asked about someone, and what, is never kept: only a count of answers, for that person.
-- A block removes all access between two members in both directions; unblocking restores none of
-  it.
-- Every reason someone cannot be asked (not a member, not approved, blocked) gives the same
+- A block stops two members reading each other in both directions, until it is removed.
+- Every reason someone cannot be asked (not a member, not shared with, blocked) gives the same
   `not_available` error, so the answer reveals nothing about which.
 
 Stores implement `ClonaarMemoryStore`; [`@clonaar/store-sqlite`](../store-sqlite) is the first.

@@ -10,8 +10,8 @@ whom, what it does not cover, and how each claim is checked.
 ## What is protected
 
 - A member's **private** facts reach no one but that member.
-- A member's **shared** facts reach only members of the same server, or only those they approved if
-  they chose to approve their readers.
+- A member's **shared** facts reach only members of the same server, minus anyone they stopped sharing
+  with or blocked.
 - **Who asked** about a member, and what, is not kept anywhere: they see only a count.
 - A **never-store** statement is not written anywhere, not even in the database file.
 
@@ -19,7 +19,7 @@ whom, what it does not cover, and how each claim is checked.
 
 | Party                  | What they can do                                    | What protects you                                                            |
 | ---------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Another member         | Send any request, with any address or memory id     | Approvals and placements enforced in code; uniform refusals                  |
+| Another member         | Send any request, with any address or memory id     | Sharing and placements enforced in code; uniform refusals                    |
 | Someone you blocked    | The same                                            | A block removes all access both ways; refusals do not reveal it              |
 | The administrator      | Add members, issue and revoke keys, reset passwords | No route from the admin token to any memory; private facts locked per member |
 | A hosted assistant     | Act for a member who signed in                      | Tokens scoped to the connector; PKCE; only the server's listed assistants    |
@@ -42,7 +42,7 @@ whom, what it does not cover, and how each claim is checked.
 ## How it is tested
 
 - **The server, on every change.** A test gives one member private facts containing unique words, then
-  tries every route as an approved reader, a member Mom has not approved, a stranger, a blocked member, the administrator and callers
+  tries every route as a reader, a member Mom stopped sharing with, a blocked member, the administrator and callers
   with no key or a false key, with every spelling of the member's address and guessed memory ids. No
   response may contain those words, refusals must be identical whatever the reason, and a never-store
   statement must be absent from the database files. The test was checked by breaking the server on

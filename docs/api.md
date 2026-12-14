@@ -84,26 +84,23 @@ An import places every memory again, keeps private ones private and skips any al
 [the memories file](memories-format.md). It may be up to 8 MB, where any other request may be up to
 256 KB.
 
-## Access
+## Sharing
 
-Everyone on the same server may read each other's shared memories. A member who sets `readers` to
-`"approved"` is read only by the members they approve; approvals given earlier are kept whichever they
-choose. Moving from `"everyone"` to `"approved"` approves everyone who could read them until then, as
-an account going private keeps its followers, so nobody is cut off by surprise; remove anyone after.
+Everyone on the same server reads what each member shares, with nothing to request or approve.
+A member can stop sharing with one person: one way and silently, so that person reads none of
+their shared memories until they share again, is not told, and can still be read by them. Private
+memories are never read by anyone else.
 
-| Method and path                     | Body          | Result                                             |
-| ----------------------------------- | ------------- | -------------------------------------------------- |
-| `GET /v1/access`                    |               | `{ readers, viewers, requests, reading, pending }` |
-| `PUT /v1/access/readers`            | `{ readers }` | `"everyone"` or `"approved"`; `{ readers }`        |
-| `POST /v1/access/requests`          | `{ person }`  | Ask a member for access, `201`                     |
-| `PUT /v1/access/viewers/:person`    |               | Approve a member, whether or not they asked        |
-| `DELETE /v1/access/viewers/:person` |               | Decline a request or remove a reader, `204`        |
-| `DELETE /v1/access/reading/:person` |               | Withdraw a request or stop reading someone, `204`  |
+| Method and path                      | Result                                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `GET /v1/sharing`                    | `{ sharedWith, stopped, canAsk }`: who reads you, whom you stopped sharing with, and whom you can ask about |
+| `PUT /v1/sharing/stopped/:person`    | Stop sharing with them; `{ person, createdAt }`                                                             |
+| `DELETE /v1/sharing/stopped/:person` | Share with them again, `204`                                                                                |
 
 ## Blocks
 
-Blocking a member removes all access between the two of you, in both directions, and stops either
-from requesting access or asking about the other. Unblocking does not restore approvals.
+Blocking a member stops each of you reading what the other shares, and stops either from asking
+about the other. Unblocking lets you read each other again, unless one of you stopped sharing.
 
 | Method and path             | Result       |
 | --------------------------- | ------------ |

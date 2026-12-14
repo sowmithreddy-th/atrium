@@ -1,5 +1,4 @@
 import {
-  type Access,
   type AccountEvent,
   type Block,
   type Connection,
@@ -10,7 +9,6 @@ import {
   type Member,
   type Memory,
   PASSWORD_LENGTH,
-  type Readers,
   splitAnswer,
 } from '@clonaar/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
@@ -54,9 +52,6 @@ export const NOTICES = {
   'recovery-key-saved':
     'Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.',
   'memory-shared': 'Shared. The people who can read what you share can now read it.',
-  'readers-everyone':
-    'Everyone on this server can now read what you share. Your private memories stay private.',
-  'readers-approved': 'Now only people you approve can read what you share.',
   'memory-private': 'Made private. Only you can see it now.',
   'recheck-shared': 'Checked. It is safe to share, so it is shared now.',
   'recheck-private': 'Checked. It stays private: the filter keeps this kind of thing to you.',
@@ -67,15 +62,11 @@ export const NOTICES = {
   'memory-deleted': 'Deleted for good.',
   'memory-restored':
     'Restored. It is used again, beside the fact that replaced it. Delete whichever one is wrong.',
-  approved: 'Approved. They can now read what you share.',
-  removed: 'Done. They can no longer read what you share.',
-  requested: 'Request sent. You can read what they share once they approve you.',
-  left: 'Done. You no longer read what they share.',
   blocked: 'Blocked. Neither of you can reach the other now.',
   withheld:
-    'Done. They see nothing you share now, in this group or any other, until you share with them again. They are not told.',
-  'shared-again': 'You share with them again, as with everyone else in your groups.',
-  unblocked: 'Unblocked. Approvals between you are not restored.',
+    'Done. They see nothing you share now, until you share with them again. They are not told.',
+  'shared-again': 'You share with them again, as with everyone else.',
+  unblocked: 'Unblocked. You see what each other shares again.',
   'unblocked-groups':
     'Unblocked. In any group you are both in, you see what each other shares again.',
   disconnected: 'Disconnected. That assistant can no longer act for you.',
@@ -151,17 +142,6 @@ const CHOICE_STYLE = `
   .person .meta { display: inline; }
   .status { margin-top: 2px; }
   .status::first-letter { text-transform: uppercase; }
-  .status .asking { color: var(--accent); }
-  /* Shown only while "Only people I approve" is chosen; hidden, its ticks still go with the form. */
-  fieldset.keep { display: none; border: 0; padding: 0 0 0 30px; margin: 0; min-width: 0; }
-  fieldset.keep legend { font-weight: 600; padding: 0; }
-  form:has(input[name="readers"][value="approved"]:checked) fieldset.keep { display: block; }
-  p.change { display: none; margin: 0 0 0 30px; }
-  /* Save lights up once the choice differs from what is saved, so a switch shows what to press. */
-  form.readers[data-current="everyone"]:has(input[name="readers"][value="approved"]:checked) button[type="submit"],
-  form.readers[data-current="approved"]:has(input[name="readers"][value="everyone"]:checked) button[type="submit"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
-  form:has(input[name="readers"][value="everyone"]:checked) p.to-everyone,
-  form:has(input[name="readers"][value="approved"]:checked) p.to-approved { display: block; }
 `;
 
 /** How many of each kind the main page shows; the rest are on the kind's own page. */
@@ -566,12 +546,6 @@ export function accountPage(input: {
   memories: readonly Memory[];
   /** Memories a later one replaced, newest first. */
   replaced?: readonly Memory[];
-  access: {
-    viewers: readonly Access[];
-    requests: readonly Access[];
-    reading: readonly Access[];
-    pending: readonly Access[];
-  };
   blocks: readonly Block[];
   connections: readonly Connection[];
   /** Questions about this member answered from what they share, lately. */
@@ -584,8 +558,6 @@ export function accountPage(input: {
   photosOn?: boolean;
   /** The other members of this server, by address. */
   others?: readonly string[];
-  /** Who may read this member's shared memories. */
-  readers?: Readers;
   /** The members who may read this member's shared memories, by address. */
   readersOf?: readonly string[];
   /** People the member does not share with (see `Clonaar Memory.withhold`). */
@@ -621,8 +593,7 @@ export function accountPage(input: {
   problem?: Problem;
   saved?: SaveSummary;
   /**
-   * This page is in a home (see home.ts): the groups decide who sees what is shared, there are no
-   * approvals, and the person can delete their account here.
+   * This page is in a home (see home.ts): the groups decide who sees what is shared, and the person can delete their account here.
    */
   home?: {
     readonly service: string;
@@ -630,7 +601,7 @@ export function accountPage(input: {
     readonly groupsUrl: string;
   };
 }): Page {
-  const { form, member, access } = input;
+  const { form, member } = input;
   const home = input.home;
   const names = input.names ?? {};
   const person = (id: string) => encodeURIComponent(id);
@@ -638,9 +609,6 @@ export function accountPage(input: {
   // On the People page, a button returns there rather than to the account page.
   const stay: Record<string, string> = input.peopleAll ? { back: '/account/people' } : {};
   const keep = { fields: stay };
-  const askTo = (id: string, label: string) =>
-    action(form, '/account/people/request', label, { fields: { person: id, ...stay } });
-  const mode = input.readers ?? 'everyone';
   const welcome = input.notice === 'welcome' && input.origin !== undefined;
   const lock = input.lock;
   /** The recovery key is a step while this browser can make it. */
@@ -649,8 +617,6 @@ export function accountPage(input: {
   const start: OverviewInput = {
     form,
     memories: input.memories,
-    access,
-    readers: mode,
     readerCount: (input.readersOf ?? []).length,
     connections: input.connections,
     keys: input.keys,
@@ -663,100 +629,57 @@ export function accountPage(input: {
   const canAsk = input.canAsk ?? [];
   const blocked = new Set<string>(input.blocks.map((item) => item.blocked));
   const withheld = new Set<string>(input.withheld ?? []);
-  const pending = new Set<string>(access.pending.map((item) => item.owner));
 
-  // One row per person on this server: whether they read you, whether you can ask about them, and
-  // only the buttons that apply. Anyone asking to read you comes first, since they wait on you.
-  const readsMe = new Set<string>(
-    mode === 'approved' ? access.viewers.map((item) => item.viewer) : (input.readersOf ?? []),
-  );
-  const askingMe = new Set<string>(
-    mode === 'approved' ? access.requests.map((item) => item.viewer) : [],
-  );
+  // One row per person: whether they see what the member shares, whether the member can ask about
+  // them, and one switch. Everyone sees what the member shares unless the member stopped sharing
+  // with them: one way and silent, and undone as easily.
+  const readsMe = new Set<string>(input.readersOf ?? []);
   const canAskSet = new Set<string>(canAsk);
   const byName = (a: string, b: string) => (names[a] ?? a).localeCompare(names[b] ?? b);
   // Someone the member stopped sharing with stays listed, so it can be undone, even out of every group.
-  const here = [
-    ...new Set([...(input.others ?? []), ...readsMe, ...canAsk, ...askingMe, ...withheld]),
-  ].filter((id) => !blocked.has(id));
-  const order = [
-    ...here.filter((id) => askingMe.has(id)).sort(byName),
-    ...here.filter((id) => !askingMe.has(id)).sort(byName),
-  ];
+  const order = [...new Set([...(input.others ?? []), ...readsMe, ...canAsk, ...withheld])]
+    .filter((id) => !blocked.has(id))
+    .sort(byName);
   const rows = order.map((id) => {
     const facts: string[] = [];
-    const buttons: string[] = [];
     const who = person(id);
-    if (home) {
-      // The groups decide: what each person sees of the other, said plainly, and no approvals.
-      // Someone the member stopped sharing with sees nothing, whatever their groups.
-      const held = withheld.has(id);
-      facts.push(
-        held
-          ? 'You don’t share with them'
-          : readsMe.has(id)
-            ? 'Sees what you share'
-            : 'Does not see what you share now',
-      );
-      // How much, as Clonaar's cast list says "12 things shared"; none now is drawn faint.
-      const count = input.sharedWithMe?.get(id);
-      const sharesWithMe = canAskSet.has(id);
-      facts.push(
-        !sharesWithMe
-          ? 'they do not share with you now'
-          : count === undefined
-            ? 'you can ask about them'
-            : `Memories (${count.toLocaleString('en-US')})`,
-      );
-      const name = names[id];
-      // Named, so it never reads as the whole group's switch.
-      const first = (name ?? '').split(' ')[0] || id.slice(0, id.lastIndexOf('@'));
-      const change = held
-        ? action(form, `/account/people/${who}/share-again`, `Share with ${first} again`, keep)
-        : confirmed(
-            form,
-            `/account/people/${who}/withhold`,
-            `Stop sharing with ${first}`,
-            `Stop sharing with ${first}`,
-            {
-              ...keep,
-              plain: true,
-              question: `Stop sharing with ${name ?? first}? They stop seeing everything you share, in every group you are both in, until you share with them again. They are not told, and you still see what they share.`,
-            },
-          );
-      return `<li${sharesWithMe ? '' : ' class="quiet"'}><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id.slice(0, id.lastIndexOf('@')))}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${change}</span></li>`;
-    }
-    if (askingMe.has(id)) {
-      facts.push('<strong class="asking">Asks to read you</strong>');
-      buttons.push(
-        action(form, `/account/people/${who}/approve`, 'Approve', keep),
-        action(form, `/account/people/${who}/remove`, 'Decline', keep),
-      );
-    } else if (readsMe.has(id)) {
-      facts.push('Reads you');
-      if (mode === 'approved') {
-        buttons.push(
-          confirmed(form, `/account/people/${who}/remove`, 'Remove', 'Stop them reading', {
-            ...keep,
-            question: 'Stop them reading what you share? They stop at once.',
-          }),
-        );
-      }
-    } else {
-      facts.push('Does not read you');
-      buttons.push(action(form, `/account/people/${who}/approve`, 'Let them read', keep));
-    }
-    if (canAskSet.has(id)) {
-      facts.push('you can ask about them');
-    } else if (pending.has(id)) {
-      facts.push('your request to read them is waiting');
-      buttons.push(action(form, `/account/people/${who}/leave`, 'Withdraw request', keep));
-    } else {
-      facts.push('they approve who reads them');
-      buttons.push(askTo(id, 'Ask to read'));
-    }
+    const held = withheld.has(id);
+    facts.push(
+      held
+        ? 'You don’t share with them'
+        : readsMe.has(id)
+          ? 'Sees what you share'
+          : 'Does not see what you share now',
+    );
+    // How much, as Clonaar's cast list says "12 things shared"; none now is drawn faint.
+    const count = input.sharedWithMe?.get(id);
+    const sharesWithMe = canAskSet.has(id);
+    facts.push(
+      !sharesWithMe
+        ? 'they do not share with you now'
+        : count === undefined
+          ? 'you can ask about them'
+          : `Memories (${count.toLocaleString('en-US')})`,
+    );
     const name = names[id];
-    return `<li><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(id)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${buttons.join('')}</span></li>`;
+    const handle = id.slice(0, id.lastIndexOf('@'));
+    // Named, so it never reads as a switch for everyone.
+    const first = (name ?? '').split(' ')[0] || handle;
+    const change = held
+      ? action(form, `/account/people/${who}/share-again`, `Share with ${first} again`, keep)
+      : confirmed(
+          form,
+          `/account/people/${who}/withhold`,
+          `Stop sharing with ${first}`,
+          `Stop sharing with ${first}`,
+          {
+            ...keep,
+            plain: true,
+            question: `Stop sharing with ${name ?? first}? They stop seeing everything you share${home ? ', in every group you are both in,' : ''} until you share with them again. They are not told, and you still see what they share.`,
+          },
+        );
+    const shown = home ? handle : id;
+    return `<li${sharesWithMe ? '' : ' class="quiet"'}><span class="who">${avatar(id, name, input.photos)}<span class="item-text"><span class="person">${name ? `<strong>${escapeHtml(name)}</strong> <span class="meta">${escapeHtml(shown)}</span>` : escapeHtml(id)}</span><span class="meta status">${facts.join(' · ')}</span></span></span><span class="row-actions">${change}</span></li>`;
   });
   const peopleHere =
     rows.length > 0
@@ -766,36 +689,6 @@ export function accountPage(input: {
       : home
         ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>`
         : '<p class="empty">No one else is on this server yet. Invited people appear here.</p>';
-  // Moving to approval keeps the people reading you now; untick anyone who should ask first.
-  const current = input.readersOf ?? [];
-  const keepList =
-    mode === 'everyone' && current.length > 0
-      ? `<fieldset class="keep"><legend>Keep these people reading you</legend>
-      <p class="meta">They can read you now. Untick anyone who should ask first, then press Save.</p>
-      <input type="hidden" name="choosing" value="1">
-      ${current
-        .map(
-          (id) =>
-            `<label class="choice"><input type="checkbox" name="keep:${escapeHtml(id)}" value="1" checked><span>${personName(id, names)}</span></label>`,
-        )
-        .join('')}
-    </fieldset>`
-      : mode === 'everyone'
-        ? '<p class="change to-approved">From now on, people ask before they can read what you share, and you choose. Press Save to change.</p>'
-        : '';
-  // Moving back to everyone: what changes, said before Save, so picking it visibly does something.
-  const toEveryone =
-    mode === 'approved'
-      ? `<p class="change to-everyone">Everyone on this server will be able to read what you share, without asking${access.requests.length > 0 ? `, including ${access.requests.length === 1 ? 'the person' : `the ${access.requests.length} people`} asking now` : ''}. The people you approved stay approved if you switch back. Press Save to change.</p>`
-      : '';
-  const readersForm = `<form method="post" action="/account/readers" class="stack readers" data-current="${mode}">
-    ${formToken(form)}
-    <label class="choice"><input type="radio" name="readers" value="everyone"${mode === 'everyone' ? ' checked' : ''}><span><strong>Everyone on this server</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
-    ${toEveryone}
-    <label class="choice"><input type="radio" name="readers" value="approved"${mode === 'approved' ? ' checked' : ''}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
-    ${keepList}
-    <div><button type="submit">Save</button></div>
-  </form>`;
   const blocks = personList(
     input.blocks.map((item) => ({
       id: item.blocked,
@@ -914,10 +807,7 @@ ${questionsSection(form, input.memories, input.questions)}
   ${
     home
       ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group’s page</a> you can stop sharing with that group, or leave it; below, you can stop sharing with one person. Nothing you saved is ever deleted when you leave a group.</p>`
-      : `<h3>Who can read what you share</h3>
-  ${readersForm}
-  <h3>People on this server</h3>
-  <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === 'everyone' ? ' To stop someone without blocking them, choose “Only people I approve” above and untick them.' : ''}</p>`
+      : '<p>Everyone on this server sees what you share, and you see what they share. Below, you can stop sharing with one person; they are not told, and you can share with them again at any time.</p>'
   }
   ${peopleHere}
 </section>
@@ -944,12 +834,12 @@ ${questionsSection(form, input.memories, input.questions)}
 </section>
 <section aria-labelledby="blocked" data-swap="blocked">
   <h2 id="blocked">Blocked</h2>
-  <p>Blocking someone ends all access between you, both ways.</p>
+  <p>Blocking someone stops both of you seeing what the other shares, and neither can ask about the other.</p>
   ${blocks}
   <form method="post" action="/account/blocks" class="inline">
     ${formToken(form)}
     <input name="person" aria-label="Username or address to block" placeholder="Their username" required maxlength="320" spellcheck="false" autocomplete="off" autocapitalize="none" list="block-people">
-    <datalist id="block-people">${here.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(names[id] ?? id)}</option>`).join('')}</datalist>
+    <datalist id="block-people">${order.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(names[id] ?? id)}</option>`).join('')}</datalist>
     <button type="submit" class="danger">Block</button>
   </form>
 </section>

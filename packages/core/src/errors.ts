@@ -6,8 +6,8 @@ export type ClonaarMemoryErrorCode =
   /** The caller may not do this to something they can see. */
   | 'forbidden'
   /**
-   * The person cannot be asked or reached. Returned for every reason (no such person, no
-   * approval, a block) so the answer reveals nothing about which.
+   * The person cannot be asked or reached. Returned for every reason (no such person, not
+   * shared with, a block) so the answer reveals nothing about which.
    */
   | 'not_available'
   /** Too many failed attempts; try again later. */

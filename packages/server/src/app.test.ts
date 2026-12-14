@@ -120,9 +120,6 @@ describe('member routes', () => {
   beforeEach(async () => {
     mom = await member('mom');
     ravi = await member('ravi');
-    // These routes are about approvals: both chose "only people I approve".
-    await store.setReaders('mom@home.example', 'approved');
-    await store.setReaders('ravi@home.example', 'approved');
   });
 
   it('refuse a missing or unknown token', async () => {
@@ -163,19 +160,9 @@ describe('member routes', () => {
     expect((await call('DELETE', `/v1/memories/${id}`, mom)).status).toBe(404);
   });
 
-  it('answer an ask only after approval, with shared memories, and log it', async () => {
+  it('answer an ask with shared memories only, and keep no record of who asked', async () => {
     await call('POST', '/v1/memories', mom, {
       statements: ['Is getting back into gardening', 'Has a secret plan to retire early'],
-    });
-
-    const before = await call('POST', '/v1/ask', ravi, { about: 'mom', question: 'gift ideas' });
-    expect(before).toMatchObject({ status: 404, body: { code: 'not_available' } });
-
-    expect((await call('POST', '/v1/access/requests', ravi, { person: 'mom' })).status).toBe(201);
-    const overview = await call('GET', '/v1/access', mom);
-    expect(overview.body?.requests).toHaveLength(1);
-    expect((await call('PUT', '/v1/access/viewers/ravi', mom)).body).toMatchObject({
-      state: 'approved',
     });
 
     const answer = await call('POST', '/v1/ask', ravi, { about: 'mom', question: 'gift ideas' });
@@ -190,20 +177,32 @@ describe('member routes', () => {
     expect((await call('GET', '/v1/audit', mom)).status).toBe(404);
   });
 
-  it('end access on block, removal or leaving', async () => {
-    await call('PUT', '/v1/access/viewers/ravi', mom);
-    expect((await call('DELETE', '/v1/access/viewers/ravi', mom)).status).toBe(204);
-    expect((await call('POST', '/v1/ask', ravi, { about: 'mom' })).status).toBe(404);
+  it('stop sharing with one person and share again, and block', async () => {
+    const overview = await call('GET', '/v1/sharing', mom);
+    expect(overview.body).toEqual({
+      sharedWith: ['ravi@home.example'],
+      stopped: [],
+      canAsk: ['ravi@home.example'],
+    });
 
-    await call('PUT', '/v1/access/viewers/ravi', mom);
-    expect((await call('DELETE', '/v1/access/reading/mom', ravi)).status).toBe(204);
+    const stopped = await call('PUT', '/v1/sharing/stopped/ravi', mom);
+    expect(stopped).toMatchObject({ status: 200, body: { person: 'ravi@home.example' } });
     expect((await call('POST', '/v1/ask', ravi, { about: 'mom' })).status).toBe(404);
+    // One way: Mom still reads Ravi.
+    expect((await call('POST', '/v1/ask', mom, { about: 'ravi' })).status).toBe(200);
+    expect((await call('GET', '/v1/sharing', mom)).body).toMatchObject({
+      sharedWith: [],
+      stopped: [{ person: 'ravi@home.example' }],
+    });
+    expect((await call('PUT', '/v1/sharing/stopped/nobody', mom)).status).toBe(404);
 
-    await call('PUT', '/v1/access/viewers/ravi', mom);
+    expect((await call('DELETE', '/v1/sharing/stopped/ravi', mom)).status).toBe(204);
+    expect((await call('POST', '/v1/ask', ravi, { about: 'mom' })).status).toBe(200);
+
     expect((await call('PUT', '/v1/blocks/ravi', mom)).status).toBe(200);
     expect((await call('GET', '/v1/blocks', mom)).body?.blocks).toHaveLength(1);
     expect((await call('POST', '/v1/ask', ravi, { about: 'mom' })).status).toBe(404);
-    expect((await call('POST', '/v1/access/requests', ravi, { person: 'mom' })).status).toBe(404);
+    expect((await call('PUT', '/v1/sharing/stopped/mom', ravi)).status).toBe(404);
   });
 
   it('export the memories file and import one, larger than any other request', async () => {

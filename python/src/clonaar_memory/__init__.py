@@ -1,11 +1,9 @@
-"""A typed client for a Clonaar Memory server: save memories, approve people, ask about them."""
+"""A typed client for a Clonaar Memory server: save memories, then ask about people."""
 
 from ._async_client import AsyncClonaarMemory, AsyncClonaarMemoryAdmin
 from ._client import ClonaarMemory, ClonaarMemoryAdmin
 from ._errors import ClonaarMemoryApiError, ErrorCode
 from ._types import (
-    Access,
-    AccessOverview,
     Answer,
     Block,
     Connection,
@@ -14,15 +12,14 @@ from ._types import (
     PersonId,
     Placement,
     PlacementReason,
-    Readers,
     SaveResult,
     SharedMemory,
+    SharingOverview,
+    Stopped,
 )
 from ._version import __version__
 
 __all__ = [
-    "Access",
-    "AccessOverview",
     "Answer",
     "AsyncClonaarMemory",
     "AsyncClonaarMemoryAdmin",
@@ -37,8 +34,9 @@ __all__ = [
     "PersonId",
     "Placement",
     "PlacementReason",
-    "Readers",
     "SaveResult",
     "SharedMemory",
+    "SharingOverview",
+    "Stopped",
     "__version__",
 ]

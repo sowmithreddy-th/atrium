@@ -203,4 +203,19 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE memories SET placement = 'private', placed_by = 'owner' WHERE audience IS NOT NULL;
   ALTER TABLE memories DROP COLUMN audience;
   `,
+  // Everyone on a server reads what each member shares, except people the member stopped sharing
+  // with. A member who had chosen "only people I approve" stops sharing with everyone they had not
+  // approved, so nobody gains a read they lacked; then the approvals and the choice are gone.
+  `
+  INSERT OR IGNORE INTO withheld (owner, person, created_at)
+    SELECT owner.id, other.id, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+    FROM members AS owner JOIN members AS other ON other.id <> owner.id
+    WHERE owner.readers = 'approved'
+      AND NOT EXISTS (
+        SELECT 1 FROM access
+        WHERE access.owner = owner.id AND access.viewer = other.id AND access.state = 'approved'
+      );
+  DROP TABLE access;
+  ALTER TABLE members DROP COLUMN readers;
+  `,
 ];

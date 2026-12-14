@@ -35,7 +35,7 @@ async with AsyncClonaarMemory() as clonaar:
 | ---------- | -------------------------------------------------------------------------------------- |
 | The member | `me()`                                                                                 |
 | Memories   | `memories.save`, `memories.list`, `memories.set_placement`, `memories.delete`          |
-| Access     | `access.overview`, `access.set_readers`, `access.request`, `access.approve`, `access.remove`, `access.leave` |
+| Sharing    | `sharing_overview()`, `stop_sharing(person)`, `share_again(person)`                    |
 | Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                           |
 | Asking     | `ask(person, question=..., limit=...)`                                                 |
 | Assistants | `connections.list`, `connections.remove`                                               |

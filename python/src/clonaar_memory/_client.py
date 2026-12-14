@@ -11,16 +11,15 @@ import httpx
 from . import _api
 from ._transport import DEFAULT_TIMEOUT, SyncTransport, settings
 from ._types import (
-    Access,
-    AccessOverview,
     Answer,
     Block,
     Connection,
     Member,
     Memory,
     Placement,
-    Readers,
     SaveResult,
+    SharingOverview,
+    Stopped,
 )
 
 
@@ -46,34 +45,22 @@ class MemoriesResource:
         return self._transport.send(_api.delete_memory(memory_id))
 
 
-class AccessResource:
+class SharingResource:
     def __init__(self, transport: SyncTransport) -> None:
         self._transport = transport
 
-    def overview(self) -> AccessOverview:
-        """Who reads my shared memories, who asks to, and whose I read."""
-        return self._transport.send(_api.access_overview())
+    def overview(self) -> SharingOverview:
+        """Who reads my shared memories, whom I stopped sharing with, and whom I can ask about."""
+        return self._transport.send(_api.sharing_overview())
 
-    def set_readers(self, readers: Readers) -> Readers:
-        """Chooses who may read my shared memories: everyone on this server, or only people I
-        approve."""
-        return self._transport.send(_api.set_readers(readers))
+    def stop(self, person: str) -> Stopped:
+        """Stops sharing with one person: they read none of my shared memories until I share
+        again. They are not told, and I still read what they share."""
+        return self._transport.send(_api.stop_sharing(person))
 
-    def request(self, person: str) -> Access:
-        """Asks a member for permission to read their shared memories."""
-        return self._transport.send(_api.request_access(person))
-
-    def approve(self, person: str) -> Access:
-        """Lets a member read my shared memories, whether or not they asked."""
-        return self._transport.send(_api.approve(person))
-
-    def remove(self, person: str) -> None:
-        """Declines a request, or stops a member reading my shared memories."""
-        return self._transport.send(_api.remove_viewer(person))
-
-    def leave(self, person: str) -> None:
-        """Withdraws my request, or stops reading a member's shared memories."""
-        return self._transport.send(_api.leave(person))
+    def resume(self, person: str) -> None:
+        """Shares with them again, as with everyone else."""
+        return self._transport.send(_api.share_again(person))
 
 
 class BlocksResource:
@@ -85,11 +72,11 @@ class BlocksResource:
         return self._transport.send(_api.list_blocks())
 
     def add(self, person: str) -> Block:
-        """Ends all access between the member and another, in both directions."""
+        """Neither reads what the other shares, and neither can reach the other."""
         return self._transport.send(_api.block(person))
 
     def remove(self, person: str) -> None:
-        """Removes a block. Access is not restored."""
+        """Removes a block: each reads what the other shares again, unless one stopped sharing."""
         return self._transport.send(_api.unblock(person))
 
 
@@ -129,7 +116,7 @@ class ClonaarMemory:
         base_url, token = settings(base_url, token, "CLONAAR_TOKEN")
         self._transport = SyncTransport(base_url, token, timeout, http_client)
         self.memories = MemoriesResource(self._transport)
-        self.access = AccessResource(self._transport)
+        self.sharing = SharingResource(self._transport)
         self.blocks = BlocksResource(self._transport)
         self.connections = ConnectionsResource(self._transport)
 

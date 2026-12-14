@@ -97,7 +97,7 @@ export const PEOPLE = {
   lena: {
     name: 'Lena',
     via: 'Muse',
-    source: 'answers questions on Clonaar Memory',
+    source: 'answers questions on her page',
     answers: [
       {
         question: 'food_love_avoid',
@@ -272,14 +272,6 @@ export async function buildScene() {
         await mcp(app, person.key, 'save_memories', { statements: person.facts })
       ).results;
     }
-  }
-
-  // Ravi asks to read each of them; they approve him from their pages.
-  for (const handle of SHARERS) {
-    await people.ravi.browser.submit('/account/people/request', { person: handle });
-    await people[handle].browser.submit(
-      `/account/people/${encodeURIComponent(people.ravi.id)}/approve`,
-    );
   }
 
   const memories = {};

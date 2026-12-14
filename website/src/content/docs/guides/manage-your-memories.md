@@ -46,10 +46,9 @@ says what to try next. **Hide these steps** removes them for good.
   one of that kind, newest first, with a search box that matches every word you type, in any order.
 - **Move a memory** between shared and private. Your choice is final: the filter will not change it.
 - **Delete a memory.** It is gone for good.
-- **Choose who can read what you share**: everyone on this server (the default), or only people you
-  approve. In the second case you see who asked, and approve, decline or remove them.
-- **Ask for access** to someone else's shared memories, or stop reading someone.
-- **Block someone**: removes all access between you in both directions.
+- **Stop sharing with one person**: everyone on this server sees what you share, except anyone you
+  stop sharing with. They are not told, and you can share with them again at any time.
+- **Block someone**: neither of you sees what the other shares, and neither can ask about the other.
 - **See how many questions** what you share answered in the last 30 days. Clonaar Memory never keeps who
   asked or what, and your private memories are never sent.
 - **Connect an assistant**: choose yours, such as ChatGPT or Claude, and follow its own

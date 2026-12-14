@@ -35,32 +35,32 @@ def test_saves_lists_moves_and_deletes_memories(member: Member) -> None:
     assert [memory.text for memory in mom.memories.list()] == ["Is planning a trip to Lisbon"]
 
 
-def test_approves_asks_and_blocks(member: Member) -> None:
+def test_shares_stops_sharing_and_blocks(member: Member) -> None:
     mom, ravi = member("mom"), member("ravi")
     mom_id, ravi_id = mom.me().id, ravi.me().id
     assert mom_id.endswith(f"@{SERVER_NAME}")
-    assert mom.access.overview().readers == "everyone"
-    assert mom.access.set_readers("approved") == "approved"
-    # Switching keeps whoever could read her until then; she stops them all to start afresh.
-    kept = [access.viewer for access in mom.access.overview().viewers]
-    assert ravi_id in kept
-    for viewer in kept:
-        mom.access.remove(viewer)
     [saved] = mom.memories.save(["Is getting back into gardening"])
     assert saved.memory is not None
     mom.memories.set_placement(saved.memory.id, "shared")
 
-    with pytest.raises(ClonaarMemoryApiError) as refused:
-        ravi.ask(mom_id)
-    assert refused.value.code == "not_available"
-
-    assert ravi.access.request(mom_id).state == "requested"
-    assert [access.viewer for access in mom.access.overview().requests] == [ravi_id]
-    assert mom.access.approve(ravi_id).state == "approved"
-
+    # Everyone on the server reads what she shares, with nothing to approve.
+    assert ravi_id in mom.sharing.overview().shared_with
+    assert mom_id in ravi.sharing.overview().can_ask
     answer = ravi.ask(mom_id, question="gift ideas", limit=5)
     assert answer.about.id == mom_id
     assert [memory.text for memory in answer.memories] == ["Is getting back into gardening"]
+
+    # She stops sharing with him alone; he is refused like anyone, and she still reads him.
+    assert mom.sharing.stop(ravi_id).person == ravi_id
+    overview = mom.sharing.overview()
+    assert ravi_id not in overview.shared_with
+    assert [stopped.person for stopped in overview.stopped] == [ravi_id]
+    assert ravi_id in overview.can_ask
+    with pytest.raises(ClonaarMemoryApiError) as stopped:
+        ravi.ask(mom_id)
+    assert stopped.value.code == "not_available"
+    mom.sharing.resume(ravi_id)
+    assert ravi.ask(mom_id).memories != ()
 
     assert mom.blocks.add(ravi_id).blocked == ravi_id
     assert [block.blocked for block in mom.blocks.list()] == [ravi_id]
@@ -68,21 +68,7 @@ def test_approves_asks_and_blocks(member: Member) -> None:
         ravi.ask(mom_id)
     assert blocked.value.code == "not_available"
     mom.blocks.remove(ravi_id)
-    assert mom.access.overview().viewers == ()
-
-
-def test_leaving_and_removing_end_access(member: Member) -> None:
-    mom, ravi = member("mom"), member("ravi")
-    mom_id, ravi_id = mom.me().id, ravi.me().id
-
-    mom.access.approve(ravi_id)
-    assert [access.owner for access in ravi.access.overview().reading] == [mom_id]
-    ravi.access.leave(mom_id)
-    assert ravi.access.overview().reading == ()
-
-    ravi.access.request(mom_id)
-    mom.access.remove(ravi_id)
-    assert ravi.access.overview().pending == ()
+    assert ravi_id in mom.sharing.overview().shared_with
 
 
 def test_reports_invalid_input_and_a_bad_token(server: Server, member: Member) -> None:

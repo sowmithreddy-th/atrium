@@ -5,7 +5,7 @@ memory. Nothing is staged:
 
 - Arun (Ravi's dad), Sam and Lena each save their facts through the MCP connector, and Clonaar Memory's real filter places
   them.
-- Ravi asks to read them from his page, and they approve him from theirs.
+- Being on the same server is enough: Ravi can ask about them at once.
 - For each of Ravi's two questions (where to eat, how to fit exercise in), his assistant looks up
   everyone in it with one real `ask_about_people` call.
 - Each reply is written by a model from exactly what Clonaar Memory returned and the answering rules that

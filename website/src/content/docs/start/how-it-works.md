@@ -43,7 +43,7 @@ Two checks run on every statement, each a request to the language model you conf
 1. **Sensitivity**: does the statement reveal a special category of personal data (health, religion,
    political opinion, sexual orientation, union membership, ethnic origin, genetic or biometric data,
    criminal offences), and does it hold something that must never be stored?
-2. **Sharing**: would the person mind the people they approved hearing it from an AI? Job searches,
+2. **Sharing**: would the person mind the people they share with hearing it from an AI? Job searches,
    money or relationship trouble and secrets stay private. So does anything mainly about someone
    else's life, which the check must judge separately for every statement.
 
@@ -63,10 +63,9 @@ A Clonaar Memory server belongs to one family or group of friends, and nobody jo
 being invited is the trust step: **everyone on the same server can read each other's shared facts**,
 with nothing to request or approve, as in a family circle. Private facts are never shown to anyone.
 
-Anyone who wants more control chooses **Only people I approve** on their page. Others then ask
-first, and that person approves or declines; approval is one way, and either side can end it.
-Switching keeps the people who could read them until then, ticked, so they untick only anyone who
-should ask first; approvals given earlier are kept, so switching back and forth loses nothing.
+Anyone can **stop sharing with one person** from their page. It works one way and silently: that
+person sees none of their shared facts from then on and is not told, while they can still ask about
+that person as before. **Share with them again** undoes it at any time.
 
 ## Asking
 
@@ -74,14 +73,14 @@ A member's assistant asks about a person, optionally with a question, and receiv
 of that person's shared facts, ranked against the question. Private facts are never considered. The
 question itself is not stored.
 
-If you cannot ask about someone, whether because they approve their readers and have not approved
-you, they blocked you, or no such member exists, the answer is the same `not_available`. Nobody learns from a refusal that they were
+If you cannot ask about someone, whether because they stopped sharing with you, they blocked you, or
+no such member exists, the answer is the same `not_available`. Nobody learns from a refusal that they were
 blocked.
 
 ## Blocks
 
-Blocking a member removes all access between the two of you in both directions, and stops either of
-you from asking for access again. Unblocking restores no approvals.
+Blocking a member stops each of you seeing what the other shares, and stops either of you asking
+about the other. Unblocking lets you see each other's shared facts again.
 
 ## Questions answered
 

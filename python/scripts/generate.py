@@ -56,49 +56,28 @@ GROUPS: dict[str, list[Method]] = {
             "Deletes a memory for good.",
         ),
     ],
-    "access": [
+    "sharing": [
         Method(
             "overview",
             "",
-            "AccessOverview",
-            "access_overview()",
-            "Who reads my shared memories, who asks to, and whose I read.",
+            "SharingOverview",
+            "sharing_overview()",
+            "Who reads my shared memories, whom I stopped sharing with, and whom I can ask about.",
         ),
         Method(
-            "set_readers",
-            "readers: Readers",
-            "Readers",
-            "set_readers(readers)",
-            "Chooses who may read my shared memories: everyone on this server, or only people I\n"
-            "        approve.",
-        ),
-        Method(
-            "request",
+            "stop",
             "person: str",
-            "Access",
-            "request_access(person)",
-            "Asks a member for permission to read their shared memories.",
+            "Stopped",
+            "stop_sharing(person)",
+            "Stops sharing with one person: they read none of my shared memories until I share\n"
+            "        again. They are not told, and I still read what they share.",
         ),
         Method(
-            "approve",
-            "person: str",
-            "Access",
-            "approve(person)",
-            "Lets a member read my shared memories, whether or not they asked.",
-        ),
-        Method(
-            "remove",
+            "resume",
             "person: str",
             "None",
-            "remove_viewer(person)",
-            "Declines a request, or stops a member reading my shared memories.",
-        ),
-        Method(
-            "leave",
-            "person: str",
-            "None",
-            "leave(person)",
-            "Withdraws my request, or stops reading a member's shared memories.",
+            "share_again(person)",
+            "Shares with them again, as with everyone else.",
         ),
     ],
     "blocks": [
@@ -108,14 +87,14 @@ GROUPS: dict[str, list[Method]] = {
             "person: str",
             "Block",
             "block(person)",
-            "Ends all access between the member and another, in both directions.",
+            "Neither reads what the other shares, and neither can reach the other.",
         ),
         Method(
             "remove",
             "person: str",
             "None",
             "unblock(person)",
-            "Removes a block. Access is not restored.",
+            "Removes a block: each reads what the other shares again, unless one stopped sharing.",
         ),
     ],
     "connections": [
@@ -256,8 +235,9 @@ def module(is_async: bool) -> str:
         "from . import _api\n"
         f"from ._transport import DEFAULT_TIMEOUT, {transport}, settings\n"
         "from ._types import (\n"
-        "    Access,\n    AccessOverview,\n    Answer,\n    Block,\n"
-        "    Connection,\n    Member,\n    Memory,\n    Placement,\n    Readers,\n    SaveResult,\n"
+        "    Answer,\n    Block,\n"
+        "    Connection,\n    Member,\n    Memory,\n    Placement,\n    SaveResult,\n"
+        "    SharingOverview,\n    Stopped,\n"
         ")\n"
     ]
     for group, methods in GROUPS.items():

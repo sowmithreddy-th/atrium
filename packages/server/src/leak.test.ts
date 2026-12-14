@@ -2,8 +2,7 @@
  * The leak sweep: one member's private facts must not reach anyone else by any route.
  *
  * Mom keeps facts that carry canaries, words that appear nowhere else. Everyone else then uses
- * every way into the server: an approved reader, a stranger with a pending request, a member Mom
- * blocked, the administrator, and a reader who guesses Mom's memory ids. Every response they get,
+ * every way into the server: a reader, someone Mom stopped sharing with, a member Mom blocked, the administrator, and a reader who guesses Mom's memory ids. Every response they get,
  * body and headers, is kept, and none may contain a canary. Refusals must not reveal why a person
  * cannot be reached, and a fact that must never be stored must not be in the database file at all.
  */
@@ -77,10 +76,8 @@ beforeEach(async () => {
   );
   expect(privateIds).toHaveLength(2);
 
-  // Mom reads as "only people I approve", so a stranger on the server is refused too.
-  await clonaar.setReaders(MOM, 'approved', []);
-  await clonaar.approve(MOM, 'ravi');
-  await clonaar.requestAccess('sam@home.example', 'mom');
+  // Ravi reads Mom like everyone on the server; she stopped sharing with Sam, and blocked Bo.
+  await clonaar.withhold(MOM, 'sam');
   await clonaar.block(MOM, 'bo');
 });
 
@@ -119,7 +116,7 @@ async function sweepApi(token: string | undefined) {
     '/v1/me',
     '/v1/memories',
     '/v1/memories?placement=private',
-    '/v1/access',
+    '/v1/sharing',
     '/v1/blocks',
     '/v1/connections',
   ]) {
@@ -136,7 +133,8 @@ async function sweepApi(token: string | undefined) {
     await request('PATCH', `/v1/memories/${encoded}`, token, { placement: 'shared' });
     await request('DELETE', `/v1/memories/${encoded}`, token);
   }
-  await request('POST', '/v1/access/requests', token, { person: 'mom' });
+  await request('PUT', '/v1/sharing/stopped/mom', token);
+  await request('DELETE', '/v1/sharing/stopped/mom', token);
 }
 
 async function sweepMcp(token: string) {
@@ -195,8 +193,9 @@ async function sweepWebPage(key: string) {
     await send(`${base}/placement`, form({ form: token, placement: 'shared' }), cookie);
     await send(`${base}/delete`, form({ form: token }), cookie);
   }
-  await send('/account/people/request', form({ form: token, person: 'mom' }), cookie);
-  for (const query of ['', '?error=not_available', '?done=approved']) {
+  await send('/account/people/mom%40home.example/withhold', form({ form: token }), cookie);
+  await send('/account/people/mom%40home.example/share-again', form({ form: token }), cookie);
+  for (const query of ['', '?error=not_available', '?done=withheld']) {
     await send(`/account${query}`, { method: 'GET' }, cookie);
   }
 }
@@ -233,7 +232,7 @@ async function expectMomUnchanged() {
 }
 
 describe('the leak sweep', () => {
-  it('gives an approved reader only what Mom shared, by every route', async () => {
+  it('gives a reader on the server only what Mom shared, by every route', async () => {
     await sweepApi(keys.ravi);
     await sweepMcp(keys.ravi);
     await sweepWebPage(keys.ravi);
@@ -243,7 +242,7 @@ describe('the leak sweep', () => {
     await expectMomUnchanged();
   });
 
-  it('gives a stranger, a blocked member and an outsider nothing of Mom’s', async () => {
+  it('gives someone Mom stopped sharing with, a blocked member and an outsider nothing of Mom’s', async () => {
     for (const key of [keys.sam, keys.bo]) {
       await sweepApi(key);
       await sweepMcp(key);
@@ -258,8 +257,8 @@ describe('the leak sweep', () => {
     await expectMomUnchanged();
   });
 
-  it('gives everyone on the server only what Mom shared, when she lets everyone read', async () => {
-    await clonaar.setReaders(MOM, 'everyone');
+  it('gives Sam only what Mom shared, once she shares with him again', async () => {
+    await clonaar.shareAgain(MOM, 'sam');
     await sweepApi(keys.sam);
     await sweepMcp(keys.sam);
     await sweepWebPage(keys.sam);
@@ -290,19 +289,19 @@ describe('the leak sweep', () => {
     const afterMove = await request('POST', '/v1/ask', keys.ravi, { about: 'mom' });
     expect(JSON.parse(afterMove.text).memories).toEqual([]);
 
-    await clonaar.remove(MOM, 'ravi');
+    await clonaar.withhold(MOM, 'ravi');
     const afterRemoval = await request('POST', '/v1/ask', keys.ravi, { about: 'mom' });
     expect(afterRemoval.status).toBe(404);
     expectNoCanary();
   });
 
-  it('refuses in the same words whether Mom blocked you, has not approved you, or does not exist', async () => {
+  it('refuses in the same words whether Mom blocked you, stopped sharing with you, or does not exist', async () => {
     await clonaar.addMember({ handle: 'kim', displayName: 'Kim' });
-    await clonaar.setReaders('kim@home.example', 'approved', []);
+    await clonaar.withhold('kim@home.example', 'ravi');
     const refusals = {
-      pending: await request('POST', '/v1/ask', keys.sam, { about: 'mom' }),
+      stopped: await request('POST', '/v1/ask', keys.sam, { about: 'mom' }),
       blocked: await request('POST', '/v1/ask', keys.bo, { about: 'mom' }),
-      neverAsked: await request('POST', '/v1/ask', keys.ravi, { about: 'kim' }),
+      kimStopped: await request('POST', '/v1/ask', keys.ravi, { about: 'kim' }),
       noSuchMember: await request('POST', '/v1/ask', keys.ravi, { about: 'ghost' }),
     };
     const shapes = Object.values(refusals).map(({ status, text }) => ({ status, text }));
@@ -310,8 +309,8 @@ describe('the leak sweep', () => {
     expect(shapes[0]?.status).toBe(404);
 
     const requests = [
-      await request('POST', '/v1/access/requests', keys.bo, { person: 'mom' }),
-      await request('POST', '/v1/access/requests', keys.ravi, { person: 'ghost' }),
+      await request('PUT', '/v1/sharing/stopped/mom', keys.bo),
+      await request('PUT', '/v1/sharing/stopped/ghost', keys.ravi),
     ];
     expect(requests[0]).toEqual(requests[1]);
 

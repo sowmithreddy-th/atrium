@@ -73,7 +73,7 @@ then the answer.
 ## What a file never holds
 
 A memories file holds one person's own memories and nothing else. It never holds their password or
-access keys, other people's memories, who they approved or blocked, or what anyone's assistant asked
+access keys, other people's memories, who they stopped sharing with or blocked, or what anyone's assistant asked
 about them. Those belong to the server and the people on it, not to the file.
 
 ## Importing

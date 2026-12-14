@@ -3,9 +3,6 @@ export type PersonId = string;
 
 export type Placement = 'shared' | 'private';
 
-/** Who may read a member's shared memories: everyone on the server, or only people they approved. */
-export type Readers = 'everyone' | 'approved';
-
 export interface Member {
   readonly id: PersonId;
   readonly displayName: string;
@@ -68,25 +65,19 @@ export interface Answer {
   readonly guidance: string;
 }
 
-export interface Access {
-  readonly owner: PersonId;
-  readonly viewer: PersonId;
-  readonly state: 'requested' | 'approved';
+/** Someone the member stopped sharing with. */
+export interface Stopped {
+  readonly person: PersonId;
   readonly createdAt: Date;
-  readonly updatedAt: Date;
 }
 
-export interface AccessOverview {
-  /** Who may read my shared memories: everyone on this server (the default) or only `viewers`. */
-  readonly readers: Readers;
-  /** People I approved, who may read my shared memories whichever `readers` I chose. */
-  readonly viewers: readonly Access[];
-  /** People asking to read my shared memories. */
-  readonly requests: readonly Access[];
-  /** People who approved me. Everyone on the server who lets everyone read may be asked too. */
-  readonly reading: readonly Access[];
-  /** My requests still waiting for an answer. */
-  readonly pending: readonly Access[];
+export interface SharingOverview {
+  /** Who reads my shared memories now: everyone on the server but the people below and blocks. */
+  readonly sharedWith: readonly PersonId[];
+  /** People I stopped sharing with. They are not told, and I still read what they share. */
+  readonly stopped: readonly Stopped[];
+  /** People whose shared memories I may read, and so may ask about. */
+  readonly canAsk: readonly PersonId[];
 }
 
 export interface Block {

@@ -1,5 +1,4 @@
 import type {
-  Access,
   AccountEvent,
   Block,
   Connection,
@@ -8,7 +7,6 @@ import type {
   MemberAccount,
   Memory,
   PlacedBy,
-  Readers,
   RegisteredClient,
   SignInLink,
   StoredPlacement,
@@ -60,11 +58,8 @@ export interface ClonaarMemoryStore {
   getPhoto(id: PersonId): Promise<Photo | undefined>;
   /** The version of every member's photo, for the members who have one. */
   photoVersions(): Promise<ReadonlyMap<PersonId, string>>;
-  /** Who may read a member's shared memories; `everyone` unless they chose otherwise. */
-  getReaders(id: PersonId): Promise<Readers>;
-  setReaders(id: PersonId, readers: Readers): Promise<void>;
   /**
-   * Deletes a member and everything that is theirs: memories, keys, approvals both ways, blocks,
+   * Deletes a member and everything that is theirs: memories, keys, blocks, people they stopped sharing with,
    * connections, sessions, sign-in links and the count of answers about them. Returns false if there was none.
    */
   removeMember(id: PersonId): Promise<boolean>;
@@ -142,11 +137,6 @@ export interface ClonaarMemoryStore {
     },
   ): Promise<void>;
   deleteMemory(id: string): Promise<boolean>;
-
-  getAccess(owner: PersonId, viewer: PersonId): Promise<Access | undefined>;
-  putAccess(access: Access): Promise<void>;
-  deleteAccess(owner: PersonId, viewer: PersonId): Promise<boolean>;
-  listAccess(query: { owner?: PersonId; viewer?: PersonId }): Promise<Access[]>;
 
   /** Records the block and deletes all access between the two people, in both directions. */
   block(block: Block): Promise<void>;

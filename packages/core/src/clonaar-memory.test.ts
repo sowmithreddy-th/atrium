@@ -475,57 +475,30 @@ describe('everyone on the same server', () => {
     ]);
     expect((await clonaar.peopleToAsk(RAVI)).map((member) => member.id)).toEqual([MOM]);
     expect((await clonaar.readersOf(MOM)).map((member) => member.id)).toEqual([RAVI]);
-    await expect(clonaar.readers(MOM)).resolves.toBe('everyone');
   });
 
-  it('lets a member choose only people they approve, keeping earlier approvals', async () => {
+  it('stops sharing with one person, one way and silently, until shared with again', async () => {
     const { clonaar } = setup();
     for (const handle of ['mom', 'ravi', 'uncle']) {
       await clonaar.addMember({ handle, displayName: handle });
     }
     await clonaar.remember(MOM, ['Is getting back into gardening']);
-    await clonaar.approve(MOM, 'ravi');
+    await clonaar.remember(UNCLE, ['Loves crossword puzzles']);
 
-    await clonaar.setReaders(MOM, 'approved', [RAVI]);
+    await expect(clonaar.withhold(MOM, 'uncle')).resolves.toMatchObject({ person: UNCLE });
 
-    expect((await clonaar.ask(RAVI, { about: 'mom' })).memories).toHaveLength(1);
     expect((await rejection(clonaar.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
-    expect((await clonaar.peopleToAsk(UNCLE)).map((member) => member.id)).toEqual([RAVI]);
-    expect((await rejection(clonaar.setReaders(MOM, 'strangers'))).code).toBe('invalid');
-  });
-
-  it('keeps the people reading you when you switch to approving, as going private keeps followers', async () => {
-    const { clonaar } = setup();
-    for (const handle of ['mom', 'ravi', 'uncle']) {
-      await clonaar.addMember({ handle, displayName: handle });
-    }
-    await clonaar.remember(MOM, ['Is getting back into gardening']);
-
-    // Nothing said about whom to keep: everyone reading her now stays.
-    await clonaar.setReaders(MOM, 'approved');
-    expect((await clonaar.readersOf(MOM)).map((m) => m.id).sort()).toEqual([RAVI, UNCLE].sort());
-    expect((await clonaar.accessOverview(MOM)).viewers).toHaveLength(2);
-
-    // Back to everyone, then approving again keeping only Ravi: "everyone except Uncle".
-    await clonaar.remove(MOM, 'ravi');
-    await clonaar.remove(MOM, 'uncle');
-    await clonaar.setReaders(MOM, 'everyone');
-    await clonaar.setReaders(MOM, 'approved', [RAVI]);
     expect((await clonaar.ask(RAVI, { about: 'mom' })).memories).toHaveLength(1);
-    expect((await rejection(clonaar.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
-
-    // Unticked on a later switch, an approval left from before goes too: he must ask first.
-    await clonaar.setReaders(MOM, 'everyone');
-    await clonaar.setReaders(MOM, 'approved', [UNCLE]);
-    expect((await rejection(clonaar.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
-    expect((await clonaar.ask(UNCLE, { about: 'mom' })).memories).toHaveLength(1);
-    await clonaar.remove(MOM, 'uncle');
-    await clonaar.setReaders(MOM, 'everyone');
-    await clonaar.setReaders(MOM, 'approved', [RAVI]);
-
-    // Saving the same choice again approves nobody new.
-    await clonaar.setReaders(MOM, 'approved');
+    // One way: she still reads him, and he is listed so it can be undone.
+    expect((await clonaar.ask(MOM, { about: 'uncle' })).memories).toHaveLength(1);
     expect((await clonaar.readersOf(MOM)).map((m) => m.id)).toEqual([RAVI]);
+    expect((await clonaar.peopleToAsk(UNCLE)).map((m) => m.id)).toEqual([RAVI]);
+    expect((await clonaar.listWithheld(MOM)).map((one) => one.person)).toEqual([UNCLE]);
+    expect((await rejection(clonaar.withhold(MOM, 'mom'))).code).toBe('invalid');
+
+    await clonaar.shareAgain(MOM, 'uncle');
+    expect((await clonaar.ask(UNCLE, { about: 'mom' })).memories).toHaveLength(1);
+    expect(await clonaar.listWithheld(MOM)).toEqual([]);
   });
 
   it('remembers which announcement a member closed, so the next one shows again', async () => {
@@ -553,15 +526,13 @@ describe('everyone on the same server', () => {
   });
 });
 
-describe('access and asking', () => {
+describe('asking', () => {
   let world: ReturnType<typeof setup>;
 
   beforeEach(async () => {
     world = setup();
-    // These tests are about approvals, so everyone here chose "only people I approve".
     for (const handle of ['mom', 'ravi', 'uncle']) {
       await world.clonaar.addMember({ handle, displayName: handle });
-      await world.clonaar.setReaders(`${handle}@home.example` as PersonId, 'approved', []);
     }
     await world.clonaar.remember(MOM, [
       'Is getting back into gardening',
@@ -570,13 +541,8 @@ describe('access and asking', () => {
     ]);
   });
 
-  it('answers with shared memories only after the owner approves', async () => {
+  it('answers with shared memories only, best match first', async () => {
     const { clonaar } = world;
-    await clonaar.requestAccess(RAVI, 'mom');
-
-    expect((await rejection(clonaar.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
-
-    await clonaar.approve(MOM, 'ravi');
     const answer = await clonaar.ask(RAVI, { about: 'mom', question: 'what tea does she like?' });
 
     expect(answer.about.id).toBe(MOM);
@@ -588,7 +554,7 @@ describe('access and asking', () => {
 
   it('gives the same answer for every reason a person cannot be asked', async () => {
     const { clonaar } = world;
-    await clonaar.approve(MOM, 'uncle');
+    await clonaar.withhold(MOM, 'ravi');
     await clonaar.block(MOM, 'uncle');
 
     const reasons = await Promise.all([
@@ -603,7 +569,6 @@ describe('access and asking', () => {
 
   it('counts each answer for the person asked about, and keeps nothing of who asked', async () => {
     const { clonaar, store } = world;
-    await clonaar.approve(MOM, 'ravi');
     const answer = await clonaar.ask(RAVI, { about: 'mom', limit: 1 });
 
     expect(answer.memories).toHaveLength(1);
@@ -617,7 +582,6 @@ describe('access and asking', () => {
 
   it('does not count an ask that returned nothing', async () => {
     const { clonaar } = world;
-    await clonaar.approve(RAVI, 'mom');
 
     const answer = await clonaar.ask(MOM, { about: 'ravi' });
 
@@ -625,55 +589,26 @@ describe('access and asking', () => {
     await expect(clonaar.answersAbout(RAVI, new Date(0))).resolves.toBe(0);
   });
 
-  it('ends access when the owner removes it or the reader leaves', async () => {
+  it('blocking ends reading both ways until unblocked, and stops sharing changes too', async () => {
     const { clonaar } = world;
-    await clonaar.approve(MOM, 'ravi');
-    await clonaar.remove(MOM, 'ravi');
-    expect((await rejection(clonaar.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
-
-    await clonaar.approve(MOM, 'ravi');
-    await clonaar.leave(RAVI, 'mom');
-    expect((await rejection(clonaar.ask(RAVI, { about: 'mom' }))).code).toBe('not_available');
-  });
-
-  it('lists who reads me, who asks, whom I read and what I am waiting on', async () => {
-    const { clonaar } = world;
-    await clonaar.approve(MOM, 'ravi');
-    await clonaar.requestAccess(UNCLE, 'mom');
-    await clonaar.requestAccess(MOM, 'uncle');
-
-    const overview = await clonaar.accessOverview(MOM);
-
-    expect(overview.viewers.map((access) => access.viewer)).toEqual([RAVI]);
-    expect(overview.requests.map((access) => access.viewer)).toEqual([UNCLE]);
-    expect(overview.reading).toEqual([]);
-    expect(overview.pending.map((access) => access.owner)).toEqual([UNCLE]);
-  });
-
-  it('blocking ends access both ways, stops new requests and is not undone by unblocking', async () => {
-    const { clonaar } = world;
-    await clonaar.approve(MOM, 'uncle');
-    await clonaar.approve(UNCLE, 'mom');
+    await clonaar.remember(UNCLE, ['Loves crossword puzzles']);
 
     await clonaar.block(MOM, 'uncle');
 
-    expect((await rejection(clonaar.requestAccess(UNCLE, 'mom'))).code).toBe('not_available');
-    expect((await rejection(clonaar.approve(UNCLE, 'mom'))).code).toBe('not_available');
+    expect((await rejection(clonaar.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
     expect((await rejection(clonaar.ask(MOM, { about: 'uncle' }))).code).toBe('not_available');
+    expect((await rejection(clonaar.withhold(UNCLE, 'mom'))).code).toBe('not_available');
     await expect(clonaar.listBlocks(MOM)).resolves.toHaveLength(1);
 
     await clonaar.unblock(MOM, 'uncle');
-    expect((await rejection(clonaar.ask(UNCLE, { about: 'mom' }))).code).toBe('not_available');
-    await expect(clonaar.requestAccess(UNCLE, 'mom')).resolves.toMatchObject({
-      state: 'requested',
-    });
+    expect((await clonaar.ask(UNCLE, { about: 'mom' })).memories).toHaveLength(2);
+    expect((await clonaar.ask(MOM, { about: 'uncle' })).memories).toHaveLength(1);
   });
 
-  it('refuses asking about or approving yourself, and bad limits', async () => {
+  it('refuses asking about yourself, and bad limits', async () => {
     const { clonaar } = world;
 
     expect((await rejection(clonaar.ask(MOM, { about: 'mom' }))).code).toBe('invalid');
-    expect((await rejection(clonaar.approve(MOM, 'mom'))).code).toBe('invalid');
     expect((await rejection(clonaar.block(MOM, 'mom'))).code).toBe('invalid');
     expect((await rejection(clonaar.ask(RAVI, { about: 'mom', limit: 26 }))).code).toBe('invalid');
   });
