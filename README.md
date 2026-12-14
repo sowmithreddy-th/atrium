@@ -5,8 +5,8 @@
 
 The internet solved access: every product, place and answer is one search away. What it hasn't
 solved is **choosing**, and most choices aren't yours alone. A meal everyone at the table will love.
-A gift that feels made for them. A trip that fits everyone. A job offer, a move, a big
-purchase, weighed the way the people you trust would weigh it. Your AI can list a hundred options,
+A gift that feels made for them. A trip that fits everyone. A big decision,
+weighed the way the people you trust would weigh it. Your AI can list a hundred options,
 but it doesn't know the people you're choosing with, so the hard part is still yours.
 
 Atrium lets the people in your life lend your AI what they know about themselves: what they like,
