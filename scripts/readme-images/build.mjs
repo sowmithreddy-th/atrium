@@ -1,7 +1,7 @@
 // Makes every picture in the README, light and dark, from a real Atrium:
 //
 //   docs/images/banner-*.png          the banner
-//   docs/images/member-page-*.png     Dad's page: the numbers at the top and his memories
+//   docs/images/member-page-*.png     Arun's page (Ravi's dad): the numbers at the top and his memories
 //   docs/images/demo-*.gif            Ravi's people share, then two questions answered
 //   website/public/og.png             the picture a link to the website shows in chats
 //
@@ -24,12 +24,18 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const work = mkdtempSync(join(tmpdir(), 'atrium-readme-'));
 const THEMES = ['light', 'dark'];
 
-/** Shows only some parts of a member page, as the server drew it, at the page's own width. */
-function only(html, keep) {
+/**
+ * Shows only some parts of a member page, as the server drew it, at the page's own width. The bar
+ * of the page's parts marks `current`: its own script would mark the last part, since the hidden
+ * ones all count as scrolled past.
+ */
+function only(html, keep, current) {
   const css = `<style>
     body { padding: 32px 24px 40px; }
     main.page > :not(${keep}) { display: none !important; }
     nav.jump { position: static; }
+    nav.jump a[aria-current]:not([href="#${current}"]) { color: var(--muted); background: none; box-shadow: none; }
+    nav.jump a[href="#${current}"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px 0 var(--accent); }
   </style>`;
   return html.replace('</head>', `${css}</head>`);
 }
@@ -58,7 +64,11 @@ try {
 
     jobs.push(
       pageShot(
-        only(scene.pages.dad, 'header, .tiles, nav.jump, section[aria-labelledby="memories"]'),
+        only(
+          scene.pages.arun,
+          'header, .tiles, nav.jump, section[aria-labelledby="memories"]',
+          'memories',
+        ),
         join(images, `member-page-${theme}.png`),
         { width: 880, dark },
       ),

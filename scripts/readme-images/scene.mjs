@@ -70,10 +70,14 @@ function realFilter() {
 }
 const BASE = 'https://atrium.example.com';
 
-/** What each person tells their own assistant. The placements are the filter's, not ours. */
+/**
+ * Everyone on Atrium by their own name and username. Ravi calls Arun "Dad"; his assistant knows who
+ * that is, as a real assistant remembers the people in its user's life.
+ * What each person tells their own assistant. The placements are the filter's, not ours.
+ */
 export const PEOPLE = {
-  dad: {
-    name: 'Dad',
+  arun: {
+    name: 'Arun',
     via: 'Claude',
     facts: [
       'Prefers quiet restaurants where he can hear everyone',
@@ -102,7 +106,7 @@ export const PEOPLE = {
 };
 
 /** The people whose facts the demo shows being sorted. */
-export const SHARERS = ['dad', 'sam', 'lena'];
+export const SHARERS = ['arun', 'sam', 'lena'];
 
 /** What Ravi asks his assistant, and whom it asks Atrium about. */
 export const CHATS = [
@@ -110,7 +114,7 @@ export const CHATS = [
     label: 'An everyday choice',
     question:
       'Dinner on Saturday with Dad, Sam and Lena: the Thai place, the steakhouse or the Italian one?',
-    people: ['dad', 'sam', 'lena'],
+    people: ['arun', 'sam', 'lena'],
   },
   {
     label: 'Advice from people who have been there',
@@ -191,7 +195,8 @@ async function writeAnswer(question, lookups) {
       {
         role: 'system',
         content:
-          'You help the user with the people in their life. You looked up what each person shared, ' +
+          'You help the user with the people in their life. What you remember about the user: ' +
+          'their dad is Arun (@arun) and Sam and Lena are friends. You looked up what each person shared, ' +
           'and the results are below with the rules for answering from them. Answer in at most three ' +
           'short sentences of plain prose, with no lists, headings or markdown. When the user asks you ' +
           'to choose between options, choose one.',
@@ -291,7 +296,7 @@ export async function buildScene() {
     memories,
     placed,
     pages: {
-      dad: await people.dad.browser.page(),
+      arun: await people.arun.browser.page(),
     },
     people,
     app,

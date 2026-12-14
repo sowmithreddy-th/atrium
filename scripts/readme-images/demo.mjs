@@ -109,7 +109,7 @@ const STEPS = 3;
 const top = (n, label) =>
   `<div class="top"><div class="brand">${logo(22)}<span>Atrium</span></div><div class="step"><b>${n} / ${STEPS}</b>${esc(label)}</div></div>`;
 
-/** "Dad, Sam and Lena". */
+/** "Arun, Sam and Lena". */
 const listNames = (names) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 

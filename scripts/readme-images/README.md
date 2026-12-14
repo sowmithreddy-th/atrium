@@ -3,14 +3,14 @@
 `pnpm readme-images` makes every picture in the README, light and dark, from a real Atrium built in
 memory. Nothing is staged:
 
-- Dad, Sam and Lena each save their facts through the MCP connector, and Atrium's real filter places
+- Arun (Ravi's dad), Sam and Lena each save their facts through the MCP connector, and Atrium's real filter places
   them.
 - Ravi asks to read them from his page, and they approve him from theirs.
 - For each of Ravi's two questions (where to eat, how to fit exercise in), his assistant looks up
   everyone in it with one real `ask_about_people` call.
 - Each reply is written by a model from exactly what Atrium returned and the answering rules that
   came with it.
-- Dad's page is the server's own HTML, with the parts not being shown hidden.
+- Arun's page (Ravi's dad) is the server's own HTML, with the parts not being shown hidden.
 
 With `OPENAI_API_KEY` set, the filter runs on `gpt-5.4-mini`, the model a real Atrium uses, and the
 replies on `gpt-5.4`, standing in for each person's own assistant: a few cents a run. Without a key,

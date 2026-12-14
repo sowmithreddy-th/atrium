@@ -23,7 +23,7 @@ thing yourself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
-  <img alt="Atrium in 30 seconds. Dad, Sam and Lena each tell their own assistant about themselves; Atrium shares the quiet restaurants, the spice, the vegan diet, the early runs and the Thursday yoga, keeps Dad's knee surgery and Sam's loan private, and never keeps Dad's bank PIN. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
+  <img alt="Atrium in 30 seconds. Arun (Ravi's dad), Sam and Lena each tell their own assistant about themselves; Atrium shares the quiet restaurants, the spice, the vegan diet, the early runs and the Thursday yoga, keeps Arun's knee surgery and Sam's loan private, and never keeps Arun's bank PIN. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
 </picture>
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
@@ -43,7 +43,7 @@ and when the filter is unsure, it chooses the more private placement.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
-  <img alt="Dad's Atrium page: his numbers at the top, then his memories, with the quiet restaurants shared and the knee surgery kept private because it is about health." src="docs/images/member-page-light.png" width="640">
+  <img alt="Arun's Atrium page: his numbers at the top, then his memories, with the quiet restaurants shared and the knee surgery kept private because it is about health." src="docs/images/member-page-light.png" width="640">
 </picture>
 
 ## What it helps with
