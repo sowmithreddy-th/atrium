@@ -27,7 +27,7 @@ with (
     ClonaarMemory(base_url=base_url, token=mom_key) as mom,
     ClonaarMemory(base_url=base_url, token=ravi_key) as ravi,
 ):
-    # 2. Mom saves facts about herself. Clonaar Memory places each one: shared, private, or never stored.
+    # 2. Mom saves facts about herself. The server places each: shared, private, or never stored.
     results = mom.memories.save(
         [
             "Is getting back into gardening and wants to grow tomatoes this summer",
