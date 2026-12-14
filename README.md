@@ -14,8 +14,9 @@ what they avoid, and how they decide. Each person connects the assistant they al
 Claude, Gemini, Muse or Perplexity). It saves to Atrium as they talk, and yours reads what they
 chose to share. That turns a hundred options into the one that suits everyone, with the reasons why.
 
-Each fact is sorted as it is saved. Tastes and plans are shared, health, money and worries stay
-private, and passwords are never kept. Nobody sorts anything by hand.
+Atrium sorts each fact the moment it is saved: sensitive things like health and money stay private,
+the rest is shared with your people, and a password is never kept at all. You never have to sort a
+thing yourself.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
