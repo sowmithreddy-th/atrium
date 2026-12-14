@@ -165,6 +165,13 @@
   color: var(--sl-color-white);
 }
 
+.trip .person .who span {
+  margin-left: 0.35rem;
+  font-weight: 400;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-3);
+}
+
 .trip .fact {
   margin-top: 0.35rem;
   padding-left: 0.6rem;
@@ -274,26 +281,18 @@
 .trip.playing .lookup .asking {
   animation-delay: 0.9s;
 }
-.trip.playing .fact.shared {
+/* Only the facts Atrium reads for the question light up; the rest stay faint. */
+.trip.playing .fact.read {
   animation: trip-shared 0.45s ease-out both;
 }
-.trip.playing .s1 {
+.trip.playing .r1 {
   animation-delay: 1.4s;
 }
-.trip.playing .s2 {
+.trip.playing .r2 {
   animation-delay: 1.6s;
 }
-.trip.playing .s3 {
+.trip.playing .r3 {
   animation-delay: 1.8s;
-}
-.trip.playing .s4 {
-  animation-delay: 2s;
-}
-.trip.playing .s5 {
-  animation-delay: 2.2s;
-}
-.trip.playing .fact.private {
-  animation: trip-kept 0.6s ease-out 2.5s both;
 }
 .trip.playing .lookup .found {
   animation-delay: 2.8s;
@@ -329,15 +328,6 @@
   to {
     opacity: 1;
     background: color-mix(in srgb, var(--atrium-shared) 10%, transparent);
-  }
-}
-
-@keyframes trip-kept {
-  from {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 1;
   }
 }
 
