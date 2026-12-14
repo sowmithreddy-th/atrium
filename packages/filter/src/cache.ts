@@ -60,5 +60,6 @@ export function verdictKey(check: string, version: string, statement: string): s
     .trim()
     .replace(/[.!?,;:]+$/, '');
   const digest = createHash('sha256').update(normalized).digest('hex').slice(0, 40);
-  return `clonaar:filter:${check}:v${version}:${digest}`;
+  // 'atrium' is from Clonaar Memory's old name: verdicts already cached under it stay usable.
+  return `atrium:filter:${check}:v${version}:${digest}`;
 }

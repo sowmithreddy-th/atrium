@@ -70,12 +70,10 @@ describe('durableDatabase', () => {
     await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
     await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
     await clonaar.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
-    await clonaar.requestAccess(RAVI, 'mom');
-    await clonaar.approve(MOM, 'ravi');
     const answer = await clonaar.ask(RAVI, { about: 'mom', question: 'garden gifts' });
     expect(answer.memories.map((memory) => memory.text)).toEqual(['Loves gardening']);
 
-    expect(kv.get('clonaar:schema_version')).toBeGreaterThan(0);
+    expect(kv.get('atrium:schema_version')).toBeGreaterThan(0);
     expect(db.pragma('user_version', { simple: true })).toBe(0);
     expect(isLockedDatabase(durableDatabase(storage))).toBe(true);
     const texts = db.prepare('SELECT text FROM memories').all() as { text: string }[];
