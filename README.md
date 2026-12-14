@@ -24,7 +24,7 @@ thing yourself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
-  <img alt="Atrium in 30 seconds. Arun (Ravi's dad) and Sam tell their own assistants about themselves, and Lena answers a few questions on her Atrium page; Atrium shares the quiet restaurants, the spice, the vegan diet, the early runs and the Thursday yoga, and keeps Arun's retirement plan, which he has not told work about, and Sam's student loan private. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
+  <img alt="Atrium in 30 seconds. Arun (Ravi's dad) and Sam tell their own assistants about themselves, and Lena answers a few questions on her Atrium page; Atrium shares the quiet restaurants, the marathon training, the spice, the thriller movies, the vegan diet, the early runs and the Thursday yoga, and keeps Sam's student loan private. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
 </picture>
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
@@ -44,7 +44,7 @@ and when the filter is unsure, it chooses the more private placement.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
-  <img alt="Arun's Atrium page: his numbers at the top, then his memories, with the quiet restaurants shared and his retirement plan kept private because he has not told work yet." src="docs/images/member-page-light.png" width="640">
+  <img alt="Arun's Atrium page: his numbers at the top, then his memories, with the quiet restaurants, the marathon training and the thriller movies shared." src="docs/images/member-page-light.png" width="640">
 </picture>
 
 ## What it helps with

@@ -80,7 +80,8 @@ export const PEOPLE = {
     via: 'Claude',
     facts: [
       'Prefers quiet restaurants where conversation is easy',
-      'Plans to retire next spring and has not told work yet',
+      'Is training for the 2027 Boston Marathon',
+      'Loves thriller movies that keep you guessing',
     ],
   },
   sam: {

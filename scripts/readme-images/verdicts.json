@@ -31,13 +31,19 @@
       "confident": true,
       "neverStore": false
     },
-    "atrium:filter:sensitivity:v4:b5303c777c6512add80a4dfc39dd02602b296fac": {
+    "atrium:filter:sensitivity:v4:be0320008a82ac69cb8418216c93f736699ce832": {
       "status": "decided",
       "categories": [],
       "confident": true,
       "neverStore": false
     },
     "atrium:filter:sensitivity:v4:efa165a8eac5bec04e268f92eacc6241c87d508e": {
+      "status": "decided",
+      "categories": [],
+      "confident": true,
+      "neverStore": false
+    },
+    "atrium:filter:sensitivity:v4:ff93dbb4d5fa3bac4a93180f7c03029782319ddd": {
       "status": "decided",
       "categories": [],
       "confident": true,
@@ -64,12 +70,15 @@
       "status": "decided",
       "share": true
     },
-    "atrium:filter:sharing:v4:b5303c777c6512add80a4dfc39dd02602b296fac": {
+    "atrium:filter:sharing:v4:be0320008a82ac69cb8418216c93f736699ce832": {
       "status": "decided",
-      "share": false,
-      "reason": "has not told work yet"
+      "share": true
     },
     "atrium:filter:sharing:v4:efa165a8eac5bec04e268f92eacc6241c87d508e": {
+      "status": "decided",
+      "share": true
+    },
+    "atrium:filter:sharing:v4:ff93dbb4d5fa3bac4a93180f7c03029782319ddd": {
       "status": "decided",
       "share": true
     }
