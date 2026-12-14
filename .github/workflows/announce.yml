@@ -1,7 +1,7 @@
 name: Announcement
 
-# Puts announcement.json into the newest release's latest.json, the file every Atrium checks once a
-# day, so an announcement from Atrium's makers reaches every Atrium within a day without a new
+# Puts announcement.json into the newest release's latest.json, the file every server checks once a
+# day, so an announcement from Clonaar Memory's makers reaches every server within a day without a new
 # release. Deleting announcement.json and pushing takes it down the same way. See
 # scripts/release/latest.mjs for what the file may hold.
 #

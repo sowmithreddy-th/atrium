@@ -7,9 +7,12 @@ import { keyIn, openDatabase } from './encryption.js';
 const folders: string[] = [];
 
 function paths() {
-  const folder = mkdtempSync(join(tmpdir(), 'atrium-key-'));
+  const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-key-'));
   folders.push(folder);
-  return { database: join(folder, 'atrium.db'), keyFile: join(folder, 'atrium.key') };
+  return {
+    database: join(folder, 'clonaar-memory.db'),
+    keyFile: join(folder, 'clonaar-memory.key'),
+  };
 }
 
 afterEach(() => {
@@ -47,7 +50,7 @@ describe('openDatabase', () => {
     const key = readFileSync(config.keyFile, 'utf8').trim();
     writeFileSync(
       config.keyFile,
-      `# The encryption key of the Atrium "family".\r\n# It opens every memory.\r\n${key}\r\n`,
+      `# The encryption key of the server "family".\r\n# It opens every memory.\r\n${key}\r\n`,
     );
 
     const again = await openDatabase(config);

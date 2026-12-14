@@ -7,7 +7,7 @@ description: What to do when setup, signing in, the model or an assistant does n
 The server's log says what went wrong in most cases. With Docker Compose, read it with:
 
 ```sh
-docker compose logs atrium
+docker compose logs clonaar-memory
 ```
 
 ## Setting up
@@ -15,44 +15,44 @@ docker compose logs atrium
 **I lost the setup link.** It is in the log, as is the code on its own:
 
 ```sh
-docker compose logs atrium | grep -i setup
+docker compose logs clonaar-memory | grep -i setup
 ```
 
-The code changes every time Atrium starts, so use the newest one. After 20 wrong codes the setup page
-stops accepting any; restart Atrium and use the new code it prints.
+The code changes every time Clonaar Memory starts, so use the newest one. After 20 wrong codes the setup page
+stops accepting any; restart Clonaar Memory and use the new code it prints.
 
 **The page does not open at `localhost:8080`.** Check the server is running with
-`docker compose ps`. If another program already uses port 8080, Docker says so when Atrium starts.
-Put `ATRIUM_HOST_PORT=8081` in a `.env` file beside `compose.yaml`, run `docker compose up -d`, and
-open the link Atrium prints, which now uses port 8081.
+`docker compose ps`. If another program already uses port 8080, Docker says so when Clonaar Memory starts.
+Put `CLONAAR_HOST_PORT=8081` in a `.env` file beside `compose.yaml`, run `docker compose up -d`, and
+open the link Clonaar Memory prints, which now uses port 8081.
 
-**Atrium stops at once with "Atrium cannot start. Fix these settings".** A setting in `.env` or the
+**Clonaar Memory stops at once with "Clonaar Memory cannot start. Fix these settings".** A setting in `.env` or the
 environment is wrong; the message names each one and why. Everything there is optional, so you can
 also remove the line and choose it on the setup page.
 
 **A Cloudflare build fails with "The Cloudflare application detection logic has been run in the
-root of a workspace", or "This is Atrium's source code".** Cloudflare was given the main Atrium
+root of a workspace", or "This is Clonaar Memory's source code".** Cloudflare was given the main Clonaar Memory
 repository, or a fork of it, which is the source code and cannot be deployed. In Cloudflare, delete
 that Worker (**Settings**, then **Delete**); in GitHub, delete that repository or fork. Then press the
-[Deploy to Cloudflare](../run-a-server/#on-cloudflare-free) button, which copies the ready-to-run Atrium
+[Deploy to Cloudflare](../run-a-server/#on-cloudflare-free) button, which copies the ready-to-run Clonaar Memory
 into a new repository of yours.
 
 **Every page sends me to "Choose a model again".** The model was set in the server's environment
-(`ATRIUM_MODEL` and the others), and that setting was removed. Your people and memories are kept. Enter
+(`CLONAAR_MODEL` and the others), and that setting was removed. Your people and memories are kept. Enter
 the setup code from the log and choose a model on that page, or put the setting back and restart.
 
 ## The model
 
-When you set or change the model, Atrium sends it one tiny request first and saves nothing if that
+When you set or change the model, Clonaar Memory sends it one tiny request first and saves nothing if that
 fails. The message says why:
 
-| Message                                    | What to do                                                             |
-| ------------------------------------------ | ---------------------------------------------------------------------- |
-| The provider did not accept the API key    | Copy the key again, whole, and check it is still active                |
-| The provider does not know that model      | Check the model's name; leave it empty with OpenAI to use gpt-5.4-mini |
-| The provider refused for now               | The account may be out of credit, or busy; check it and try again      |
-| Atrium could not reach the model's server  | Check the address, and that the server is running (see below)          |
-| The model did not answer within 20 seconds | Try again; a model on your own computer may still be loading           |
+| Message                                           | What to do                                                             |
+| ------------------------------------------------- | ---------------------------------------------------------------------- |
+| The provider did not accept the API key           | Copy the key again, whole, and check it is still active                |
+| The provider does not know that model             | Check the model's name; leave it empty with OpenAI to use gpt-5.4-mini |
+| The provider refused for now                      | The account may be out of credit, or busy; check it and try again      |
+| Clonaar Memory could not reach the model's server | Check the address, and that the server is running (see below)          |
+| The model did not answer within 20 seconds        | Try again; a model on your own computer may still be loading           |
 
 **A model on my own computer (Ollama) cannot be reached.** Inside Docker, `localhost` is the
 container, not your computer. Use `http://host.docker.internal:11434/v1` as the address instead.
@@ -77,11 +77,11 @@ Their shared facts stay, and they connect their assistants again.
 recovery key and the password on that page. If you did not reset your password, someone else did:
 check **Sign-in history** under Password.
 
-**The only administrator forgot their password.** On the machine that runs Atrium, make a reset link
+**The only administrator forgot their password.** On the machine that runs Clonaar Memory, make a reset link
 from the command line:
 
 ```sh
-docker compose exec atrium node dist/main.js reset-password priya
+docker compose exec clonaar-memory node dist/main.js reset-password priya
 ```
 
 With Node.js, run `node packages/server/dist/main.js reset-password priya` from the repository with
@@ -101,11 +101,11 @@ web address under **Server** on the administration page, then make the link agai
 changes, and when an administrator signs you out everywhere. Sign in again.
 
 **"This page was open too long, or came from somewhere else."** Reload the page and try again. Forms
-only work from a page Atrium showed you recently.
+only work from a page Clonaar Memory showed you recently.
 
 ## Assistants
 
-**ChatGPT or Claude cannot connect.** They reach Atrium over the internet, so the server needs an HTTPS
+**ChatGPT or Claude cannot connect.** They reach Clonaar Memory over the internet, so the server needs an HTTPS
 address set as its web address; see [run a server](../run-a-server/#serve-it-over-https). The address to
 give them is on your page under **Your AI assistants**.
 
@@ -114,11 +114,11 @@ give them is on your page under **Your AI assistants**.
 Connect again.
 
 **I cannot change a setting on the administration page.** It is set in the server's environment or
-`.env` file, which always wins. Change it there and restart Atrium.
+`.env` file, which always wins. Change it there and restart Clonaar Memory.
 
 ## Still stuck
 
-Open an [issue](https://github.com/sowmithreddy-th/atrium/issues/new/choose) with what you did, what
+Open an [issue](https://github.com/sowmithreddy-th/clonaar-memory/issues/new/choose) with what you did, what
 you expected and the log's last lines. Remove any keys or passwords from what you paste. For a security
-problem, follow the [security policy](https://github.com/sowmithreddy-th/atrium/security/policy)
+problem, follow the [security policy](https://github.com/sowmithreddy-th/clonaar-memory/security/policy)
 instead.

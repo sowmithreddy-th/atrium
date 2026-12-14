@@ -1,10 +1,10 @@
-import { AtriumError, type AtriumErrorCode } from '@atrium-memory/core';
+import { ClonaarMemoryError, type ClonaarMemoryErrorCode } from '@clonaar/core';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 /** Error codes the API returns, beyond those of the service. */
 export type ProblemCode =
-  | AtriumErrorCode
+  | ClonaarMemoryErrorCode
   | 'unauthorized'
   | 'too_large'
   | 'internal'
@@ -31,7 +31,7 @@ export async function readForm(c: Context): Promise<Record<string, string | File
   try {
     return await c.req.parseBody();
   } catch {
-    throw new AtriumError('invalid', 'That form could not be read. Please try again.');
+    throw new ClonaarMemoryError('invalid', 'That form could not be read. Please try again.');
   }
 }
 
@@ -39,7 +39,7 @@ export async function readForm(c: Context): Promise<Record<string, string | File
 export function problem(c: Context, code: ProblemCode, detail: string) {
   const status = STATUS[code];
   return c.json(
-    { type: `urn:atrium:error:${code}`, title: code.replaceAll('_', ' '), status, code, detail },
+    { type: `urn:clonaar:error:${code}`, title: code.replaceAll('_', ' '), status, code, detail },
     status,
     { 'content-type': 'application/problem+json' },
   );
@@ -47,7 +47,7 @@ export function problem(c: Context, code: ProblemCode, detail: string) {
 
 /** Turns a thrown error into a response. Unexpected errors are logged and hidden. */
 export function problemFromError(c: Context, error: unknown) {
-  if (error instanceof AtriumError) {
+  if (error instanceof ClonaarMemoryError) {
     return problem(c, error.code, error.message);
   }
   console.error(error);

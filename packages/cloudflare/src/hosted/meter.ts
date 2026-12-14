@@ -1,4 +1,4 @@
-import { AtriumError, type Placer } from '@atrium-memory/core';
+import { ClonaarMemoryError, type Placer } from '@clonaar/core';
 
 /** Where a person's count is kept: their home's own storage (`ctx.storage.kv`). */
 export interface Tally {
@@ -34,7 +34,7 @@ export function meteredPlacer(
   const metered: Placer = {
     async placeMany(statements) {
       if (over()) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'rate_limited',
           `You have saved ${limit} facts this month, the most ${service} sorts for each person for free. Saving starts again on ${nextMonthStart(now())}.`,
         );

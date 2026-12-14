@@ -1,11 +1,11 @@
 {
-  "name": "atrium-monorepo",
+  "name": "clonaar-memory-monorepo",
   "private": true,
   "description": "Lets people's AI assistants ask about each other and hear only what each person chose to share.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sowmithreddy-th/atrium.git"
+    "url": "git+https://github.com/sowmithreddy-th/clonaar-memory.git"
   },
   "type": "module",
   "packageManager": "pnpm@12.21.0",
@@ -22,9 +22,9 @@
     "version-packages": "changeset version && node scripts/release/sync-python-version.mjs && pnpm build && node scripts/release/cloudflare-deploy.mjs && biome format --write .",
     "format": "biome check --write .",
     "changeset": "changeset",
-    "benchmark": "pnpm --filter @atrium-memory/benchmark-placement start",
-    "benchmark:leak": "pnpm --filter @atrium-memory/benchmark-leak start",
-    "docs:dev": "pnpm --filter @atrium-memory/website dev",
+    "benchmark": "pnpm --filter @clonaar/benchmark-placement start",
+    "benchmark:leak": "pnpm --filter @clonaar/benchmark-leak start",
+    "docs:dev": "pnpm --filter @clonaar/website dev",
     "readme-images": "node scripts/readme-images/build.mjs"
   },
   "devDependencies": {

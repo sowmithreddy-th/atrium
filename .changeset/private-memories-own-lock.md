@@ -1,7 +1,7 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/store-sqlite": minor
-"@atrium-memory/server": minor
+"@clonaar/core": minor
+"@clonaar/store-sqlite": minor
+"@clonaar/server": minor
 ---
 
 **Private memories have each member's own lock.** They are locked with a key that only the member's

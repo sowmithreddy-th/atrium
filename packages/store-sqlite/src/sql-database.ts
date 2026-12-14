@@ -1,5 +1,5 @@
 /**
- * The few things Atrium's store needs from a SQLite database. Two databases provide them: a file
+ * The few things Clonaar Memory's store needs from a SQLite database. Two databases provide them: a file
  * opened with better-sqlite3 (`SqliteStore`), and the database inside a Cloudflare Durable Object.
  * Both run statements synchronously, so the store's SQL and its transactions are the same on both.
  */

@@ -28,7 +28,7 @@ Run `build`, `test` and `lint` before finishing any change.
   and the daily check for a new version in `updates.ts`, which sends nothing and can be turned off.
   Add no other.
 - **No real personal data** in tests, fixtures, examples or benchmarks. Use invented people.
-- **Package boundaries.** `filter` and `client` depend on nothing in Atrium at run time, and `client` runs
+- **Package boundaries.** `filter` and `client` depend on nothing in Clonaar Memory at run time, and `client` runs
   anywhere `fetch` does, so it must not use Node.js APIs. The Python client (`python/`) mirrors `client`
   method for method; change both together, and edit `python/scripts/generate.py`, not the generated
   `_client.py` and `_async_client.py`. `core` holds every rule and has no network
@@ -39,7 +39,7 @@ Run `build`, `test` and `lint` before finishing any change.
 - **Documentation site.** `website/` copies `docs/*.md` and the package READMEs at build time. Edit those
   sources, never the copies; a page that is only on the site is written in `website/src/content/docs/`.
 - A change to a published package needs a changeset (`pnpm changeset`). A change to the Python client is
-  recorded against `@atrium-memory/client`: the two share a version. Releases are made only by
+  recorded against `@clonaar/client`: the two share a version. Releases are made only by
   `.github/workflows/release.yml`; see `docs/releasing.md`.
 - **Filter prompts.** Any change to `packages/filter/src/prompts.ts` bumps `PROMPT_VERSION` and is judged
   on the benchmark's `development` split. The `held_out` split is never used to tune a prompt.

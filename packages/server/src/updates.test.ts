@@ -1,5 +1,5 @@
-import type { Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import type { Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import { loadConfig } from './config.js';
@@ -18,7 +18,7 @@ let asked: { url: string; init: RequestInit | undefined }[];
 let answer: () => Response | Promise<Response>;
 let clock: number;
 
-const latest = (version: string, url = `https://github.com/x/atrium/releases/tag/v${version}`) =>
+const latest = (version: string, url = `https://github.com/x/clonaar/releases/tag/v${version}`) =>
   Response.json({ version, url });
 
 // The makers' real site is not named here; tests allow makers.example in its place.
@@ -29,15 +29,16 @@ const SITES = {
 };
 const NEWS = {
   id: 'makers-news',
-  text: 'News from the makers of Atrium.',
-  url: 'https://makers.example/?from=atrium',
-  android: 'https://play.google.com/store/apps/details?id=example.app&referrer=utm_source%3Datrium',
-  ios: 'https://apps.apple.com/app/id123?ct=atrium',
+  text: 'News from the makers of Clonaar Memory.',
+  url: 'https://makers.example/?from=clonaar',
+  android:
+    'https://play.google.com/store/apps/details?id=example.app&referrer=utm_source%3Dclonaar',
+  ios: 'https://apps.apple.com/app/id123?ct=clonaar',
 };
 const withAnnouncement = (announcement: unknown) => () =>
   Response.json({
     version: '9.0.0',
-    url: 'https://github.com/x/atrium/releases/tag/v9.0.0',
+    url: 'https://github.com/x/clonaar/releases/tag/v9.0.0',
     announcement,
   });
 
@@ -111,7 +112,7 @@ describe('the daily check for a newer version', () => {
     await same.due();
     expect(same.status().newer).toEqual({
       version: '1.1.0',
-      url: 'https://github.com/x/atrium/releases/tag/v1.1.0',
+      url: 'https://github.com/x/clonaar/releases/tag/v1.1.0',
     });
   });
 
@@ -147,7 +148,7 @@ describe('the daily check for a newer version', () => {
     const updates = await check(false);
     expect(updates.due()).toBeUndefined();
     expect(updates.status().fixed).toBe(true);
-    expect(await updates.turn(true)).toMatch(/ATRIUM_UPDATE_CHECK/);
+    expect(await updates.turn(true)).toMatch(/CLONAAR_UPDATE_CHECK/);
     expect(asked).toHaveLength(0);
   });
 
@@ -207,10 +208,10 @@ describe('the daily check for a newer version', () => {
     expect(isNewer('nonsense', '1.0.0')).toBe(false);
   });
 
-  it('is turned off by ATRIUM_UPDATE_CHECK=off', () => {
+  it('is turned off by CLONAAR_UPDATE_CHECK=off', () => {
     expect(loadConfig({}).updateCheck).toBe(true);
-    expect(loadConfig({ ATRIUM_UPDATE_CHECK: 'off' }).updateCheck).toBe(false);
-    expect(() => loadConfig({ ATRIUM_UPDATE_CHECK: 'no' })).toThrow(/ATRIUM_UPDATE_CHECK/);
+    expect(loadConfig({ CLONAAR_UPDATE_CHECK: 'off' }).updateCheck).toBe(false);
+    expect(() => loadConfig({ CLONAAR_UPDATE_CHECK: 'no' })).toThrow(/CLONAAR_UPDATE_CHECK/);
   });
 });
 
@@ -301,8 +302,8 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     await send('/account');
     let page = await (await send('/admin')).text();
 
-    expect(page).toContain('Atrium 9.0.0 is out.');
-    expect(page).toContain('href="https://github.com/x/atrium/releases/tag/v9.0.0"');
+    expect(page).toContain('Clonaar Memory 9.0.0 is out.');
+    expect(page).toContain('href="https://github.com/x/clonaar/releases/tag/v9.0.0"');
     expect(page).toContain('docker compose pull');
     expect(page).toContain('It sends nothing about you or the people here');
     // One switch, already on, that saves when it is flipped.
@@ -314,7 +315,7 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     const off = await send('/admin/settings/updates', { form });
     expect(off.headers.get('location')).toContain('done=updates-off');
     page = await (await send('/admin')).text();
-    expect(page).not.toContain('Atrium 9.0.0 is out.');
+    expect(page).not.toContain('Clonaar Memory 9.0.0 is out.');
     expect(page).toContain('<input type="checkbox" role="switch" name="on" value="true">');
     const on = await send('/admin/settings/updates', { form, on: 'true' });
     expect(on.headers.get('location')).toContain('done=updates-on');
@@ -329,11 +330,11 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari/604.1';
 
     let page = await (await send('/account')).text();
-    expect(page).toContain('From the makers of Atrium');
-    expect(page).toContain('News from the makers of Atrium.');
+    expect(page).toContain('From the makers of Clonaar Memory');
+    expect(page).toContain('News from the makers of Clonaar Memory.');
     // On a computer: the page first, both stores beside it; no link says where it came from.
     expect(page).toContain(
-      'href="https://makers.example/?from=atrium" target="_blank" rel="noopener noreferrer">Learn more',
+      'href="https://makers.example/?from=clonaar" target="_blank" rel="noopener noreferrer">Learn more',
     );
     expect(page).toContain('>Google Play</a>');
     expect(page).toContain('>App Store</a>');
@@ -353,14 +354,14 @@ describe('the check in a running server', { timeout: 30_000 }, () => {
     const closed = await send('/account/announcement/close', { form, announcement: NEWS.id });
     expect(closed.headers.get('location')).toContain('done=announcement-closed');
     page = await (await send('/account')).text();
-    expect(page).not.toContain('From the makers of Atrium');
+    expect(page).not.toContain('From the makers of Clonaar Memory');
   });
 
-  it('says it is set in the environment when ATRIUM_UPDATE_CHECK=off', async () => {
+  it('says it is set in the environment when CLONAAR_UPDATE_CHECK=off', async () => {
     const { send, setUp } = await start(false);
     await setUp();
     const page = await (await send('/admin')).text();
-    expect(page).toContain('Turned off by <code>ATRIUM_UPDATE_CHECK</code>');
+    expect(page).toContain('Turned off by <code>CLONAAR_UPDATE_CHECK</code>');
     expect(page).toContain('value="true" disabled>');
     expect(asked).toHaveLength(0);
   });

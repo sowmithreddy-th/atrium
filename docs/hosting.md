@@ -1,13 +1,13 @@
-# Running Atrium for families and friends
+# Running Clonaar Memory for families and friends
 
-`packages/cloudflare/src/hosted` runs Atrium on one domain for everyone, so nobody needs a
-Cloudflare account, Docker or a model key of their own. Each person has their own Atrium, and
+`packages/cloudflare/src/hosted` runs Clonaar Memory on one domain for everyone, so nobody needs a
+Cloudflare account, Docker or a model key of their own. Each person has their own Clonaar Memory, and
 groups are only lists of who shares with whom.
 
 - **One home per person** at `https://<domain>/`: a name, a username and a password. Their memories,
   their key and their connected assistants live in their own home (a Durable Object, `PersonHome`,
   `idFromName(<username>)`), with its own SQLite database and its own encryption key in KV
-  (`home:<username>`). Usernames follow the same rules as in every Atrium (lowercase letters,
+  (`home:<username>`). Usernames follow the same rules as in every server (lowercase letters,
   numbers, dots and underscores, up to 30) and are unique across the service, since only one home
   can have a name; a deleted account's username is never given out again. A recovery key is shown
   once at sign-up; it is the only way back after a forgotten password.

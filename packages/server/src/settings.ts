@@ -1,4 +1,4 @@
-import { type AtriumStore, parsePersonId } from '@atrium-memory/core';
+import { type ClonaarMemoryStore, parsePersonId } from '@clonaar/core';
 
 /** The language model the filter uses. */
 export interface ModelSettings {
@@ -46,7 +46,7 @@ const NAMES = {
 } as const;
 
 export async function readSettings(
-  store: AtriumStore,
+  store: ClonaarMemoryStore,
   environment: EnvironmentSettings,
 ): Promise<ServerSettings> {
   const saved = await store.getSettings();
@@ -73,7 +73,7 @@ export async function readSettings(
 }
 
 export async function saveSettings(
-  store: AtriumStore,
+  store: ClonaarMemoryStore,
   changes: {
     serverName?: string;
     publicUrl?: string | null;
@@ -176,7 +176,7 @@ export function readModelForm(
   }
   if (!apiKey && choice !== 'own') {
     return {
-      problem: `Paste your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key. Atrium uses it only to sort facts.`,
+      problem: `Paste your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key. Clonaar Memory uses it only to sort facts.`,
     };
   }
   return {

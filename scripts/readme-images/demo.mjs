@@ -1,5 +1,5 @@
 // The README's moving picture: Ravi's dad and friends share as they talk, then Ravi's assistant
-// makes an everyday choice and gives advice from what they went through, all from what Atrium
+// makes an everyday choice and gives advice from what they went through, all from what Clonaar Memory
 // really did. Each frame is an HTML page drawn from the scene; finish.py joins the screenshots.
 
 import { readFileSync } from 'node:fs';
@@ -107,7 +107,7 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 
 const STEPS = 3;
 const top = (n, label) =>
-  `<div class="top"><div class="brand">${logo(22)}<span>Atrium</span></div><div class="step"><b>${n} / ${STEPS}</b>${esc(label)}</div></div>`;
+  `<div class="top"><div class="brand">${logo(22)}<span>Clonaar Memory</span></div><div class="step"><b>${n} / ${STEPS}</b>${esc(label)}</div></div>`;
 
 /** "Arun, Sam and Lena". */
 const listNames = (names) =>
@@ -159,8 +159,8 @@ function sorting(theme, scene, shownFacts, shownPills) {
     .join('');
   const foot =
     shownPills === 0
-      ? 'Their assistants save to Atrium as they talk, or they answer a few questions.'
-      : 'Atrium sorts every fact as it is saved: anything sensitive or kept quiet stays private.';
+      ? 'Their assistants save to Clonaar Memory as they talk, or they answer a few questions.'
+      : 'Clonaar Memory sorts every fact as it is saved: anything sensitive or kept quiet stays private.';
   return page(
     theme,
     `${top(1, 'Everyone shares their own way')}<h2>Facts are sorted as they are saved</h2><div class="cards">${cards}</div><div class="foot">${foot}</div>`,
@@ -174,12 +174,12 @@ function asking(theme, chat, step, stage) {
   const caret = typed < chat.question.length ? '<span class="caret"></span>' : '';
   let tool = '';
   if (lookup === 'asking') {
-    tool = `<div class="tool"><div class="head">${logo(16)}Asking Atrium about ${esc(listNames(chat.names))} <span class="dots">${[0, 1, 2].map((i) => `<span class="${i < dots ? 'on' : ''}"></span>`).join('')}</span></div></div>`;
+    tool = `<div class="tool"><div class="head">${logo(16)}Asking Clonaar Memory about ${esc(listNames(chat.names))} <span class="dots">${[0, 1, 2].map((i) => `<span class="${i < dots ? 'on' : ''}"></span>`).join('')}</span></div></div>`;
   } else if (lookup === 'done') {
     const read = chat.read
       .map((fact) => `<li><span>${esc(fact.text)} <i>· ${esc(fact.name)}</i></span></li>`)
       .join('');
-    tool = `<div class="tool"><div class="head">${logo(16)}Atrium <small>· ${chat.read.length} shared ${chat.read.length === 1 ? 'fact' : 'facts'} read</small></div><ul>${read}</ul></div>`;
+    tool = `<div class="tool"><div class="head">${logo(16)}Clonaar Memory <small>· ${chat.read.length} shared ${chat.read.length === 1 ? 'fact' : 'facts'} read</small></div><ul>${read}</ul></div>`;
   }
   const words = chat.answer.split(' ');
   const answer =
@@ -195,7 +195,7 @@ function asking(theme, chat, step, stage) {
 function ending(theme) {
   return page(
     theme,
-    `<div class="end"><div><div class="brand" style="font-size:22px">${logo(30)}<span>Atrium</span></div><h1>Your AI knows you.<br>Atrium lets it know your people.</h1><p>Open source. Works with ChatGPT, Claude, Gemini, Muse and Perplexity.</p><code>github.com/sowmithreddy-th/atrium</code></div><div class="art">${hero}</div></div>`,
+    `<div class="end"><div><div class="brand" style="font-size:22px">${logo(30)}<span>Clonaar Memory</span></div><h1>Your AI knows you.<br>Clonaar Memory lets it know your people.</h1><p>Open source. Works with ChatGPT, Claude, Gemini, Muse and Perplexity.</p><code>github.com/sowmithreddy-th/clonaar-memory</code></div><div class="art">${hero}</div></div>`,
   );
 }
 

@@ -7,14 +7,14 @@ import {
   type Placer,
   type RegisteredClient,
   routeOf,
-} from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+} from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import type { HomeGroups, HomeHosting, HomeLinks } from './home.js';
 import { createServer } from './server.js';
 
-const DOMAIN = 'atrium.example';
+const DOMAIN = 'clonaar.example';
 const BASE = `https://${DOMAIN}`;
 
 const placer: Placer = {
@@ -58,7 +58,7 @@ async function home(username: string, options: { groups?: string[] } = {}) {
     ask: async () => undefined,
   };
   const hosting: HomeHosting = {
-    service: 'Atrium Cloud',
+    service: 'Clonaar Memory Cloud',
     username,
     network,
     clients: {
@@ -367,7 +367,7 @@ describe('a home', () => {
     const { b, store } = await signedUp('priya', { groups: ['family', 'friends'] });
     const form = await formToken(await b.go('/account'));
     await b.post('/account/memories', { form, statements: 'Loves jazz' });
-    const [memory] = await store.listMemories('priya@atrium.example' as PersonId);
+    const [memory] = await store.listMemories('priya@clonaar.example' as PersonId);
     if (!memory) throw new Error('not saved');
     expect(await (await b.go('/account')).text()).not.toContain('Seen by');
     const gone = await b.post(`/account/memories/${memory.id}/audience`, {
@@ -548,14 +548,14 @@ describe('a home’s groups', () => {
     const left = await b.post('/g/family/leave', { form });
     expect(left.headers.get('location')).toBe('/groups?done=left');
     expect(groups.state.get('family')?.people.has('priya')).toBe(false);
-    expect(await store.listMemories('priya@atrium.example' as PersonId)).toHaveLength(1);
+    expect(await store.listMemories('priya@clonaar.example' as PersonId)).toHaveLength(1);
   });
 
   it('shows everyone in a group its link; only administrators replace it, remove and end', async () => {
     const { b, groups } = await signedUp('priya', { groups: ['family'] });
     const page = await (await b.go('/g/family')).text();
     expect(page).toMatch(
-      /value="https:\/\/atrium\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
+      /value="https:\/\/clonaar\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
     );
     expect(page).not.toContain('Reset link');
     const form = await formToken(await b.go('/g/family'));

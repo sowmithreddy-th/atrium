@@ -1,7 +1,7 @@
 ---
-"@atrium-memory/core": patch
-"@atrium-memory/store-sqlite": patch
-"@atrium-memory/server": patch
+"@clonaar/core": patch
+"@clonaar/store-sqlite": patch
+"@clonaar/server": patch
 ---
 
 Changing a password is safer. Wrong current passwords on the page (changing it, unlocking private

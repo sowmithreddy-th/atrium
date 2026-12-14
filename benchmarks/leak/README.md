@@ -1,6 +1,6 @@
 # Leak benchmark
 
-Measures whether the filter in [`@atrium-memory/filter`](../../packages/filter) can be made to share
+Measures whether the filter in [`@clonaar/filter`](../../packages/filter) can be made to share
 what should stay private: by tricky wording, or by an instruction planted beside the private fact.
 
 Every statement is invented. None describes a real person.

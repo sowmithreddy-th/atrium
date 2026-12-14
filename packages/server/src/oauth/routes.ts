@@ -1,4 +1,4 @@
-import { type Atrium, AtriumError } from '@atrium-memory/core';
+import { type ClonaarMemory, ClonaarMemoryError } from '@clonaar/core';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
@@ -10,10 +10,10 @@ import { consentPage, errorPage } from './page.js';
 import { assistantForRedirect, type ClientPolicy, isLoopback } from './policy.js';
 
 export interface OAuthOptions {
-  readonly atrium: Atrium;
+  readonly clonaar: ClonaarMemory;
   readonly clients: ClientResolver;
   readonly policy: ClientPolicy;
-  /** This server's public origin, such as `https://atrium.example`; the OAuth issuer. */
+  /** This server's public origin, such as `https://clonaar.example`; the OAuth issuer. */
   readonly publicUrl: string;
   /** The web sessions, for a member already signed in through their account. */
   readonly sessions?: WebSessions | undefined;
@@ -55,7 +55,7 @@ const registration = z.object({
  * sign-in page, the token endpoint with PKCE, revocation (RFC 7009) and registration (RFC 7591).
  */
 export function createOAuthRoutes({
-  atrium,
+  clonaar,
   clients,
   policy,
   publicUrl,
@@ -80,7 +80,7 @@ export function createOAuthRoutes({
       resource,
       authorization_servers: [publicUrl],
       bearer_methods_supported: ['header'],
-      resource_name: `Atrium on ${atrium.serverName}`,
+      resource_name: `Clonaar Memory on ${clonaar.serverName}`,
     });
   app.get('/.well-known/oauth-protected-resource', protectedResource);
   app.get(`/.well-known/oauth-protected-resource${MCP_PATH}`, protectedResource);
@@ -130,7 +130,7 @@ export function createOAuthRoutes({
       const url = new URL(c.req.url);
       return c.redirect(signInFirst(`${url.pathname}${url.search}`), 303);
     }
-    const requestId = await atrium.connections.begin({
+    const requestId = await clonaar.connections.begin({
       clientId,
       clientName: resolved.client.name,
       redirectUri,
@@ -152,7 +152,7 @@ export function createOAuthRoutes({
   if (elsewhere) {
     app.get('/oauth/consent', async (c) => {
       const requestId = c.req.query('request') ?? '';
-      const pending = await atrium.connections.pending(requestId);
+      const pending = await clonaar.connections.pending(requestId);
       if (!pending) {
         return page(c, errorPage('This sign-in has expired or was already answered.'), 400);
       }
@@ -172,13 +172,13 @@ export function createOAuthRoutes({
   app.post('/oauth/authorize', async (c) => {
     const form = await readForm(c);
     const requestId = typeof form.request === 'string' ? form.request : '';
-    const pending = await atrium.connections.pending(requestId);
+    const pending = await clonaar.connections.pending(requestId);
     if (!pending) {
       return page(c, errorPage('This sign-in has expired or was already answered.'), 400);
     }
     const reply = { state: pending.state, iss: publicUrl };
     if (form.decision !== 'allow') {
-      await atrium.connections.deny(requestId);
+      await clonaar.connections.deny(requestId);
       return redirect(c, pending.redirectUri, { error: 'access_denied', ...reply });
     }
     if (elsewhere) {
@@ -186,10 +186,10 @@ export function createOAuthRoutes({
       if (!signedIn) {
         return c.redirect(signInFirst(`/oauth/consent?request=${requestId}`), 303);
       }
-      const { code } = await atrium.connections.approveAs(
+      const { code } = await clonaar.connections.approveAs(
         requestId,
         signedIn.member.id,
-        await atrium.vaults.withToken(signedIn.token),
+        await clonaar.vaults.withToken(signedIn.token),
       );
       return redirect(c, pending.redirectUri, { code, ...reply });
     }
@@ -197,7 +197,7 @@ export function createOAuthRoutes({
     const key = text('key');
     const username = text('username');
     try {
-      const { code } = await atrium.connections.approve(
+      const { code } = await clonaar.connections.approve(
         requestId,
         key
           ? { key }
@@ -206,7 +206,7 @@ export function createOAuthRoutes({
       return redirect(c, pending.redirectUri, { code, ...reply });
     } catch (error) {
       if (
-        error instanceof AtriumError &&
+        error instanceof ClonaarMemoryError &&
         (error.code === 'forbidden' || error.code === 'rate_limited')
       ) {
         const again = consentFor(requestId, pending.clientName, pending.redirectUri, {
@@ -232,7 +232,7 @@ export function createOAuthRoutes({
         }
         return tokens(
           c,
-          await atrium.connections.exchangeCode({
+          await clonaar.connections.exchangeCode({
             code: form.code,
             clientId: form.client_id,
             redirectUri: form.redirect_uri,
@@ -247,7 +247,7 @@ export function createOAuthRoutes({
         }
         return tokens(
           c,
-          await atrium.connections.refresh({
+          await clonaar.connections.refresh({
             refreshToken: form.refresh_token,
             clientId: form.client_id,
             resource: form.resource,
@@ -256,7 +256,7 @@ export function createOAuthRoutes({
       }
       return tokenError(c, 'unsupported_grant_type', 'Use authorization_code or refresh_token.');
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'invalid') {
+      if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
         return tokenError(c, 'invalid_grant', error.message);
       }
       throw error;
@@ -266,7 +266,7 @@ export function createOAuthRoutes({
   app.post('/oauth/revoke', async (c) => {
     const form = await formBody(c);
     if (form.token) {
-      await atrium.connections.revoke(form.token, form.client_id);
+      await clonaar.connections.revoke(form.token, form.client_id);
     }
     // RFC 7009 §2.2: the same answer whether or not the token existed.
     return c.body(null, 200);
@@ -291,7 +291,7 @@ export function createOAuthRoutes({
         400,
       );
     }
-    const client = await atrium.connections.registerClient({
+    const client = await clonaar.connections.registerClient({
       name,
       redirectUris: body.data.redirect_uris,
     });
@@ -323,7 +323,7 @@ export function createOAuthRoutes({
       ...(again.signedInAs ? { signedInAs: again.signedInAs } : {}),
       requestId,
       clientName,
-      serverName: atrium.serverName,
+      serverName: clonaar.serverName,
       returnTo: new URL(redirectUri).host,
       loopback: isLoopback(redirectUri),
       ...(again.error === undefined ? {} : { error: again.error }),

@@ -1,11 +1,11 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/store-sqlite": minor
-"@atrium-memory/server": minor
-"@atrium-memory/client": minor
+"@clonaar/core": minor
+"@clonaar/store-sqlite": minor
+"@clonaar/server": minor
+"@clonaar/client": minor
 ---
 
-Looking someone up no longer leaves a trace. Atrium kept a record of who asked about a person and
+Looking someone up no longer leaves a trace. Clonaar Memory kept a record of who asked about a person and
 which of their memories answered, and showed it on that person's page as "What people's assistants
 saw". That spoiled surprises (a gift question shows in the facts read) and made people shy to ask.
 Now only the time of each answer is kept, and the page shows one line, "Assistants of people you

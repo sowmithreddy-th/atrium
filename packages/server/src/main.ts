@@ -1,13 +1,35 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { resetPassword, USAGE } from './cli.js';
-import { loadConfig } from './config.js';
+import { type Config, loadConfig } from './config.js';
 import { openDatabase } from './encryption.js';
 import { checkModel, createPlacer } from './model.js';
 import { createServer } from './server.js';
 
 const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
+
+/**
+ * A server set up while Clonaar Memory was called Atrium keeps its files: its database, atrium.db,
+ * when none exists under the new name in the same folder, and the key beside it, atrium.key, when no
+ * key file was named and none exists under the new name.
+ */
+function keepOldFiles(config: Config): Config {
+  if (config.database === ':memory:') return config;
+  const folder = dirname(config.database);
+  const oldDatabase = join(folder, 'atrium.db');
+  const database =
+    !existsSync(config.database) && existsSync(oldDatabase) ? oldDatabase : config.database;
+  const newKey = join(folder, 'clonaar-memory.key');
+  const oldKey = join(folder, 'atrium.key');
+  const keyFile =
+    config.keyFile === newKey && !existsSync(newKey) && existsSync(oldKey)
+      ? oldKey
+      : config.keyFile;
+  return { ...config, database, ...(keyFile ? { keyFile } : {}) };
+}
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -24,7 +46,7 @@ async function main() {
     process.exit(2);
   }
 
-  const config = loadConfig();
+  const config = keepOldFiles(loadConfig());
   const { store, encryption, created } = await openDatabase(config);
   if (created && encryption?.path) {
     console.log(
@@ -39,7 +61,7 @@ async function main() {
     }
     return;
   }
-  const atrium = await createServer({
+  const clonaar = await createServer({
     store,
     config,
     encryption,
@@ -50,14 +72,14 @@ async function main() {
   });
 
   const server = serve(
-    { fetch: atrium.fetch, hostname: config.host, port: config.port },
+    { fetch: clonaar.fetch, hostname: config.host, port: config.port },
     async (info) => {
-      const name = atrium.serverName ? ` as ${atrium.serverName}` : '';
-      console.log(`Atrium ${VERSION} is listening on port ${info.port}${name}`);
+      const name = clonaar.serverName ? ` as ${clonaar.serverName}` : '';
+      console.log(`Clonaar Memory ${VERSION} is listening on port ${info.port}${name}`);
       // Inside a container the address it listens on is not the one a browser uses.
       const host =
         config.environment.publicUrl ?? `http://localhost:${config.browserPort ?? info.port}`;
-      await atrium.announce(host);
+      await clonaar.announce(host);
     },
   );
 

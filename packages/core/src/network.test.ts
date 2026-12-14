@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryStore } from './__tests__/memory-store.js';
-import { type Atrium, createAtrium, type Network, type Placer } from './atrium.js';
-import { AtriumError } from './errors.js';
+import {
+  type ClonaarMemory,
+  createClonaarMemory,
+  type Network,
+  type Placer,
+} from './clonaar-memory.js';
+import { ClonaarMemoryError } from './errors.js';
 import type { PersonId } from './person-id.js';
 import { routeOf } from './secrets.js';
 
@@ -27,15 +32,15 @@ const placer: Placer = {
   },
 };
 
-const SERVER = 'atrium.example';
+const SERVER = 'clonaar.example';
 const id = (username: string) => `${username}@${SERVER}` as PersonId;
 
 /**
- * A service in miniature: each person's own Atrium (their home), and groups that are only lists of
+ * A service in miniature: each person's own Clonaar Memory (their home), and groups that are only lists of
  * usernames with each member's share switch, as the hosted service keeps them.
  */
 function service() {
-  const homes = new Map<string, Atrium>();
+  const homes = new Map<string, ClonaarMemory>();
   const groups = new Map<string, Map<string, boolean>>();
   let reachable = true;
 
@@ -89,7 +94,8 @@ function service() {
             limit: input.limit,
           });
         } catch (error) {
-          if (error instanceof AtriumError && error.code === 'not_available') return undefined;
+          if (error instanceof ClonaarMemoryError && error.code === 'not_available')
+            return undefined;
           throw error;
         }
       },
@@ -98,7 +104,7 @@ function service() {
 
   return {
     async person(username: string, name: string) {
-      const home = createAtrium({
+      const home = createClonaarMemory({
         store: new InMemoryStore(),
         placer,
         serverName: SERVER,
@@ -124,7 +130,7 @@ function service() {
   };
 }
 
-async function texts(home: Atrium, actor: string, about: string, question = '') {
+async function texts(home: ClonaarMemory, actor: string, about: string, question = '') {
   const [answer] = await home.askMany(id(actor), { people: [about], question });
   return answer?.status === 'answered'
     ? answer.memories.map((memory) => memory.text).sort()
@@ -229,9 +235,9 @@ describe('people kept in their own homes, sharing through groups', () => {
     s.group('family', 'priya', 'ravi');
     await priya.peopleToAsk(id('priya'));
 
-    await expect(priya.setReaders(id('priya'), 'approved')).rejects.toThrow(AtriumError);
-    await expect(priya.approve(id('priya'), id('ravi'))).rejects.toThrow(AtriumError);
-    await expect(priya.requestAccess(id('priya'), id('ravi'))).rejects.toThrow(AtriumError);
+    await expect(priya.setReaders(id('priya'), 'approved')).rejects.toThrow(ClonaarMemoryError);
+    await expect(priya.approve(id('priya'), id('ravi'))).rejects.toThrow(ClonaarMemoryError);
+    await expect(priya.requestAccess(id('priya'), id('ravi'))).rejects.toThrow(ClonaarMemoryError);
   });
 
   it('a card never replaces the owner, and is removed only as a card', async () => {
@@ -250,7 +256,7 @@ describe('people kept in their own homes, sharing through groups', () => {
     await priya.removeCard(id('priya'));
     await priya.removeCard(id('ravi'));
     expect((await priya.getMember(id('priya'))).displayName).toBe('Priya');
-    await expect(priya.getMember(id('ravi'))).rejects.toThrow(AtriumError);
+    await expect(priya.getMember(id('ravi'))).rejects.toThrow(ClonaarMemoryError);
   });
 
   it('names its home in every secret it gives out', async () => {
@@ -268,12 +274,12 @@ describe('people kept in their own homes, sharing through groups', () => {
   });
 
   it('without a network, nothing changes: no groups to choose and no cards', async () => {
-    const atrium = createAtrium({ store: new InMemoryStore(), placer, serverName: SERVER });
-    await atrium.addMember({ handle: 'priya', displayName: 'Priya' });
-    const [kept] = await atrium.remember(id('priya'), ['Loves jazz']);
+    const clonaar = createClonaarMemory({ store: new InMemoryStore(), placer, serverName: SERVER });
+    await clonaar.addMember({ handle: 'priya', displayName: 'Priya' });
+    const [kept] = await clonaar.remember(id('priya'), ['Loves jazz']);
     if (kept?.status !== 'stored') throw new Error('not stored');
 
-    await expect(atrium.putCard(id('ravi'), 'Ravi')).rejects.toThrow(AtriumError);
-    expect(routeOf(await atrium.issueToken(id('priya')))).toBeUndefined();
+    await expect(clonaar.putCard(id('ravi'), 'Ravi')).rejects.toThrow(ClonaarMemoryError);
+    expect(routeOf(await clonaar.issueToken(id('priya')))).toBeUndefined();
   });
 });

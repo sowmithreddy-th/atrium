@@ -1,6 +1,6 @@
 ---
-"@atrium-memory/server": patch
-"@atrium-memory/core": patch
+"@clonaar/server": patch
+"@clonaar/core": patch
 ---
 
 The administration page, checked end to end:

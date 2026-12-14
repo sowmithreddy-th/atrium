@@ -1,6 +1,6 @@
 ---
-"@atrium-memory/core": patch
-"@atrium-memory/server": patch
+"@clonaar/core": patch
+"@clonaar/server": patch
 ---
 
 A new password can no longer start or end with a space ("Your password cannot start or end with a

@@ -1,12 +1,12 @@
 {
-  "name": "@atrium-memory/cloudflare",
+  "name": "@clonaar/cloudflare",
   "version": "0.0.0",
   "private": true,
-  "description": "Atrium on Cloudflare Workers: the whole server in one Durable Object, on the free plan.",
+  "description": "Clonaar Memory on Cloudflare Workers: the whole server in one Durable Object, on the free plan.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "url": "git+https://github.com/sowmithreddy-th/clonaar-memory.git",
     "directory": "packages/cloudflare"
   },
   "type": "module",
@@ -18,9 +18,9 @@
     "hosted:deploy": "wrangler deploy -c wrangler.hosted.jsonc"
   },
   "dependencies": {
-    "@atrium-memory/core": "workspace:*",
-    "@atrium-memory/server": "workspace:*",
-    "@atrium-memory/store-sqlite": "workspace:*"
+    "@clonaar/core": "workspace:*",
+    "@clonaar/server": "workspace:*",
+    "@clonaar/store-sqlite": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261202.1",

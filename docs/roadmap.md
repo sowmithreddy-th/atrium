@@ -1,6 +1,6 @@
 # Roadmap
 
-Atrium is built in milestones. Each one ends with its checks passing and its documentation written.
+Clonaar Memory is built in milestones. Each one ends with its checks passing and its documentation written.
 
 | Milestone                   | Scope                                                                                          | Status      |
 | --------------------------- | ---------------------------------------------------------------------------------------------- | ----------- |

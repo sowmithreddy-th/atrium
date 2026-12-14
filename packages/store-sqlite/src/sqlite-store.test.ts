@@ -2,12 +2,12 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  type AtriumError,
+  type ClonaarMemoryError,
   challengeOf,
-  createAtrium,
+  createClonaarMemory,
   type PersonId,
   type Placer,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { newKey } from './cipher.js';
@@ -48,29 +48,29 @@ afterEach(() => {
 
 async function withFamily() {
   const store = await memoryStore();
-  const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
-  await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-  await atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
-  return { store, atrium };
+  const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
+  await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+  await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
+  return { store, clonaar };
 }
 
 describe('SqliteStore', () => {
   it('runs the full flow: remember, approve, ask, count', async () => {
-    const { atrium } = await withFamily();
-    await atrium.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
-    await atrium.requestAccess(RAVI, 'mom');
-    await atrium.approve(MOM, 'ravi');
+    const { clonaar } = await withFamily();
+    await clonaar.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
+    await clonaar.requestAccess(RAVI, 'mom');
+    await clonaar.approve(MOM, 'ravi');
 
-    const answer = await atrium.ask(RAVI, { about: 'mom', question: 'garden gifts' });
+    const answer = await clonaar.ask(RAVI, { about: 'mom', question: 'garden gifts' });
 
     expect(answer.memories.map((memory) => memory.text)).toEqual(['Loves gardening']);
-    await expect(atrium.answersAbout(MOM, new Date(0))).resolves.toBe(1);
+    await expect(clonaar.answersAbout(MOM, new Date(0))).resolves.toBe(1);
   });
 
   it('round-trips memories with their reasons, newest first', async () => {
-    const { store, atrium } = await withFamily();
-    await atrium.remember(MOM, ['First']);
-    await atrium.remember(MOM, ['Has a secret']);
+    const { store, clonaar } = await withFamily();
+    await clonaar.remember(MOM, ['First']);
+    await clonaar.remember(MOM, ['Has a secret']);
 
     const memories = await store.listMemories(MOM);
 
@@ -84,9 +84,9 @@ describe('SqliteStore', () => {
   });
 
   it('sets a replaced memory aside and puts it back', async () => {
-    const { store, atrium } = await withFamily();
-    const [old] = await atrium.remember(MOM, ['Lives in Pune']);
-    const [now] = await atrium.remember(MOM, ['Moved to Delhi']);
+    const { store, clonaar } = await withFamily();
+    const [old] = await clonaar.remember(MOM, ['Lives in Pune']);
+    const [now] = await clonaar.remember(MOM, ['Moved to Delhi']);
     const oldId = old?.status === 'stored' ? old.memory.id : '';
     const newId = now?.status === 'stored' ? now.memory.id : '';
     const at = new Date('2026-12-10T10:00:00Z');
@@ -106,11 +106,11 @@ describe('SqliteStore', () => {
   });
 
   it('keeps where each memory was saved from, and what each key was made for', async () => {
-    const { store, atrium } = await withFamily();
-    await atrium.remember(MOM, ['Old fact']);
-    await atrium.remember(MOM, ['From the page'], { kind: 'page' });
-    await atrium.remember(MOM, ['From a script'], { kind: 'api' });
-    await atrium.remember(MOM, ['From Cursor'], { kind: 'assistant', name: 'Cursor' });
+    const { store, clonaar } = await withFamily();
+    await clonaar.remember(MOM, ['Old fact']);
+    await clonaar.remember(MOM, ['From the page'], { kind: 'page' });
+    await clonaar.remember(MOM, ['From a script'], { kind: 'api' });
+    await clonaar.remember(MOM, ['From Cursor'], { kind: 'assistant', name: 'Cursor' });
 
     const byText = Object.fromEntries(
       (await store.listMemories(MOM)).map((memory) => [memory.text, memory.savedVia]),
@@ -122,26 +122,29 @@ describe('SqliteStore', () => {
       'From a script': { kind: 'api' },
       'From Cursor': { kind: 'assistant', name: 'Cursor' },
     });
-    const labelled = await atrium.issueToken(MOM, { label: 'Claude Code' });
-    const plain = await atrium.issueToken(MOM);
-    await expect(atrium.authenticateKey(labelled)).resolves.toEqual({
+    const labelled = await clonaar.issueToken(MOM, { label: 'Claude Code' });
+    const plain = await clonaar.issueToken(MOM);
+    await expect(clonaar.authenticateKey(labelled)).resolves.toEqual({
       member: MOM,
       label: 'Claude Code',
     });
-    await expect(atrium.authenticateKey(plain)).resolves.toEqual({ member: MOM, label: undefined });
+    await expect(clonaar.authenticateKey(plain)).resolves.toEqual({
+      member: MOM,
+      label: undefined,
+    });
   });
 
   it('moves a member who has not joined, and every row naming them, to a new id', async () => {
-    const { store, atrium } = await withFamily();
+    const { store, clonaar } = await withFamily();
     const aunt = 'aunt@home.example' as PersonId;
     const meera = 'meera@home.example' as PersonId;
-    await atrium.addMember({ handle: 'aunt', displayName: 'Auntie' });
-    await atrium.accounts.createLink(aunt, MOM);
-    await atrium.requestAccess(RAVI, 'aunt');
-    await atrium.block(aunt, 'mom');
+    await clonaar.addMember({ handle: 'aunt', displayName: 'Auntie' });
+    await clonaar.accounts.createLink(aunt, MOM);
+    await clonaar.requestAccess(RAVI, 'aunt');
+    await clonaar.block(aunt, 'mom');
     await store.addAnswer(aunt, new Date());
-    await atrium.hideGuide(aunt);
-    await atrium.setReaders(aunt, 'approved');
+    await clonaar.hideGuide(aunt);
+    await clonaar.setReaders(aunt, 'approved');
 
     await expect(store.changeIdBeforeJoining(aunt, RAVI)).resolves.toBe('taken');
     await expect(store.changeIdBeforeJoining(aunt, meera)).resolves.toBe('changed');
@@ -201,9 +204,9 @@ describe('SqliteStore', () => {
   });
 
   it('makes a memory once meant for only some groups private, and forgets the groups', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
     folders.push(folder);
-    const path = join(folder, 'atrium.db');
+    const path = join(folder, 'clonaar-memory.db');
     const db = new Database(path);
     const before = MIGRATIONS.length - 1;
     for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
@@ -232,32 +235,34 @@ describe('SqliteStore', () => {
   });
 
   it('remembers that a member hid the getting-started steps', async () => {
-    const { atrium } = await withFamily();
-    await expect(atrium.guideHidden(MOM)).resolves.toBe(false);
-    await atrium.hideGuide(MOM);
-    await atrium.hideGuide(MOM);
-    await expect(atrium.guideHidden(MOM)).resolves.toBe(true);
-    await expect(atrium.guideHidden(RAVI)).resolves.toBe(false);
+    const { clonaar } = await withFamily();
+    await expect(clonaar.guideHidden(MOM)).resolves.toBe(false);
+    await clonaar.hideGuide(MOM);
+    await clonaar.hideGuide(MOM);
+    await expect(clonaar.guideHidden(MOM)).resolves.toBe(true);
+    await expect(clonaar.guideHidden(RAVI)).resolves.toBe(false);
   });
 
   it('blocks atomically: access both ways is removed with the block', async () => {
-    const { store, atrium } = await withFamily();
-    await atrium.approve(MOM, 'ravi');
-    await atrium.approve(RAVI, 'mom');
+    const { store, clonaar } = await withFamily();
+    await clonaar.approve(MOM, 'ravi');
+    await clonaar.approve(RAVI, 'mom');
 
-    await atrium.block(RAVI, 'mom');
+    await clonaar.block(RAVI, 'mom');
 
     await expect(store.listAccess({})).resolves.toEqual([]);
     await expect(store.isBlockedEitherWay(MOM, RAVI)).resolves.toBe(true);
-    const error = await atrium.ask(MOM, { about: 'ravi' }).catch((reason: AtriumError) => reason);
+    const error = await clonaar
+      .ask(MOM, { about: 'ravi' })
+      .catch((reason: ClonaarMemoryError) => reason);
     expect(error).toMatchObject({ code: 'not_available' });
   });
 
   it('keeps an access request when it is approved, updating its state', async () => {
-    const { store, atrium } = await withFamily();
-    const requested = await atrium.requestAccess(RAVI, 'mom');
+    const { store, clonaar } = await withFamily();
+    const requested = await clonaar.requestAccess(RAVI, 'mom');
 
-    await atrium.approve(MOM, 'ravi');
+    await clonaar.approve(MOM, 'ravi');
 
     const [access] = await store.listAccess({ owner: MOM });
     expect(access).toMatchObject({ state: 'approved', createdAt: requested.createdAt });
@@ -274,9 +279,9 @@ describe('SqliteStore', () => {
   });
 
   it('keeps only when each old read happened, and deletes who read what', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-answers-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-answers-'));
     folders.push(folder);
-    const file = join(folder, 'atrium.db');
+    const file = join(folder, 'clonaar-memory.db');
     {
       const old = new Database(file);
       for (const [index, sql] of MIGRATIONS.entries()) {
@@ -307,12 +312,16 @@ describe('SqliteStore', () => {
   });
 
   it('keeps data in a file across reopening and applies the schema once', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
     folders.push(folder);
-    const path = join(folder, 'atrium.db');
+    const path = join(folder, 'clonaar-memory.db');
 
     const first = await SqliteStore.open(path);
-    await createAtrium({ store: first, placer: shareAll, serverName: 'home.example' }).addMember({
+    await createClonaarMemory({
+      store: first,
+      placer: shareAll,
+      serverName: 'home.example',
+    }).addMember({
       handle: 'mom',
       displayName: 'Mom',
     });
@@ -324,9 +333,9 @@ describe('SqliteStore', () => {
   });
 
   it('refuses a database from a newer version', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
     folders.push(folder);
-    const path = join(folder, 'atrium.db');
+    const path = join(folder, 'clonaar-memory.db');
     const db = new Database(path);
     db.pragma('user_version = 999');
     db.close();
@@ -336,19 +345,19 @@ describe('SqliteStore', () => {
 });
 
 describe('connected assistants', () => {
-  const resource = 'https://atrium.example/mcp';
+  const resource = 'https://clonaar.example/mcp';
   const verifier = 'v'.repeat(43);
 
-  async function connect(atrium: ReturnType<typeof createAtrium>, token: string) {
-    const id = await atrium.connections.begin({
+  async function connect(clonaar: ReturnType<typeof createClonaarMemory>, token: string) {
+    const id = await clonaar.connections.begin({
       clientId: 'https://claude.ai/oauth/client',
       clientName: 'Claude',
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
       codeChallenge: challengeOf(verifier),
       resource,
     });
-    const { code } = await atrium.connections.approve(id, { key: token });
-    return atrium.connections.exchangeCode({
+    const { code } = await clonaar.connections.approve(id, { key: token });
+    return clonaar.connections.exchangeCode({
       code,
       clientId: 'https://claude.ai/oauth/client',
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
@@ -358,53 +367,53 @@ describe('connected assistants', () => {
 
   it('signs an assistant in, rotates its tokens and detects a replayed refresh token', async () => {
     const store = await memoryStore();
-    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-    const first = await connect(atrium, await atrium.issueToken(MOM));
+    const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+    const first = await connect(clonaar, await clonaar.issueToken(MOM));
 
-    await expect(atrium.connections.authenticate(first.accessToken, resource)).resolves.toBe(MOM);
-    const second = await atrium.connections.refresh({
+    await expect(clonaar.connections.authenticate(first.accessToken, resource)).resolves.toBe(MOM);
+    const second = await clonaar.connections.refresh({
       refreshToken: first.refreshToken,
       clientId: 'https://claude.ai/oauth/client',
     });
-    await expect(atrium.connections.list(MOM)).resolves.toEqual([
+    await expect(clonaar.connections.list(MOM)).resolves.toEqual([
       expect.objectContaining({ clientName: 'Claude' }),
     ]);
 
     await expect(
-      atrium.connections.refresh({
+      clonaar.connections.refresh({
         refreshToken: first.refreshToken,
         clientId: 'https://claude.ai/oauth/client',
       }),
     ).rejects.toMatchObject({ code: 'invalid' });
-    await expect(atrium.connections.authenticate(second.accessToken, resource)).resolves.toBe(
+    await expect(clonaar.connections.authenticate(second.accessToken, resource)).resolves.toBe(
       undefined,
     );
   });
 
   it('deletes connections and their tokens with the member sign-out', async () => {
     const store = await memoryStore();
-    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-    const issued = await connect(atrium, await atrium.issueToken(MOM));
+    const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+    const issued = await connect(clonaar, await clonaar.issueToken(MOM));
 
-    await expect(atrium.revokeTokens(MOM)).resolves.toBe(2);
+    await expect(clonaar.revokeTokens(MOM)).resolves.toBe(2);
     await expect(store.listConnections(MOM)).resolves.toEqual([]);
-    await expect(atrium.connections.authenticate(issued.accessToken, resource)).resolves.toBe(
+    await expect(clonaar.connections.authenticate(issued.accessToken, resource)).resolves.toBe(
       undefined,
     );
   });
 
   it('keeps web sessions and ends them with the member sign-out', async () => {
     const store = await memoryStore();
-    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-    const key = await atrium.issueToken(MOM);
-    const session = await atrium.sessions.start(key);
+    const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+    const key = await clonaar.issueToken(MOM);
+    const session = await clonaar.sessions.start(key);
 
-    await expect(atrium.sessions.authenticate(session?.token ?? '')).resolves.toBe(MOM);
-    await expect(atrium.revokeTokens(MOM)).resolves.toBe(2);
-    await expect(atrium.sessions.authenticate(session?.token ?? '')).resolves.toBeUndefined();
+    await expect(clonaar.sessions.authenticate(session?.token ?? '')).resolves.toBe(MOM);
+    await expect(clonaar.revokeTokens(MOM)).resolves.toBe(2);
+    await expect(clonaar.sessions.authenticate(session?.token ?? '')).resolves.toBeUndefined();
   });
 
   it('touches, deletes and expires web sessions', async () => {
@@ -434,9 +443,9 @@ describe('connected assistants', () => {
 
   it('keeps registered clients', async () => {
     const store = await memoryStore();
-    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
+    const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
 
-    const client = await atrium.connections.registerClient({
+    const client = await clonaar.connections.registerClient({
       name: 'Gemini',
       redirectUris: ['https://oauth-redirect.googleusercontent.com/r/x'],
     });
@@ -445,9 +454,9 @@ describe('connected assistants', () => {
   });
 
   it('reads memories and keys made before sources were recorded', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
     folders.push(folder);
-    const path = join(folder, 'atrium.db');
+    const path = join(folder, 'clonaar-memory.db');
     const db = new Database(path);
     const before = MIGRATIONS.length - 1;
     for (const migration of MIGRATIONS.slice(0, before)) db.exec(migration);
@@ -473,9 +482,9 @@ describe('connected assistants', () => {
   });
 
   it('upgrades a database made by the first schema', async () => {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
     folders.push(folder);
-    const path = join(folder, 'atrium.db');
+    const path = join(folder, 'clonaar-memory.db');
     const db = new Database(path);
     db.exec(MIGRATIONS[0] ?? '');
     db.prepare("INSERT INTO members VALUES ('mom@home.example', 'Mom', 0)").run();
@@ -493,9 +502,9 @@ describe('connected assistants', () => {
 
 describe('encryption key', () => {
   function folderPath() {
-    const folder = mkdtempSync(join(tmpdir(), 'atrium-store-'));
+    const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-store-'));
     folders.push(folder);
-    return { folder, path: join(folder, 'atrium.db') };
+    return { folder, path: join(folder, 'clonaar-memory.db') };
   }
 
   /** Every byte the database left in its folder, as text that a search can run over. */
@@ -506,9 +515,9 @@ describe('encryption key', () => {
   }
 
   async function fill(store: SqliteStore) {
-    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-    await atrium.remember(MOM, ['Loves Quillfeather jazz', 'Has a secret Zarthwick loan']);
+    const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+    await clonaar.remember(MOM, ['Loves Quillfeather jazz', 'Has a secret Zarthwick loan']);
     await store.putSettings({ model_api_key: 'sk-Plumbrook-key' });
   }
 
@@ -541,8 +550,8 @@ describe('encryption key', () => {
     const { folder, path } = folderPath();
     const key = newKey();
     const store = await SqliteStore.open(path, { key });
-    const atrium = createAtrium({ store, placer: shareAll, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
+    const clonaar = createClonaarMemory({ store, placer: shareAll, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
     // Text standing in for picture bytes, so a search of the file can find it if it is not locked.
     const picture = new TextEncoder().encode('Quillfeather-picture-bytes');
     await store.putPhoto(MOM, { data: picture, version: 'v1' });

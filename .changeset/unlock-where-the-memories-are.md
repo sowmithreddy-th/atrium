@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 When a browser was signed in without the password (with an access key, say) and cannot open the

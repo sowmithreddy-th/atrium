@@ -5,11 +5,11 @@ from datetime import datetime
 
 import pytest
 
-from atrium_memory import Atrium, AtriumAdmin, AtriumApiError
+from clonaar_memory import ClonaarMemory, ClonaarMemoryAdmin, ClonaarMemoryApiError
 
 from .conftest import SERVER_NAME, Server
 
-Member = Callable[[str], Atrium]
+Member = Callable[[str], ClonaarMemory]
 
 
 def test_saves_lists_moves_and_deletes_memories(member: Member) -> None:
@@ -50,7 +50,7 @@ def test_approves_asks_and_blocks(member: Member) -> None:
     assert saved.memory is not None
     mom.memories.set_placement(saved.memory.id, "shared")
 
-    with pytest.raises(AtriumApiError) as refused:
+    with pytest.raises(ClonaarMemoryApiError) as refused:
         ravi.ask(mom_id)
     assert refused.value.code == "not_available"
 
@@ -64,7 +64,7 @@ def test_approves_asks_and_blocks(member: Member) -> None:
 
     assert mom.blocks.add(ravi_id).blocked == ravi_id
     assert [block.blocked for block in mom.blocks.list()] == [ravi_id]
-    with pytest.raises(AtriumApiError) as blocked:
+    with pytest.raises(ClonaarMemoryApiError) as blocked:
         ravi.ask(mom_id)
     assert blocked.value.code == "not_available"
     mom.blocks.remove(ravi_id)
@@ -88,7 +88,7 @@ def test_leaving_and_removing_end_access(member: Member) -> None:
 def test_reports_invalid_input_and_a_bad_token(server: Server, member: Member) -> None:
     mom = member("mom")
 
-    with pytest.raises(AtriumApiError) as invalid:
+    with pytest.raises(ClonaarMemoryApiError) as invalid:
         mom.memories.save([])
     assert (invalid.value.code, invalid.value.status) == ("invalid", 400)
     assert "statements" in str(invalid.value)
@@ -97,8 +97,8 @@ def test_reports_invalid_input_and_a_bad_token(server: Server, member: Member) -
         mom.memories.save("Loves gardening")
 
     with (
-        Atrium(base_url=server.base_url, token="atr_nope") as stranger,
-        pytest.raises(AtriumApiError) as unauthorized,
+        ClonaarMemory(base_url=server.base_url, token="atr_nope") as stranger,
+        pytest.raises(ClonaarMemoryApiError) as unauthorized,
     ):
         stranger.me()
     assert (unauthorized.value.code, unauthorized.value.status) == ("unauthorized", 401)
@@ -108,26 +108,26 @@ def test_lists_no_connections_for_a_member_who_connected_no_assistant(member: Me
     mom = member("mom")
 
     assert mom.connections.list() == []
-    with pytest.raises(AtriumApiError) as missing:
+    with pytest.raises(ClonaarMemoryApiError) as missing:
         mom.connections.remove("nope")
     assert missing.value.code == "not_found"
 
 
-def test_admin_adds_members_and_signs_them_out(admin: AtriumAdmin, member: Member) -> None:
+def test_admin_adds_members_and_signs_them_out(admin: ClonaarMemoryAdmin, member: Member) -> None:
     mom = member("mom")
     mom_id = mom.me().id
 
     assert mom_id in [listed.id for listed in admin.list_members()]
     assert admin.revoke_tokens(mom_id) == 1
-    with pytest.raises(AtriumApiError) as signed_out:
+    with pytest.raises(ClonaarMemoryApiError) as signed_out:
         mom.me()
     assert signed_out.value.code == "unauthorized"
 
 
 def test_admin_is_refused_with_a_member_token(server: Server) -> None:
     with (
-        AtriumAdmin(base_url=server.base_url, token="atr_x") as not_admin,
-        pytest.raises(AtriumApiError) as refused,
+        ClonaarMemoryAdmin(base_url=server.base_url, token="atr_x") as not_admin,
+        pytest.raises(ClonaarMemoryApiError) as refused,
     ):
         not_admin.list_members()
     assert refused.value.code == "unauthorized"

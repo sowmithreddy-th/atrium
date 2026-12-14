@@ -1,8 +1,8 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/store-sqlite": minor
-"@atrium-memory/server": minor
-"@atrium-memory/client": minor
+"@clonaar/core": minor
+"@clonaar/store-sqlite": minor
+"@clonaar/server": minor
+"@clonaar/client": minor
 ---
 
 See that saving works:
@@ -17,5 +17,5 @@ See that saving works:
   what it saved.
 - **Standing instructions.** Each assistant's steps end with optional words to paste into its own
   instructions (Custom instructions, CLAUDE.md, Cursor User Rules, and so on), so it remembers to use
-  Atrium in every chat.
+  Clonaar Memory in every chat.
 - The store adds a migration: `tokens.label`, `memories.saved_via` and `memories.saved_by`.

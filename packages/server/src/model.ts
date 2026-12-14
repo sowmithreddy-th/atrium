@@ -1,11 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@atrium-memory/filter';
-import { anthropicModel } from '@atrium-memory/filter/anthropic';
-import { openAIModel } from '@atrium-memory/filter/openai';
+import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@clonaar/filter';
+import { anthropicModel } from '@clonaar/filter/anthropic';
+import { openAIModel } from '@clonaar/filter/openai';
 import OpenAI from 'openai';
 import type { ModelSettings } from './settings.js';
 
-/** How long the filter waits for the model when nothing else is set: `ATRIUM_MODEL_TIMEOUT`. */
+/** How long the filter waits for the model when nothing else is set: `CLONAAR_MODEL_TIMEOUT`. */
 export const DEFAULT_MODEL_TIMEOUT = 60_000;
 
 export function createModel(
@@ -39,7 +39,7 @@ export type ModelCheck =
   | {
       readonly model: ModelSettings;
       /**
-       * It answered, but too slowly for the wait Atrium gives it: facts saved at once would run out
+       * It answered, but too slowly for the wait Clonaar Memory gives it: facts saved at once would run out
        * of time and be kept private. Set when a one-word check took 5 seconds or more and the wait is
        * under 10 minutes; a laptop processor takes 10 to 20 seconds a fact.
        */
@@ -132,8 +132,8 @@ export async function checkModel(
 function withDockerTip(problem: string, model: ModelSettings): string {
   const host = model.baseURL ? new URL(model.baseURL).hostname : '';
   const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-  return local && problem.startsWith('Atrium could not reach')
-    ? `${problem} If Atrium runs in Docker, localhost is Atrium’s own container: use http://host.docker.internal:11434/v1 instead.`
+  return local && problem.startsWith('Clonaar Memory could not reach')
+    ? `${problem} If Clonaar Memory runs in Docker, localhost is Clonaar Memory’s own container: use http://host.docker.internal:11434/v1 instead.`
     : problem;
 }
 
@@ -184,14 +184,14 @@ export function describeModelError(error: unknown, timeoutMs = DEFAULT_MODEL_TIM
     error instanceof Anthropic.APIUserAbortError ||
     (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
   ) {
-    return `The model did not answer within ${Math.round(timeoutMs / 1_000)} seconds. Try again, or check its address. A model running on a processor without a graphics card can need longer: set ATRIUM_MODEL_TIMEOUT.`;
+    return `The model did not answer within ${Math.round(timeoutMs / 1_000)} seconds. Try again, or check its address. A model running on a processor without a graphics card can need longer: set CLONAAR_MODEL_TIMEOUT.`;
   }
   if (
     error instanceof OpenAI.APIConnectionError ||
     error instanceof Anthropic.APIConnectionError ||
     (error instanceof TypeError && /fetch/i.test(error.message))
   ) {
-    return 'Atrium could not reach the model’s server. Check the address and that it is running.';
+    return 'Clonaar Memory could not reach the model’s server. Check the address and that it is running.';
   }
   if (typeof status === 'number') {
     return `The provider answered with an error (${status}). Check the model and key, then try again.`;

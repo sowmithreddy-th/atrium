@@ -22,7 +22,7 @@ const link = (href: string, label: string, primary: boolean) =>
 /**
  * The makers' announcement on a member's page, until they close it. On a phone, the button leads to
  * that phone's app store; elsewhere, to the web page, with both stores beside it. The links open
- * without telling the site which Atrium they came from.
+ * without telling the site which Clonaar Memory they came from.
  */
 export function announcementCard(form: string, announcement: Announcement, device: Device): string {
   const store =
@@ -38,8 +38,8 @@ export function announcementCard(form: string, announcement: Announcement, devic
         ...(announcement.android ? [link(announcement.android, 'Google Play', false)] : []),
         ...(announcement.ios ? [link(announcement.ios, 'App Store', false)] : []),
       ];
-  return `<aside class="notice announcement" aria-label="From the makers of Atrium">
-  <p class="meta">From the makers of Atrium</p>
+  return `<aside class="notice announcement" aria-label="From the makers of Clonaar Memory">
+  <p class="meta">From the makers of Clonaar Memory</p>
   <p>${escapeHtml(announcement.text)}</p>
   <div class="row-actions">${links.join('')}${action(form, '/account/announcement/close', 'Close', { fields: { announcement: announcement.id } })}</div>
 </aside>`;

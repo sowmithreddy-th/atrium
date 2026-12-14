@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/filter": minor
+"@clonaar/filter": minor
 ---
 
 Add `createFilter`, which places statements about a person as `shared`, `private` or `never_store`

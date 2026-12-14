@@ -1,5 +1,5 @@
 /**
- * How often what this member shares answered someone's question: a count only. Atrium keeps no record
+ * How often what this member shares answered someone's question: a count only. Clonaar Memory keeps no record
  * of who asked, what, or which memories answered, so looking someone up stays private to the person
  * looking, and a question about a surprise stays a surprise.
  */

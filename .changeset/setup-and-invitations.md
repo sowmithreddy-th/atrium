@@ -1,7 +1,7 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/store-sqlite": minor
-"@atrium-memory/server": minor
+"@clonaar/core": minor
+"@clonaar/store-sqlite": minor
+"@clonaar/server": minor
 ---
 
 Set up and run a server from the browser. A server started with no settings shows a setup page,
@@ -13,7 +13,7 @@ a username and password (scrypt hashes, a pause after five wrong tries), on thei
 connecting an assistant, and can make an access key there with the command to paste into Claude
 Code or Cursor. Every environment variable is now optional and still wins over what the pages save.
 
-Core adds `atrium.accounts` (passwords and sign-in links), administrators (`admin` on `Member`,
+Core adds `clonaar-memory.accounts` (passwords and sign-in links), administrators (`admin` on `Member`,
 `setAdmin`, `removeMember`) and settings in the store; `connections.approve` now takes a password or
 a key. The SQLite store migrates to version 4. Administrators' own access keys also open the admin
-API; `ATRIUM_ADMIN_TOKEN` remains for scripts.
+API; `CLONAAR_ADMIN_TOKEN` remains for scripts.

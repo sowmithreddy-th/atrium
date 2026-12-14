@@ -1,5 +1,5 @@
 /** Error codes the server returns. */
-export type AtriumErrorCode =
+export type ClonaarMemoryErrorCode =
   | 'invalid'
   | 'unauthorized'
   | 'forbidden'
@@ -7,15 +7,15 @@ export type AtriumErrorCode =
   | 'not_available'
   | 'too_large'
   | 'internal'
-  /** The server could not be reached, or answered with something other than Atrium's errors. */
+  /** The server could not be reached, or answered with something other than Clonaar Memory's errors. */
   | 'network';
 
 /** A request the server refused, or one that could not be made. */
-export class AtriumApiError extends Error {
-  override readonly name = 'AtriumApiError';
+export class ClonaarMemoryApiError extends Error {
+  override readonly name = 'ClonaarMemoryApiError';
 
   constructor(
-    readonly code: AtriumErrorCode,
+    readonly code: ClonaarMemoryErrorCode,
     message: string,
     /** The HTTP status, or 0 when the server was not reached. */
     readonly status: number,
@@ -26,7 +26,7 @@ export class AtriumApiError extends Error {
 }
 
 export interface TransportOptions {
-  /** The server's address, such as `https://atrium.example`. */
+  /** The server's address, such as `https://clonaar.example`. */
   readonly baseUrl: string;
   readonly token: string;
   /** Defaults to the global `fetch`. */
@@ -75,9 +75,14 @@ export class Transport {
         signal: AbortSignal.timeout(this.#timeoutMs),
       });
     } catch (error) {
-      throw new AtriumApiError('network', 'The Atrium server could not be reached.', 0, {
-        cause: error,
-      });
+      throw new ClonaarMemoryApiError(
+        'network',
+        'The Clonaar Memory server could not be reached.',
+        0,
+        {
+          cause: error,
+        },
+      );
     }
     if (response.status === 204) {
       return undefined as T;
@@ -92,7 +97,7 @@ export class Transport {
         typeof payload?.detail === 'string'
           ? payload.detail
           : `The server answered ${response.status}.`;
-      throw new AtriumApiError(code as AtriumErrorCode, detail, response.status);
+      throw new ClonaarMemoryApiError(code as ClonaarMemoryErrorCode, detail, response.status);
     }
     return payload as T;
   }

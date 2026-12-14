@@ -55,7 +55,7 @@ class AsyncAccessResource:
         return await self._transport.send(_api.access_overview())
 
     async def set_readers(self, readers: Readers) -> Readers:
-        """Chooses who may read my shared memories: everyone on this Atrium, or only people I
+        """Chooses who may read my shared memories: everyone on this server, or only people I
         approve."""
         return await self._transport.send(_api.set_readers(readers))
 
@@ -106,13 +106,13 @@ class AsyncConnectionsResource:
         return await self._transport.send(_api.remove_connection(connection_id))
 
 
-class AsyncAtrium:
-    """Acts for one member of an Atrium server.
+class AsyncClonaarMemory:
+    """Acts for one member of a Clonaar Memory server.
 
     ```python
-    async with AsyncAtrium(base_url="https://atrium.example", token="atr_...") as atrium:
-        await atrium.memories.save(["Is training for the Chicago marathon in October"])
-        answer = await atrium.ask("mom", question="birthday gift ideas")
+    async with AsyncClonaarMemory(base_url="https://clonaar.example", token="atr_...") as clonaar:
+        await clonaar.memories.save(["Is training for the Chicago marathon in October"])
+        answer = await clonaar.ask("mom", question="birthday gift ideas")
     ```
     """
 
@@ -124,9 +124,9 @@ class AsyncAtrium:
         timeout: float = DEFAULT_TIMEOUT,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
-        """``base_url`` and ``token`` default to ``ATRIUM_BASE_URL`` and
-        ``ATRIUM_TOKEN``. ``timeout`` is in seconds."""
-        base_url, token = settings(base_url, token, "ATRIUM_TOKEN")
+        """``base_url`` and ``token`` default to ``CLONAAR_BASE_URL`` and
+        ``CLONAAR_TOKEN``. ``timeout`` is in seconds."""
+        base_url, token = settings(base_url, token, "CLONAAR_TOKEN")
         self._transport = AsyncTransport(base_url, token, timeout, http_client)
         self.memories = AsyncMemoriesResource(self._transport)
         self.access = AsyncAccessResource(self._transport)
@@ -142,14 +142,14 @@ class AsyncAtrium:
     ) -> Answer:
         """Reads what another member has shared, best match to the question first.
 
-        Raises ``AtriumApiError`` with code ``not_available`` when this member
+        Raises ``ClonaarMemoryApiError`` with code ``not_available`` when this member
         may not read them, whatever the reason."""
         return await self._transport.send(_api.ask(about, question, limit))
 
     async def close(self) -> None:
         await self._transport.close()
 
-    async def __aenter__(self) -> AsyncAtrium:
+    async def __aenter__(self) -> AsyncClonaarMemory:
         return self
 
     async def __aexit__(
@@ -161,11 +161,11 @@ class AsyncAtrium:
         await self.close()
 
 
-class AsyncAtriumAdmin:
+class AsyncClonaarMemoryAdmin:
     """The server administrator's operations: adding members and issuing their keys.
 
     ```python
-    async with AsyncAtriumAdmin(base_url="https://atrium.example", token="...") as admin:
+    async with AsyncClonaarMemoryAdmin(base_url="https://clonaar.example", token="...") as admin:
         await admin.add_member("mom", "Mom")
         key = await admin.issue_token("mom")  # shown once: give it to Mom
     ```
@@ -179,9 +179,9 @@ class AsyncAtriumAdmin:
         timeout: float = DEFAULT_TIMEOUT,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
-        """``base_url`` and ``token`` default to ``ATRIUM_BASE_URL`` and
-        ``ATRIUM_ADMIN_TOKEN``. ``timeout`` is in seconds."""
-        base_url, token = settings(base_url, token, "ATRIUM_ADMIN_TOKEN")
+        """``base_url`` and ``token`` default to ``CLONAAR_BASE_URL`` and
+        ``CLONAAR_ADMIN_TOKEN``. ``timeout`` is in seconds."""
+        base_url, token = settings(base_url, token, "CLONAAR_ADMIN_TOKEN")
         self._transport = AsyncTransport(base_url, token, timeout, http_client)
 
     async def list_members(self) -> list[Member]:
@@ -203,7 +203,7 @@ class AsyncAtriumAdmin:
     async def close(self) -> None:
         await self._transport.close()
 
-    async def __aenter__(self) -> AsyncAtriumAdmin:
+    async def __aenter__(self) -> AsyncClonaarMemoryAdmin:
         return self
 
     async def __aexit__(

@@ -1,7 +1,7 @@
-import type { SqlDatabase, SqlValue } from '@atrium-memory/store-sqlite/sql';
+import type { SqlDatabase, SqlValue } from '@clonaar/store-sqlite/sql';
 
 /** Where the schema version is kept: a Durable Object's database does not allow `user_version`. */
-const SCHEMA_VERSION = 'atrium:schema_version';
+const SCHEMA_VERSION = 'clonaar:schema_version';
 
 /**
  * A Durable Object's own SQLite database, as the store needs it. Measured on Cloudflare: foreign

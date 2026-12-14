@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { challengeOf, type Placer, type RegisteredClient, routeOf } from '@atrium-memory/core';
-import { checkModel, loadConfig } from '@atrium-memory/server';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { challengeOf, type Placer, type RegisteredClient, routeOf } from '@clonaar/core';
+import { checkModel, loadConfig } from '@clonaar/server';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GroupBook, type GroupStorage } from './group-book.js';
 import { FRONT, HomePlace } from './home-place.js';
@@ -15,10 +15,10 @@ import type { GroupDoor } from './wiring.js';
  * (objects.ts) and the model are left out.
  */
 
-const DOMAIN = 'atrium.example';
+const DOMAIN = 'clonaar.example';
 const SITE = `https://${DOMAIN}`;
 
-const service: Service = { name: 'Atrium Cloud', domain: DOMAIN, monthlyFacts: 200 };
+const service: Service = { name: 'Clonaar Memory Cloud', domain: DOMAIN, monthlyFacts: 200 };
 
 /** Shares everything but statements with "secret" in them; finds by words. */
 const placer: Placer = {
@@ -48,12 +48,12 @@ afterEach(() => {
 
 function world() {
   const config = loadConfig({
-    ATRIUM_SERVER_NAME: DOMAIN,
-    ATRIUM_PUBLIC_URL: SITE,
-    ATRIUM_MODEL_PROVIDER: 'openai',
-    ATRIUM_MODEL: 'gpt-5.4-mini',
+    CLONAAR_SERVER_NAME: DOMAIN,
+    CLONAAR_PUBLIC_URL: SITE,
+    CLONAAR_MODEL_PROVIDER: 'openai',
+    CLONAAR_MODEL: 'gpt-5.4-mini',
     OPENAI_API_KEY: 'sk-not-a-real-key',
-    ATRIUM_UPDATE_CHECK: 'off',
+    CLONAAR_UPDATE_CHECK: 'off',
   });
   const groups = new Map<string, GroupBook>();
   /** Groups that cannot be reached just now. */
@@ -172,7 +172,7 @@ function browser(w: World) {
     for (const set of response.headers.getSetCookie()) {
       const [pair = ''] = set.split(';');
       const [name] = pair.split('=');
-      if (name === '__Host-atrium-session') {
+      if (name === '__Host-clonaar-session') {
         cookie = /Max-Age=0/i.test(set) ? '' : pair;
       }
     }
@@ -219,7 +219,7 @@ async function startGroup(b: Browser, name: string, title: string) {
   return async () => {
     const page = await b.go(`/g/${name}`);
     const link =
-      /value="https:\/\/atrium\.example(\/g\/[a-z0-9-]+\/join\?invite=atg_[A-Za-z0-9_-]+)"/.exec(
+      /value="https:\/\/clonaar\.example(\/g\/[a-z0-9-]+\/join\?invite=atg_[A-Za-z0-9_-]+)"/.exec(
         await page.text(),
       )?.[1];
     if (!link) throw new Error('No invitation link');
@@ -440,7 +440,7 @@ describe('the hosted service', () => {
     expect(await ask(w, raviKey, 'priya')).toBeTypeOf('number');
 
     // Shared again from her own page: he reads her as before.
-    await priya.post('/account/people/ravi@atrium.example/share-again', {
+    await priya.post('/account/people/ravi@clonaar.example/share-again', {
       form: await priya.token('/account'),
     });
     expect(await ask(w, raviKey, 'priya')).toEqual(['Loves mango ice cream']);

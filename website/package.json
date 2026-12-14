@@ -1,8 +1,8 @@
 {
-  "name": "@atrium-memory/website",
+  "name": "@clonaar/website",
   "version": "0.0.0",
   "private": true,
-  "description": "The Atrium documentation site.",
+  "description": "The server documentation site.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

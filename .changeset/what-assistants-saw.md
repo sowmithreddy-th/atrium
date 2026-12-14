@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": minor
+"@clonaar/server": minor
 ---
 
 The member page's read log is now "What people's assistants saw": for each time someone's assistant

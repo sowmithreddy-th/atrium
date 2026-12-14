@@ -1,4 +1,4 @@
-import type { Memory } from '@atrium-memory/core';
+import type { Memory } from '@clonaar/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, confirmed, copyButton, formToken, STYLE } from '../web/ui.js';
 
@@ -29,7 +29,7 @@ export function lockNotice(form: string, member: string, lock: LockState): strin
   if (lock.status === 'locked' && !lock.opened) {
     return `<section class="lock-alert" aria-labelledby="locked">
   <h2 id="locked">Your private memories are locked</h2>
-  <p>Your password was reset, so it no longer opens them. Enter your recovery key to open them again. Nobody else can open them, not even whoever runs Atrium. Your shared memories are not affected.</p>
+  <p>Your password was reset, so it no longer opens them. Enter your recovery key to open them again. Nobody else can open them, not even whoever runs Clonaar Memory. Your shared memories are not affected.</p>
   <form method="post" action="/account/unlock" class="stack" data-password data-member="${escapeHtml(member)}">
     ${formToken(form)}
     <div>
@@ -52,7 +52,7 @@ export function lockNotice(form: string, member: string, lock: LockState): strin
   if (lock.status === 'open' && lock.opened && !lock.hasRecoveryKey) {
     return `<section class="lock-alert" aria-labelledby="recovery">
   <h2 id="recovery">One more step: make your recovery key</h2>
-  <p>Your private memories are locked with your password, so nobody else can read them, not even whoever runs Atrium. If you ever forget your password, your recovery key is the only way to open them again. Make it now and keep it somewhere safe.</p>
+  <p>Your private memories are locked with your password, so nobody else can read them, not even whoever runs Clonaar Memory. If you ever forget your password, your recovery key is the only way to open them again. Make it now and keep it somewhere safe.</p>
   ${action(form, '/account/recovery-key', 'Make my recovery key')}
 </section>`;
   }
@@ -96,12 +96,12 @@ export function recoverySection(form: string, lock: LockState): string {
 
 /**
  * The recovery key, shown once. `service`: on a hosted service people reset their own password
- * with it (Forgot your password?); on an Atrium of your own, whoever runs it sends a sign-in link.
+ * with it (Forgot your password?); on a Clonaar Memory server of your own, whoever runs it sends a sign-in link.
  */
 export function recoveryKeyPage(recoveryKey: string, service?: string): Page {
   const how = service
     ? `If you forget your password, choose “Forgot your password?” when you sign in, and type this key there to set a new one. It is the only way back into your account and your private memories: nobody else can open them, not even ${escapeHtml(service)}.`
-    : 'If you forget your password, ask whoever runs Atrium for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Atrium.';
+    : 'If you forget your password, ask whoever runs Clonaar Memory for a new sign-in link, and type this key on the page that link opens. It is the only way to open your private memories again: nobody else can, not even whoever runs Clonaar Memory.';
   return renderPage({
     title: 'Your recovery key',
     style: `${STYLE}

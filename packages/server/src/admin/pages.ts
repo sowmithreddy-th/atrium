@@ -1,4 +1,4 @@
-import { isStandIn, type Member, type MemberAccount } from '@atrium-memory/core';
+import { isStandIn, type Member, type MemberAccount } from '@clonaar/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import {
   describeModel,
@@ -22,11 +22,11 @@ import {
 
 /** Said when the model answered its check slowly, as one without a graphics card does. */
 const SLOW =
-  'It answered slowly, as a model without a graphics card does, so Atrium may stop waiting before a few facts saved together are sorted, and keep those private. To give it longer, set ATRIUM_MODEL_TIMEOUT=900 in the server’s environment.';
+  'It answered slowly, as a model without a graphics card does, so Clonaar Memory may stop waiting before a few facts saved together are sorted, and keep those private. To give it longer, set CLONAAR_MODEL_TIMEOUT=900 in the server’s environment.';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown. */
 export const NOTICES = {
-  welcome: 'Atrium is ready. Invite the people who will use it.',
+  welcome: 'Clonaar Memory is ready. Invite the people who will use it.',
   'made-admin': 'Done. They can now open this page.',
   'admin-removed': 'Done. They are no longer an administrator.',
   'member-removed': 'Removed, with everything that was theirs.',
@@ -37,11 +37,11 @@ export const NOTICES = {
   'address-removed': 'Removed. Assistants such as ChatGPT can no longer sign in.',
   'model-saved': 'Saved. New facts are sorted with this model from now on.',
   'model-saved-slow': `Saved. New facts are sorted with this model from now on. ${SLOW}`,
-  'welcome-slow-model': `Atrium is ready. Invite the people who will use it. ${SLOW}`,
+  'welcome-slow-model': `Clonaar Memory is ready. Invite the people who will use it. ${SLOW}`,
   'no-key': 'This server keeps its database only in memory, so there is no key to save.',
   'key-saved': 'Thank you. Keep that copy apart from your backups: together they open everything.',
-  'updates-on': 'Done. Atrium checks once a day for a new version.',
-  'updates-off': 'Done. Atrium no longer checks for new versions.',
+  'updates-on': 'Done. Clonaar Memory checks once a day for a new version.',
+  'updates-off': 'Done. Clonaar Memory no longer checks for new versions.',
 } as const;
 
 export type Notice = keyof typeof NOTICES;
@@ -81,7 +81,7 @@ function keySection(form: string, key: KeyStatus | undefined): string {
   if (key.source === 'hosted') {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
-  <p>Every memory is locked in the database with a key kept in a separate store, apart from the database. Both are kept by the service that runs this Atrium for you.</p>
+  <p>Every memory is locked in the database with a key kept in a separate store, apart from the database. Both are kept by the service that runs this server for you.</p>
   <p>To take your family’s memories elsewhere, each person downloads theirs from their own page; you do not need the key for that.</p>
   ${download}
 </section>`;
@@ -96,7 +96,7 @@ function keySection(form: string, key: KeyStatus | undefined): string {
   }
   const where =
     key.source === 'environment'
-      ? 'the key in <code>ATRIUM_ENCRYPTION_KEY</code>, in the server’s environment'
+      ? 'the key in <code>CLONAAR_ENCRYPTION_KEY</code>, in the server’s environment'
       : `a key kept in <code>${escapeHtml(key.path ?? '')}</code> on this server`;
   const copy =
     key.source === 'environment'
@@ -110,7 +110,7 @@ function keySection(form: string, key: KeyStatus | undefined): string {
 </section>`;
 }
 
-/** True for a link that opens only on the computer Atrium runs on. */
+/** True for a link that opens only on the computer Clonaar Memory runs on. */
 export function onlyThisComputer(url: string): boolean {
   const host = new URL(url).hostname;
   return (
@@ -196,11 +196,11 @@ export interface ModelTry {
   choices?: readonly string[] | undefined;
 }
 
-/** The local model that shared nothing it should not have in Atrium's placement benchmark. */
+/** The local model that shared nothing it should not have in Clonaar Memory's placement benchmark. */
 const TESTED_LOCAL_MODEL = 'qwen3:4b-instruct-2507-q4_K_M';
 
 /** Where to read about choosing a model. */
-const CHOOSE_A_MODEL = 'https://sowmithreddy-th.github.io/atrium/guides/choose-a-model/';
+const CHOOSE_A_MODEL = 'https://sowmithreddy-th.github.io/clonaar-memory/guides/choose-a-model/';
 
 /**
  * The model fields, shared by the setup page and the administration page. The three choices are
@@ -228,7 +228,7 @@ export function modelFields(input: {
   return `<div class="model-fields stack">
   <fieldset class="choices">
     <legend>Who runs the model</legend>
-    ${card('openai', 'OpenAI', 'Recommended: Atrium is tested with its gpt-5.4-mini. Each fact you save is sent to OpenAI to be sorted, for a small fraction of a cent.')}
+    ${card('openai', 'OpenAI', 'Recommended: Clonaar Memory is tested with its gpt-5.4-mini. Each fact you save is sent to OpenAI to be sorted, for a small fraction of a cent.')}
     ${card('anthropic', 'Anthropic', 'Each fact you save is sent to Anthropic to be sorted, for a small fraction of a cent.')}
     ${card('own', 'Your own computer, such as with Ollama', 'Nothing leaves your server and it costs nothing. Without a graphics card it is slow.')}
   </fieldset>
@@ -255,9 +255,9 @@ export function modelFields(input: {
               .join('')}</select>`
           : `<input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="200"${focus}>`
       }
-      <p class="hint for-openai">Left empty, Atrium uses gpt-5.4-mini.</p>
+      <p class="hint for-openai">Left empty, Clonaar Memory uses gpt-5.4-mini.</p>
       <p class="hint for-anthropic">The name of an Anthropic model, such as claude-haiku-5-5.</p>
-      ${input.choices?.length ? '' : `<p class="hint for-own">Left empty, Atrium uses the model your server has, or lists them for you to choose. In Atrium’s tests, ${TESTED_LOCAL_MODEL} shared nothing it should not have.</p>`}
+      ${input.choices?.length ? '' : `<p class="hint for-own">Left empty, Clonaar Memory uses the model your server has, or lists them for you to choose. In Clonaar Memory’s tests, ${TESTED_LOCAL_MODEL} shared nothing it should not have.</p>`}
     </div>
     <div>
       <label for="apiKey">API key</label>
@@ -266,19 +266,19 @@ export function modelFields(input: {
           ? ` placeholder="Leave empty to keep the saved ${input.model.baseURL ? 'one' : input.model.provider === 'openai' ? 'OpenAI key' : 'Anthropic key'}"`
           : ''
       }>
-      <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Atrium’s database and used only to sort facts.</p>
-      <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Atrium’s database and used only to sort facts.</p>
+      <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Clonaar Memory’s database and used only to sort facts.</p>
+      <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Clonaar Memory’s database and used only to sort facts.</p>
       <p class="hint for-own">Only if your model server asks for one. Ollama does not.</p>
     </div>
   </div>
-  <p class="hint"><a href="${CHOOSE_A_MODEL}" rel="noreferrer" target="_blank">How to choose a model</a>, with what each one got right in Atrium’s tests.</p>
+  <p class="hint"><a href="${CHOOSE_A_MODEL}" rel="noreferrer" target="_blank">How to choose a model</a>, with what each one got right in Clonaar Memory’s tests.</p>
   </div>`;
 }
 
 /** How this server gets a new version: Cloudflare copies update themselves; Docker is pulled. */
 function howToUpdate(cloudflare: boolean): string {
   return cloudflare
-    ? 'Your copy on GitHub brings it in within a week, and Cloudflare deploys it. To update now, open <strong>Actions</strong> in that repository, choose <strong>Update Atrium</strong> and press <strong>Run workflow</strong>.'
+    ? 'Your copy on GitHub brings it in within a week, and Cloudflare deploys it. To update now, open <strong>Actions</strong> in that repository, choose <strong>Update Clonaar Memory</strong> and press <strong>Run workflow</strong>.'
     : 'In the folder with your <code>compose.yaml</code>, run <code>docker compose pull</code> and then <code>docker compose up --detach</code>.';
 }
 
@@ -287,7 +287,7 @@ function newerNotice(updates: UpdateStatus | undefined): string {
   if (!updates?.newer) {
     return '';
   }
-  return `<p class="notice">Atrium ${escapeHtml(updates.newer.version)} is out. <a href="#updates">How to update</a></p>`;
+  return `<p class="notice">Clonaar Memory ${escapeHtml(updates.newer.version)} is out. <a href="#updates">How to update</a></p>`;
 }
 
 function updatesSection(
@@ -299,18 +299,18 @@ function updatesSection(
     return '';
   }
   const what =
-    'Once a day, on a day Atrium is used, it downloads one small file from GitHub to see whether a newer Atrium is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Atrium how many Atriums are in use, and nothing else. The same file can carry one announcement from them; each person here sees it on their own page until they close it. Its links can only lead to a few sites fixed in Atrium’s code. Turning this off stops both.';
+    'Once a day, on a day Clonaar Memory is used, it downloads one small file from GitHub to see whether a newer Clonaar Memory is out. It sends nothing about you or the people here: no names, no memories, no numbers. As with any download, GitHub sees the internet address it comes from. GitHub counts how often the file is downloaded, which tells the people who make Clonaar Memory how many Clonaar Memory servers are in use, and nothing else. The same file can carry one announcement from them; each person here sees it on their own page until they close it. Its links can only lead to a few sites fixed in Clonaar Memory’s code. Turning this off stops both.';
   const label = (on: boolean, note: string, attributes = '') =>
     `<label class="switch"><input type="checkbox" role="switch" name="on" value="true"${on ? ' checked' : ''}${attributes}><span><strong>Tell me when a new version is out</strong><span class="meta">${note}</span></span></label>`;
   const newer = updates.newer
-    ? `<p><strong>Atrium ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>`
+    ? `<p><strong>Clonaar Memory ${escapeHtml(updates.newer.version)} is out.</strong> <a href="${escapeHtml(updates.newer.url)}" rel="noreferrer">What changed</a>. ${howToUpdate(cloudflare)}</p>`
     : '';
   // One switch that saves as it is flipped; without the page's script, its Save button does.
   const control = updates.fixed
-    ? `<div class="switch-row">${label(false, 'Turned off by <code>ATRIUM_UPDATE_CHECK</code> in the server’s environment; change it there.', ' disabled')}</div>`
+    ? `<div class="switch-row">${label(false, 'Turned off by <code>CLONAAR_UPDATE_CHECK</code> in the server’s environment; change it there.', ' disabled')}</div>`
     : `<form method="post" action="/admin/settings/updates#updates" class="switch-row" data-switch>
     ${formToken(form)}
-    ${label(updates.on, 'Atrium checks GitHub once a day. Nothing about you or your people is sent. Turning it off also stops announcements from the makers of Atrium.')}
+    ${label(updates.on, 'Clonaar Memory checks GitHub once a day. Nothing about you or your people is sent. Turning it off also stops announcements from the makers of Clonaar Memory.')}
     <button type="submit" data-switch-save>Save</button>
   </form>`;
   const announcement = updates.announcement
@@ -333,13 +333,13 @@ function serverSection(
   typedAddress?: string,
 ): string {
   const address = settings.fixed.publicUrl
-    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>ATRIUM_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
+    ? `<p>${escapeHtml(settings.publicUrl ?? '')}. Set by <code>CLONAAR_PUBLIC_URL</code> in the server’s environment; change it there.</p>`
     : `<form method="post" action="/admin/settings/address#server" class="stack">
     ${formToken(form)}
     <div>
       <label for="publicUrl" class="visually-hidden">Web address</label>
-      <input id="publicUrl" name="publicUrl" value="${escapeHtml(typedAddress ?? settings.publicUrl ?? '')}"${typedAddress === undefined ? '' : ' autofocus'} placeholder="${escapeHtml(origin.startsWith('https:') ? origin : 'https://atrium.example.com')}" spellcheck="false" autocomplete="off">
-      <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Atrium is used only on this computer or network.</p>
+      <input id="publicUrl" name="publicUrl" value="${escapeHtml(typedAddress ?? settings.publicUrl ?? '')}"${typedAddress === undefined ? '' : ' autofocus'} placeholder="${escapeHtml(origin.startsWith('https:') ? origin : 'https://clonaar.example.com')}" spellcheck="false" autocomplete="off">
+      <p class="hint">The https address people use to reach this server. ChatGPT, Claude and other hosted assistants can sign in only once it is set. Leave it empty if Clonaar Memory is used only on this computer or network.</p>
     </div>
     <div><button type="submit">Save address</button></div>
   </form>`;
@@ -353,12 +353,12 @@ function serverSection(
       }</p>`
     : '';
   const modelForm = settings.fixed.model
-    ? '<p>Set by <code>ATRIUM_MODEL_PROVIDER</code> and <code>ATRIUM_MODEL</code> in the server’s environment; change it there.</p>'
+    ? '<p>Set by <code>CLONAAR_MODEL_PROVIDER</code> and <code>CLONAAR_MODEL</code> in the server’s environment; change it there.</p>'
     : `<details class="more"${modelTry ? ' open' : ''}><summary>Change the model</summary>
   <form method="post" action="/admin/settings/model#sorting" class="stack" data-busy-text="Checking the model… this can take a minute">
     ${formToken(form)}
     ${modelFields({ model: settings.model, values: modelTry?.values, keyOptional: true, choices: modelTry?.choices, focus: modelTry !== undefined, problem: modelTry?.problem })}
-    <p class="hint">Atrium checks the model answers before saving it. The check is one tiny request.</p>
+    <p class="hint">Clonaar Memory checks the model answers before saving it. The check is one tiny request.</p>
     <div><button type="submit">Check and save</button></div>
   </form>
   </details>`;
@@ -402,7 +402,7 @@ export function adminPage(input: {
         ? { text: NOTICES[input.notice] }
         : undefined;
   return renderPage({
-    title: 'Atrium administration',
+    title: 'Clonaar Memory administration',
     style: STYLE,
     formsStayHere: true,
     body: `<main class="page">
@@ -416,7 +416,7 @@ ${newerNotice(input.updates)}
 <section aria-labelledby="invite">
   <h2 id="invite">Invite someone</h2>
   <p>Make a link and send it to the person you are inviting, in a private message. They choose their own name, username and password when they open it; you never see the password. Nothing here lets you read their memories.</p>
-  ${settings.publicUrl ? '' : '<p class="notice alert">Atrium has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
+  ${settings.publicUrl ? '' : '<p class="notice alert">Clonaar Memory has no web address yet, so links open only on this computer, and ChatGPT and Claude cannot connect. Set the web address under <a href="#server">Server</a> before inviting people.</p>'}
   <form method="post" action="/admin/invite#invite" class="stack">
     ${formToken(form)}
     <div><button type="submit" class="primary">Create invite link</button></div>
@@ -456,10 +456,10 @@ export function linkPage(input: {
     }</p>
 ${copyBox('link', 'Link', input.url, {
   share: input.invitation
-    ? 'Here is your link to join our Atrium. Open it to choose your password:'
-    : 'Here is your link to choose a new Atrium password:',
+    ? 'Here is your link to join our server. Open it to choose your password:'
+    : 'Here is your link to choose a new Clonaar Memory password:',
 })}
-${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
+${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Clonaar Memory has no web address yet. To send it to someone on another phone or computer, set Clonaar Memory’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
 <p class="hint">It works once, until ${day(input.expiresAt)}. Whoever opens it can set ${name}’s password, so send it only to them, in a private message.</p>
 <p>${
       input.invitation
@@ -493,11 +493,11 @@ ${copyBox('key', 'Encryption key', key)}
 
 /** How the key goes back, for each place a server keeps it. */
 const RESTORE: Readonly<Record<KeyStatus['source'], string>> = {
-  file: 'Put the file back as the server’s key file (atrium.key, beside the database), or give the key in ATRIUM_ENCRYPTION_KEY.',
-  environment: 'Give the key in ATRIUM_ENCRYPTION_KEY, as now.',
+  file: 'Put the file back as the server’s key file (clonaar-memory.key, beside the database), or give the key in CLONAAR_ENCRYPTION_KEY.',
+  environment: 'Give the key in CLONAAR_ENCRYPTION_KEY, as now.',
   cloudflare:
     'Put the key back in the Workers KV store bound as KEYS, under the name encryption-key.',
-  hosted: 'The service that runs this Atrium keeps the key; this copy is yours to keep.',
+  hosted: 'The service that runs this server keeps the key; this copy is yours to keep.',
 };
 
 /** The key as a file: a few lines saying what it is and how to put it back, then the key. */
@@ -508,7 +508,7 @@ export function keyFile(
   source: KeyStatus['source'],
 ): string {
   return [
-    `# The encryption key of the Atrium "${serverName}", saved on ${at.toISOString().slice(0, 10)}.`,
+    `# The encryption key of the server "${serverName}", saved on ${at.toISOString().slice(0, 10)}.`,
     '# It opens every memory on that server, and its backups. Keep it apart from them.',
     `# To restore a backup: ${RESTORE[source]} The key is the last line.`,
     key,
@@ -522,7 +522,7 @@ export function notAdminPage(): Page {
     style: STYLE,
     body: `<main class="page narrow"><section>
 <h1>Administrators only</h1>
-<p>This page is for whoever runs Atrium.</p>
+<p>This page is for whoever runs Clonaar Memory.</p>
 <p><a href="/account">Go to your page</a></p>
 </section></main>`,
   });
@@ -537,8 +537,8 @@ function invitationLinkPage(input: { url: string; expiresAt: Date }): Page {
     body: `<main class="page narrow"><section>
 <h1>Send this link to the person you are inviting</h1>
 <p>They open it, choose their name, username and password, and land on their own page.</p>
-${copyBox('link', 'Link', input.url, { share: 'Here is your link to join our Atrium:' })}
-${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Atrium has no web address yet. To send it to someone on another phone or computer, set Atrium’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
+${copyBox('link', 'Link', input.url, { share: 'Here is your link to join our server:' })}
+${onlyThisComputer(input.url) ? '<p class="notice alert">This link opens only on this computer, because Clonaar Memory has no web address yet. To send it to someone on another phone or computer, set Clonaar Memory’s web address under <a href="/admin#server">Server</a> first, then make a new link.</p>' : ''}
 <p class="hint">It works once, until ${day(input.expiresAt)}, for whoever opens it first, so send it only to them, in a private message. When they join, you see them under People.</p>
 <p><a href="/admin#people">Back to administration</a></p>
 </section></main>`,

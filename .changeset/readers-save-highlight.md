@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 Under "Who can read what you share", Save lights up in the accent colour once the picked choice

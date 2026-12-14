@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { SignInProof } from './accounts.js';
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 import type { Connection, Credential, RegisteredClient } from './model.js';
 import type { PersonId } from './person-id.js';
 import { hash, routedSecret, sameText } from './secrets.js';
-import type { AtriumStore } from './store.js';
+import type { ClonaarMemoryStore } from './store.js';
 import type { OpenKey } from './vault.js';
 import type { Vaults } from './vaults.js';
 
@@ -34,7 +34,7 @@ export interface AuthorizationRequest {
   readonly redirectUri: string;
   /** The PKCE S256 challenge. */
   readonly codeChallenge: string;
-  /** The protected resource the tokens are for, such as `https://atrium.example/mcp`. */
+  /** The protected resource the tokens are for, such as `https://clonaar.example/mcp`. */
   readonly resource: string;
   readonly state?: string | undefined;
 }
@@ -59,9 +59,9 @@ const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 const TOUCH_INTERVAL = 5 * 60_000;
 
 export function createConnections(deps: {
-  store: AtriumStore;
+  store: ClonaarMemoryStore;
   now: () => Date;
-  /** Checks a sign-in and opens the member's key, as `Atrium.accounts.unlock` does. */
+  /** Checks a sign-in and opens the member's key, as `Clonaar Memory.accounts.unlock` does. */
   unlock: (proof: SignInProof) => Promise<{ member: PersonId; key?: OpenKey | undefined }>;
   vaults: Vaults;
   /** Named in every code and token, when a service routes them (see `routedSecret`). */
@@ -134,7 +134,7 @@ export function createConnections(deps: {
   async function take(token: string, kind: Credential['kind']): Promise<Credential> {
     const taken = await store.takeCredential(hash(token), kind, now());
     if (!taken) {
-      throw new AtriumError('invalid', 'The grant is not valid.');
+      throw new ClonaarMemoryError('invalid', 'The grant is not valid.');
     }
     if (taken.alreadyUsed) {
       // A used code or refresh token presented again means it was copied: end the connection.
@@ -142,10 +142,10 @@ export function createConnections(deps: {
       if (connection) {
         await store.deleteConnection(connection);
       }
-      throw new AtriumError('invalid', 'The grant was already used.');
+      throw new ClonaarMemoryError('invalid', 'The grant was already used.');
     }
     if (taken.credential.expiresAt <= now()) {
-      throw new AtriumError('invalid', 'The grant has expired.');
+      throw new ClonaarMemoryError('invalid', 'The grant has expired.');
     }
     return taken.credential;
   }
@@ -236,7 +236,7 @@ export function createConnections(deps: {
     ): Promise<{ request: AuthorizationRequest; code: string }> {
       const request = await pending(id);
       if (!request) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'not_found',
           'This sign-in has expired. Start again from the assistant.',
         );
@@ -247,7 +247,7 @@ export function createConnections(deps: {
 
     /**
      * The member approves while signed in already, with the key their session holds: where their
-     * password is kept by an account elsewhere (a hosted Atrium), so the consent page never asks it.
+     * password is kept by an account elsewhere (a hosted Clonaar Memory), so the consent page never asks it.
      */
     async approveAs(
       id: string,
@@ -256,7 +256,7 @@ export function createConnections(deps: {
     ): Promise<{ request: AuthorizationRequest; code: string }> {
       const request = await pending(id);
       if (!request) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'not_found',
           'This sign-in has expired. Start again from the assistant.',
         );
@@ -289,11 +289,11 @@ export function createConnections(deps: {
         !VERIFIER.test(input.codeVerifier) ||
         !sameText(challengeOf(input.codeVerifier), data.codeChallenge ?? '')
       ) {
-        throw new AtriumError('invalid', 'The grant does not match this request.');
+        throw new ClonaarMemoryError('invalid', 'The grant does not match this request.');
       }
       const member = data.member as PersonId;
       if (!(await store.getMember(member))) {
-        throw new AtriumError('invalid', 'The grant is not valid.');
+        throw new ClonaarMemoryError('invalid', 'The grant is not valid.');
       }
       const connection: Connection = {
         id: data.connection ?? randomUUID(),
@@ -315,7 +315,7 @@ export function createConnections(deps: {
       resource?: string | undefined;
     }): Promise<TokenSet> {
       if (!input.refreshToken.startsWith(REFRESH_PREFIX)) {
-        throw new AtriumError('invalid', 'The grant is not valid.');
+        throw new ClonaarMemoryError('invalid', 'The grant is not valid.');
       }
       const credential = await take(input.refreshToken, 'refresh');
       const connection =
@@ -325,7 +325,7 @@ export function createConnections(deps: {
         connection.clientId !== input.clientId ||
         (input.resource !== undefined && credential.data.resource !== input.resource)
       ) {
-        throw new AtriumError('invalid', 'The grant is not valid.');
+        throw new ClonaarMemoryError('invalid', 'The grant is not valid.');
       }
       const key = await vaults.withCopy(
         connection.member,
@@ -368,7 +368,7 @@ export function createConnections(deps: {
     async remove(member: PersonId, id: string): Promise<void> {
       const connection = await store.getConnection(id);
       if (!connection || connection.member !== member) {
-        throw new AtriumError('not_found', 'No such connection.');
+        throw new ClonaarMemoryError('not_found', 'No such connection.');
       }
       await store.deleteConnection(id);
     },

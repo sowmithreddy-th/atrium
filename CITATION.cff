@@ -1,12 +1,12 @@
 cff-version: 1.2.0
-message: "If you use Atrium in research, please cite it as below."
-title: "Atrium: shared memory for AI agents, with a private side"
+message: "If you use Clonaar Memory in research, please cite it as below."
+title: "Clonaar Memory: shared memory for AI agents, with a private side"
 type: software
 authors:
   - given-names: Sowmith
     family-names: Reddy
-repository-code: "https://github.com/sowmithreddy-th/atrium"
-license: AGPL-3.0-only
+repository-code: "https://github.com/sowmithreddy-th/clonaar-memory"
+license: Apache-2.0
 keywords:
   - ai-memory
   - ai-agents

@@ -3,7 +3,7 @@ import { route } from './router.js';
 import { count, type HostedEnv, serviceOf } from './settings.js';
 
 /**
- * Atrium run for families and friends, at one address: each person's account and memories in
+ * Clonaar Memory run for families and friends, at one address: each person's account and memories in
  * their own home, groups as lists of people, and every request sent to the home its secret names
  * (router.ts).
  */

@@ -1,8 +1,8 @@
-import { AtriumError, type AtriumStore, createAtrium } from '@atrium-memory/core';
+import { ClonaarMemoryError, type ClonaarMemoryStore, createClonaarMemory } from '@clonaar/core';
 import type { Config } from './config.js';
 import { readSettings } from './settings.js';
 
-export const USAGE = `Usage: atrium [command]
+export const USAGE = `Usage: clonaar [command]
 
   (no command)                 Start the server.
   reset-password <username>    Print a link that lets that member choose a new password,
@@ -15,21 +15,24 @@ export const USAGE = `Usage: atrium [command]
  * read the database, so it gives them nothing new.
  */
 export async function resetPassword(
-  store: AtriumStore,
+  store: ClonaarMemoryStore,
   config: Pick<Config, 'environment' | 'port'>,
   username: string | undefined,
 ): Promise<string> {
   if (!username) {
-    throw new AtriumError('invalid', 'Name the member, such as: atrium reset-password priya');
+    throw new ClonaarMemoryError(
+      'invalid',
+      'Name the member, such as: clonaar reset-password priya',
+    );
   }
   const settings = await readSettings(store, config.environment);
   if (!settings.serverName) {
-    throw new AtriumError(
+    throw new ClonaarMemoryError(
       'invalid',
       'This server is not set up yet. Start it and open the setup link it prints.',
     );
   }
-  const atrium = createAtrium({
+  const clonaar = createClonaarMemory({
     store,
     serverName: settings.serverName,
     // Making a link sorts no facts.
@@ -39,8 +42,8 @@ export async function resetPassword(
       },
     },
   });
-  const member = await atrium.getMember(atrium.personId(username.trim().toLowerCase()));
-  const { token, expiresAt } = await atrium.accounts.createLink(member.id);
+  const member = await clonaar.getMember(clonaar.personId(username.trim().toLowerCase()));
+  const { token, expiresAt } = await clonaar.accounts.createLink(member.id);
   const origin = settings.publicUrl ?? `http://localhost:${config.port}`;
   return [
     `Send this link to ${member.displayName} (${member.id}), or open it yourself:`,

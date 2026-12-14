@@ -1,5 +1,9 @@
-export { AtriumAdmin, AtriumClient } from './client.js';
-export { AtriumApiError, type AtriumErrorCode, type TransportOptions } from './http.js';
+export { ClonaarMemoryAdmin, ClonaarMemoryClient } from './client.js';
+export {
+  ClonaarMemoryApiError,
+  type ClonaarMemoryErrorCode,
+  type TransportOptions,
+} from './http.js';
 export type {
   Access,
   AccessOverview,

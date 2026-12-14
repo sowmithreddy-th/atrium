@@ -60,5 +60,5 @@ export function verdictKey(check: string, version: string, statement: string): s
     .trim()
     .replace(/[.!?,;:]+$/, '');
   const digest = createHash('sha256').update(normalized).digest('hex').slice(0, 40);
-  return `atrium:filter:${check}:v${version}:${digest}`;
+  return `clonaar:filter:${check}:v${version}:${digest}`;
 }

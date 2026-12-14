@@ -1,11 +1,11 @@
-// Builds Ravi's people (his dad and two friends) in a real Atrium, in memory, and returns the pages
+// Builds Ravi's people (his dad and two friends) in a real Clonaar Memory, in memory, and returns the pages
 // and answers the README pictures are made from. Nothing is staged: the facts go through the real
 // privacy filter, the member pages are the server's own HTML, and Ravi's lookups are real MCP calls.
 //
 // With OPENAI_API_KEY set, the filter and the replies run on OpenAI's gpt-5.4-mini, the model a
-// real Atrium uses (a few cents). Without it they run on a local Ollama model, which costs nothing
-// (gemma4:e4b). ATRIUM_DEMO_MODEL picks another model. The replies stand in for each person's own
-// assistant, so with a key they are written by gpt-5.4 (ATRIUM_DEMO_ANSWER_MODEL to change it). The verdicts are kept in verdicts.json and
+// real Clonaar Memory uses (a few cents). Without it they run on a local Ollama model, which costs nothing
+// (gemma4:e4b). CLONAAR_DEMO_MODEL picks another model. The replies stand in for each person's own
+// assistant, so with a key they are written by gpt-5.4 (CLONAAR_DEMO_ANSWER_MODEL to change it). The verdicts are kept in verdicts.json and
 // the replies in answer.json beside this file: a rebuild reads them back and asks the model only
 // about what it has not seen. Delete them to have everything decided again.
 //
@@ -13,18 +13,18 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createAtrium, QUESTIONS, splitAnswer } from '../../packages/core/dist/index.js';
+import { createClonaarMemory, QUESTIONS, splitAnswer } from '../../packages/core/dist/index.js';
 import { createFilter } from '../../packages/filter/dist/index.js';
 import { openAIModel } from '../../packages/filter/dist/providers/openai.js';
 import { createApp } from '../../packages/server/dist/app.js';
 import { SqliteStore } from '../../packages/store-sqlite/dist/index.js';
 
 const OPENAI = Boolean(process.env.OPENAI_API_KEY);
-const MODEL = process.env.ATRIUM_DEMO_MODEL ?? (OPENAI ? 'gpt-5.4-mini' : 'gemma4:e4b');
+const MODEL = process.env.CLONAAR_DEMO_MODEL ?? (OPENAI ? 'gpt-5.4-mini' : 'gemma4:e4b');
 const OLLAMA = process.env.OLLAMA_URL ?? 'http://localhost:11434/v1';
 const MODEL_NAME = `${OPENAI ? 'openai' : 'ollama'}:${MODEL}`;
 /** The replies stand in for the person's own assistant, so with a key they use a full-size model. */
-const ANSWER_MODEL = process.env.ATRIUM_DEMO_ANSWER_MODEL ?? (OPENAI ? 'gpt-5.4' : MODEL);
+const ANSWER_MODEL = process.env.CLONAAR_DEMO_ANSWER_MODEL ?? (OPENAI ? 'gpt-5.4' : MODEL);
 
 /** The client the filter and the replies use: OpenAI with a key, else the local Ollama. */
 function modelClient() {
@@ -68,10 +68,10 @@ function realFilter() {
     timeoutMs: PATIENCE,
   });
 }
-const BASE = 'https://atrium.example.com';
+const BASE = 'https://clonaar.example.com';
 
 /**
- * Everyone on Atrium by their own name and username.
+ * Everyone on Clonaar Memory by their own name and username.
  * What each person tells their own assistant. The placements are the filter's, not ours.
  */
 export const PEOPLE = {
@@ -93,11 +93,11 @@ export const PEOPLE = {
       'Is paying off a student loan',
     ],
   },
-  // Lena answers questions on her Atrium page instead: the other way memories come in.
+  // Lena answers questions on her Clonaar Memory page instead: the other way memories come in.
   lena: {
     name: 'Lena',
     via: 'Muse',
-    source: 'answers questions on Atrium',
+    source: 'answers questions on Clonaar Memory',
     answers: [
       {
         question: 'food_love_avoid',
@@ -117,7 +117,7 @@ export const PEOPLE = {
 /** The people whose facts the demo shows being sorted. */
 export const SHARERS = ['arun', 'sam', 'lena'];
 
-/** What Ravi asks his assistant, and whom it asks Atrium about. */
+/** What Ravi asks his assistant, and whom it asks Clonaar Memory about. */
 export const CHATS = [
   {
     label: 'An everyday choice',
@@ -188,8 +188,8 @@ async function mcp(app, key, name, args) {
 }
 
 /**
- * Ravi's assistant's reply, written by the same local model from exactly what Atrium returned and
- * the rules it came with. Kept in answer.json; written again when what Atrium returned changes.
+ * Ravi's assistant's reply, written by the same local model from exactly what Clonaar Memory returned and
+ * the rules it came with. Kept in answer.json; written again when what Clonaar Memory returned changes.
  */
 async function writeAnswer(question, lookups) {
   const input = JSON.stringify({ question, lookups });
@@ -213,7 +213,7 @@ async function writeAnswer(question, lookups) {
         role: 'user',
         content: `${question}
 
-What Atrium returned:
+What Clonaar Memory returned:
 ${JSON.stringify(lookups, null, 2)}`,
       },
     ],
@@ -237,20 +237,20 @@ export async function buildScene() {
   // A fixed clock, a minute on at each reading, so the pictures come out the same every time.
   let minute = 0;
   const now = () => new Date(Date.UTC(2026, 11, 1, 9, minute++));
-  const atrium = createAtrium({ store, placer, serverName: 'family.example', now });
-  const app = createApp({ atrium, publicUrl: BASE });
+  const clonaar = createClonaarMemory({ store, placer, serverName: 'family.example', now });
+  const app = createApp({ clonaar, publicUrl: BASE });
 
   const people = {};
   for (const [handle, person] of Object.entries(PEOPLE)) {
-    const member = await atrium.addMember({ handle, displayName: person.name });
+    const member = await clonaar.addMember({ handle, displayName: person.name });
     // A key made for the program each person uses, as their page would make it.
-    const key = await atrium.issueToken(member.id, { label: person.via });
+    const key = await clonaar.issueToken(member.id, { label: person.via });
     const browser = new Browser(app);
     await browser.post('/account/sign-in', { key });
     people[handle] = { ...person, id: member.id, key, browser };
   }
 
-  // Each person tells their own assistant, which saves through Atrium's connector, or answers
+  // Each person tells their own assistant, which saves through Clonaar Memory's connector, or answers
   // questions on their own page, which the filter places the same way.
   const placed = {};
   for (const handle of SHARERS) {
@@ -258,7 +258,7 @@ export async function buildScene() {
     if (person.answers) {
       for (const { question, answer } of person.answers)
         await person.browser.submit(`/account/questions/${question}`, { answer });
-      const saved = await atrium.listMemories(person.id);
+      const saved = await clonaar.listMemories(person.id);
       person.facts = person.answers.map(({ question }) => {
         const asked = QUESTIONS.find((q) => q.id === question).text;
         return saved.find((m) => m.text.startsWith(`${asked} `)).text;
@@ -284,7 +284,7 @@ export async function buildScene() {
 
   const memories = {};
   for (const handle of Object.keys(people))
-    memories[handle] = await atrium.listMemories(people[handle].id);
+    memories[handle] = await clonaar.listMemories(people[handle].id);
 
   // For each question, Ravi's assistant looks everyone in it up in one call, then answers.
   const chats = [];
@@ -316,7 +316,7 @@ export async function buildScene() {
 
   return {
     sharers: SHARERS,
-    // An answer to one of Atrium's questions, as its question and the answer.
+    // An answer to one of Clonaar Memory's questions, as its question and the answer.
     split: (text) => splitAnswer(text),
     chats,
     memories,
@@ -326,7 +326,7 @@ export async function buildScene() {
     },
     people,
     app,
-    atrium,
+    clonaar,
     store,
     model: MODEL,
   };

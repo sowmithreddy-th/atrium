@@ -44,7 +44,7 @@ const BASE_STYLE = `
 `;
 
 /**
- * The mark from the website and the social image, drawn in the page so no image is loaded: an atrium
+ * The mark from the website and the social image, drawn in the page so no image is loaded: an clonaar
  * seen from above, its roof sloping in on four sides to the opening in the middle.
  */
 const LOGO =
@@ -92,7 +92,7 @@ ${input.head ?? ''}<link rel="icon" href="${TAB_ICON}">
 <style nonce="${nonce}">${BASE_STYLE}${input.style}</style>
 </head>
 <body>
-<div class="brand">${LOGO}<span>Atrium</span></div>
+<div class="brand">${LOGO}<span>Clonaar Memory</span></div>
 ${input.body}
 <script nonce="${nonce}">${PAGE_SCRIPT}${input.passwordForms ? PASSWORD_SCRIPT : ''}</script>
 </body>

@@ -1,11 +1,11 @@
 ---
-"@atrium-memory/filter": minor
-"@atrium-memory/server": minor
+"@clonaar/filter": minor
+"@clonaar/server": minor
 ---
 
 Slow local models and recognisable secrets:
 
-- **`ATRIUM_MODEL_TIMEOUT`** (seconds, default 60, 5 to 3600) sets how long the filter waits for the
+- **`CLONAAR_MODEL_TIMEOUT`** (seconds, default 60, 5 to 3600) sets how long the filter waits for the
   model, and the setup page's model check waits as long. A small model on a laptop processor takes
   10 to 20 seconds a fact, so at the old fixed minute everything saved at once came out private.
   When the check times out, it now says to raise this setting.

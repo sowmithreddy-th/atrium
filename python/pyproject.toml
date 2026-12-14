@@ -1,7 +1,7 @@
 [project]
-name = "atrium-memory"
+name = "clonaar-memory"
 version = "0.0.0"
-description = "A typed client for the Atrium server: save memories, approve people and ask about them."
+description = "A typed client for the Clonaar Memory server: save memories, approve people and ask about them."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -18,9 +18,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/sowmithreddy-th/atrium"
-Documentation = "https://github.com/sowmithreddy-th/atrium/tree/main/python"
-Issues = "https://github.com/sowmithreddy-th/atrium/issues"
+Homepage = "https://github.com/sowmithreddy-th/clonaar-memory"
+Documentation = "https://github.com/sowmithreddy-th/clonaar-memory/tree/main/python"
+Issues = "https://github.com/sowmithreddy-th/clonaar-memory/issues"
 
 [dependency-groups]
 dev = ["mypy", "pytest", "ruff"]

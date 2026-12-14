@@ -11,7 +11,7 @@ import {
 } from './publish.js';
 
 describe('what this benchmark publishes', () => {
-  it('shows exactly the committed runs in the README (pnpm --filter @atrium-memory/benchmark-placement results)', () => {
+  it('shows exactly the committed runs in the README (pnpm --filter @clonaar/benchmark-placement results)', () => {
     const readme = readFileSync(README, 'utf8');
     expect(withResults(readme, resultsTable(readRecords()))).toBe(readme);
   });

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryStore } from './__tests__/memory-store.js';
-import { type Atrium, createAtrium } from './atrium.js';
+import { type ClonaarMemory, createClonaarMemory } from './clonaar-memory.js';
 import { type AuthorizationRequest, CONNECTION_TTL, challengeOf } from './connections.js';
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 import type { PersonId } from './person-id.js';
 
-const RESOURCE = 'https://atrium.example/mcp';
+const RESOURCE = 'https://clonaar.example/mcp';
 const VERIFIER = 'v'.repeat(43);
 const MOM = 'mom@home.example' as PersonId;
 const RAVI = 'ravi@home.example' as PersonId;
@@ -20,30 +20,30 @@ const request: AuthorizationRequest = {
 };
 
 let store: InMemoryStore;
-let atrium: Atrium;
+let clonaar: ClonaarMemory;
 let clock: number;
 let momToken: string;
 
 beforeEach(async () => {
   store = new InMemoryStore();
   clock = Date.parse('2026-12-01T00:00:00Z');
-  atrium = createAtrium({
+  clonaar = createClonaarMemory({
     store,
     placer: { placeMany: async (s) => s.map(() => ({ placement: 'shared', reasons: [] })) },
     serverName: 'home.example',
     now: () => new Date(clock),
   });
-  await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-  momToken = await atrium.issueToken(MOM);
+  await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+  momToken = await clonaar.issueToken(MOM);
 });
 
 async function code() {
-  const id = await atrium.connections.begin(request);
-  return (await atrium.connections.approve(id, { key: momToken })).code;
+  const id = await clonaar.connections.begin(request);
+  return (await clonaar.connections.approve(id, { key: momToken })).code;
 }
 
 async function tokens() {
-  return atrium.connections.exchangeCode({
+  return clonaar.connections.exchangeCode({
     code: await code(),
     clientId: request.clientId,
     redirectUri: request.redirectUri,
@@ -57,36 +57,36 @@ async function failure(promise: Promise<unknown>) {
     () => undefined,
     (reason: unknown) => reason,
   );
-  expect(error).toBeInstanceOf(AtriumError);
-  return (error as AtriumError).code;
+  expect(error).toBeInstanceOf(ClonaarMemoryError);
+  return (error as ClonaarMemoryError).code;
 }
 
 describe('signing in', () => {
   it('keeps the request until the member answers, and only once', async () => {
-    const id = await atrium.connections.begin(request);
+    const id = await clonaar.connections.begin(request);
 
-    expect(await atrium.connections.pending(id)).toEqual(request);
-    expect(await failure(atrium.connections.approve(id, { key: 'atr_wrong' }))).toBe('forbidden');
-    expect(await atrium.connections.pending(id)).toEqual(request);
+    expect(await clonaar.connections.pending(id)).toEqual(request);
+    expect(await failure(clonaar.connections.approve(id, { key: 'atr_wrong' }))).toBe('forbidden');
+    expect(await clonaar.connections.pending(id)).toEqual(request);
 
-    const approved = await atrium.connections.approve(id, { key: momToken });
+    const approved = await clonaar.connections.approve(id, { key: momToken });
     expect(approved.request).toEqual(request);
-    expect(await atrium.connections.pending(id)).toBeUndefined();
-    expect(await failure(atrium.connections.approve(id, { key: momToken }))).toBe('not_found');
+    expect(await clonaar.connections.pending(id)).toBeUndefined();
+    expect(await failure(clonaar.connections.approve(id, { key: momToken }))).toBe('not_found');
   });
 
   it('lets the member decline', async () => {
-    const id = await atrium.connections.begin(request);
+    const id = await clonaar.connections.begin(request);
 
-    expect(await atrium.connections.deny(id)).toEqual(request);
-    expect(await atrium.connections.deny(id)).toBeUndefined();
+    expect(await clonaar.connections.deny(id)).toEqual(request);
+    expect(await clonaar.connections.deny(id)).toBeUndefined();
   });
 
   it('expires an unanswered request', async () => {
-    const id = await atrium.connections.begin(request);
+    const id = await clonaar.connections.begin(request);
     clock += CONNECTION_TTL.request + 1;
 
-    expect(await atrium.connections.pending(id)).toBeUndefined();
+    expect(await clonaar.connections.pending(id)).toBeUndefined();
   });
 });
 
@@ -95,14 +95,14 @@ describe('exchanging the code', () => {
     const issued = await tokens();
 
     expect(issued.expiresIn).toBe(3600);
-    expect(await atrium.connections.authenticate(issued.accessToken, RESOURCE)).toBe(
+    expect(await clonaar.connections.authenticate(issued.accessToken, RESOURCE)).toBe(
       'mom@home.example',
     );
-    expect(await atrium.connections.authenticate(issued.accessToken, 'https://other/mcp')).toBe(
+    expect(await clonaar.connections.authenticate(issued.accessToken, 'https://other/mcp')).toBe(
       undefined,
     );
-    expect(await atrium.authenticate(issued.accessToken)).toBeUndefined();
-    expect(await atrium.connections.list(MOM)).toEqual([
+    expect(await clonaar.authenticate(issued.accessToken)).toBeUndefined();
+    expect(await clonaar.connections.list(MOM)).toEqual([
       expect.objectContaining({ clientName: 'ChatGPT', clientId: request.clientId }),
     ]);
   });
@@ -121,7 +121,7 @@ describe('exchanging the code', () => {
       { redirectUri: 'https://evil.example/callback' },
       { resource: 'https://other.example/mcp' },
     ]) {
-      const attempt = atrium.connections.exchangeCode({ ...base, ...change, code: await code() });
+      const attempt = clonaar.connections.exchangeCode({ ...base, ...change, code: await code() });
       expect(await failure(attempt)).toBe('invalid');
     }
     expect(store.connections.size).toBe(0);
@@ -131,7 +131,7 @@ describe('exchanging the code', () => {
     const issued = await code();
     clock += CONNECTION_TTL.code + 1;
 
-    const attempt = atrium.connections.exchangeCode({
+    const attempt = clonaar.connections.exchangeCode({
       code: issued,
       clientId: request.clientId,
       redirectUri: request.redirectUri,
@@ -148,10 +148,10 @@ describe('exchanging the code', () => {
       redirectUri: request.redirectUri,
       codeVerifier: VERIFIER,
     };
-    const first = await atrium.connections.exchangeCode(input);
+    const first = await clonaar.connections.exchangeCode(input);
 
-    expect(await failure(atrium.connections.exchangeCode(input))).toBe('invalid');
-    expect(await atrium.connections.authenticate(first.accessToken, RESOURCE)).toBeUndefined();
+    expect(await failure(clonaar.connections.exchangeCode(input))).toBe('invalid');
+    expect(await clonaar.connections.authenticate(first.accessToken, RESOURCE)).toBeUndefined();
   });
 });
 
@@ -159,38 +159,38 @@ describe('refreshing', () => {
   it('rotates tokens', async () => {
     const first = await tokens();
 
-    const second = await atrium.connections.refresh({
+    const second = await clonaar.connections.refresh({
       refreshToken: first.refreshToken,
       clientId: request.clientId,
     });
 
     expect(second.refreshToken).not.toBe(first.refreshToken);
-    expect(await atrium.connections.authenticate(second.accessToken, RESOURCE)).toBe(
+    expect(await clonaar.connections.authenticate(second.accessToken, RESOURCE)).toBe(
       'mom@home.example',
     );
   });
 
   it('ends the connection when a refresh token is used twice', async () => {
     const first = await tokens();
-    const second = await atrium.connections.refresh({
+    const second = await clonaar.connections.refresh({
       refreshToken: first.refreshToken,
       clientId: request.clientId,
     });
 
-    const replay = atrium.connections.refresh({
+    const replay = clonaar.connections.refresh({
       refreshToken: first.refreshToken,
       clientId: request.clientId,
     });
 
     expect(await failure(replay)).toBe('invalid');
-    expect(await atrium.connections.authenticate(second.accessToken, RESOURCE)).toBeUndefined();
+    expect(await clonaar.connections.authenticate(second.accessToken, RESOURCE)).toBeUndefined();
     expect(store.connections.size).toBe(0);
   });
 
   it('refuses another client and an expired access token', async () => {
     const first = await tokens();
 
-    const other = atrium.connections.refresh({
+    const other = clonaar.connections.refresh({
       refreshToken: first.refreshToken,
       clientId: 'someone-else',
     });
@@ -198,32 +198,32 @@ describe('refreshing', () => {
 
     const fresh = await tokens();
     clock += CONNECTION_TTL.access + 1;
-    expect(await atrium.connections.authenticate(fresh.accessToken, RESOURCE)).toBeUndefined();
+    expect(await clonaar.connections.authenticate(fresh.accessToken, RESOURCE)).toBeUndefined();
   });
 });
 
 describe('disconnecting', () => {
   it('revokes by token, by the member, and when the member is signed out', async () => {
     const byToken = await tokens();
-    await atrium.connections.revoke(byToken.refreshToken);
-    expect(await atrium.connections.authenticate(byToken.accessToken, RESOURCE)).toBeUndefined();
+    await clonaar.connections.revoke(byToken.refreshToken);
+    expect(await clonaar.connections.authenticate(byToken.accessToken, RESOURCE)).toBeUndefined();
 
     const byMember = await tokens();
-    const [connection] = await atrium.connections.list(MOM);
-    await atrium.connections.remove(MOM, connection?.id ?? '');
-    expect(await atrium.connections.authenticate(byMember.accessToken, RESOURCE)).toBeUndefined();
+    const [connection] = await clonaar.connections.list(MOM);
+    await clonaar.connections.remove(MOM, connection?.id ?? '');
+    expect(await clonaar.connections.authenticate(byMember.accessToken, RESOURCE)).toBeUndefined();
 
     const bySignOut = await tokens();
-    expect(await atrium.revokeTokens(MOM)).toBe(2);
-    expect(await atrium.connections.authenticate(bySignOut.accessToken, RESOURCE)).toBeUndefined();
+    expect(await clonaar.revokeTokens(MOM)).toBe(2);
+    expect(await clonaar.connections.authenticate(bySignOut.accessToken, RESOURCE)).toBeUndefined();
   });
 
   it("does not let a member remove someone else's connection", async () => {
     await tokens();
-    await atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
-    const [connection] = await atrium.connections.list(MOM);
+    await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
+    const [connection] = await clonaar.connections.list(MOM);
 
-    const attempt = atrium.connections.remove(RAVI, connection?.id ?? '');
+    const attempt = clonaar.connections.remove(RAVI, connection?.id ?? '');
     expect(await failure(attempt)).toBe('not_found');
   });
 });

@@ -6,21 +6,23 @@ from typing import Any, TypeVar
 import httpx
 
 from ._api import Call
-from ._errors import AtriumApiError, error_from_response
+from ._errors import ClonaarMemoryApiError, error_from_response
 from ._version import __version__
 
 T = TypeVar("T")
 
 DEFAULT_TIMEOUT = 30.0
-USER_AGENT = f"atrium-memory-python/{__version__}"
+USER_AGENT = f"clonaar-memory-python/{__version__}"
 
 
 def settings(base_url: str | None, token: str | None, token_variable: str) -> tuple[str, str]:
     """The server address and token, from the arguments or else the environment."""
-    base_url = base_url or os.environ.get("ATRIUM_BASE_URL")
+    base_url = base_url or os.environ.get("CLONAAR_BASE_URL")
     token = token or os.environ.get(token_variable)
     if not base_url:
-        raise ValueError("Pass base_url or set ATRIUM_BASE_URL to the Atrium server's address.")
+        raise ValueError(
+            "Pass base_url or set CLONAAR_BASE_URL to the Clonaar Memory server's address."
+        )
     if not token:
         raise ValueError(f"Pass token or set {token_variable}.")
     return base_url.rstrip("/"), token
@@ -51,19 +53,19 @@ def result(call: Call[T], response: httpx.Response) -> T:
     if not response.is_success:
         raise error_from_response(response.status_code, payload)
     if payload is None:
-        raise AtriumApiError(
+        raise ClonaarMemoryApiError(
             "network", "The server answered with something other than JSON.", response.status_code
         )
     return call.parse(payload)
 
 
-def unreachable(error: httpx.HTTPError) -> AtriumApiError:
+def unreachable(error: httpx.HTTPError) -> ClonaarMemoryApiError:
     message = (
-        "The Atrium server did not answer in time."
+        "The Clonaar Memory server did not answer in time."
         if isinstance(error, httpx.TimeoutException)
-        else "The Atrium server could not be reached."
+        else "The Clonaar Memory server could not be reached."
     )
-    failure = AtriumApiError("network", message, 0)
+    failure = ClonaarMemoryApiError("network", message, 0)
     failure.__cause__ = error
     return failure
 

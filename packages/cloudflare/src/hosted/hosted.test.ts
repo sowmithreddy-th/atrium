@@ -1,4 +1,4 @@
-import { AtriumError, type Placer } from '@atrium-memory/core';
+import { ClonaarMemoryError, type Placer } from '@clonaar/core';
 import { describe, expect, it, vi } from 'vitest';
 import { meteredPlacer, nextMonthStart, type Tally } from './meter.js';
 
@@ -27,7 +27,7 @@ describe('the fair-use limit', () => {
     await metered.placeMany(['c']);
     expect(counts.values.get('usage:2026-12')).toBe(3);
     const refused = metered.placeMany(['d']);
-    await expect(refused).rejects.toBeInstanceOf(AtriumError);
+    await expect(refused).rejects.toBeInstanceOf(ClonaarMemoryError);
     await expect(refused).rejects.toMatchObject({ code: 'rate_limited' });
     await expect(refused).rejects.toThrow('Saving starts again on 1 January.');
   });

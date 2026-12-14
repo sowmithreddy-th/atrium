@@ -1,4 +1,4 @@
-import type { AccountEvent, Member } from '@atrium-memory/core';
+import type { AccountEvent, Member } from '@clonaar/core';
 import { escapeHtml } from '../html.js';
 import { date } from '../web/ui.js';
 

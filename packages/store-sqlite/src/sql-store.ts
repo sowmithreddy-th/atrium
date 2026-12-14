@@ -1,8 +1,8 @@
 import type {
   Access,
   AccountEvent,
-  AtriumStore,
   Block,
+  ClonaarMemoryStore,
   Connection,
   Credential,
   Member,
@@ -19,7 +19,7 @@ import type {
   VaultRecord,
   WebSession,
   Withheld,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import { FieldCipher, isLocked } from './cipher.js';
 import { MIGRATIONS } from './migrations.js';
 import type { SqlDatabase } from './sql-database.js';
@@ -93,7 +93,7 @@ const setting = (name: string) => `setting:${name}`;
 const photoData = (version: string) => `photo:${version}`;
 
 /**
- * An `AtriumStore` in any SQLite database that provides `SqlDatabase`: a file (see `SqliteStore`)
+ * An `ClonaarMemoryStore` in any SQLite database that provides `SqlDatabase`: a file (see `SqliteStore`)
  * or a Cloudflare Durable Object's own database.
  *
  * Given `{ key }`, it locks what the database keeps about people (each memory's text and reasons,
@@ -102,7 +102,7 @@ const photoData = (version: string) => `photo:${version}`;
  * and the old readable copies are wiped where the database allows. A locked database opened without
  * its key, or with another key, refuses to open.
  */
-export class SqlStore implements AtriumStore {
+export class SqlStore implements ClonaarMemoryStore {
   readonly #db: SqlDatabase;
   readonly #locker: Locker;
 
@@ -926,6 +926,7 @@ async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): 
       data: await locker.lock(row.data as string, photoData(row.version as string)),
     })),
   );
+  // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
   const keyCheck = check ? undefined : await locker.lock('atrium', setting(KEY_CHECK));
   db.transaction(() => {
     const updateMemory = db.prepare('UPDATE memories SET text = ?, reasons = ? WHERE id = ?');
@@ -975,7 +976,7 @@ function migrate(db: SqlDatabase) {
   const applied = db.schemaVersion();
   if (applied > MIGRATIONS.length) {
     throw new Error(
-      `The database was created by a newer version of Atrium (schema ${applied}, this version knows ${MIGRATIONS.length}).`,
+      `The database was created by a newer version of Clonaar Memory (schema ${applied}, this version knows ${MIGRATIONS.length}).`,
     );
   }
   for (const [index, sql] of MIGRATIONS.entries()) {

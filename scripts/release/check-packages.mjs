@@ -13,7 +13,7 @@ import { publishedPackages } from './packages.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const shell = process.platform === 'win32';
 const bin = (name) => path.join(root, 'node_modules/.bin', name);
-const out = mkdtempSync(path.join(tmpdir(), 'atrium-pack-'));
+const out = mkdtempSync(path.join(tmpdir(), 'clonaar-memory-pack-'));
 
 try {
   for (const pkg of publishedPackages()) {

@@ -1,6 +1,6 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/server": minor
+"@clonaar/core": minor
+"@clonaar/server": minor
 ---
 
 Choosing "Only people I approve" no longer cuts off everyone who could read you. As an account going

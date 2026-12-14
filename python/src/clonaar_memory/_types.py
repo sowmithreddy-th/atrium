@@ -10,7 +10,7 @@ PersonId: TypeAlias = str
 Placement: TypeAlias = Literal["shared", "private"]
 
 Readers: TypeAlias = Literal["everyone", "approved"]
-"""Who may read a member's shared memories: everyone on the Atrium, or only people they approved."""
+"""Who may read a member's shared memories: everyone on the server, or only people they approved."""
 
 PlacementReason: TypeAlias = dict[str, Any]
 """Why the filter kept a memory private or refused a statement, such as ``{"kind": "unsure"}``."""
@@ -83,7 +83,7 @@ class AccessOverview:
     requests: tuple[Access, ...]
     """People asking to read my shared memories."""
     reading: tuple[Access, ...]
-    """People who approved me. Anyone on the Atrium who lets everyone read may be asked too."""
+    """People who approved me. Anyone on the server who lets everyone read may be asked too."""
     pending: tuple[Access, ...]
     """My requests still waiting for an answer."""
 

@@ -1,8 +1,8 @@
 {
-  "name": "@atrium-memory/example-gift-helper",
+  "name": "@clonaar/example-gift-helper",
   "version": "0.0.0",
   "private": true,
-  "description": "A Claude assistant that suggests a gift from what the person chose to share in Atrium.",
+  "description": "A Claude assistant that suggests a gift from what the person chose to share in Clonaar Memory.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-memory/client": "workspace:*",
+    "@clonaar/client": "workspace:*",
     "zod": "4.6.7"
   }
 }

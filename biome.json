@@ -12,7 +12,7 @@
       "!**/coverage",
       "!python",
       "!.changeset/*.md",
-      "!deploy/cloudflare/atrium.js"
+      "!deploy/cloudflare/clonaar-memory.js"
     ]
   },
   "formatter": {

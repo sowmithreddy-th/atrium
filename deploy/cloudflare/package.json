@@ -1,8 +1,8 @@
 {
-  "name": "atrium",
+  "name": "clonaar-memory",
   "version": "0.0.0",
   "private": true,
-  "description": "Atrium: shared memory for families and friends, on your own Cloudflare account.",
+  "description": "Clonaar Memory: shared memory for families and friends, on your own Cloudflare account.",
   "license": "Apache-2.0",
   "scripts": {
     "deploy": "wrangler deploy"
@@ -11,7 +11,7 @@
     "wrangler": "4.171.0"
   },
   "cloudflare": {
-    "label": "Atrium",
+    "label": "Clonaar Memory",
     "products": [
       "Workers",
       "Durable Objects",
@@ -21,8 +21,8 @@
       "storage"
     ],
     "bindings": {
-      "ATRIUM_SETUP_CODE": {
-        "description": "Make up a setup code of at least 12 characters, such as blue-river-lamp-42, and write it down. After deploying, you type it on your Atrium's setup page to show you are the one who deployed it. Before pressing Deploy, switch Preview builds off."
+      "CLONAAR_SETUP_CODE": {
+        "description": "Make up a setup code of at least 12 characters, such as blue-river-lamp-42, and write it down. After deploying, you type it on your Clonaar Memory's setup page to show you are the one who deployed it. Before pressing Deploy, switch Preview builds off."
       },
       "KEYS": {
         "description": "Keeps the key that locks your memories, apart from them."

@@ -17,8 +17,8 @@ export interface AnthropicModelOptions {
  *
  * ```ts
  * import Anthropic from '@anthropic-ai/sdk';
- * import { createFilter } from '@atrium-memory/filter';
- * import { anthropicModel } from '@atrium-memory/filter/anthropic';
+ * import { createFilter } from '@clonaar/filter';
+ * import { anthropicModel } from '@clonaar/filter/anthropic';
  *
  * const filter = createFilter({
  *   model: anthropicModel({ client: new Anthropic(), model: 'claude-opus-5-5' }),

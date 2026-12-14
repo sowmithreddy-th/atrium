@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 The getting-started steps no longer vanish without a word when the last one is done: they become one

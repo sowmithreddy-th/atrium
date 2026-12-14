@@ -1,13 +1,13 @@
 {
-  "name": "@atrium-memory/filter",
+  "name": "@clonaar/filter",
   "version": "0.0.0",
   "description": "Sorts each fact about a person into shared, private or never stored, so other people's AIs only hear what is meant for them.",
   "license": "Apache-2.0",
-  "homepage": "https://sowmithreddy-th.github.io/atrium/start/how-it-works/#the-filter",
-  "bugs": "https://github.com/sowmithreddy-th/atrium/issues",
+  "homepage": "https://sowmithreddy-th.github.io/clonaar-memory/start/how-it-works/#the-filter",
+  "bugs": "https://github.com/sowmithreddy-th/clonaar-memory/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "url": "git+https://github.com/sowmithreddy-th/clonaar-memory.git",
     "directory": "packages/filter"
   },
   "keywords": [

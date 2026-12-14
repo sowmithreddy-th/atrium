@@ -1,10 +1,10 @@
-// What each Atrium's daily check downloads (packages/server/src/updates.ts): the newest version, its
+// What each Clonaar Memory's daily check downloads (packages/server/src/updates.ts): the newest version, its
 // release page, and the makers' announcement if there is one. GitHub counts its downloads, which is how
-// many Atriums are in use each day.
+// many Clonaar Memory servers are in use each day.
 //
 // The announcement is announcement.json at the root of this repository: edit it on main and the
 // "Announcement" workflow puts it in the newest release at once. Delete the file to take it down.
-// Atriums show it only if every link leads to a site in ANNOUNCEMENT_SITES (updates.ts), so a link
+// Clonaar Memory servers show it only if every link leads to a site in ANNOUNCEMENT_SITES (updates.ts), so a link
 // anywhere else hides the whole announcement; this script refuses one rather than ship it.
 
 import { createHash } from 'node:crypto';
@@ -25,7 +25,7 @@ const SITES = {
 const NAMES = { url: "the makers' own site", android: 'play.google.com', ios: 'apps.apple.com' };
 const siteHash = (host) => createHash('sha256').update(host.toLowerCase()).digest('hex');
 
-/** announcement.json, checked the way every Atrium will check it; undefined when there is none. */
+/** announcement.json, checked the way every server will check it; undefined when there is none. */
 export function readAnnouncementFile() {
   const file = path.join(root, 'announcement.json');
   if (!existsSync(file)) {

@@ -1,5 +1,5 @@
 {
-  "name": "@atrium-memory/benchmark-placement",
+  "name": "@clonaar/benchmark-placement",
   "version": "0.0.0",
   "private": true,
   "description": "Measures how well a model places invented statements about a person as shared, private or never stored.",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-memory/filter": "workspace:*",
+    "@clonaar/filter": "workspace:*",
     "openai": "7.71.0"
   }
 }

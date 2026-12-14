@@ -51,7 +51,7 @@ export function createGroupRoutes(options: {
   photos?: (() => Promise<ReadonlyMap<string, string>>) | undefined;
   personId?: ((username: string) => string) | undefined;
   /**
-   * One person at a time the member does not share with, in any group (Atrium.withhold): who
+   * One person at a time the member does not share with, in any group (Clonaar Memory.withhold): who
    * they are by username, and stopping or starting again.
    */
   /**

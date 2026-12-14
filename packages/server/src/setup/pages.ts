@@ -1,4 +1,4 @@
-import { HANDLE_RULES, PASSWORD_LENGTH } from '@atrium-memory/core';
+import { HANDLE_RULES, PASSWORD_LENGTH } from '@clonaar/core';
 import { modelFields } from '../admin/pages.js';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings } from '../settings.js';
@@ -22,7 +22,7 @@ export interface SetupView {
   readonly suggestedPublicUrl?: string | undefined;
   /** True when the person chose the setup code when deploying (Cloudflare), not read from a log. */
   readonly codeChosen?: boolean | undefined;
-  /** The service that runs this Atrium, when it is hosted: its code came with the sign-up link. */
+  /** The service that runs this server, when it is hosted: its code came with the sign-up link. */
   readonly hostedBy?: string | undefined;
 }
 
@@ -40,7 +40,7 @@ export function setupPage(
   const name = input.fixedServerName
     ? `<p>The server is called <strong>${escapeHtml(input.fixedServerName)}</strong>.</p>`
     : `<div>
-    <label for="serverName">Name of this Atrium</label>
+    <label for="serverName">Name of this server</label>
     <input id="serverName" name="serverName" required maxlength="253" value="${value('serverName')}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off">
     <p class="hint">A short name for your group, such as your family name. It becomes part of everyone’s address, like mom@smith-family, and cannot change later.</p>
   </div>`;
@@ -50,7 +50,7 @@ export function setupPage(
       ? // Opened over https, so the address is known: say it, rather than ask for it.
         `<div>
     <p><strong>Web address</strong></p>
-    <p>People and their assistants reach this Atrium at <strong>${escapeHtml(input.suggestedPublicUrl)}</strong>.</p>
+    <p>People and their assistants reach this server at <strong>${escapeHtml(input.suggestedPublicUrl)}</strong>.</p>
     <details class="more"><summary>Use a different address</summary>
       <label for="publicUrl" class="visually-hidden">Web address</label>
       <input id="publicUrl" name="publicUrl" value="${value('publicUrl', input.suggestedPublicUrl)}" autocapitalize="none" spellcheck="false" autocomplete="off">
@@ -59,27 +59,27 @@ export function setupPage(
   </div>`
       : `<div>
     <label for="publicUrl">Web address <span class="meta">Optional</span></label>
-    <input id="publicUrl" name="publicUrl" value="${value('publicUrl', input.suggestedPublicUrl)}" placeholder="https://atrium.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
-    <p class="hint">The https address people use to reach Atrium. ChatGPT and Claude need it to connect. Leave it empty if Atrium is used only on this computer or your home network; you can add it later.</p>
+    <input id="publicUrl" name="publicUrl" value="${value('publicUrl', input.suggestedPublicUrl)}" placeholder="https://clonaar.example.com" autocapitalize="none" spellcheck="false" autocomplete="off">
+    <p class="hint">The https address people use to reach Clonaar Memory. ChatGPT and Claude need it to connect. Leave it empty if Clonaar Memory is used only on this computer or your home network; you can add it later.</p>
   </div>`;
   const model = input.fixedModel
     ? `<p>Facts are sorted by <strong>${escapeHtml(describeModel(input.fixedModel))}</strong>, ${input.hostedBy ? `included with ${escapeHtml(input.hostedBy)}` : 'set in the server’s environment'}.</p>`
-    : `<p>Atrium asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
+    : `<p>Clonaar Memory asks a language model whether each fact is safe to share. With OpenAI or Anthropic, saving a fact costs a small fraction of a cent; a model on your own server costs nothing.</p>
   ${modelFields({ model: input.savedModel, values: input.values, keyOptional: input.savedModel?.apiKey !== undefined, choices: input.modelProblem?.choices, focus: input.modelProblem !== undefined, problem: input.modelProblem && (input.resuming ? input.modelProblem.text : `${input.modelProblem.text} Then enter your password again below: it is never sent back to the page.`) })}`;
   const codeSection = `<section aria-labelledby="code">
   <h2 id="code">Setup code</h2>
-  <p>${input.hostedBy ? 'Filled in from your sign-up, so only you can set it up.' : input.codeChosen ? 'The setup code you made up when you deployed Atrium, so only you can set it up.' : values.code ? 'Filled in from the setup link Atrium printed when it started, so only you can set it up.' : 'The code Atrium printed when it started, so only you can set it up. Find it in Atrium’s log; with Docker, run <code>docker compose logs atrium</code>.'}</p>
+  <p>${input.hostedBy ? 'Filled in from your sign-up, so only you can set it up.' : input.codeChosen ? 'The setup code you made up when you deployed Clonaar Memory, so only you can set it up.' : values.code ? 'Filled in from the setup link Clonaar Memory printed when it started, so only you can set it up.' : 'The code Clonaar Memory printed when it started, so only you can set it up. Find it in Clonaar Memory’s log; with Docker, run <code>docker compose logs clonaar</code>.'}</p>
   <label for="setupCode" class="visually-hidden">Setup code</label>
   <input id="setupCode" name="code" required value="${value('code')}" placeholder="${input.codeChosen ? '' : 'ABCD-EFGH-JKLM'}" autocapitalize="none" spellcheck="false" autocomplete="off">
 </section>`;
 
   if (input.resuming) {
     return renderPage({
-      title: 'Choose a model for Atrium',
+      title: 'Choose a model for Clonaar Memory',
       style: STYLE,
       formsStayHere: true,
       body: `<main class="page">
-<header><div><h1>Choose a model again</h1><p>${input.fixedServerName ? `<strong>${escapeHtml(input.fixedServerName)}</strong> keeps its people and memories, but ` : 'This Atrium keeps its people and memories, but '}has no model to sort new facts, so it is paused. This happens when the model was set in the server’s environment and that setting was removed.</p></div></header>
+<header><div><h1>Choose a model again</h1><p>${input.fixedServerName ? `<strong>${escapeHtml(input.fixedServerName)}</strong> keeps its people and memories, but ` : 'This server keeps its people and memories, but '}has no model to sort new facts, so it is paused. This happens when the model was set in the server’s environment and that setting was removed.</p></div></header>
 ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
 <form method="post" action="/setup" data-busy-text="Checking the model… this can take a minute">
 ${codeSection}
@@ -90,24 +90,24 @@ ${codeSection}
   <p class="hint">Or set the model in the server’s environment again and restart it. Nobody’s account changes either way.</p>
   </div>
 </section>
-<button type="submit" class="primary">Save and start Atrium</button>
+<button type="submit" class="primary">Save and start Clonaar Memory</button>
 </form>
 </main>`,
     });
   }
 
   return renderPage({
-    title: 'Set up Atrium',
+    title: 'Set up Clonaar Memory',
     style: STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page">
-<header><div><h1>Set up Atrium</h1><p>A few questions, once. You become its administrator.</p></div></header>
+<header><div><h1>Set up Clonaar Memory</h1><p>A few questions, once. You become its administrator.</p></div></header>
 ${input.error ? `<p class="notice alert" role="alert">${escapeHtml(input.error)}</p>` : ''}
-<form method="post" action="/setup" data-busy-text="${input.fixedModel ? 'Setting up your Atrium…' : 'Checking the model… this can take a minute'}" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
+<form method="post" action="/setup" data-busy-text="${input.fixedModel ? 'Setting up your server…' : 'Checking the model… this can take a minute'}" data-password data-username="handle" ${input.fixedServerName ? `data-server="${escapeHtml(input.fixedServerName)}"` : 'data-server-field="serverName"'}>
 ${codeSection}
 <section aria-labelledby="server">
-  <h2 id="server">This Atrium</h2>
+  <h2 id="server">This server</h2>
   <div class="stack">
   ${name}
   ${address}

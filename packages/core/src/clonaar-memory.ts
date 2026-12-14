@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { Placement, PlacementReason, Relation } from '@atrium-memory/filter';
+import type { Placement, PlacementReason, Relation } from '@clonaar/filter';
 import { createAccounts } from './accounts.js';
 import { type ClientBook, createConnections } from './connections.js';
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 import {
   type Access,
   type Block,
@@ -29,13 +29,13 @@ import { ANSWER_LENGTH, answerText, findQuestion, splitAnswer } from './question
 import { rankByQuestion } from './rank.js';
 import { routedSecret } from './secrets.js';
 import { createSessions } from './sessions.js';
-import type { AtriumStore } from './store.js';
+import type { ClonaarMemoryStore } from './store.js';
 import type { OpenKey } from './vault.js';
 import { createVaults } from './vaults.js';
 
 const SEPARATE: Relation = { relation: 'separate' };
 
-/** Anything that places statements, such as a filter from `@atrium-memory/filter`. */
+/** Anything that places statements, such as a filter from `@clonaar/filter`. */
 export interface Placer {
   placeMany(
     statements: readonly string[],
@@ -80,8 +80,8 @@ export interface Network {
   ): Promise<{ about: Member; memories: Memory[]; unchecked?: true } | undefined>;
 }
 
-export interface AtriumOptions {
-  readonly store: AtriumStore;
+export interface ClonaarMemoryOptions {
+  readonly store: ClonaarMemoryStore;
   readonly placer: Placer;
   /** This server's host name, the part after the @ in every member's address. */
   readonly serverName: string;
@@ -157,10 +157,10 @@ export type AskAnswer =
 const TOKEN_PREFIX = 'atr_';
 
 /**
- * Creates the Atrium service: memories, approvals, blocking and asking. Every
+ * Creates the server service: memories, approvals, blocking and asking. Every
  * method takes the acting member first; the caller is responsible for authenticating them.
  */
-export function createAtrium(options: AtriumOptions) {
+export function createClonaarMemory(options: ClonaarMemoryOptions) {
   const { store, placer, route } = options;
   const now = options.now ?? (() => new Date());
   const serverName = parsePersonId(`x@${options.serverName}`).server;
@@ -168,7 +168,7 @@ export function createAtrium(options: AtriumOptions) {
   async function requireMember(id: PersonId): Promise<Member> {
     const member = await store.getMember(id);
     if (!member) {
-      throw new AtriumError('not_found', 'No such member.');
+      throw new ClonaarMemoryError('not_found', 'No such member.');
     }
     return member;
   }
@@ -176,7 +176,7 @@ export function createAtrium(options: AtriumOptions) {
   async function ownMemory(actor: PersonId, id: string): Promise<Memory> {
     const memory = await store.getMemory(id);
     if (!memory || memory.owner !== actor) {
-      throw new AtriumError('not_found', 'No such memory.');
+      throw new ClonaarMemoryError('not_found', 'No such memory.');
     }
     return memory;
   }
@@ -258,22 +258,22 @@ export function createAtrium(options: AtriumOptions) {
   async function reachable(actor: PersonId, other: string): Promise<PersonId> {
     const id = toPersonId(other);
     if (id === actor) {
-      throw new AtriumError('invalid', 'That is you.');
+      throw new ClonaarMemoryError('invalid', 'That is you.');
     }
     // Someone in the actor's groups who has no card here yet gets one from the network's people.
     if (options.network && !(await store.getMember(id))) {
       await options.network.people(actor);
     }
     if (!(await store.getMember(id)) || (await store.isBlockedEitherWay(actor, id))) {
-      throw new AtriumError('not_available', 'That person cannot be reached.');
+      throw new ClonaarMemoryError('not_available', 'That person cannot be reached.');
     }
     return id;
   }
 
-  /** Refused where people share through groups: approvals belong to a single Atrium. */
+  /** Refused where people share through groups: approvals belong to a single Clonaar Memory. */
   function noApprovalsOnNetwork() {
     if (options.network) {
-      throw new AtriumError(
+      throw new ClonaarMemoryError(
         'invalid',
         'Here, the groups you are in decide who sees what you share.',
       );
@@ -297,7 +297,7 @@ export function createAtrium(options: AtriumOptions) {
     try {
       return parsePersonId(input.includes('@') ? input : `${input}@${serverName}`).id;
     } catch {
-      throw new AtriumError('invalid', `Not a valid person: "${input}".`);
+      throw new ClonaarMemoryError('invalid', `Not a valid person: "${input}".`);
     }
   }
 
@@ -305,7 +305,7 @@ export function createAtrium(options: AtriumOptions) {
   function displayNameOf(input: string): string {
     const displayName = input.trim();
     if (!displayName || [...displayName].length > 100) {
-      throw new AtriumError('invalid', 'Use a name of 1 to 100 characters.');
+      throw new ClonaarMemoryError('invalid', 'Use a name of 1 to 100 characters.');
     }
     return displayName;
   }
@@ -320,13 +320,13 @@ export function createAtrium(options: AtriumOptions) {
     } catch {
       // Said below.
     }
-    throw new AtriumError('invalid', HANDLE_RULES);
+    throw new ClonaarMemoryError('invalid', HANDLE_RULES);
   }
 
   async function keepAnAdmin() {
     const admins = (await store.listMembers()).filter((member) => member.admin);
     if (admins.length <= 1) {
-      throw new AtriumError('forbidden', 'Someone must stay an administrator.');
+      throw new ClonaarMemoryError('forbidden', 'Someone must stay an administrator.');
     }
   }
 
@@ -345,7 +345,7 @@ export function createAtrium(options: AtriumOptions) {
   async function openMemory(actor: PersonId, id: string, key?: OpenKey): Promise<Memory> {
     const [memory] = await vaults.reveal([await ownMemory(actor, id)], key);
     if (!memory) {
-      throw new AtriumError('not_found', 'No such memory.');
+      throw new ClonaarMemoryError('not_found', 'No such memory.');
     }
     return memory;
   }
@@ -380,17 +380,17 @@ export function createAtrium(options: AtriumOptions) {
       const id = ownId(input.handle);
       const problem = handleProblem(id.slice(0, id.lastIndexOf('@')));
       if (problem) {
-        throw new AtriumError('invalid', problem);
+        throw new ClonaarMemoryError('invalid', problem);
       }
       const displayName = displayNameOf(input.displayName);
       const member: Member = { id, displayName, admin: input.admin === true, createdAt: now() };
       if (!(await store.addMember(member))) {
-        throw new AtriumError('invalid', `${id} is already a member.`);
+        throw new ClonaarMemoryError('invalid', `${id} is already a member.`);
       }
       return member;
     },
 
-    /** The actor changes the name everyone on this Atrium sees them by. */
+    /** The actor changes the name everyone on this server sees them by. */
     async setDisplayName(actor: PersonId, name: string): Promise<Member> {
       const member = await requireMember(actor);
       const displayName = displayNameOf(name);
@@ -406,12 +406,12 @@ export function createAtrium(options: AtriumOptions) {
     async chooseOwnName(token: string, input: { name: string; handle: string }): Promise<Member> {
       const member = await accounts.peekLink(token);
       if (!member) {
-        throw new AtriumError('not_found', 'This link has expired or was already used.');
+        throw new ClonaarMemoryError('not_found', 'This link has expired or was already used.');
       }
       const displayName = displayNameOf(input.name);
       const id = ownId(input.handle.trim());
       if (isStandIn(id)) {
-        throw new AtriumError('invalid', 'Choose your username.');
+        throw new ClonaarMemoryError('invalid', 'Choose your username.');
       }
       // Keeping the username they were given is allowed, even one from before this rule; never an
       // invitation's stand-in, which is not theirs.
@@ -420,20 +420,20 @@ export function createAtrium(options: AtriumOptions) {
           ? undefined
           : handleProblem(id.slice(0, id.lastIndexOf('@')));
       if (problem) {
-        throw new AtriumError('invalid', problem);
+        throw new ClonaarMemoryError('invalid', problem);
       }
       const moved = await store.changeIdBeforeJoining(member.id, id);
       if (moved === 'taken') {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           `The username ${id.slice(0, id.lastIndexOf('@'))} is taken. Choose another.`,
         );
       }
       if (moved === 'missing') {
-        throw new AtriumError('not_found', 'This link has expired or was already used.');
+        throw new ClonaarMemoryError('not_found', 'This link has expired or was already used.');
       }
       if (moved === 'joined') {
-        throw new AtriumError('forbidden', 'Your username can no longer change.');
+        throw new ClonaarMemoryError('forbidden', 'Your username can no longer change.');
       }
       await store.setDisplayName(id, displayName);
       return { ...member, id, displayName };
@@ -455,11 +455,11 @@ export function createAtrium(options: AtriumOptions) {
     /** Whether the member hid the getting-started steps on their page. */
     guideHidden: (member: PersonId): Promise<boolean> => store.guideHidden(member),
 
-    /** Closes an announcement from Atrium's makers on the member's page; the next one shows again. */
+    /** Closes an announcement from Clonaar Memory's makers on the member's page; the next one shows again. */
     async closeAnnouncement(member: PersonId, announcement: string): Promise<void> {
       await requireMember(member);
       if (!/^[a-z0-9-]{1,64}$/.test(announcement)) {
-        throw new AtriumError('invalid', 'That is not an announcement.');
+        throw new ClonaarMemoryError('invalid', 'That is not an announcement.');
       }
       await store.closeAnnouncement(member, announcement);
     },
@@ -469,7 +469,7 @@ export function createAtrium(options: AtriumOptions) {
       store.closedAnnouncement(member),
 
     /**
-     * Sets the member's photo, shown beside their name to the people on this Atrium, or removes it
+     * Sets the member's photo, shown beside their name to the people on this server, or removes it
      * with undefined. Only a small JPEG is taken, and everything in it but the picture is removed
      * first: where it was taken, the camera, comments.
      */
@@ -495,9 +495,9 @@ export function createAtrium(options: AtriumOptions) {
      */
     async setReaders(actor: PersonId, readers: string, keep?: readonly string[]): Promise<Readers> {
       if (!READERS.includes(readers as Readers)) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
-          'Choose everyone on this Atrium, or only people you approve.',
+          'Choose everyone on this server, or only people you approve.',
         );
       }
       await requireMember(actor);
@@ -576,7 +576,7 @@ export function createAtrium(options: AtriumOptions) {
       await requireMember(member);
       const label = options.label?.trim() || undefined;
       if (label && label.length > LIMITS.labelLength) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           `A key's label is at most ${LIMITS.labelLength} characters.`,
         );
@@ -656,14 +656,14 @@ export function createAtrium(options: AtriumOptions) {
     ): Promise<RememberResult[]> {
       await requireMember(actor);
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           `Send between 1 and ${LIMITS.statementsPerCall} statements at a time.`,
         );
       }
       const texts = statements.map((statement) => statement.trim());
       if (texts.some((text) => !text || text.length > LIMITS.statementLength)) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           `Each statement must be 1 to ${LIMITS.statementLength} characters.`,
         );
@@ -784,20 +784,20 @@ export function createAtrium(options: AtriumOptions) {
       await requireMember(actor);
       const question = findQuestion(questionId);
       if (!question) {
-        throw new AtriumError('not_found', 'There is no such question.');
+        throw new ClonaarMemoryError('not_found', 'There is no such question.');
       }
       if (
         (input.answer ?? '').length > ANSWER_LENGTH.answer ||
         (input.reason ?? '').length > ANSWER_LENGTH.reason
       ) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           `Keep an answer to ${ANSWER_LENGTH.answer} characters and a reason to ${ANSWER_LENGTH.reason}.`,
         );
       }
       const text = answerText(question, input);
       if (!text) {
-        throw new AtriumError('invalid', 'Write an answer first.');
+        throw new ClonaarMemoryError('invalid', 'Write an answer first.');
       }
 
       const current = await vaults.reveal(await store.listMemories(actor), key);
@@ -948,7 +948,10 @@ export function createAtrium(options: AtriumOptions) {
     ): Promise<Memory[]> {
       const limit = input.limit ?? 10;
       if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.answerSize) {
-        throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
+        throw new ClonaarMemoryError(
+          'invalid',
+          `limit must be between 1 and ${LIMITS.answerSize}.`,
+        );
       }
       const open = (await vaults.reveal(await store.listMemories(actor), key)).filter(
         (memory) => !memory.locked,
@@ -964,11 +967,11 @@ export function createAtrium(options: AtriumOptions) {
       key?: OpenKey,
     ): Promise<Memory> {
       if (placement !== 'shared' && placement !== 'private') {
-        throw new AtriumError('invalid', 'A memory can be moved to shared or private.');
+        throw new ClonaarMemoryError('invalid', 'A memory can be moved to shared or private.');
       }
       const memory = await openMemory(actor, id, key);
       if (memory.locked) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'forbidden',
           'This private memory is locked. Sign in with your password to move it.',
         );
@@ -1004,7 +1007,7 @@ export function createAtrium(options: AtriumOptions) {
     ): Promise<{ outcome: 'shared' | 'private' | 'unchecked' | 'refused'; memory: Memory }> {
       const memory = await openMemory(actor, id, key);
       if (memory.locked) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'forbidden',
           'This private memory is locked. Sign in with your password to check it again.',
         );
@@ -1013,7 +1016,7 @@ export function createAtrium(options: AtriumOptions) {
         memory.placedBy !== 'filter' ||
         !memory.reasons.some((reason) => reason.kind === 'check_failed')
       ) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           'Only a memory the filter could not check is checked again.',
         );
@@ -1050,7 +1053,7 @@ export function createAtrium(options: AtriumOptions) {
      */
     async putCard(id: string, displayName: string): Promise<void> {
       if (!options.network) {
-        throw new AtriumError('invalid', 'This Atrium keeps everyone itself.');
+        throw new ClonaarMemoryError('invalid', 'This server keeps everyone itself.');
       }
       const person = parsePersonId(id).id;
       if ((await store.getMember(person))?.elsewhere === false) {
@@ -1146,10 +1149,10 @@ export function createAtrium(options: AtriumOptions) {
     async block(actor: PersonId, other: string): Promise<Block> {
       const blocked = toPersonId(other);
       if (blocked === actor) {
-        throw new AtriumError('invalid', 'That is you.');
+        throw new ClonaarMemoryError('invalid', 'That is you.');
       }
       if (!(await store.getMember(blocked))) {
-        throw new AtriumError('not_found', 'No such member.');
+        throw new ClonaarMemoryError('not_found', 'No such member.');
       }
       const block: Block = { blocker: actor, blocked, createdAt: now() };
       await store.block(block);
@@ -1206,7 +1209,7 @@ export function createAtrium(options: AtriumOptions) {
 
     /**
      * Returns another member's shared memories, most relevant to the question first, if the actor
-     * may read them: everyone on this Atrium may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
+     * may read them: everyone on this server may, unless that member chose only people they approve. Only a count of answers is kept for them, never who asked. Any reason the person
      * cannot be asked gives the same `not_available` error.
      */
     async ask(
@@ -1215,7 +1218,10 @@ export function createAtrium(options: AtriumOptions) {
     ): Promise<{ about: Member; memories: Memory[]; unchecked?: true }> {
       const limit = input.limit ?? ANSWER_FACTS;
       if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.answerSize) {
-        throw new AtriumError('invalid', `limit must be between 1 and ${LIMITS.answerSize}.`);
+        throw new ClonaarMemoryError(
+          'invalid',
+          `limit must be between 1 and ${LIMITS.answerSize}.`,
+        );
       }
       const subject = await reachable(actor, input.about);
       const network = options.network;
@@ -1226,17 +1232,17 @@ export function createAtrium(options: AtriumOptions) {
           limit,
         });
         if (!answer) {
-          throw new AtriumError('not_available', 'That person cannot be reached.');
+          throw new ClonaarMemoryError('not_available', 'That person cannot be reached.');
         }
         return answer;
       }
       if (!(await mayReadHere(actor, subject))) {
-        throw new AtriumError('not_available', 'That person cannot be reached.');
+        throw new ClonaarMemoryError('not_available', 'That person cannot be reached.');
       }
       // Where people share through groups, only through a group the two share now.
       const groups = network ? await network.sharedGroups(actor, subject) : undefined;
       if (groups && groups.length === 0) {
-        throw new AtriumError('not_available', 'That person cannot be reached.');
+        throw new ClonaarMemoryError('not_available', 'That person cannot be reached.');
       }
 
       const shared = await store.listMemories(subject, { placement: 'shared' });
@@ -1289,7 +1295,10 @@ export function createAtrium(options: AtriumOptions) {
         }
       }
       if (people.length === 0 || people.length > LIMITS.peoplePerAsk) {
-        throw new AtriumError('invalid', `Ask about 1 to ${LIMITS.peoplePerAsk} people at once.`);
+        throw new ClonaarMemoryError(
+          'invalid',
+          `Ask about 1 to ${LIMITS.peoplePerAsk} people at once.`,
+        );
       }
       return Promise.all(
         people.map(async (person): Promise<AskAnswer> => {
@@ -1304,7 +1313,7 @@ export function createAtrium(options: AtriumOptions) {
               : { person, status: 'answered', about: answer.about, memories: answer.memories };
           } catch (error) {
             if (
-              error instanceof AtriumError &&
+              error instanceof ClonaarMemoryError &&
               (error.code === 'not_available' ||
                 error.code === 'not_found' ||
                 error.code === 'invalid')
@@ -1325,7 +1334,7 @@ export function createAtrium(options: AtriumOptions) {
   return service;
 }
 
-export type Atrium = ReturnType<typeof createAtrium>;
+export type ClonaarMemory = ReturnType<typeof createClonaarMemory>;
 
 /** How many earlier facts one save is compared with: chosen to keep the request small. */
 export const COMPARED_FACTS = 40;

@@ -9,7 +9,7 @@ under **Your AI assistants**, or an administrator issues one with the routes bel
 once, when it is created; the server keeps only its hash.
 
 The administrator routes take an administrator's own access key, or the admin token set in
-`ATRIUM_ADMIN_TOKEN`, for scripts. Until the server is set up, every route answers `not_set_up`.
+`CLONAAR_ADMIN_TOKEN`, for scripts. Until the server is set up, every route answers `not_set_up`.
 
 A person is named by their handle (`mom`) or their full address (`mom@family.example`).
 
@@ -19,7 +19,7 @@ Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, w
 
 ```json
 {
-  "type": "urn:atrium:error:invalid",
+  "type": "urn:clonaar-memory:error:invalid",
   "title": "invalid",
   "status": 400,
   "code": "invalid",
@@ -86,7 +86,7 @@ An import places every memory again, keeps private ones private and skips any al
 
 ## Access
 
-Everyone on the same Atrium may read each other's shared memories. A member who sets `readers` to
+Everyone on the same server may read each other's shared memories. A member who sets `readers` to
 `"approved"` is read only by the members they approve; approvals given earlier are kept whichever they
 choose. Moving from `"everyone"` to `"approved"` approves everyone who could read them until then, as
 an account going private keeps its followers, so nobody is cut off by surprise; remove anyone after.

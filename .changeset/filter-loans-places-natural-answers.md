@@ -1,6 +1,6 @@
 ---
-"@atrium-memory/filter": patch
-"@atrium-memory/core": patch
+"@clonaar/filter": patch
+"@clonaar/core": patch
 ---
 
 Three fixes found while making the README demo:

@@ -49,18 +49,18 @@ export function consentPage(input: {
   <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${escapeHtml(input.username ?? '')}"${input.username ? '' : ' autofocus'}>
   <label for="password" class="spaced">Your password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input.username ? ' autofocus' : ''}>
-  <p class="hint">The ones you use for your Atrium page. Not needed to cancel.</p>
+  <p class="hint">The ones you use for your Clonaar Memory page. Not needed to cancel.</p>
   <details><summary>Use an access key instead</summary>
   <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" aria-label="Access key">
   </details>`;
   return layout(
-    `Connect ${input.clientName} to Atrium`,
-    `<h1>Connect ${client} to your Atrium</h1>
+    `Connect ${input.clientName} to Clonaar Memory`,
+    `<h1>Connect ${client} to your server</h1>
 <p>${client} is asking to use your account on <strong>${escapeHtml(input.serverName)}</strong>. It will be able to:</p>
 <ul>
   <li>Save what you tell it about yourself</li>
   <li>See your own memories</li>
-  <li>Ask about the people on your Atrium, and read what they chose to share</li>
+  <li>Ask about the people on your server, and read what they chose to share</li>
 </ul>
 ${warning}
 <form method="post" action="/oauth/authorize" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">

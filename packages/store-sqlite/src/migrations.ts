@@ -153,7 +153,7 @@ export const MIGRATIONS: readonly string[] = [
   INSERT INTO answers (subject, at) SELECT subject, at FROM audit_entries;
   DROP TABLE audit_entries;
   `,
-  // Being on the same Atrium lets people read each other's shared memories unless a member chooses
+  // Being on the same server lets people read each other's shared memories unless a member chooses
   // "only people I approve". Approvals already given are kept for that choice.
   `
   ALTER TABLE members ADD COLUMN readers TEXT NOT NULL DEFAULT 'everyone' CHECK (readers IN ('everyone', 'approved'));
@@ -163,7 +163,7 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE memories ADD COLUMN replaced_by TEXT;
   ALTER TABLE memories ADD COLUMN replaced_at INTEGER;
   `,
-  // The announcement from Atrium's makers a member closed, by its id: the next one shows again.
+  // The announcement from Clonaar Memory's makers a member closed, by its id: the next one shows again.
   `
   ALTER TABLE members ADD COLUMN announcement_closed TEXT;
   `,
@@ -176,7 +176,7 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
   `,
   // The sign-in elsewhere a web session came from, for accounts a service once kept beside each
-  // group's Atrium. Nothing writes it any more; it stays because databases already have it.
+  // group's Clonaar Memory. Nothing writes it any more; it stays because databases already have it.
   `
   ALTER TABLE web_sessions ADD COLUMN via TEXT;
   CREATE INDEX web_sessions_by_via ON web_sessions (via);

@@ -1,12 +1,12 @@
 # Security Policy
 
-Atrium stores personal information and decides who may read it, so security reports are treated as the
+Clonaar Memory stores personal information and decides who may read it, so security reports are treated as the
 highest priority.
 
 ## Reporting a vulnerability
 
 Please **do not** open a public issue. Report it privately through GitHub:
-[Report a vulnerability](https://github.com/sowmithreddy-th/atrium/security/advisories/new).
+[Report a vulnerability](https://github.com/sowmithreddy-th/clonaar-memory/security/advisories/new).
 
 Include what you found, how to reproduce it, and the impact you expect. You will receive an
 acknowledgement within three working days and an assessment within ten.
@@ -16,7 +16,7 @@ acknowledgement within three working days and an assessment within ten.
 Of particular interest:
 
 - A person's `private` or `never_store` facts reaching anyone else
-- Shared facts reaching someone outside the person's Atrium, after a block, or, for a person who
+- Shared facts reaching someone outside the person's Clonaar Memory, after a block, or, for a person who
   approves their readers, without an approval or after it is removed
 - Anything that lets one member learn who asked about them, or what
 - Authentication or authorization bypasses in the server or the MCP connector
@@ -24,7 +24,7 @@ Of particular interest:
 
 ## Supported versions
 
-Atrium has not had a stable release. Fixes are made on the `main` branch and in the latest published
+Clonaar Memory has not had a stable release. Fixes are made on the `main` branch and in the latest published
 version.
 
 ## Disclosure

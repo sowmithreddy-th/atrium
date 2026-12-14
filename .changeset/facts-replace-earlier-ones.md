@@ -1,9 +1,9 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/filter": minor
-"@atrium-memory/store-sqlite": minor
-"@atrium-memory/server": minor
-"@atrium-memory/client": minor
+"@clonaar/core": minor
+"@clonaar/filter": minor
+"@clonaar/store-sqlite": minor
+"@clonaar/server": minor
+"@clonaar/client": minor
 ---
 
 A new fact that changes an earlier one now replaces it, so the two do not contradict each other for
@@ -25,5 +25,5 @@ that question no longer changes it.
 
 `remember` results gain `replaces` (the earlier memory); the REST API returns it, the save tool tells
 the assistant `replaced`, and both clients read it. A `Placer` may offer `relateMany`; without it every
-fact is kept as before. `AtriumStore` gains `setReplaced` and a `replaced` filter on `listMemories`,
+fact is kept as before. `ClonaarMemoryStore` gains `setReplaced` and a `replaced` filter on `listMemories`,
 and the SQLite store adds two columns.

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 
 /** A member's photo: a small JPEG, and a short name for this version of it (for caching). */
 export interface Photo {
@@ -22,17 +22,17 @@ const NOT_JPEG =
  */
 export function cleanPhoto(bytes: Uint8Array): Photo {
   if (bytes.length > PHOTO_MAX_BYTES) {
-    throw new AtriumError('invalid', TOO_BIG);
+    throw new ClonaarMemoryError('invalid', TOO_BIG);
   }
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
-    throw new AtriumError('invalid', NOT_JPEG);
+    throw new ClonaarMemoryError('invalid', NOT_JPEG);
   }
   const kept: Uint8Array[] = [bytes.subarray(0, 2)];
   let at = 2;
   let size: { width: number; height: number } | undefined;
   while (at < bytes.length) {
     if (bytes[at] !== 0xff) {
-      throw new AtriumError('invalid', NOT_JPEG);
+      throw new ClonaarMemoryError('invalid', NOT_JPEG);
     }
     const marker = bytes[at + 1] ?? 0;
     // Fill bytes before a marker.
@@ -51,7 +51,7 @@ export function cleanPhoto(bytes: Uint8Array): Photo {
     }
     const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
     if (length < 2 || at + 2 + length > bytes.length) {
-      throw new AtriumError('invalid', NOT_JPEG);
+      throw new ClonaarMemoryError('invalid', NOT_JPEG);
     }
     const segment = bytes.subarray(at, at + 2 + length);
     // Start of frame (SOF0–SOF15, except DHT, JPG and DAC): the picture's size.
@@ -74,7 +74,7 @@ export function cleanPhoto(bytes: Uint8Array): Photo {
         end -= 1;
       }
       if (end <= at) {
-        throw new AtriumError('invalid', NOT_JPEG);
+        throw new ClonaarMemoryError('invalid', NOT_JPEG);
       }
       kept.push(bytes.subarray(at, end));
       at = end;
@@ -82,10 +82,10 @@ export function cleanPhoto(bytes: Uint8Array): Photo {
     }
   }
   if (!size || size.width === 0 || size.height === 0) {
-    throw new AtriumError('invalid', NOT_JPEG);
+    throw new ClonaarMemoryError('invalid', NOT_JPEG);
   }
   if (size.width > PHOTO_MAX_SIDE || size.height > PHOTO_MAX_SIDE) {
-    throw new AtriumError('invalid', TOO_BIG);
+    throw new ClonaarMemoryError('invalid', TOO_BIG);
   }
   const length = kept.reduce((total, part) => total + part.length, 0);
   const data = new Uint8Array(length);

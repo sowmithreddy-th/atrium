@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { RegisteredClient } from '@atrium-memory/core';
-import { checkModel, createPlacer, loadConfig } from '@atrium-memory/server';
-import server from '@atrium-memory/server/package.json' with { type: 'json' };
+import type { RegisteredClient } from '@clonaar/core';
+import { checkModel, createPlacer, loadConfig } from '@clonaar/server';
+import server from '@clonaar/server/package.json' with { type: 'json' };
 import { openStore } from '../open-store.js';
 import { GroupBook } from './group-book.js';
 import { FRONT, HomePlace } from './home-place.js';
@@ -27,15 +27,15 @@ export class PersonHome extends DurableObject<HostedEnv> {
     }
     const local = service.domain === 'localhost' || service.domain.endsWith('.localhost');
     const config = loadConfig({
-      ATRIUM_SERVER_NAME: service.domain,
+      CLONAAR_SERVER_NAME: service.domain,
       // On this computer the address has a port and no https, so links follow the request instead.
-      ...(local ? {} : { ATRIUM_PUBLIC_URL: `https://${service.domain}` }),
-      ATRIUM_MODEL_PROVIDER: 'openai',
-      ATRIUM_MODEL: env.HOSTED_MODEL?.trim() || DEFAULT_MODEL,
-      ...(env.HOSTED_MODEL_BASE_URL ? { ATRIUM_MODEL_BASE_URL: env.HOSTED_MODEL_BASE_URL } : {}),
+      ...(local ? {} : { CLONAAR_PUBLIC_URL: `https://${service.domain}` }),
+      CLONAAR_MODEL_PROVIDER: 'openai',
+      CLONAAR_MODEL: env.HOSTED_MODEL?.trim() || DEFAULT_MODEL,
+      ...(env.HOSTED_MODEL_BASE_URL ? { CLONAAR_MODEL_BASE_URL: env.HOSTED_MODEL_BASE_URL } : {}),
       ...(env.OPENAI_API_KEY ? { OPENAI_API_KEY: env.OPENAI_API_KEY } : {}),
       // The service updates everyone by deploying; nothing checks GitHub per home.
-      ATRIUM_UPDATE_CHECK: 'off',
+      CLONAAR_UPDATE_CHECK: 'off',
     });
     const keyName = `home:${username}`;
     this.#place = new HomePlace({
@@ -83,10 +83,13 @@ export class PersonHome extends DurableObject<HostedEnv> {
       return await this.#home().fetch(request);
     } catch (error) {
       console.error(error);
-      return new Response('Your Atrium could not start. Please try again in a minute.\n', {
-        status: 503,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '30' },
-      });
+      return new Response(
+        'Your memories could not be opened just now. Please try again in a minute.\n',
+        {
+          status: 503,
+          headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '30' },
+        },
+      );
     }
   }
 

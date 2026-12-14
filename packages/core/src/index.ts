@@ -4,15 +4,15 @@ export {
   type AccessOverview,
   ANSWER_FACTS,
   type AskAnswer,
-  type Atrium,
-  type AtriumOptions,
-  createAtrium,
+  type ClonaarMemory,
+  type ClonaarMemoryOptions,
+  createClonaarMemory,
   type ImportSummary,
   LIMITS,
   type Network,
   type Placer,
   type RememberResult,
-} from './atrium.js';
+} from './clonaar-memory.js';
 export {
   type AuthorizationRequest,
   type ClientBook,
@@ -20,7 +20,7 @@ export {
   challengeOf,
   type TokenSet,
 } from './connections.js';
-export { AtriumError, type AtriumErrorCode } from './errors.js';
+export { ClonaarMemoryError, type ClonaarMemoryErrorCode } from './errors.js';
 export type {
   Access,
   AccountEvent,
@@ -90,7 +90,7 @@ export {
 export { rankByQuestion } from './rank.js';
 export { routedSecret, routeOf } from './secrets.js';
 export { SESSION_TTL, type StartedSession } from './sessions.js';
-export type { AtriumStore } from './store.js';
+export type { ClonaarMemoryStore } from './store.js';
 export {
   type CopyHolder,
   isMembersOwn,

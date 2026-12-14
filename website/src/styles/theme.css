@@ -1,4 +1,4 @@
-/* Atrium's look: terracotta, the colour of Roman roof tiles, on Starlight's neutral greys. */
+/* Clonaar Memory's look: terracotta, the colour of Roman roof tiles, on Starlight's neutral greys. */
 
 :root {
   --sl-font: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -9,9 +9,9 @@
   --sl-color-accent-high: #f6d2c5;
 
   --sl-content-width: 46rem;
-  --atrium-shared: #6fbf8e;
-  --atrium-private: #e0785a;
-  --atrium-never: #9a9aa3;
+  --clonaar-memory-shared: #6fbf8e;
+  --clonaar-memory-private: #e0785a;
+  --clonaar-memory-never: #9a9aa3;
 }
 
 :root[data-theme="light"] {
@@ -19,9 +19,9 @@
   --sl-color-accent: #b24a2f;
   --sl-color-accent-high: #5a2213;
 
-  --atrium-shared: #237a47;
-  --atrium-private: #b24a2f;
-  --atrium-never: #6b6b74;
+  --clonaar-memory-shared: #237a47;
+  --clonaar-memory-private: #b24a2f;
+  --clonaar-memory-never: #6b6b74;
 }
 
 /* Headings a touch tighter, as in the report. */
@@ -69,15 +69,15 @@
 }
 
 .placement.shared .name {
-  color: var(--atrium-shared);
+  color: var(--clonaar-memory-shared);
 }
 
 .placement.private .name {
-  color: var(--atrium-private);
+  color: var(--clonaar-memory-private);
 }
 
 .placement.never .name {
-  color: var(--atrium-never);
+  color: var(--clonaar-memory-never);
 }
 
 .placement .example {
@@ -180,18 +180,18 @@
 }
 
 .trip .fact.shared {
-  border-color: var(--atrium-shared);
+  border-color: var(--clonaar-memory-shared);
   color: var(--sl-color-gray-2);
 }
 
 .trip .fact.private {
-  border-color: var(--atrium-private);
+  border-color: var(--clonaar-memory-private);
   color: var(--sl-color-gray-4);
 }
 
 .trip .fact.private::after {
   content: " · private";
-  color: var(--atrium-private);
+  color: var(--clonaar-memory-private);
 }
 
 .trip .chat {
@@ -281,7 +281,7 @@
 .trip.playing .lookup .asking {
   animation-delay: 0.9s;
 }
-/* Only the facts Atrium reads for the question light up; the rest stay faint. */
+/* Only the facts Clonaar Memory reads for the question light up; the rest stay faint. */
 .trip.playing .fact.read {
   animation: trip-shared 0.45s ease-out both;
 }
@@ -323,11 +323,11 @@
     opacity: 0.45;
   }
   40% {
-    background: color-mix(in srgb, var(--atrium-shared) 22%, transparent);
+    background: color-mix(in srgb, var(--clonaar-memory-shared) 22%, transparent);
   }
   to {
     opacity: 1;
-    background: color-mix(in srgb, var(--atrium-shared) 10%, transparent);
+    background: color-mix(in srgb, var(--clonaar-memory-shared) 10%, transparent);
   }
 }
 

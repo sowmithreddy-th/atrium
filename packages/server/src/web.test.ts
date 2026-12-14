@@ -1,5 +1,5 @@
-import type { PersonId, Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import type { PersonId, Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { keyReminder } from './admin/pages.js';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
@@ -125,16 +125,16 @@ describe('first-run setup', { timeout: 30_000 }, () => {
     const page = async (url: string) =>
       (await server.fetch(new Request(`${url}/setup?code=${code}`))).text();
 
-    const hosted = await page('https://atrium.family.workers.dev');
+    const hosted = await page('https://clonaar-memory.family.workers.dev');
     expect(hosted).toContain(
-      'People and their assistants reach this Atrium at <strong>https://atrium.family.workers.dev</strong>',
+      'People and their assistants reach this server at <strong>https://clonaar-memory.family.workers.dev</strong>',
     );
-    expect(hosted).toContain('value="https://atrium.family.workers.dev"');
+    expect(hosted).toContain('value="https://clonaar-memory.family.workers.dev"');
     expect(hosted).not.toContain('Optional</span></label>\n    <input id="publicUrl"');
 
     const local = await page(BASE);
     expect(local).toContain('Web address <span class="meta">Optional</span>');
-    expect(local).not.toContain('People and their assistants reach this Atrium');
+    expect(local).not.toContain('People and their assistants reach this server');
   });
 
   it('shows only the setup page until it is set up', async () => {
@@ -174,7 +174,9 @@ describe('first-run setup', { timeout: 30_000 }, () => {
     const server = await start();
     expect(server.serverName).toBeUndefined();
     const code = await codeOf(server);
-    expect(lines.join('\n')).toContain('Atrium has no model to sort facts. To choose one, open');
+    expect(lines.join('\n')).toContain(
+      'Clonaar Memory has no model to sort facts. To choose one, open',
+    );
     const browser = new Browser(server);
     const home = await browser.get('/account');
     expect(home.headers.get('location')).toBe('/setup');
@@ -252,7 +254,7 @@ describe('first-run setup', { timeout: 30_000 }, () => {
     expect(checked).toEqual([{ provider: 'openai', id: 'gpt-5.4-mini', apiKey: MODEL_KEY }]);
 
     const admin = await (await browser.get('/admin?done=welcome')).text();
-    expect(admin).toContain('Atrium is ready');
+    expect(admin).toContain('Clonaar Memory is ready');
     expect(admin).toContain('priya@smith-family');
     expect(admin).toContain('gpt-5.4-mini from OpenAI');
     expect(admin).not.toContain(MODEL_KEY);
@@ -368,7 +370,9 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(page).toContain('data-share="link"');
     // This test server has no web address: the link opens only here, and the page says so.
     expect(page).toContain('This link opens only on this computer');
-    expect(await (await admin.get('/admin')).text()).toContain('Atrium has no web address yet');
+    expect(await (await admin.get('/admin')).text()).toContain(
+      'Clonaar Memory has no web address yet',
+    );
 
     const mom = new Browser(server);
     // Opening the link, as a chat app's preview does, uses nothing up.
@@ -395,12 +399,12 @@ describe('administration', { timeout: 30_000 }, () => {
     });
     expect(joined.headers.get('location')).toBe('/account?done=welcome');
     const own = await (await mom.get('/account?done=welcome')).text();
-    expect(own).toContain('Welcome to Atrium');
+    expect(own).toContain('Welcome to Clonaar Memory');
     expect(own).not.toContain('Administration');
     // The invitation works once, so her first page gives her the address to come back to.
     expect(own).toContain('Keep this address');
     expect(own).toContain('value="http://localhost/account"');
-    expect(own).toContain('data-copy="atrium-address"');
+    expect(own).toContain('data-copy="clonaar-memory-address"');
     expect(await (await mom.get('/account')).text()).not.toContain('Keep this address');
 
     // The link worked once.
@@ -508,7 +512,7 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(reset).toContain('Their username is <strong>mom</strong>.');
     const link = /value="http:\/\/localhost(\/join\/[^"]+)"/.exec(reset)?.[1] ?? '';
     const page = await (await new Browser(server).get(link)).text();
-    expect(page).toContain('Welcome to Atrium, Mom');
+    expect(page).toContain('Welcome to Clonaar Memory, Mom');
     expect(page).toContain('readonly value="mom"');
     expect(page).not.toContain('name="name"');
 
@@ -537,7 +541,7 @@ describe('administration', { timeout: 30_000 }, () => {
     const saved = await mom.submit('/account', '/account/name', { name: 'Anita Smith' });
     expect(saved.headers.get('location')).toBe('/account?done=name-saved#name');
     const after = await (await mom.get('/account?done=name-saved')).text();
-    expect(after).toContain('Everyone on this Atrium now sees your new name.');
+    expect(after).toContain('Everyone on this server now sees your new name.');
     expect(after).toContain('<h1>Anita Smith</h1><p>mom@smith-family</p>');
 
     const empty = await mom.submit('/account', '/account/name', { name: '   ' });
@@ -792,7 +796,7 @@ describe('administration', { timeout: 30_000 }, () => {
     const { server, admin } = await setUp();
 
     const address = await admin.submit('/admin', '/admin/settings/address', {
-      publicUrl: 'https://atrium.example.com/',
+      publicUrl: 'https://clonaar.example.com/',
     });
     expect(address.headers.get('location')).toBe('/admin?done=address-saved#server');
     // Assistants can sign in now: the address turned on the sign-in routes.
@@ -833,13 +837,17 @@ describe('administration', { timeout: 30_000 }, () => {
 
   it('offers the encryption key until a copy is saved, and only to administrators', async () => {
     const key = Buffer.alloc(32, 9).toString('base64');
-    const server = await start({}, undefined, { source: 'file', path: '/data/atrium.key', key });
+    const server = await start({}, undefined, {
+      source: 'file',
+      path: '/data/clonaar-memory.key',
+      key,
+    });
     const admin = new Browser(server);
     await admin.post('/setup', setupForm(await codeOf(server)));
 
     const before = await (await admin.get('/admin')).text();
     expect(before).toContain('Save a copy of the encryption key');
-    expect(before).toContain('<code>/data/atrium.key</code>');
+    expect(before).toContain('<code>/data/clonaar-memory.key</code>');
     expect(before).toContain('Nobody has saved a copy yet');
     expect(before).not.toContain(key);
 
@@ -858,8 +866,8 @@ describe('administration', { timeout: 30_000 }, () => {
     );
     expect(download.headers.get('cache-control')).toContain('no-store');
     const file = await download.text();
-    expect(file).toMatch(/^# The encryption key of the Atrium "smith-family"/);
-    expect(file).toContain('atrium.key');
+    expect(file).toMatch(/^# The encryption key of the server "smith-family"/);
+    expect(file).toContain('clonaar-memory.key');
     expect(keyIn(file)).toBe(key);
 
     const after = await (await admin.get('/admin')).text();

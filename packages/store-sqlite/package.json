@@ -1,12 +1,12 @@
 {
-  "name": "@atrium-memory/store-sqlite",
+  "name": "@clonaar/store-sqlite",
   "version": "0.0.0",
   "private": true,
-  "description": "Keeps Atrium's members, memories, approvals and blocks in a SQLite file.",
+  "description": "Keeps Clonaar Memory's members, memories, approvals and blocks in a SQLite file.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "url": "git+https://github.com/sowmithreddy-th/clonaar-memory.git",
     "directory": "packages/store-sqlite"
   },
   "type": "module",
@@ -28,11 +28,11 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@atrium-memory/core": "workspace:*",
+    "@clonaar/core": "workspace:*",
     "better-sqlite3": "13.2.0"
   },
   "devDependencies": {
-    "@atrium-memory/filter": "workspace:*",
+    "@clonaar/filter": "workspace:*",
     "@types/better-sqlite3": "9.6.0"
   }
 }

@@ -20,11 +20,11 @@ import type { Photo } from './photo.js';
 import type { VaultRecord } from './vault.js';
 
 /**
- * Where Atrium keeps its data. `@atrium-memory/store-sqlite` implements it; any other database can.
+ * Where Clonaar Memory keeps its data. `@clonaar/store-sqlite` implements it; any other database can.
  *
  * Methods that change more than one row must do so atomically.
  */
-export interface AtriumStore {
+export interface ClonaarMemoryStore {
   /** Adds a member. Returns false if the id is taken. */
   addMember(member: Member): Promise<boolean>;
   /**

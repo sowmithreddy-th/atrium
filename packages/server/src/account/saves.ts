@@ -1,4 +1,4 @@
-import type { Memory, SavedVia } from '@atrium-memory/core';
+import type { Memory, SavedVia } from '@clonaar/core';
 import { escapeHtml } from '../html.js';
 import { day } from '../web/ui.js';
 

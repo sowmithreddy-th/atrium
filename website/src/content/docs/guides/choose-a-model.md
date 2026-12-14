@@ -12,26 +12,26 @@ placed; it never decides who may read them, which the server enforces in code.
 The setup page, and **Change the model** under **Server** on the administration page, offer three
 choices: OpenAI, Anthropic, or a model on your own computer. Each says where the facts go: with
 OpenAI or Anthropic each fact saved is sent to them to be sorted; with your own, nothing leaves your
-server. Atrium sends the model one tiny request before saving the choice, and says in plain words
+server. Clonaar Memory sends the model one tiny request before saving the choice, and says in plain words
 what is wrong if it does not answer: the key, the model's name, the credit, or the address.
 
-For a model on your own computer, the model's name can be left empty. Atrium asks the model server
-which models it has: if it has one, Atrium uses it; if it has several, it shows them as a list to
+For a model on your own computer, the model's name can be left empty. Clonaar Memory asks the model server
+which models it has: if it has one, Clonaar Memory uses it; if it has several, it shows them as a list to
 choose from, with `qwen3:4b-instruct-2507-q4_K_M` picked when it is there. If the model answers the check
-slowly, as one without a graphics card does, Atrium says so and how to give it longer.
+slowly, as one without a graphics card does, Clonaar Memory says so and how to give it longer.
 
 The same settings can be set in the server's environment instead, and then the pages show them
 without letting them be changed.
 
 ## Settings
 
-| Variable                | Meaning                                             |
-| ----------------------- | --------------------------------------------------- |
-| `ATRIUM_MODEL_PROVIDER` | `openai` or `anthropic`                             |
-| `ATRIUM_MODEL`          | The model's name                                    |
-| `ATRIUM_MODEL_BASE_URL` | An OpenAI-compatible server, such as a local Ollama |
-| `OPENAI_API_KEY`        | The key, for `openai`; not needed with a base URL   |
-| `ANTHROPIC_API_KEY`     | The key, for `anthropic`                            |
+| Variable                 | Meaning                                             |
+| ------------------------ | --------------------------------------------------- |
+| `CLONAAR_MODEL_PROVIDER` | `openai` or `anthropic`                             |
+| `CLONAAR_MODEL`          | The model's name                                    |
+| `CLONAAR_MODEL_BASE_URL` | An OpenAI-compatible server, such as a local Ollama |
+| `OPENAI_API_KEY`         | The key, for `openai`; not needed with a base URL   |
+| `ANTHROPIC_API_KEY`      | The key, for `anthropic`                            |
 
 ## Which model
 
@@ -52,9 +52,9 @@ To keep every statement on your own hardware, point the OpenAI provider at an Op
 such as [Ollama](https://ollama.com):
 
 ```sh
-ATRIUM_MODEL_PROVIDER=openai
-ATRIUM_MODEL=qwen3:4b-instruct-2507-q4_K_M
-ATRIUM_MODEL_BASE_URL=http://localhost:11434/v1
+CLONAAR_MODEL_PROVIDER=openai
+CLONAAR_MODEL=qwen3:4b-instruct-2507-q4_K_M
+CLONAAR_MODEL_BASE_URL=http://localhost:11434/v1
 ```
 
 Nothing then leaves your server, but today's small models are careful to a fault. Over three runs
@@ -68,13 +68,13 @@ pages have the full tables.
 So a local model keeps everything on your hardware, at the cost of an assistant that knows much less
 about your people.
 
-Speed matters as much as accuracy. Atrium gives the model 60 seconds for what is saved at once, and
+Speed matters as much as accuracy. Clonaar Memory gives the model 60 seconds for what is saved at once, and
 whatever it has not decided by then is kept private. On a laptop processor a small model takes 10 to
 20 seconds a fact, and the first request also loads the model from disk, so a handful of facts
 already runs past a minute and every one of them comes out private. Give it longer:
 
 ```sh
-ATRIUM_MODEL_TIMEOUT=900
+CLONAAR_MODEL_TIMEOUT=900
 ```
 
 That is fifteen minutes, enough for a few dozen facts. The setup page's model check waits as long.
@@ -100,4 +100,4 @@ usefulness, not privacy.
 ## When the model fails
 
 If the model cannot be reached, times out, refuses or answers in an unexpected form, every fact in
-that batch is kept private. Atrium never shares a fact it could not check.
+that batch is kept private. Clonaar Memory never shares a fact it could not check.

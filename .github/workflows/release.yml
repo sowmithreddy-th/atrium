@@ -64,7 +64,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: npm
-      url: https://www.npmjs.com/org/atrium-memory
+      url: https://www.npmjs.com/org/clonaar-memory
     permissions:
       contents: read
       id-token: write # Trusted publishing and provenance.
@@ -112,7 +112,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: pypi
-      url: https://pypi.org/project/atrium-memory/
+      url: https://pypi.org/project/clonaar-memory/
     permissions:
       contents: read
       id-token: write # Trusted publishing and attestations.
@@ -124,10 +124,10 @@ jobs:
       - id: check
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' python/pyproject.toml)
-          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/atrium-memory/$version/json")
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/clonaar-memory/$version/json")
           case "$status" in
-            200) echo "atrium-memory $version is already published."; echo "needed=false" >> "$GITHUB_OUTPUT" ;;
-            404) echo "atrium-memory $version is not published yet."; echo "needed=true" >> "$GITHUB_OUTPUT" ;;
+            200) echo "clonaar-memory $version is already published."; echo "needed=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "clonaar-memory $version is not published yet."; echo "needed=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "PyPI answered $status."; exit 1 ;;
           esac
 
@@ -169,7 +169,7 @@ jobs:
 
       - id: check
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/atrium"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/clonaar-memory"
           version=$(node -p "require('./packages/server/package.json').version")
           if docker buildx imagetools inspect "$image:$version" > /dev/null 2>&1; then
             echo "$image:$version is already published."
@@ -210,17 +210,17 @@ jobs:
       - name: Build and start the arm64 image
         if: steps.check.outputs.needed == 'true'
         run: |
-          docker buildx build --platform linux/arm64 --load --tag atrium:arm64 \
+          docker buildx build --platform linux/arm64 --load --tag clonaar-memory:arm64 \
             --cache-to type=gha,mode=max --cache-from type=gha .
-          docker run --detach --name atrium --platform linux/arm64 \
-            -e ATRIUM_SERVER_NAME=release.example -e ATRIUM_ADMIN_TOKEN="$(openssl rand -hex 32)" \
-            -e ATRIUM_MODEL_PROVIDER=openai -e ATRIUM_MODEL=none -e OPENAI_API_KEY=unused atrium:arm64
+          docker run --detach --name clonaar-memory --platform linux/arm64 \
+            -e CLONAAR_SERVER_NAME=release.example -e CLONAAR_ADMIN_TOKEN="$(openssl rand -hex 32)" \
+            -e CLONAAR_MODEL_PROVIDER=openai -e CLONAAR_MODEL=none -e OPENAI_API_KEY=unused clonaar-memory:arm64
           for _ in $(seq 60); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' atrium)" = healthy ] && break
+            [ "$(docker inspect -f '{{.State.Health.Status}}' clonaar-memory)" = healthy ] && break
             sleep 3
           done
-          docker inspect -f '{{.State.Health.Status}}' atrium | grep -qx healthy
-          docker rm --force atrium
+          docker inspect -f '{{.State.Health.Status}}' clonaar-memory | grep -qx healthy
+          docker rm --force clonaar-memory
 
       - id: push
         if: steps.check.outputs.needed == 'true'
@@ -268,4 +268,4 @@ jobs:
       - run: node scripts/release/github-releases.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-          ATRIUM_IMAGE: ghcr.io/${{ github.repository_owner }}/atrium
+          CLONAAR_IMAGE: ghcr.io/${{ github.repository_owner }}/clonaar-memory

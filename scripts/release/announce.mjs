@@ -1,5 +1,5 @@
 // Puts announcement.json into the newest release's latest.json now, without a new release, so every
-// Atrium shows it (or stops showing it) within a day. Needs the GitHub CLI and GH_TOKEN; used by
+// Clonaar Memory shows it (or stops showing it) within a day. Needs the GitHub CLI and GH_TOKEN; used by
 // .github/workflows/announce.yml. `--dry-run` prints the file instead.
 
 import { execFileSync } from 'node:child_process';
@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { writeLatest } from './latest.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/atrium';
+const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/clonaar-memory';
 const version = JSON.parse(
   readFileSync(path.join(root, 'packages/server/package.json'), 'utf8'),
 ).version;
-const tag = `@atrium-memory/server@${version}`;
+const tag = `@clonaar/server@${version}`;
 const file = writeLatest({
   version,
   url: `https://github.com/${repository}/releases/tag/${encodeURIComponent(tag)}`,

@@ -1,18 +1,18 @@
 # The memories file
 
-A memories file holds everything one person keeps in Atrium: each fact, whether it is shared or
+A memories file holds everything one person keeps in Clonaar Memory: each fact, whether it is shared or
 private, who decided that, and when it was saved. It is how a person takes their memories with them,
-to another Atrium server or to any other app. The format is open: anyone may read or write it.
+to another Clonaar Memory server or to any other app. The format is open: anyone may read or write it.
 
 A person downloads theirs from their own page, under **Take them with you**, or a program fetches it
-with `GET /v1/memories/export`. Atrium imports one on the same page, or with
+with `GET /v1/memories/export`. Clonaar Memory imports one on the same page, or with
 `POST /v1/memories/import`.
 
 ## An example
 
 ```json
 {
-  "format": "atrium-memories",
+  "format": "clonaar-memories",
   "version": 2,
   "exportedAt": "2026-12-08T17:02:11.000Z",
   "member": { "id": "mom@smith-family", "name": "Mom" },
@@ -47,7 +47,7 @@ The file is one JSON object, in UTF-8. Times are ISO 8601 strings in UTC.
 
 | Field        | Meaning                                                                                                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`     | Always `"atrium-memories"`.                                                                                                                                                  |
+| `format`     | Always `"clonaar-memories"`. Files saved while Clonaar Memory was called Atrium say `"atrium-memories"`, and are read the same way.                                          |
 | `version`    | `2`. Version 1 files are still read; see below.                                                                                                                              |
 | `exportedAt` | When the file was made.                                                                                                                                                      |
 | `member`     | Whose memories these are: their `id` on the server that made the file, and their `name`.                                                                                     |
@@ -79,7 +79,7 @@ about them. Those belong to the server and the people on it, not to the file.
 ## Importing
 
 An import adds the file's memories to the person's own; it never deletes or changes what they already
-keep. Atrium treats an imported memory as if the person had just typed it, with three rules:
+keep. Clonaar Memory treats an imported memory as if the person had just typed it, with three rules:
 
 - **Every memory is checked again.** The filter places each one. What it places never-store, such as
   a password or a card number, is not saved, whatever the file says.
@@ -104,5 +104,5 @@ the same way.
 ## Plain text
 
 The same page also downloads a person's memories as plain text, one per line, shared and private
-apart. It is for reading, or for pasting into an assistant that keeps its own memory. Atrium does not
+apart. It is for reading, or for pasting into an assistant that keeps its own memory. Clonaar Memory does not
 import it: use the memories file to move between servers.

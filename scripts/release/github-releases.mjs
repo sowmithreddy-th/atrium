@@ -1,4 +1,4 @@
-// Creates a GitHub release, with its tag, for each released part of Atrium that does not have one for
+// Creates a GitHub release, with its tag, for each released part of Clonaar Memory that does not have one for
 // its current version yet. The notes come from the package's changelog. Safe to run again.
 // Needs the GitHub CLI and GH_TOKEN; used by .github/workflows/release.yml.
 
@@ -11,9 +11,9 @@ import { writeLatest } from './latest.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
-const image = (process.env.ATRIUM_IMAGE ?? 'ghcr.io/sowmithreddy-th/atrium').toLowerCase();
+const image = (process.env.CLONAAR_IMAGE ?? 'ghcr.io/sowmithreddy-th/clonaar-memory').toLowerCase();
 const target = process.env.GITHUB_SHA ?? 'main';
-const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/atrium';
+const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/clonaar-memory';
 
 /** The changelog's section for `version`, without its heading. */
 function changes(dir, version) {
@@ -30,9 +30,9 @@ function changes(dir, version) {
 const version = (dir) => JSON.parse(read(`${dir}/package.json`)).version;
 const pythonVersion = read('python/pyproject.toml').match(/^version = "([^"]+)"/m)[1];
 
-const serverTag = `@atrium-memory/server@${version('packages/server')}`;
+const serverTag = `@clonaar/server@${version('packages/server')}`;
 
-// What each Atrium's daily check downloads, with the makers' announcement if there is one.
+// What each Clonaar Memory's daily check downloads, with the makers' announcement if there is one.
 writeLatest({
   version: version('packages/server'),
   url: `https://github.com/${repository}/releases/tag/${encodeURIComponent(serverTag)}`,
@@ -44,48 +44,54 @@ const releases = [
     latest: true,
     // Attached so the newest of each is always at .../releases/latest/download/<name>: compose.yaml
     // for Docker, the Cloudflare version that its copies' weekly update downloads, and latest.json
-    // for every Atrium's daily check.
-    assets: ['compose.yaml', 'dist/atrium-cloudflare.zip', 'dist/latest.json'],
+    // for every Clonaar Memory's daily check.
+    assets: [
+      'compose.yaml',
+      'dist/clonaar-memory-cloudflare.zip',
+      // for copies deployed while Clonaar Memory was called Atrium
+      'dist/atrium-cloudflare.zip',
+      'dist/latest.json',
+    ],
     notes: [
       changes('packages/server', version('packages/server')),
       '### Update',
       'Take a backup, then, in the folder with your `compose.yaml`:',
       '```sh\ndocker compose pull\ndocker compose up --detach\n```',
       '### Install',
-      `\`\`\`sh\nmkdir atrium\ncd atrium\ncurl -fsSLO https://github.com/${repository}/releases/latest/download/compose.yaml\ndocker compose up --detach\ndocker compose logs atrium\n\`\`\``,
+      `\`\`\`sh\nmkdir clonaar\ncd clonaar\ncurl -fsSLO https://github.com/${repository}/releases/latest/download/compose.yaml\ndocker compose up --detach\ndocker compose logs clonaar\n\`\`\``,
       'In Windows PowerShell, type `curl.exe` instead of `curl`.',
       `The image on its own: \`docker pull ${image}:${version('packages/server')}\``,
     ],
   },
   {
-    tag: `@atrium-memory/filter@${version('packages/filter')}`,
+    tag: `@clonaar/filter@${version('packages/filter')}`,
     notes: [
       changes('packages/filter', version('packages/filter')),
       '### Install',
-      `\`\`\`sh\nnpm install @atrium-memory/filter@${version('packages/filter')}\n\`\`\``,
+      `\`\`\`sh\nnpm install @clonaar/filter@${version('packages/filter')}\n\`\`\``,
     ],
   },
   {
-    tag: `@atrium-memory/client@${version('packages/client')}`,
+    tag: `@clonaar/client@${version('packages/client')}`,
     notes: [
       changes('packages/client', version('packages/client')),
       '### Install',
-      `\`\`\`sh\nnpm install @atrium-memory/client@${version('packages/client')}\n\`\`\``,
+      `\`\`\`sh\nnpm install @clonaar/client@${version('packages/client')}\n\`\`\``,
     ],
   },
   {
-    tag: `atrium-memory@${pythonVersion}`,
+    tag: `clonaar-memory@${pythonVersion}`,
     notes: [
-      `The Python client, matching \`@atrium-memory/client\` ${pythonVersion} method for method.`,
+      `The Python client, matching \`@clonaar/client\` ${pythonVersion} method for method.`,
       changes('packages/client', pythonVersion),
       '### Install',
-      `\`\`\`sh\npip install atrium-memory==${pythonVersion}\n\`\`\``,
+      `\`\`\`sh\npip install clonaar-memory==${pythonVersion}\n\`\`\``,
     ],
   },
 ];
 
 const gh = (args, options = {}) => execFileSync('gh', args, { encoding: 'utf8', ...options });
-const notesDir = mkdtempSync(path.join(tmpdir(), 'atrium-notes-'));
+const notesDir = mkdtempSync(path.join(tmpdir(), 'clonaar-memory-notes-'));
 
 if (process.argv.includes('--dry-run')) {
   for (const release of releases) {

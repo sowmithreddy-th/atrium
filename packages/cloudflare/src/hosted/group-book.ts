@@ -4,7 +4,7 @@ import type {
   GroupProblem,
   GroupSummary,
   GroupView,
-} from '@atrium-memory/server';
+} from '@clonaar/server';
 
 /**
  * One group, kept in its own Durable Object (`idFromName(<name>)`): only a list of people, each

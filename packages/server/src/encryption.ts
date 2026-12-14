@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { newKey, SqliteStore } from '@atrium-memory/store-sqlite';
+import { newKey, SqliteStore } from '@clonaar/store-sqlite';
 import type { Config } from './config.js';
 
 /** Where the key that locks the database came from, as the administration page shows it. */
@@ -12,7 +12,7 @@ export interface Encryption {
 }
 
 /**
- * Opens the database locked with its key: the one in `ATRIUM_ENCRYPTION_KEY`, else the one in the
+ * Opens the database locked with its key: the one in `CLONAAR_ENCRYPTION_KEY`, else the one in the
  * key file. With neither, it makes a key and writes the key file, only once the database has
  * opened with it, so a locked database whose key went missing is never given a new one.
  */
@@ -48,7 +48,7 @@ export async function openDatabase(
   } catch (error) {
     if (error instanceof Error && /does not open/.test(error.message)) {
       throw new Error(
-        `The database is locked, but its key file ${path} is missing. Put the key back in that file, or give it in ATRIUM_ENCRYPTION_KEY.`,
+        `The database is locked, but its key file ${path} is missing. Put the key back in that file, or give it in CLONAAR_ENCRYPTION_KEY.`,
       );
     }
     throw error;

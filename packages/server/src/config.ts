@@ -32,28 +32,28 @@ const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
 const schema = z.object({
-  ATRIUM_SERVER_NAME: optional(z.string()).refine(
+  CLONAAR_SERVER_NAME: optional(z.string()).refine(
     (value) => value === undefined || 'name' in checkServerName(value),
     { error: 'must be a host name such as family.example' },
   ),
-  ATRIUM_ADMIN_TOKEN: optional(
+  CLONAAR_ADMIN_TOKEN: optional(
     z.string().min(32, 'must be at least 32 characters (try `openssl rand -hex 32`)'),
   ),
-  ATRIUM_DATABASE: z.string().min(1).default('atrium.db'),
-  ATRIUM_ENCRYPTION_KEY: optional(z.string()).refine(
+  CLONAAR_DATABASE: z.string().min(1).default('clonaar-memory.db'),
+  CLONAAR_ENCRYPTION_KEY: optional(z.string()).refine(
     (value) => value === undefined || Buffer.from(value, 'base64').length === 32,
     { error: 'must be 32 bytes written as base64 (try `openssl rand -base64 32`)' },
   ),
-  ATRIUM_KEY_FILE: optional(z.string().min(1)),
-  ATRIUM_HOST: z.string().min(1).default('127.0.0.1'),
-  ATRIUM_PORT: z.coerce.number().int().min(0).max(65_535).default(8080),
-  ATRIUM_HOST_PORT: optional(z.coerce.number().int().min(1).max(65_535)),
-  ATRIUM_MODEL_PROVIDER: optional(
+  CLONAAR_KEY_FILE: optional(z.string().min(1)),
+  CLONAAR_HOST: z.string().min(1).default('127.0.0.1'),
+  CLONAAR_PORT: z.coerce.number().int().min(0).max(65_535).default(8080),
+  CLONAAR_HOST_PORT: optional(z.coerce.number().int().min(1).max(65_535)),
+  CLONAAR_MODEL_PROVIDER: optional(
     z.enum(['anthropic', 'openai'], { error: 'must be "anthropic" or "openai"' }),
   ),
-  ATRIUM_MODEL: optional(z.string()),
-  ATRIUM_MODEL_BASE_URL: optional(z.url()),
-  ATRIUM_MODEL_TIMEOUT: z.preprocess(
+  CLONAAR_MODEL: optional(z.string()),
+  CLONAAR_MODEL_BASE_URL: optional(z.url()),
+  CLONAAR_MODEL_TIMEOUT: z.preprocess(
     (value) => (value === '' ? undefined : value),
     z.coerce
       .number({ error: 'must be a number of seconds' })
@@ -62,55 +62,55 @@ const schema = z.object({
       .max(3_600, 'must be at most 3600 seconds (an hour)')
       .default(60),
   ),
-  ATRIUM_PUBLIC_URL: optional(
-    z.url({ error: 'must be a URL such as https://atrium.example' }),
+  CLONAAR_PUBLIC_URL: optional(
+    z.url({ error: 'must be a URL such as https://clonaar.example' }),
   ).refine((value) => value === undefined || publicOrigin(value) !== undefined, {
     error:
-      'must be an https origin with no path, such as https://atrium.example (http is allowed only for localhost)',
+      'must be an https origin with no path, such as https://clonaar.example (http is allowed only for localhost)',
   }),
-  ATRIUM_UPDATE_CHECK: optional(z.enum(['on', 'off'], { error: 'must be "on" or "off"' })),
-  ATRIUM_OAUTH_CLIENT_HOSTS: namedHosts(DEFAULT_CLIENT_HOSTS),
-  ATRIUM_OAUTH_REDIRECT_DOMAINS: namedHosts(DEFAULT_REDIRECT_DOMAINS),
+  CLONAAR_UPDATE_CHECK: optional(z.enum(['on', 'off'], { error: 'must be "on" or "off"' })),
+  CLONAAR_OAUTH_CLIENT_HOSTS: namedHosts(DEFAULT_CLIENT_HOSTS),
+  CLONAAR_OAUTH_REDIRECT_DOMAINS: namedHosts(DEFAULT_REDIRECT_DOMAINS),
   ANTHROPIC_API_KEY: optional(z.string()),
   OPENAI_API_KEY: optional(z.string()),
 });
 
 /**
- * The model is set in the environment as a whole or not at all: once `ATRIUM_MODEL_PROVIDER` is
+ * The model is set in the environment as a whole or not at all: once `CLONAAR_MODEL_PROVIDER` is
  * set, the rest it needs must be too.
  */
 const withModel = schema.superRefine((values, context) => {
-  const provider = values.ATRIUM_MODEL_PROVIDER;
+  const provider = values.CLONAAR_MODEL_PROVIDER;
   if (provider === undefined) {
-    if (values.ATRIUM_MODEL !== undefined || values.ATRIUM_MODEL_BASE_URL !== undefined) {
+    if (values.CLONAAR_MODEL !== undefined || values.CLONAAR_MODEL_BASE_URL !== undefined) {
       context.addIssue({
         code: 'custom',
-        path: ['ATRIUM_MODEL_PROVIDER'],
-        message: 'is required when ATRIUM_MODEL or ATRIUM_MODEL_BASE_URL is set',
+        path: ['CLONAAR_MODEL_PROVIDER'],
+        message: 'is required when CLONAAR_MODEL or CLONAAR_MODEL_BASE_URL is set',
       });
     }
     return;
   }
-  if (values.ATRIUM_MODEL === undefined) {
+  if (values.CLONAAR_MODEL === undefined) {
     context.addIssue({
       code: 'custom',
-      path: ['ATRIUM_MODEL'],
-      message: 'is required when ATRIUM_MODEL_PROVIDER is set: the model id the filter uses',
+      path: ['CLONAAR_MODEL'],
+      message: 'is required when CLONAAR_MODEL_PROVIDER is set: the model id the filter uses',
     });
   }
   if (provider === 'anthropic' && !values.ANTHROPIC_API_KEY) {
     context.addIssue({
       code: 'custom',
       path: ['ANTHROPIC_API_KEY'],
-      message: 'is required when ATRIUM_MODEL_PROVIDER is anthropic',
+      message: 'is required when CLONAAR_MODEL_PROVIDER is anthropic',
     });
   }
-  if (provider === 'openai' && !values.ATRIUM_MODEL_BASE_URL && !values.OPENAI_API_KEY) {
+  if (provider === 'openai' && !values.CLONAAR_MODEL_BASE_URL && !values.OPENAI_API_KEY) {
     context.addIssue({
       code: 'custom',
       path: ['OPENAI_API_KEY'],
       message:
-        'is required when ATRIUM_MODEL_PROVIDER is openai, unless ATRIUM_MODEL_BASE_URL is set',
+        'is required when CLONAAR_MODEL_PROVIDER is openai, unless CLONAAR_MODEL_BASE_URL is set',
     });
   }
 });
@@ -140,7 +140,7 @@ export interface Config {
    */
   readonly modelTimeoutMs: number;
   /**
-   * Whether the daily check for a newer version may run. Off only when `ATRIUM_UPDATE_CHECK=off`;
+   * Whether the daily check for a newer version may run. Off only when `CLONAAR_UPDATE_CHECK=off`;
    * otherwise the administration page turns it on or off.
    */
   readonly updateCheck: boolean;
@@ -149,53 +149,71 @@ export interface Config {
 }
 
 /**
+ * Clonaar Memory was called Atrium, and its settings began with `ATRIUM_`. A server set up then keeps
+ * working: each old setting counts wherever its new name is not set.
+ */
+export function withOldNames(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const named: NodeJS.ProcessEnv = { ...env };
+  for (const [name, value] of Object.entries(env)) {
+    if (name.startsWith('ATRIUM_')) {
+      const current = `CLONAAR_${name.slice('ATRIUM_'.length)}`;
+      if (named[current] === undefined) named[current] = value;
+    }
+  }
+  return named;
+}
+
+/**
  * Reads the configuration from environment variables, or throws listing every problem. Nothing is
  * required: a server started with no settings asks for them on its setup page.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = withModel.safeParse(env);
+  const result = withModel.safeParse(withOldNames(env));
   if (!result.success) {
     const problems = result.error.issues.map(
       (issue) => `  ${issue.path.join('.')} ${issue.message}`,
     );
-    throw new Error(`Atrium cannot start. Fix these settings:\n${problems.join('\n')}`);
+    throw new Error(`Clonaar Memory cannot start. Fix these settings:\n${problems.join('\n')}`);
   }
   const values = result.data;
   let model: ModelSettings | undefined;
-  if (values.ATRIUM_MODEL_PROVIDER && values.ATRIUM_MODEL) {
+  if (values.CLONAAR_MODEL_PROVIDER && values.CLONAAR_MODEL) {
     const apiKey =
-      values.ATRIUM_MODEL_PROVIDER === 'anthropic'
+      values.CLONAAR_MODEL_PROVIDER === 'anthropic'
         ? values.ANTHROPIC_API_KEY
         : values.OPENAI_API_KEY;
     model = {
-      provider: values.ATRIUM_MODEL_PROVIDER,
-      id: values.ATRIUM_MODEL,
-      ...(values.ATRIUM_MODEL_BASE_URL ? { baseURL: values.ATRIUM_MODEL_BASE_URL } : {}),
+      provider: values.CLONAAR_MODEL_PROVIDER,
+      id: values.CLONAAR_MODEL,
+      ...(values.CLONAAR_MODEL_BASE_URL ? { baseURL: values.CLONAAR_MODEL_BASE_URL } : {}),
       ...(apiKey ? { apiKey } : {}),
     };
   }
-  const serverName = values.ATRIUM_SERVER_NAME && checkServerName(values.ATRIUM_SERVER_NAME);
+  const serverName = values.CLONAAR_SERVER_NAME && checkServerName(values.CLONAAR_SERVER_NAME);
   return {
-    database: values.ATRIUM_DATABASE,
-    ...(values.ATRIUM_ENCRYPTION_KEY ? { encryptionKey: values.ATRIUM_ENCRYPTION_KEY.trim() } : {}),
-    ...(values.ATRIUM_DATABASE === ':memory:'
+    database: values.CLONAAR_DATABASE,
+    ...(values.CLONAAR_ENCRYPTION_KEY
+      ? { encryptionKey: values.CLONAAR_ENCRYPTION_KEY.trim() }
+      : {}),
+    ...(values.CLONAAR_DATABASE === ':memory:'
       ? {}
       : {
-          keyFile: values.ATRIUM_KEY_FILE ?? join(dirname(values.ATRIUM_DATABASE), 'atrium.key'),
+          keyFile:
+            values.CLONAAR_KEY_FILE ?? join(dirname(values.CLONAAR_DATABASE), 'clonaar-memory.key'),
         }),
-    host: values.ATRIUM_HOST,
-    port: values.ATRIUM_PORT,
-    modelTimeoutMs: values.ATRIUM_MODEL_TIMEOUT * 1_000,
-    updateCheck: values.ATRIUM_UPDATE_CHECK !== 'off',
-    ...(values.ATRIUM_HOST_PORT ? { browserPort: values.ATRIUM_HOST_PORT } : {}),
-    ...(values.ATRIUM_ADMIN_TOKEN ? { adminToken: values.ATRIUM_ADMIN_TOKEN } : {}),
+    host: values.CLONAAR_HOST,
+    port: values.CLONAAR_PORT,
+    modelTimeoutMs: values.CLONAAR_MODEL_TIMEOUT * 1_000,
+    updateCheck: values.CLONAAR_UPDATE_CHECK !== 'off',
+    ...(values.CLONAAR_HOST_PORT ? { browserPort: values.CLONAAR_HOST_PORT } : {}),
+    ...(values.CLONAAR_ADMIN_TOKEN ? { adminToken: values.CLONAAR_ADMIN_TOKEN } : {}),
     clientPolicy: {
-      clientHosts: values.ATRIUM_OAUTH_CLIENT_HOSTS,
-      redirectDomains: values.ATRIUM_OAUTH_REDIRECT_DOMAINS,
+      clientHosts: values.CLONAAR_OAUTH_CLIENT_HOSTS,
+      redirectDomains: values.CLONAAR_OAUTH_REDIRECT_DOMAINS,
     },
     environment: {
       ...(serverName && 'name' in serverName ? { serverName: serverName.name } : {}),
-      ...(values.ATRIUM_PUBLIC_URL ? { publicUrl: publicOrigin(values.ATRIUM_PUBLIC_URL) } : {}),
+      ...(values.CLONAAR_PUBLIC_URL ? { publicUrl: publicOrigin(values.CLONAAR_PUBLIC_URL) } : {}),
       ...(model ? { model } : {}),
     },
   };

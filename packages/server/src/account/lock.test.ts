@@ -1,4 +1,4 @@
-import type { Memory, PersonId } from '@atrium-memory/core';
+import type { Memory, PersonId } from '@clonaar/core';
 import { describe, expect, it } from 'vitest';
 import { lockNotice, unlockLine } from './lock.js';
 

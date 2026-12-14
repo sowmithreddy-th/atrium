@@ -1,7 +1,7 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/server": minor
-"@atrium-memory/client": minor
+"@clonaar/core": minor
+"@clonaar/server": minor
+"@clonaar/client": minor
 ---
 
 How someone decides, not only what they like:

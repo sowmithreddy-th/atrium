@@ -40,7 +40,7 @@ export const DEFAULT_MONTHLY_FACTS = 200;
 
 export function serviceOf(env: HostedEnv): Service {
   return {
-    name: env.HOSTED_NAME?.trim() || 'Atrium Cloud',
+    name: env.HOSTED_NAME?.trim() || 'Clonaar Memory',
     domain: env.HOSTED_DOMAIN.trim().toLowerCase(),
     robotCheck: env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY : undefined,
     privacyUrl: env.HOSTED_PRIVACY_URL || undefined,

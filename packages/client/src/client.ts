@@ -49,15 +49,15 @@ type WireSaveResult =
   | { status: 'refused'; reasons: readonly PlacementReason[] };
 
 /**
- * Acts for one member of an Atrium server.
+ * Acts for one member of a Clonaar Memory server.
  *
  * ```ts
- * const atrium = new AtriumClient({ baseUrl: 'https://atrium.example', token: process.env.ATRIUM_TOKEN });
- * await atrium.memories.save(['Is training for the Chicago marathon in October']);
- * const answer = await atrium.ask('mom', { question: 'birthday gift ideas' });
+ * const clonaar = new ClonaarMemoryClient({ baseUrl: 'https://clonaar.example', token: process.env.CLONAAR_TOKEN });
+ * await clonaar.memories.save(['Is training for the Chicago marathon in October']);
+ * const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' });
  * ```
  */
-export class AtriumClient {
+export class ClonaarMemoryClient {
   readonly #http: Transport;
 
   constructor(options: TransportOptions) {
@@ -120,7 +120,7 @@ export class AtriumClient {
       };
     },
 
-    /** Chooses who may read my shared memories: everyone on this Atrium, or only people I approve. */
+    /** Chooses who may read my shared memories: everyone on this server, or only people I approve. */
     setReaders: async (readers: Readers): Promise<Readers> =>
       (await this.#http.request<{ readers: Readers }>('PUT', '/v1/access/readers', { readers }))
         .readers,
@@ -194,10 +194,10 @@ export class AtriumClient {
 }
 
 /** The server administrator's operations: adding members and issuing their access keys. */
-export class AtriumAdmin {
+export class ClonaarMemoryAdmin {
   readonly #http: Transport;
 
-  /** `token` is the server's `ATRIUM_ADMIN_TOKEN`. */
+  /** `token` is the server's `CLONAAR_ADMIN_TOKEN`. */
   constructor(options: TransportOptions) {
     this.#http = new Transport(options);
   }

@@ -1,4 +1,4 @@
-import { derivePasswordKey, passwordProblem } from '@atrium-memory/core';
+import { derivePasswordKey, passwordProblem } from '@clonaar/core';
 import { describe, expect, it } from 'vitest';
 import { deriveInPage, PAGE_CONFIG, PASSWORD_SCRIPT, problemInPage } from './password-script.js';
 

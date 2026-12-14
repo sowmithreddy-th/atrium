@@ -36,7 +36,7 @@ function fileDatabase(db: Database.Database, inMemory: boolean): SqlDatabase {
 }
 
 /**
- * An `AtriumStore` in a SQLite file. Open it with `SqliteStore.open(path)`; pass `':memory:'` for a
+ * An `ClonaarMemoryStore` in a SQLite file. Open it with `SqliteStore.open(path)`; pass `':memory:'` for a
  * database that lives only as long as the process. See `SqlStore` for what `{ key }` does.
  */
 export class SqliteStore extends SqlStore {

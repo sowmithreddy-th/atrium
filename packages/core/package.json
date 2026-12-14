@@ -1,12 +1,12 @@
 {
-  "name": "@atrium-memory/core",
+  "name": "@clonaar/core",
   "version": "0.0.0",
   "private": true,
-  "description": "Atrium's memory model, permission rules and service. No network or storage code.",
+  "description": "Clonaar Memory's memory model, permission rules and service. No network or storage code.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "url": "git+https://github.com/sowmithreddy-th/clonaar-memory.git",
     "directory": "packages/core"
   },
   "type": "module",
@@ -24,6 +24,6 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@atrium-memory/filter": "workspace:*"
+    "@clonaar/filter": "workspace:*"
   }
 }

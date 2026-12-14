@@ -1,4 +1,4 @@
-import type { ClassifierModel } from '@atrium-memory/filter';
+import type { ClassifierModel } from '@clonaar/filter';
 import { describe, expect, it } from 'vitest';
 import { checkModel } from './model.js';
 import { readModelForm } from './settings.js';

@@ -1,21 +1,21 @@
-"""Atrium in a few lines, from Python.
+"""Clonaar Memory in a few lines, from Python.
 
 Two people join a family server; Mom saves a few facts about herself; Ravi, on the same server,
 asks for gift ideas and reads only what she shared.
 
-Start a server and set ATRIUM_BASE_URL and ATRIUM_ADMIN_TOKEN (see README.md), then:
+Start a server and set CLONAAR_BASE_URL and CLONAAR_ADMIN_TOKEN (see README.md), then:
 
     uv run --with ../../python quickstart.py
 """
 
 import os
 
-from atrium_memory import Atrium, AtriumAdmin
+from clonaar_memory import ClonaarMemory, ClonaarMemoryAdmin
 
-base_url = os.environ.get("ATRIUM_BASE_URL", "http://127.0.0.1:8080")
+base_url = os.environ.get("CLONAAR_BASE_URL", "http://127.0.0.1:8080")
 
 # 1. The administrator adds the two members and gives each a key.
-with AtriumAdmin(base_url=base_url) as admin:
+with ClonaarMemoryAdmin(base_url=base_url) as admin:
     existing = {member.id.split("@")[0] for member in admin.list_members()}
     for handle, display_name in (("mom", "Mom"), ("ravi", "Ravi")):
         if handle not in existing:
@@ -24,10 +24,10 @@ with AtriumAdmin(base_url=base_url) as admin:
     ravi_key = admin.issue_token("ravi")
 
 with (
-    Atrium(base_url=base_url, token=mom_key) as mom,
-    Atrium(base_url=base_url, token=ravi_key) as ravi,
+    ClonaarMemory(base_url=base_url, token=mom_key) as mom,
+    ClonaarMemory(base_url=base_url, token=ravi_key) as ravi,
 ):
-    # 2. Mom saves facts about herself. Atrium places each one: shared, private, or never stored.
+    # 2. Mom saves facts about herself. Clonaar Memory places each one: shared, private, or never stored.
     results = mom.memories.save(
         [
             "Is getting back into gardening and wants to grow tomatoes this summer",

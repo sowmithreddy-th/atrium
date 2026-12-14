@@ -1,4 +1,4 @@
-"""Starts the real Atrium server, built from this repository, for the tests to talk to.
+"""Starts the real Clonaar Memory server, built from this repository, for the tests to talk to.
 
 The server's AI model is replaced by a stand-in that gives no usable verdict, so the filter keeps
 every statement private, as it does whenever its model fails. No model is ever called.
@@ -23,7 +23,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from atrium_memory import Atrium, AtriumAdmin
+from clonaar_memory import ClonaarMemory, ClonaarMemoryAdmin
 
 SERVER_ENTRY = Path(__file__).resolve().parents[2] / "packages" / "server" / "dist" / "main.js"
 SERVER_NAME = "test.example"
@@ -84,7 +84,7 @@ def server(model_url: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator
     node = shutil.which("node")
     if node is None or not SERVER_ENTRY.exists():
         message = "the server is not built: run `pnpm install && pnpm build` at the repository root"
-        if os.environ.get("ATRIUM_REQUIRE_SERVER"):
+        if os.environ.get("CLONAAR_REQUIRE_SERVER"):
             pytest.fail(message)
         pytest.skip(message)
 
@@ -93,16 +93,16 @@ def server(model_url: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith("ATRIUM_") and key not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+        if not key.startswith("CLONAAR_") and key not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")
     }
     env.update(
-        ATRIUM_SERVER_NAME=SERVER_NAME,
-        ATRIUM_ADMIN_TOKEN=admin_token,
-        ATRIUM_DATABASE=str(tmp_path_factory.mktemp("atrium") / "atrium.db"),
-        ATRIUM_PORT=str(port),
-        ATRIUM_MODEL_PROVIDER="openai",
-        ATRIUM_MODEL="stand-in",
-        ATRIUM_MODEL_BASE_URL=model_url,
+        CLONAAR_SERVER_NAME=SERVER_NAME,
+        CLONAAR_ADMIN_TOKEN=admin_token,
+        CLONAAR_DATABASE=str(tmp_path_factory.mktemp("clonaar") / "clonaar-memory.db"),
+        CLONAAR_PORT=str(port),
+        CLONAAR_MODEL_PROVIDER="openai",
+        CLONAAR_MODEL="stand-in",
+        CLONAAR_MODEL_BASE_URL=model_url,
     )
     process = subprocess.Popen(
         [node, str(SERVER_ENTRY)],
@@ -139,8 +139,8 @@ def server(model_url: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator
 
 
 @pytest.fixture
-def admin(server: Server) -> Iterator[AtriumAdmin]:
-    with AtriumAdmin(base_url=server.base_url, token=server.admin_token) as client:
+def admin(server: Server) -> Iterator[ClonaarMemoryAdmin]:
+    with ClonaarMemoryAdmin(base_url=server.base_url, token=server.admin_token) as client:
         yield client
 
 
@@ -152,15 +152,15 @@ def new_handle() -> Callable[[str], str]:
 
 @pytest.fixture
 def member(
-    server: Server, admin: AtriumAdmin, new_handle: Callable[[str], str]
-) -> Iterator[Callable[[str], Atrium]]:
+    server: Server, admin: ClonaarMemoryAdmin, new_handle: Callable[[str], str]
+) -> Iterator[Callable[[str], ClonaarMemory]]:
     """Adds a member and returns a client acting for them."""
-    clients: list[Atrium] = []
+    clients: list[ClonaarMemory] = []
 
-    def make(name: str) -> Atrium:
+    def make(name: str) -> ClonaarMemory:
         handle = new_handle(name)
         admin.add_member(handle, name.title())
-        client = Atrium(base_url=f"{server.base_url}/", token=admin.issue_token(handle))
+        client = ClonaarMemory(base_url=f"{server.base_url}/", token=admin.issue_token(handle))
         clients.append(client)
         return client
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { createAtrium, derivePasswordKey, type PersonId, type Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { createClonaarMemory, derivePasswordKey, type PersonId, type Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import { createServer } from './server.js';
@@ -13,10 +13,10 @@ import { createServer } from './server.js';
  * with the administrator token, and an answer of 500 or more fails the test.
  *
  * It runs as Cloudflare Workers do: PBKDF2 above 100,000 rounds is refused there, and a sign-in that
- * needed it answered 500 on a real Atrium (2026-12-09) while every test here passed.
+ * needed it answered 500 on a real Clonaar Memory (2026-12-09) while every test here passed.
  */
 
-const BASE = 'https://atrium.example';
+const BASE = 'https://clonaar.example';
 const ADMIN = 'a'.repeat(40);
 const PASSWORD = 'tomatoes grow in june';
 const MOM = 'mom@home.example' as PersonId;
@@ -150,32 +150,32 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-/** A family's Atrium with something in every table: memories both ways, people, keys, a connection. */
+/** A family's Clonaar Memory with something in every table: memories both ways, people, keys, a connection. */
 async function family() {
   const store = await SqliteStore.open(':memory:');
-  const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-  await atrium.addMember({ handle: 'mom', displayName: 'Mom', admin: true });
-  await atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
-  await atrium.addMember({ handle: 'sunny', displayName: 'Sunny' });
-  await atrium.accounts.setPassword(MOM, momKey);
-  const { key } = await atrium.accounts.unlock({ username: 'mom', password: momKey });
-  await atrium.remember(
+  const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+  await clonaar.addMember({ handle: 'mom', displayName: 'Mom', admin: true });
+  await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
+  await clonaar.addMember({ handle: 'sunny', displayName: 'Sunny' });
+  await clonaar.accounts.setPassword(MOM, momKey);
+  const { key } = await clonaar.accounts.unlock({ username: 'mom', password: momKey });
+  await clonaar.remember(
     MOM,
     ['Sees a heart specialist', 'Loves mango lassi'],
     { kind: 'page' },
     key,
   );
-  await atrium.requestAccess(RAVI, MOM);
-  const memberKey = await atrium.issueToken(MOM, { key });
-  const { token: link } = await atrium.accounts.createLink(RAVI, MOM);
+  await clonaar.requestAccess(RAVI, MOM);
+  const memberKey = await clonaar.issueToken(MOM, { key });
+  const { token: link } = await clonaar.accounts.createLink(RAVI, MOM);
   const app = createApp({
-    atrium,
+    clonaar,
     adminToken: ADMIN,
     publicUrl: BASE,
     fetch: (async () => new Response('no', { status: 404 })) as unknown as typeof fetch,
   });
-  const memory = (await atrium.listMemories(MOM, {}, key))[0]?.id ?? 'none';
-  return { store, atrium, app, memberKey, link, memory };
+  const memory = (await clonaar.listMemories(MOM, {}, key))[0]?.id ?? 'none';
+  return { store, clonaar, app, memberKey, link, memory };
 }
 
 type Family = Awaited<ReturnType<typeof family>>;
@@ -269,7 +269,7 @@ function report(failures: readonly Failure[]): string {
 }
 
 describe('no ordinary request makes a server error', { timeout: 600_000 }, () => {
-  it('on every route of a running Atrium, as anyone', async () => {
+  it('on every route of a running Clonaar Memory, as anyone', async () => {
     const failures: Failure[] = [];
     const probe = await family();
     const routes = routesOf(probe.app as never);
@@ -520,7 +520,7 @@ describe('no assistant tool call makes a server error', { timeout: 600_000 }, ()
   it('for every tool, with odd arguments, from a key with and without the member’s own key', async () => {
     const failures: Failure[] = [];
     const f = await family();
-    const plainKey = await f.atrium.issueToken(MOM);
+    const plainKey = await f.clonaar.issueToken(MOM);
     const headers = (token: string) => ({
       authorization: `Bearer ${token}`,
       'content-type': 'application/json',

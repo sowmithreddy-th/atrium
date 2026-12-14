@@ -1,8 +1,8 @@
-"""A typed client for the Atrium server: save memories, approve people and ask about them."""
+"""A typed client for a Clonaar Memory server: save memories, approve people, ask about them."""
 
-from ._async_client import AsyncAtrium, AsyncAtriumAdmin
-from ._client import Atrium, AtriumAdmin
-from ._errors import AtriumApiError, ErrorCode
+from ._async_client import AsyncClonaarMemory, AsyncClonaarMemoryAdmin
+from ._client import ClonaarMemory, ClonaarMemoryAdmin
+from ._errors import ClonaarMemoryApiError, ErrorCode
 from ._types import (
     Access,
     AccessOverview,
@@ -24,12 +24,12 @@ __all__ = [
     "Access",
     "AccessOverview",
     "Answer",
-    "AsyncAtrium",
-    "AsyncAtriumAdmin",
-    "Atrium",
-    "AtriumAdmin",
-    "AtriumApiError",
+    "AsyncClonaarMemory",
+    "AsyncClonaarMemoryAdmin",
     "Block",
+    "ClonaarMemory",
+    "ClonaarMemoryAdmin",
+    "ClonaarMemoryApiError",
     "Connection",
     "ErrorCode",
     "Member",

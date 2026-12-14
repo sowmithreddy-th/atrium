@@ -236,7 +236,7 @@ export function copyButton(id: string, label = 'Copy'): string {
   return `<div class="copy-under"><button type="button" class="primary" data-copy="${id}" hidden>${escapeHtml(label)}</button></div>`;
 }
 
-/** What a person sees at an address Atrium does not have, such as a mistyped one. */
+/** What a person sees at an address Clonaar Memory does not have, such as a mistyped one. */
 export function notFoundPage(): Page {
   return renderPage({
     title: 'Page not found',

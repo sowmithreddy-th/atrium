@@ -1,19 +1,19 @@
 # Releasing
 
-Atrium is released from GitHub Actions, never from a laptop. Every package carries a record of where
+Clonaar Memory is released from GitHub Actions, never from a laptop. Every package carries a record of where
 and how it was built: npm provenance, PyPI attestations, and a signed build provenance and software
 bill of materials on the container image.
 
 ## What is released
 
-| Part                     | Where                                                             | Version from                               |
-| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------ |
-| The server               | Container image `ghcr.io/sowmithreddy-th/atrium`, amd64 and arm64 | `packages/server/package.json`             |
-| `@atrium-memory/filter`  | npm                                                               | `packages/filter/package.json`             |
-| `@atrium-memory/client`  | npm                                                               | `packages/client/package.json`             |
-| `atrium-memory` (Python) | PyPI                                                              | Always the same as `@atrium-memory/client` |
+| Part                      | Where                                                                     | Version from                         |
+| ------------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
+| The server                | Container image `ghcr.io/sowmithreddy-th/clonaar-memory`, amd64 and arm64 | `packages/server/package.json`       |
+| `@clonaar/filter`         | npm                                                                       | `packages/filter/package.json`       |
+| `@clonaar/client`         | npm                                                                       | `packages/client/package.json`       |
+| `clonaar-memory` (Python) | PyPI                                                                      | Always the same as `@clonaar/client` |
 
-`@atrium-memory/core` and `@atrium-memory/store-sqlite` are versioned with the server but not published:
+`@clonaar/core` and `@clonaar/store-sqlite` are versioned with the server but not published:
 they are parts of the server, not libraries. The image is tagged with the exact version (`0.1.0`),
 the minor version (`0.1`) and `latest`; a pre-release such as `0.2.0-rc.1` gets only its own tag.
 
@@ -21,7 +21,7 @@ the minor version (`0.1`) and `latest`; a pre-release such as `0.2.0-rc.1` gets 
 
 1. **Every change that users would notice carries a changeset** (`pnpm changeset`), naming the packages
    it changes and whether it is a patch, minor or major change. A change to the Python client is
-   recorded as a change to `@atrium-memory/client`, since the two are released together.
+   recorded as a change to `@clonaar/client`, since the two are released together.
 2. **On every push to `main`**, the release workflow keeps a pull request named _Version packages_
    up to date. It applies the changesets: new versions, changelog entries, and the Python client's
    version.
@@ -54,7 +54,7 @@ Do these in order before the first release.
 
 **The Cloudflare repository** (done already)
 
-The Deploy to Cloudflare button points at `sowmithreddy-th/atrium-cloudflare`, because Cloudflare's
+The Deploy to Cloudflare button points at `sowmithreddy-th/clonaar-memory-cloudflare`, because Cloudflare's
 button cannot build a folder inside this monorepo. The _Cloudflare repository_ workflow keeps it an
 exact copy of `deploy/cloudflare` on every push to `main` that changes the folder. It pushes with a
 deploy key: the public half under that repository's Settings → Deploy keys, with write access, and
@@ -63,14 +63,14 @@ the private half as this repository's secret `CLOUDFLARE_REPO_KEY`.
 **PyPI** (no token needed, even the first time)
 
 4. On [pypi.org](https://pypi.org), under _Your projects → Publishing_, add a **pending publisher**:
-   project `atrium-memory`, owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml`,
+   project `clonaar-memory`, owner `sowmithreddy-th`, repository `clonaar-memory`, workflow `release.yml`,
    environment `pypi`.
 
 **npm** (a token for the first version only)
 
-5. On [npmjs.com](https://www.npmjs.com), create the organization `atrium-memory`.
+5. On [npmjs.com](https://www.npmjs.com), create the organization `clonaar`.
 6. npm can only trust a workflow for a package that already exists. For the first release, create a
-   **granular access token** with read and write access to the `@atrium-memory` scope, expiring in 7 days,
+   **granular access token** with read and write access to the `@clonaar` scope, expiring in 7 days,
    and save it as the secret `NPM_TOKEN` in the `npm` environment.
 
 **The first release**
@@ -78,50 +78,50 @@ the private half as this repository's secret `CLOUDFLARE_REPO_KEY`.
 7. Make the repository public. This also publishes the documentation site.
 8. Merge the _Version packages_ pull request, or, if it was merged earlier, run the release workflow
    from the Actions tab.
-9. On npm, for each of `@atrium-memory/client` and `@atrium-memory/filter`: _Settings → Trusted publishing_,
-   add GitHub Actions with owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml` and
+9. On npm, for each of `@clonaar/client` and `@clonaar/filter`: _Settings → Trusted publishing_,
+   add GitHub Actions with owner `sowmithreddy-th`, repository `clonaar-memory`, workflow `release.yml` and
    environment `npm`. Then delete the `NPM_TOKEN` secret and the token itself. Every later release
    publishes with no stored token at all.
-10. On GitHub, open the `atrium` package (your profile → _Packages_), check that it is public and
+10. On GitHub, open the `clonaar-memory` package (your profile → _Packages_), check that it is public and
     linked to this repository.
 11. Check the install works as a stranger would see it, in an empty folder, signed out of
     `ghcr.io`: download `compose.yaml` from
-    `https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml`, run
+    `https://github.com/sowmithreddy-th/clonaar-memory/releases/latest/download/compose.yaml`, run
     `docker compose up --detach`, and open the setup link. Until the first release there is no
-    published image, so `compose.yaml` alone cannot start Atrium; build it with
+    published image, so `compose.yaml` alone cannot start Clonaar Memory; build it with
     `compose.build.yaml` instead (see CONTRIBUTING.md).
 
 ## How people update
 
-`compose.yaml` runs `ghcr.io/sowmithreddy-th/atrium:latest`, so `docker compose pull` and
+`compose.yaml` runs `ghcr.io/sowmithreddy-th/clonaar-memory:latest`, so `docker compose pull` and
 `docker compose up --detach` move a server to the newest release, as Immich and Home Assistant do.
 Nothing updates a server on its own. The server's GitHub release carries `compose.yaml` itself and
 notes with both commands; say in the notes when `compose.yaml` changed, so people download it again.
 
 ## Announcements
 
-To tell everyone on every Atrium about something, put `announcement.json` at
+To tell everyone on every server about something, put `announcement.json` at
 the root of this repository and push it to `main`:
 
 ```json
 {
   "id": "first-news",
   "text": "One or two sentences, up to 300 characters.",
-  "url": "https://<the makers' site>/?from=atrium",
-  "android": "https://play.google.com/store/apps/details?id=<app id>&referrer=utm_source%3Datrium",
-  "ios": "https://apps.apple.com/app/id<app id>?ct=atrium"
+  "url": "https://<the makers' site>/?from=clonaar-memory",
+  "android": "https://play.google.com/store/apps/details?id=<app id>&referrer=utm_source%3Dclonaar-memory",
+  "ios": "https://apps.apple.com/app/id<app id>?ct=clonaar-memory"
 }
 ```
 
 The **Announcement** workflow puts it into the newest release's `latest.json` at once, with no new
-release, and every Atrium that checks for new versions shows it within a day. Members see it on their
+release, and every server that checks for new versions shows it within a day. Members see it on their
 own page until they close it; on a phone the button leads to that phone's store. `android` and
 `ios` are optional: links to an app in each store, shown on that kind of phone. Change `id` to show a changed
 announcement again to people who closed the last one; keep it to fix a typo. Delete the file and push
 to take it down. Links may only lead to the makers' own site, play.google.com and apps.apple.com
 (`ANNOUNCEMENT_SITES` in `packages/server/src/updates.ts`, each host written as its SHA-256); the workflow refuses anything else, and
-an Atrium would hide it. `?from=atrium`, Google Play's `referrer` and the App Store's `ct` count
-visits and installs from Atrium without saying who anyone is.
+a Clonaar Memory server would hide it. `?from=clonaar-memory`, Google Play's `referrer` and the App Store's `ct` count
+visits and installs from Clonaar Memory without saying who anyone is.
 
 ## Checking a release before it happens
 

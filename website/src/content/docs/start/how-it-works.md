@@ -4,7 +4,7 @@ title: How it works
 description: Placements, who can read, asking and blocks.
 ---
 
-Atrium has two parts with two different jobs. A **filter** decides where each fact belongs. The
+Clonaar Memory has two parts with two different jobs. A **filter** decides where each fact belongs. The
 **server** enforces who may read what. The filter is a language model and can make mistakes, so it is
 built to make them in the private direction; the server is ordinary code and is tested on every
 change.
@@ -16,9 +16,9 @@ asks his assistant what Mom might like for her birthday.
 
 1. Mom's assistant saves "Is getting back into gardening". The filter places it as `shared`.
 2. It saves "Is paying off a car loan". The filter places it as `private`.
-3. Ravi is on the same Atrium as Mom, so nothing more is needed.
-4. Ravi's assistant asks Atrium about Mom, with the question "birthday gift ideas".
-5. Atrium checks that Ravi may read Mom, and returns her shared facts, best match first: "Is getting
+3. Ravi is on the same server as Mom, so nothing more is needed.
+4. Ravi's assistant asks Clonaar Memory about Mom, with the question "birthday gift ideas".
+5. Clonaar Memory checks that Ravi may read Mom, and returns her shared facts, best match first: "Is getting
    back into gardening". The loan is never returned.
 6. Mom's page counts one more question answered. Nothing records that it was Ravi, or what he asked,
    so the gift stays a surprise.
@@ -59,8 +59,8 @@ times out or gives an incomplete answer, the fact stays private. See
 
 ## Who can read what you share
 
-An Atrium belongs to one family or group of friends, and nobody joins without an invitation, so
-being invited is the trust step: **everyone on the same Atrium can read each other's shared facts**,
+A Clonaar Memory server belongs to one family or group of friends, and nobody joins without an invitation, so
+being invited is the trust step: **everyone on the same server can read each other's shared facts**,
 with nothing to request or approve, as in a family circle. Private facts are never shown to anyone.
 
 Anyone who wants more control chooses **Only people I approve** on their page. Others then ask
@@ -85,14 +85,14 @@ you from asking for access again. Unblocking restores no approvals.
 
 ## Questions answered
 
-Your page shows how many questions what you share answered in the last 30 days. Atrium keeps only
+Your page shows how many questions what you share answered in the last 30 days. Clonaar Memory keeps only
 when each answer happened: never who asked, what they asked, or which facts answered. People should
 feel free to ask, and a surprise should stay a surprise.
 
 ## Where it runs
 
-Atrium is a single process with a single SQLite file, distributed as a container. The only data that
+Clonaar Memory is a single process with a single SQLite file, distributed as a container. The only data that
 leaves your server is the statements members save, sent to the model provider you configured so the
 filter can place them. Use a local model and none leaves at all. The server's one request of its own
 is a daily check for a newer version, which sends nothing about anyone and can be turned off. It
-can also bring an announcement from the people who make Atrium, which members see until they close it.
+can also bring an announcement from the people who make Clonaar Memory, which members see until they close it.

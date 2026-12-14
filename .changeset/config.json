@@ -8,11 +8,11 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "@atrium-memory/benchmark-leak",
-    "@atrium-memory/benchmark-placement",
-    "@atrium-memory/example-gift-helper",
-    "@atrium-memory/example-quickstart",
-    "@atrium-memory/website"
+    "@clonaar/benchmark-leak",
+    "@clonaar/benchmark-placement",
+    "@clonaar/example-gift-helper",
+    "@clonaar/example-quickstart",
+    "@clonaar/website"
   ],
   "privatePackages": {
     "version": true,

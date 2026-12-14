@@ -1,4 +1,4 @@
-import type { Atrium } from '@atrium-memory/core';
+import type { ClonaarMemory } from '@clonaar/core';
 import {
   assistantForRedirect,
   type ClientPolicy,
@@ -65,13 +65,13 @@ export const TYPED_CLIENTS: Readonly<Record<string, { name: string; redirectUris
 };
 
 export function createClientResolver(options: {
-  atrium: Atrium;
+  clonaar: ClonaarMemory;
   policy: ClientPolicy;
   userAgent: string;
   fetch?: typeof fetch;
   now?: () => number;
 }) {
-  const { atrium, policy, userAgent } = options;
+  const { clonaar, policy, userAgent } = options;
   const request = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
   const cache = new Map<string, { client: ResolvedClient; at: number }>();
@@ -107,7 +107,7 @@ export function createClientResolver(options: {
     } catch (error) {
       const known = KNOWN_DOCUMENTS[clientId];
       console.warn(
-        `Could not read the client document at ${clientId} (${String(error)})${known ? '; using the copy kept by Atrium' : ''}.`,
+        `Could not read the client document at ${clientId} (${String(error)})${known ? '; using the copy kept by Clonaar Memory' : ''}.`,
       );
       if (!known) {
         return { ok: false, reason: 'The client document could not be read.' };
@@ -121,7 +121,7 @@ export function createClientResolver(options: {
   }
 
   async function registeredClient(clientId: string): Promise<ClientResult> {
-    const client = await atrium.connections.getClient(clientId);
+    const client = await clonaar.connections.getClient(clientId);
     const name = client?.redirectUris[0] && assistantForRedirect(policy, client.redirectUris[0]);
     return client && name
       ? { ok: true, client: { clientId, name, redirectUris: client.redirectUris } }

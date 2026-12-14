@@ -1,4 +1,4 @@
-export type AtriumErrorCode =
+export type ClonaarMemoryErrorCode =
   /** The input is not acceptable. */
   | 'invalid'
   /** The thing does not exist, or the caller may not know it exists. */
@@ -14,11 +14,11 @@ export type AtriumErrorCode =
   | 'rate_limited';
 
 /** An expected failure that a caller can act on. Anything else is a bug or an outage. */
-export class AtriumError extends Error {
-  override readonly name = 'AtriumError';
+export class ClonaarMemoryError extends Error {
+  override readonly name = 'ClonaarMemoryError';
 
   constructor(
-    readonly code: AtriumErrorCode,
+    readonly code: ClonaarMemoryErrorCode,
     message: string,
   ) {
     super(message);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryStore } from './__tests__/memory-store.js';
-import { createAtrium, type Placer } from './atrium.js';
-import { AtriumError } from './errors.js';
+import { createClonaarMemory, type Placer } from './clonaar-memory.js';
+import { ClonaarMemoryError } from './errors.js';
 import type { PersonId } from './person-id.js';
 import { MEMORIES_FILE_LIMIT, memoriesFile, memoriesText, readMemoriesFile } from './portable.js';
 
@@ -25,17 +25,17 @@ const NOW = Date.parse('2026-12-01T00:00:00Z');
 
 async function setup(serverName = 'home.example') {
   const store = new InMemoryStore();
-  const atrium = createAtrium({ store, placer, serverName, now: () => new Date(NOW) });
-  const mom = await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-  return { atrium, mom };
+  const clonaar = createClonaarMemory({ store, placer, serverName, now: () => new Date(NOW) });
+  const mom = await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+  return { clonaar, mom };
 }
 
 function message(run: () => unknown): string {
   try {
     run();
   } catch (error) {
-    expect(error).toBeInstanceOf(AtriumError);
-    return (error as AtriumError).message;
+    expect(error).toBeInstanceOf(ClonaarMemoryError);
+    return (error as ClonaarMemoryError).message;
   }
   throw new Error('It was read.');
 }
@@ -43,22 +43,22 @@ function message(run: () => unknown): string {
 describe('the memories file', () => {
   it('moves every memory to another server, with its placement and when it was saved', async () => {
     const home = await setup();
-    await home.atrium.remember(MOM, ['Loves gardening', 'Has a secret recipe'], {
+    await home.clonaar.remember(MOM, ['Loves gardening', 'Has a secret recipe'], {
       kind: 'assistant',
       name: 'Claude',
     });
-    const [gardening] = await home.atrium.listMemories(MOM, { placement: 'shared' });
+    const [gardening] = await home.clonaar.listMemories(MOM, { placement: 'shared' });
     if (!gardening) throw new Error('Not saved.');
-    await home.atrium.setPlacement(MOM, gardening.id, 'private');
+    await home.clonaar.setPlacement(MOM, gardening.id, 'private');
     const file = JSON.parse(
-      JSON.stringify(memoriesFile(home.mom, await home.atrium.listMemories(MOM), new Date(NOW))),
+      JSON.stringify(memoriesFile(home.mom, await home.clonaar.listMemories(MOM), new Date(NOW))),
     );
 
     const away = await setup('away.example');
-    const summary = await away.atrium.importMemories('mom@away.example' as PersonId, file);
+    const summary = await away.clonaar.importMemories('mom@away.example' as PersonId, file);
 
     expect(summary).toEqual({ shared: 0, private: 2, refused: 0, alreadyThere: 0 });
-    const moved = await away.atrium.listMemories('mom@away.example' as PersonId);
+    const moved = await away.clonaar.listMemories('mom@away.example' as PersonId);
     expect(moved.map((memory) => [memory.text, memory.placement, memory.placedBy]).sort()).toEqual([
       ['Has a secret recipe', 'private', 'filter'],
       ['Loves gardening', 'private', 'owner'],
@@ -68,7 +68,7 @@ describe('the memories file', () => {
   });
 
   it('checks every memory again, and never shares one the file kept private', async () => {
-    const { atrium } = await setup();
+    const { clonaar } = await setup();
     const memory = (text: string, placement: string, placedBy = 'filter') => ({
       text,
       placement,
@@ -77,8 +77,8 @@ describe('the memories file', () => {
       savedAt: '2025-01-01T00:00:00Z',
     });
 
-    const summary = await atrium.importMemories(MOM, {
-      format: 'atrium-memories',
+    const summary = await clonaar.importMemories(MOM, {
+      format: 'clonaar-memories',
       version: 2,
       memories: [
         memory('Plays chess', 'private'),
@@ -90,7 +90,7 @@ describe('the memories file', () => {
     });
 
     expect(summary).toEqual({ shared: 2, private: 2, refused: 1, alreadyThere: 0 });
-    const kept = await atrium.listMemories(MOM);
+    const kept = await clonaar.listMemories(MOM);
     expect(
       Object.fromEntries(kept.map((m) => [m.text, `${m.placement} by ${m.placedBy}`])),
     ).toEqual({
@@ -105,21 +105,21 @@ describe('the memories file', () => {
   });
 
   it('adds nothing twice, from the same file or from what is already kept', async () => {
-    const { atrium, mom } = await setup();
-    await atrium.remember(MOM, ['Loves gardening']);
-    const file = memoriesFile(mom, await atrium.listMemories(MOM), new Date(NOW));
+    const { clonaar, mom } = await setup();
+    await clonaar.remember(MOM, ['Loves gardening']);
+    const file = memoriesFile(mom, await clonaar.listMemories(MOM), new Date(NOW));
     const twice = { ...file, memories: [...file.memories, ...file.memories] };
 
-    expect(await atrium.importMemories(MOM, twice)).toEqual({
+    expect(await clonaar.importMemories(MOM, twice)).toEqual({
       shared: 0,
       private: 0,
       refused: 0,
       alreadyThere: 2,
     });
-    expect(await atrium.listMemories(MOM)).toHaveLength(1);
+    expect(await clonaar.listMemories(MOM)).toHaveLength(1);
   });
 
-  it('reads the first version of the file', () => {
+  it('reads the first version of the file, saved while Clonaar Memory was called Atrium', () => {
     expect(
       readMemoriesFile({
         format: 'atrium-memories',
@@ -148,14 +148,16 @@ describe('the memories file', () => {
   });
 
   it('refuses what is not a whole memories file, saying why', () => {
-    expect(message(() => readMemoriesFile([]))).toBe('This is not a memories file from Atrium.');
-    expect(message(() => readMemoriesFile({ format: 'atrium-memories', version: 3 }))).toContain(
-      'newer Atrium',
+    expect(message(() => readMemoriesFile([]))).toBe(
+      'This is not a memories file from Clonaar Memory.',
+    );
+    expect(message(() => readMemoriesFile({ format: 'clonaar-memories', version: 3 }))).toContain(
+      'newer Clonaar Memory',
     );
     expect(
       message(() =>
         readMemoriesFile({
-          format: 'atrium-memories',
+          format: 'clonaar-memories',
           version: 2,
           memories: [
             { text: 'A', placement: 'shared' },
@@ -167,7 +169,7 @@ describe('the memories file', () => {
     expect(
       message(() =>
         readMemoriesFile({
-          format: 'atrium-memories',
+          format: 'clonaar-memories',
           version: 2,
           memories: [{ text: 'A', placement: 'everyone' }],
         }),
@@ -176,7 +178,7 @@ describe('the memories file', () => {
     expect(
       message(() =>
         readMemoriesFile({
-          format: 'atrium-memories',
+          format: 'clonaar-memories',
           version: 2,
           memories: Array.from({ length: MEMORIES_FILE_LIMIT + 1 }, () => ({})),
         }),
@@ -185,20 +187,20 @@ describe('the memories file', () => {
   });
 
   it('keeps a memory saved in the future from claiming that date', async () => {
-    const { atrium } = await setup();
-    await atrium.importMemories(MOM, {
-      format: 'atrium-memories',
+    const { clonaar } = await setup();
+    await clonaar.importMemories(MOM, {
+      format: 'clonaar-memories',
       version: 2,
       memories: [{ text: 'Likes tea', placement: 'shared', savedAt: '2099-01-01T00:00:00Z' }],
     });
-    expect((await atrium.listMemories(MOM))[0]?.createdAt.getTime()).toBe(NOW);
+    expect((await clonaar.listMemories(MOM))[0]?.createdAt.getTime()).toBe(NOW);
   });
 
   it('writes plain text, one memory per line, private ones apart', async () => {
-    const { atrium, mom } = await setup();
-    await atrium.remember(MOM, ['Loves\ngardening', 'Has a secret recipe']);
+    const { clonaar, mom } = await setup();
+    await clonaar.remember(MOM, ['Loves\ngardening', 'Has a secret recipe']);
 
-    expect(memoriesText(mom, await atrium.listMemories(MOM), new Date(NOW))).toBe(
+    expect(memoriesText(mom, await clonaar.listMemories(MOM), new Date(NOW))).toBe(
       `What Mom keeps about themselves, 2026-12-01
 
 Shared with the people who may read them:

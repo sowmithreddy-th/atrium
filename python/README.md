@@ -1,6 +1,6 @@
-# atrium-memory
+# clonaar-memory
 
-A typed Python client for the [Atrium](https://github.com/sowmithreddy-th/atrium) server, for apps and
+A typed Python client for the [Clonaar Memory](https://github.com/sowmithreddy-th/clonaar-memory) server, for apps and
 agents. It has one dependency, [httpx](https://www.python-httpx.org), and comes in a normal and an
 async version with the same methods. Requires Python 3.11 or later.
 
@@ -9,15 +9,15 @@ async version with the same methods. Requires Python 3.11 or later.
 ## Acting for a member
 
 ```python
-from atrium_memory import Atrium
+from clonaar_memory import ClonaarMemory
 
-# Reads ATRIUM_BASE_URL and ATRIUM_TOKEN (the member's access key, atr_…) when not passed.
-with Atrium(base_url="https://atrium.example", token="atr_...") as atrium:
+# Reads CLONAAR_BASE_URL and CLONAAR_TOKEN (the member's access key, atr_…) when not passed.
+with ClonaarMemory(base_url="https://clonaar.example", token="atr_...") as clonaar:
     # Save what the member said about themselves. The server places each fact.
-    atrium.memories.save(["Is training for the Chicago marathon in October"])
+    clonaar.memories.save(["Is training for the Chicago marathon in October"])
 
-    # Read what someone on this Atrium has shared.
-    answer = atrium.ask("mom", question="birthday gift ideas")
+    # Read what someone on this server has shared.
+    answer = clonaar.ask("mom", question="birthday gift ideas")
     for memory in answer.memories:
         print(memory.text)
 ```
@@ -25,10 +25,10 @@ with Atrium(base_url="https://atrium.example", token="atr_...") as atrium:
 The async client is the same with `await`:
 
 ```python
-from atrium_memory import AsyncAtrium
+from clonaar_memory import AsyncClonaarMemory
 
-async with AsyncAtrium() as atrium:
-    answer = await atrium.ask("mom", question="birthday gift ideas")
+async with AsyncClonaarMemory() as clonaar:
+    answer = await clonaar.ask("mom", question="birthday gift ideas")
 ```
 
 | Area       | Methods                                                                                |
@@ -41,23 +41,23 @@ async with AsyncAtrium() as atrium:
 | Assistants | `connections.list`, `connections.remove`                                               |
 
 Results are frozen dataclasses, and dates are timezone-aware `datetime` objects. People are named by
-handle (`mom`) or address (`mom@atrium.example`).
+handle (`mom`) or address (`mom@clonaar.example`).
 
 ## Errors
 
-Every failure is an `AtriumApiError` with a `code` and the HTTP `status`:
+Every failure is an `ClonaarMemoryApiError` with a `code` and the HTTP `status`:
 
 ```python
-from atrium_memory import AtriumApiError
+from clonaar_memory import ClonaarMemoryApiError
 
 try:
-    atrium.ask("uncle")
-except AtriumApiError as error:
+    clonaar - memory.ask("uncle")
+except ClonaarMemoryApiError as error:
     if error.code == "not_available":
         ...  # Not allowed, blocked or not a member: the server never says which.
 ```
 
-`network` means the server could not be reached or did not answer as Atrium does; its `status` is 0
+`network` means the server could not be reached or did not answer as Clonaar Memory does; its `status` is 0
 when no answer came. Requests are abandoned after `timeout` seconds (30 by default). To set proxies,
 retries or other connection options, pass your own `httpx.Client` (or `httpx.AsyncClient`) as
 `http_client`.
@@ -65,10 +65,10 @@ retries or other connection options, pass your own `httpx.Client` (or `httpx.Asy
 ## Administration
 
 ```python
-from atrium_memory import AtriumAdmin
+from clonaar_memory import ClonaarMemoryAdmin
 
-# Reads ATRIUM_BASE_URL and ATRIUM_ADMIN_TOKEN when not passed.
-with AtriumAdmin() as admin:
+# Reads CLONAAR_BASE_URL and CLONAAR_ADMIN_TOKEN when not passed.
+with ClonaarMemoryAdmin() as admin:
     admin.add_member("mom", "Mom")
     key = admin.issue_token("mom")  # shown once: give it to Mom
 ```

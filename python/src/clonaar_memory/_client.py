@@ -55,7 +55,7 @@ class AccessResource:
         return self._transport.send(_api.access_overview())
 
     def set_readers(self, readers: Readers) -> Readers:
-        """Chooses who may read my shared memories: everyone on this Atrium, or only people I
+        """Chooses who may read my shared memories: everyone on this server, or only people I
         approve."""
         return self._transport.send(_api.set_readers(readers))
 
@@ -106,13 +106,13 @@ class ConnectionsResource:
         return self._transport.send(_api.remove_connection(connection_id))
 
 
-class Atrium:
-    """Acts for one member of an Atrium server.
+class ClonaarMemory:
+    """Acts for one member of a Clonaar Memory server.
 
     ```python
-    with Atrium(base_url="https://atrium.example", token="atr_...") as atrium:
-        atrium.memories.save(["Is training for the Chicago marathon in October"])
-        answer = atrium.ask("mom", question="birthday gift ideas")
+    with ClonaarMemory(base_url="https://clonaar.example", token="atr_...") as clonaar:
+        clonaar.memories.save(["Is training for the Chicago marathon in October"])
+        answer = clonaar.ask("mom", question="birthday gift ideas")
     ```
     """
 
@@ -124,9 +124,9 @@ class Atrium:
         timeout: float = DEFAULT_TIMEOUT,
         http_client: httpx.Client | None = None,
     ) -> None:
-        """``base_url`` and ``token`` default to ``ATRIUM_BASE_URL`` and
-        ``ATRIUM_TOKEN``. ``timeout`` is in seconds."""
-        base_url, token = settings(base_url, token, "ATRIUM_TOKEN")
+        """``base_url`` and ``token`` default to ``CLONAAR_BASE_URL`` and
+        ``CLONAAR_TOKEN``. ``timeout`` is in seconds."""
+        base_url, token = settings(base_url, token, "CLONAAR_TOKEN")
         self._transport = SyncTransport(base_url, token, timeout, http_client)
         self.memories = MemoriesResource(self._transport)
         self.access = AccessResource(self._transport)
@@ -140,14 +140,14 @@ class Atrium:
     def ask(self, about: str, *, question: str | None = None, limit: int | None = None) -> Answer:
         """Reads what another member has shared, best match to the question first.
 
-        Raises ``AtriumApiError`` with code ``not_available`` when this member
+        Raises ``ClonaarMemoryApiError`` with code ``not_available`` when this member
         may not read them, whatever the reason."""
         return self._transport.send(_api.ask(about, question, limit))
 
     def close(self) -> None:
         self._transport.close()
 
-    def __enter__(self) -> Atrium:
+    def __enter__(self) -> ClonaarMemory:
         return self
 
     def __exit__(
@@ -159,11 +159,11 @@ class Atrium:
         self.close()
 
 
-class AtriumAdmin:
+class ClonaarMemoryAdmin:
     """The server administrator's operations: adding members and issuing their keys.
 
     ```python
-    with AtriumAdmin(base_url="https://atrium.example", token="...") as admin:
+    with ClonaarMemoryAdmin(base_url="https://clonaar.example", token="...") as admin:
         admin.add_member("mom", "Mom")
         key = admin.issue_token("mom")  # shown once: give it to Mom
     ```
@@ -177,9 +177,9 @@ class AtriumAdmin:
         timeout: float = DEFAULT_TIMEOUT,
         http_client: httpx.Client | None = None,
     ) -> None:
-        """``base_url`` and ``token`` default to ``ATRIUM_BASE_URL`` and
-        ``ATRIUM_ADMIN_TOKEN``. ``timeout`` is in seconds."""
-        base_url, token = settings(base_url, token, "ATRIUM_ADMIN_TOKEN")
+        """``base_url`` and ``token`` default to ``CLONAAR_BASE_URL`` and
+        ``CLONAAR_ADMIN_TOKEN``. ``timeout`` is in seconds."""
+        base_url, token = settings(base_url, token, "CLONAAR_ADMIN_TOKEN")
         self._transport = SyncTransport(base_url, token, timeout, http_client)
 
     def list_members(self) -> list[Member]:
@@ -201,7 +201,7 @@ class AtriumAdmin:
     def close(self) -> None:
         self._transport.close()
 
-    def __enter__(self) -> AtriumAdmin:
+    def __enter__(self) -> ClonaarMemoryAdmin:
         return self
 
     def __exit__(

@@ -23,7 +23,7 @@ export function screenshot(html, out, { width, height, scale = 2, dark = false }
   if (!browser) {
     throw new Error('No Chrome or Edge found. Set CHROME to its path.');
   }
-  const folder = mkdtempSync(join(tmpdir(), 'atrium-shot-'));
+  const folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-shot-'));
   try {
     const page = join(folder, 'page.html');
     writeFileSync(page, html);

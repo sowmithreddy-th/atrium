@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 Picking the other choice under "Who can read what you share" now says what will change before you

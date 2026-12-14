@@ -1,6 +1,6 @@
 # Examples
 
-Small programs that use Atrium. Each runs against a server you start yourself.
+Small programs that use Clonaar Memory. Each runs against a server you start yourself.
 
 | Example                                  | What it shows                                                     | Needs                    |
 | ---------------------------------------- | ----------------------------------------------------------------- | ------------------------ |
@@ -18,16 +18,16 @@ From the repository root:
 pnpm install
 pnpm build
 
-export ATRIUM_SERVER_NAME=family.example
-export ATRIUM_ADMIN_TOKEN=$(openssl rand -hex 32)
-export ATRIUM_MODEL_PROVIDER=openai
-export ATRIUM_MODEL=gpt-5.4-mini
+export CLONAAR_SERVER_NAME=family.example
+export CLONAAR_ADMIN_TOKEN=$(openssl rand -hex 32)
+export CLONAAR_MODEL_PROVIDER=openai
+export CLONAAR_MODEL=gpt-5.4-mini
 export OPENAI_API_KEY=...
 node packages/server/dist/main.js
 ```
 
-Then, in another terminal with the same `ATRIUM_ADMIN_TOKEN`, set
-`ATRIUM_BASE_URL=http://127.0.0.1:8080` and run an example.
+Then, in another terminal with the same `CLONAAR_ADMIN_TOKEN`, set
+`CLONAAR_BASE_URL=http://127.0.0.1:8080` and run an example.
 
 The filter calls the model you configured to place each fact. If it cannot reach the model, it keeps
 every fact private, so the examples still run, but nothing is shared.

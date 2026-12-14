@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 A new member now knows where to come back. The invitation link works only once, and nothing said

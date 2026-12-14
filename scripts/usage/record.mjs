@@ -1,4 +1,4 @@
-// Adds today's row to usage.csv: how many Atriums were used, and the public counts GitHub shows.
+// Adds today's row to usage.csv: how many Clonaar Memory servers were used, and the public counts GitHub shows.
 // Run by .github/workflows/usage.yml once a day, in a checkout of the `usage` branch; usage.csv and
 // its README live there, so the daily commits stay off main.
 //
@@ -10,13 +10,13 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const folder = path.resolve(process.argv[2] ?? '.');
-const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/atrium';
+const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/clonaar-memory';
 const cloudflareRepository = `${repository}-cloudflare`;
 const token = process.env.GH_TOKEN;
 
 const COLUMNS = [
   'date',
-  'atriums_used',
+  'servers_used',
   'checks_total',
   'cloudflare_updates_total',
   'docker_installs_total',
@@ -25,7 +25,7 @@ const COLUMNS = [
   'cloudflare_repo_forks',
 ];
 
-const README = `# Atrium usage
+const README = `# Clonaar Memory usage
 
 \`usage.csv\` gets one row a day, written by the Usage workflow on \`main\`
 (\`.github/workflows/usage.yml\`). Nothing in it identifies anyone: these are the public counts GitHub
@@ -34,10 +34,10 @@ keeps for this repository and its release files.
 | Column | What it counts |
 | --- | --- |
 | date | The day the row was written (UTC). |
-| atriums_used | Downloads of \`latest.json\` since the row before: each Atrium in use downloads it at most once a day for its check for a new version, so this is how many Atriums were used that day. Administrators can turn the check off, so it is a lower bound. |
+| servers_used | Downloads of \`latest.json\` since the row before: each server in use downloads it at most once a day for its check for a new version, so this is how many Clonaar Memory servers were used that day. Administrators can turn the check off, so it is a lower bound. |
 | checks_total | All downloads of \`latest.json\`, from every release. |
-| cloudflare_updates_total | All downloads of \`atrium-cloudflare.zip\`: each Cloudflare copy's weekly update downloads it once. |
-| docker_installs_total | All downloads of \`compose.yaml\`: people starting Atrium with Docker. |
+| cloudflare_updates_total | All downloads of \`clonaar-memory-cloudflare.zip\` (and \`atrium-cloudflare.zip\`, its old name): each Cloudflare copy's weekly update downloads it once. |
+| docker_installs_total | All downloads of \`compose.yaml\`: people starting Clonaar Memory with Docker. |
 | stars, forks | This repository's stars and forks. |
 | cloudflare_repo_forks | Forks of the repository the Deploy to Cloudflare button copies. Cloudflare's copies are new repositories, not forks, so this stays low. |
 `;
@@ -80,6 +80,8 @@ const cloudflareRepo = await github(`/repos/${cloudflareRepository}`);
 
 const file = path.join(folder, 'usage.csv');
 const rows = existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [COLUMNS.join(',')];
+// The header, with the columns' current names (atriums_used became servers_used).
+rows[0] = COLUMNS.join(',');
 const date = new Date().toISOString().slice(0, 10);
 const checks = downloads('latest.json');
 const previous = rows.length > 1 ? rows.at(-1).split(',') : undefined;
@@ -94,7 +96,8 @@ const row = [
   date,
   previousChecks === undefined ? '' : String(Math.max(0, checks - previousChecks)),
   String(checks),
-  String(downloads('atrium-cloudflare.zip')),
+  // The file was atrium-cloudflare.zip while Clonaar Memory was called Atrium; older copies still fetch it.
+  String(downloads('clonaar-memory-cloudflare.zip') + downloads('atrium-cloudflare.zip')),
   String(downloads('compose.yaml')),
   String(repo.stargazers_count),
   String(repo.forks_count),

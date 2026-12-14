@@ -1,4 +1,4 @@
-import type { Access, Block, Connection, Member, Memory } from '@atrium-memory/core';
+import type { Access, Block, Connection, Member, Memory } from '@clonaar/core';
 
 /** How each record appears in API responses. Dates are ISO 8601 strings. */
 

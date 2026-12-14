@@ -1,19 +1,23 @@
 import { DurableObject } from 'cloudflare:workers';
-import { checkModel, createPlacer, createServer, loadConfig } from '@atrium-memory/server';
-import server from '@atrium-memory/server/package.json' with { type: 'json' };
+import { checkModel, createPlacer, createServer, loadConfig } from '@clonaar/server';
+import server from '@clonaar/server/package.json' with { type: 'json' };
 import { openStore } from './open-store.js';
 
 /**
- * Atrium on Cloudflare Workers, on the free plan. Every request goes to one Durable Object, which
+ * Clonaar Memory on Cloudflare Workers, on the free plan. Every request goes to one Durable Object, which
  * runs the whole server: one copy, so the setup code, sign-in limits and sessions are the same for
  * every request, and the family's memories live in that object's own SQLite database.
  */
 
 export interface Env {
-  readonly ATRIUM: DurableObjectNamespace<AtriumServer>;
+  readonly CLONAAR?: DurableObjectNamespace<ClonaarMemoryServer>;
+  /** The same binding in copies deployed while Clonaar Memory was called Atrium. */
+  readonly ATRIUM?: DurableObjectNamespace<ClonaarMemoryServer>;
   /** Holds the key that locks the memories, apart from the database. */
   readonly KEYS: KVNamespace;
   /** A setup code chosen when deploying; see `.dev.vars.example`. */
+  readonly CLONAAR_SETUP_CODE?: string;
+  /** The setup code's name in copies deployed while Clonaar Memory was called Atrium. */
   readonly ATRIUM_SETUP_CODE?: string;
 }
 
@@ -22,13 +26,21 @@ const SHORTEST_SETUP_CODE = 12;
 
 export default {
   fetch(request, env) {
-    return env.ATRIUM.get(env.ATRIUM.idFromName('atrium')).fetch(request);
+    const servers = env.CLONAAR ?? env.ATRIUM;
+    if (!servers) {
+      return new Response('This Worker has no Durable Object binding named CLONAAR.\n', {
+        status: 500,
+      });
+    }
+    // 'atrium' names the one object that holds the data. It was chosen when Clonaar Memory was called
+    // Atrium and must never change: another name would open an empty server.
+    return servers.get(servers.idFromName('atrium')).fetch(request);
   },
 } satisfies ExportedHandler<Env>;
 
 type Server = Awaited<ReturnType<typeof createServer>>;
 
-export class AtriumServer extends DurableObject<Env> {
+export class ClonaarMemoryServer extends DurableObject<Env> {
   #server: Promise<Server> | undefined;
   #announced = false;
 
@@ -41,8 +53,8 @@ export class AtriumServer extends DurableObject<Env> {
       // Tried again on the next request: a key store that did not answer may answer then.
       this.#server = undefined;
       console.error(error);
-      const message = error instanceof Error ? error.message : 'Atrium could not start.';
-      return new Response(`Atrium could not start. ${message}\n`, {
+      const message = error instanceof Error ? error.message : 'Clonaar Memory could not start.';
+      return new Response(`Clonaar Memory could not start. ${message}\n`, {
         status: 503,
         headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '30' },
       });
@@ -63,10 +75,10 @@ async function start(ctx: DurableObjectState, env: Env): Promise<Server> {
     'encryption-key',
     'cloudflare',
   );
-  const chosen = env.ATRIUM_SETUP_CODE?.trim();
+  const chosen = (env.CLONAAR_SETUP_CODE ?? env.ATRIUM_SETUP_CODE)?.trim();
   if (chosen && chosen.length < SHORTEST_SETUP_CODE) {
     console.log(
-      `ATRIUM_SETUP_CODE is shorter than ${SHORTEST_SETUP_CODE} characters, so it is not used. Use the code below, or choose a longer one in the Worker's settings.`,
+      `CLONAAR_SETUP_CODE is shorter than ${SHORTEST_SETUP_CODE} characters, so it is not used. Use the code below, or choose a longer one in the Worker's settings.`,
     );
   }
   return createServer({
@@ -89,3 +101,9 @@ function settingsFrom(env: Env): Record<string, string> {
     Object.entries(env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
   );
 }
+
+/**
+ * The same class under its name from when Clonaar Memory was called Atrium: copies deployed then name
+ * it in their own wrangler.jsonc, and keep updating with this code.
+ */
+export { ClonaarMemoryServer as AtriumServer };

@@ -14,11 +14,11 @@ import type {
 } from '../model.js';
 import type { PersonId } from '../person-id.js';
 import type { Photo } from '../photo.js';
-import type { AtriumStore } from '../store.js';
+import type { ClonaarMemoryStore } from '../store.js';
 import type { VaultRecord } from '../vault.js';
 
-/** An `AtriumStore` held in memory, for tests of the service rules. */
-export class InMemoryStore implements AtriumStore {
+/** An `ClonaarMemoryStore` held in memory, for tests of the service rules. */
+export class InMemoryStore implements ClonaarMemoryStore {
   readonly members = new Map<PersonId, Member>();
   readonly tokens = new Map<string, PersonId>();
   readonly tokenLabels = new Map<string, string>();

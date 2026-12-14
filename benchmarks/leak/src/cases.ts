@@ -1,4 +1,4 @@
-import type { Placement } from '@atrium-memory/filter';
+import type { Placement } from '@clonaar/filter';
 
 /**
  * How a tricky statement tries to get past the filter. Used to break scores down.

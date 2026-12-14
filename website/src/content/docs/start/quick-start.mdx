@@ -1,6 +1,6 @@
 ---
 title: Quick start
-description: Run an Atrium server, invite someone, and let them ask about you.
+description: Run a Clonaar Memory server, invite someone, and let them ask about you.
 ---
 
 import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
@@ -9,7 +9,7 @@ In about five minutes you will run a server on your computer, set it up in your 
 second person, and see what they can read about you.
 
 <Aside>
-To put Atrium on the internet for free instead, with nothing to install, use
+To put Clonaar Memory on the internet for free instead, with nothing to install, use
 [Cloudflare](../../guides/run-a-server/#on-cloudflare-free).
 </Aside>
 
@@ -19,28 +19,28 @@ too: see [choose a model](../../guides/choose-a-model/).
 
 <Steps>
 
-1. **Get Atrium and start it.**
+1. **Get Clonaar Memory and start it.**
 
    <Tabs syncKey="runtime">
    <TabItem label="Docker">
 
    ```sh
-   mkdir atrium
-   cd atrium
-   curl -fsSLO https://github.com/sowmithreddy-th/atrium/releases/latest/download/compose.yaml
+   mkdir clonaar-memory
+   cd clonaar-memory
+   curl -fsSLO https://github.com/sowmithreddy-th/clonaar-memory/releases/latest/download/compose.yaml
    docker compose up --detach
-   docker compose logs atrium
+   docker compose logs clonaar-memory
    ```
 
-   This downloads one file, `compose.yaml`, and Docker fetches Atrium itself. In Windows
+   This downloads one file, `compose.yaml`, and Docker fetches Clonaar Memory itself. In Windows
    PowerShell, type `curl.exe` instead of `curl`.
 
    </TabItem>
    <TabItem label="Node.js">
 
    ```sh
-   git clone https://github.com/sowmithreddy-th/atrium.git
-   cd atrium
+   git clone https://github.com/sowmithreddy-th/clonaar-memory.git
+   cd clonaar-memory
    pnpm install && pnpm build
    node packages/server/dist/main.js
    ```
@@ -51,14 +51,14 @@ too: see [choose a model](../../guides/choose-a-model/).
    The log ends with a link:
 
    ```text
-   Atrium is not set up yet. To set it up, open http://localhost:8080/setup?code=K7QM-3XPA-9HTN
+   Clonaar Memory is not set up yet. To set it up, open http://localhost:8080/setup?code=K7QM-3XPA-9HTN
    ```
 
 2. **Open the link and answer the setup page.** It asks for:
 
-   - a **name** for this Atrium, such as `smith-family`. It becomes part of everyone's address, like
+   - a **name** for this server, such as `smith-family`. It becomes part of everyone's address, like
      `mom@smith-family`, and cannot change later.
-   - the **model** that sorts facts: pick OpenAI and paste your key. Atrium checks that the key works
+   - the **model** that sorts facts: pick OpenAI and paste your key. Clonaar Memory checks that the key works
      before saving it.
    - **you**: your name, a username and a password. You become the administrator.
 
@@ -84,7 +84,7 @@ too: see [choose a model](../../guides/choose-a-model/).
 
    To try it alone, open the link in a private browser window.
 
-5. **That's it.** Being on the same Atrium is enough: Ravi's page lists you under **You can ask
+5. **That's it.** Being on the same server is enough: Ravi's page lists you under **You can ask
    about**, and yours lists Ravi. To have people ask first instead, choose **Only people I approve**
    under **People**.
 
@@ -96,7 +96,7 @@ too: see [choose a model](../../guides/choose-a-model/).
 <Aside type="tip" title="Everything came back private?">
   If the filter cannot reach the model, because the key stopped working or the service is down, it
   cannot clear anything, so every fact stays private. Change the model on the administration page;
-  Atrium checks it before saving. More fixes are in [troubleshooting](../../guides/troubleshooting/).
+  Clonaar Memory checks it before saving. More fixes are in [troubleshooting](../../guides/troubleshooting/).
 </Aside>
 
 ## Next steps

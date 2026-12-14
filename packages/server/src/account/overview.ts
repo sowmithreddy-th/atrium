@@ -1,4 +1,4 @@
-import type { Access, Connection, Memory, Readers } from '@atrium-memory/core';
+import type { Access, Connection, Memory, Readers } from '@clonaar/core';
 import { escapeHtml } from '../html.js';
 import { action, formToken } from '../web/ui.js';
 
@@ -121,14 +121,15 @@ function steps(input: OverviewInput): Step[] {
     {
       done: input.connections.length > 0 || input.keys > 0,
       title: 'Connect your assistant',
-      detail: 'ChatGPT, Claude, Gemini and others then save to Atrium as you talk.',
+      detail: 'ChatGPT, Claude, Gemini and others then save to Clonaar Memory as you talk.',
       href: '#assistants',
       cta: 'Choose your assistant',
     },
     {
       done: input.memories.length > 0,
       title: 'Add a few facts about yourself',
-      detail: 'Tell your assistant, or type them here. Atrium decides which are safe to share.',
+      detail:
+        'Tell your assistant, or type them here. Clonaar Memory decides which are safe to share.',
       href: '#add',
       cta: 'Add facts',
     },

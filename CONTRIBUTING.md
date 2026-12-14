@@ -1,6 +1,6 @@
-# Contributing to Atrium
+# Contributing to Clonaar Memory
 
-Thank you for your interest in Atrium. This guide covers how to set up the project and what a pull
+Thank you for your interest in Clonaar Memory. This guide covers how to set up the project and what a pull
 request needs before it can be merged.
 
 ## Before you start
@@ -45,7 +45,7 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 | `packages/`          | Published packages, each with its own README and tests               |
 | `python/`            | The Python client; see its README for its own tools                  |
 | `benchmarks/`        | Measurements of the filter against invented people                   |
-| `examples/`          | Small programs using Atrium; CI runs the quick starts                |
+| `examples/`          | Small programs using Clonaar Memory; CI runs the quick starts        |
 | `docs/`              | Roadmap, HTTP API, MCP connector and how releases are made           |
 | `website/`           | The documentation site; see its README                               |
 | `scripts/`           | Repository checks run by `pnpm lint`                                 |
@@ -64,7 +64,7 @@ To run your own changes in Docker:
   and the refused case.
 - Run `pnpm build`, `pnpm test` and `pnpm lint` before pushing.
 - If the change affects a published package, add a changeset with `pnpm changeset` describing it for the
-  changelog. Record a change to the Python client against `@atrium-memory/client`; they share a version.
+  changelog. Record a change to the Python client against `@clonaar/client`; they share a version.
   How releases are made is in [docs/releasing.md](docs/releasing.md).
 - Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) form, for
   example `feat(filter): place card numbers as never_store`.
@@ -77,10 +77,10 @@ These are not up for debate in individual pull requests:
    wins.
 2. **Nothing leaves without permission.** A person's facts reach another person only through an approval
    that person gave, and every such read is recorded.
-3. **No telemetry.** Atrium never sends anything about anyone. Its one request of its own is the
+3. **No telemetry.** Clonaar Memory never sends anything about anyone. Its one request of its own is the
    daily check for a new version (`packages/server/src/updates.ts`): a plain download of a public
    file, which the administrator can turn off. Add no other. The same file may carry one
-   announcement from Atrium's makers; its links stay limited to `ANNOUNCEMENT_SITES`.
+   announcement from Clonaar Memory's makers; its links stay limited to `ANNOUNCEMENT_SITES`.
 4. **Synthetic data only.** Tests, examples and benchmarks never contain real personal data.
 
 ## Licensing of contributions

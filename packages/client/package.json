@@ -1,13 +1,13 @@
 {
-  "name": "@atrium-memory/client",
+  "name": "@clonaar/client",
   "version": "0.0.0",
-  "description": "A typed client for the Atrium server: save memories, approve people and ask about them.",
+  "description": "A typed client for the Clonaar Memory server: save memories, approve people and ask about them.",
   "license": "Apache-2.0",
-  "homepage": "https://sowmithreddy-th.github.io/atrium/reference/typescript-client/",
-  "bugs": "https://github.com/sowmithreddy-th/atrium/issues",
+  "homepage": "https://sowmithreddy-th.github.io/clonaar-memory/reference/typescript-client/",
+  "bugs": "https://github.com/sowmithreddy-th/clonaar-memory/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sowmithreddy-th/atrium.git",
+    "url": "git+https://github.com/sowmithreddy-th/clonaar-memory.git",
     "directory": "packages/client"
   },
   "keywords": [
@@ -32,9 +32,9 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "@atrium-memory/core": "workspace:*",
-    "@atrium-memory/server": "workspace:*",
-    "@atrium-memory/store-sqlite": "workspace:*"
+    "@clonaar/core": "workspace:*",
+    "@clonaar/server": "workspace:*",
+    "@clonaar/store-sqlite": "workspace:*"
   },
   "publishConfig": {
     "access": "public",

@@ -1,4 +1,4 @@
-import { type Atrium, AtriumError, isStandIn, type Member } from '@atrium-memory/core';
+import { type ClonaarMemory, ClonaarMemoryError, isStandIn, type Member } from '@clonaar/core';
 import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ModelCheck } from '../model.js';
@@ -54,13 +54,13 @@ type Section = 'invite' | 'people' | 'server' | 'key';
  * change the server's settings. Only administrators can open it; nothing on it reads memories.
  */
 export function createAdminRoutes(options: {
-  atrium: Atrium;
+  clonaar: ClonaarMemory;
   sessions: WebSessions;
   control: ServerControl;
   /** Whether members may add a photo. */
   photos?: boolean;
 }) {
-  const { atrium, sessions, control } = options;
+  const { clonaar, sessions, control } = options;
   const app = new Hono<WebEnv>();
   const origin = (c: Context) => siteOrigin(c, control.settings().publicUrl);
 
@@ -92,11 +92,11 @@ export function createAdminRoutes(options: {
       adminPage({
         form: sessions.formToken(c.var.session),
         me: c.var.member,
-        accounts: await atrium.listAccounts(),
+        accounts: await clonaar.listAccounts(),
         settings: control.settings(),
         encryption: control.encryption(),
         updates: control.updates(),
-        photos: options.photos === false ? undefined : await atrium.photoVersions(),
+        photos: options.photos === false ? undefined : await clonaar.photoVersions(),
         origin: origin(c),
         ...status,
       }),
@@ -137,15 +137,15 @@ export function createAdminRoutes(options: {
 
   /** The member an action is about; never the administrator acting, for the actions that end access. */
   async function target(c: Context<WebEnv>, options: { notSelf?: boolean } = {}): Promise<Member> {
-    const member = await atrium.getMember(atrium.personId(c.req.param('handle') ?? ''));
+    const member = await clonaar.getMember(clonaar.personId(c.req.param('handle') ?? ''));
     if (options.notSelf && member.id === c.var.member.id) {
-      throw new AtriumError('invalid', 'Not on yourself.');
+      throw new ClonaarMemoryError('invalid', 'Not on yourself.');
     }
     return member;
   }
 
   async function showLink(c: Context<WebEnv>, member: Member, invitation: boolean) {
-    const { token, expiresAt } = await atrium.accounts.createLink(member.id, c.var.member.id);
+    const { token, expiresAt } = await clonaar.accounts.createLink(member.id, c.var.member.id);
     return page(
       c,
       linkPage({
@@ -160,14 +160,14 @@ export function createAdminRoutes(options: {
   app.post(
     '/invite',
     // A link, and nothing to type: whoever opens it chooses their own name and username.
-    act('invite', async (c) => showLink(c, await atrium.invite(), true)),
+    act('invite', async (c) => showLink(c, await clonaar.invite(), true)),
   );
 
   app.post(
     '/members/:handle/link',
     act('people', async (c) => {
       const member = await target(c);
-      const joined = await atrium.accounts.hasPassword(member.id);
+      const joined = await clonaar.accounts.hasPassword(member.id);
       return showLink(c, member, !joined);
     }),
   );
@@ -177,7 +177,7 @@ export function createAdminRoutes(options: {
     act('people', async (c, form) => {
       const member = await target(c, { notSelf: true });
       const admin = form.admin === 'true';
-      await atrium.setAdmin(member.id, admin);
+      await clonaar.setAdmin(member.id, admin);
       return admin ? 'done=made-admin' : 'done=admin-removed';
     }),
   );
@@ -186,7 +186,7 @@ export function createAdminRoutes(options: {
     '/members/:handle/sign-out',
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
-      await atrium.revokeTokens(member.id);
+      await clonaar.revokeTokens(member.id);
       return 'done=signed-out';
     }),
   );
@@ -196,7 +196,7 @@ export function createAdminRoutes(options: {
     '/members/:handle/photo/remove',
     act('people', async (c) => {
       const member = await target(c);
-      await atrium.setPhoto(member.id, undefined);
+      await clonaar.setPhoto(member.id, undefined);
       return 'done=photo-removed';
     }),
   );
@@ -205,7 +205,7 @@ export function createAdminRoutes(options: {
     '/members/:handle/remove',
     act('people', async (c) => {
       const member = await target(c, { notSelf: true });
-      await atrium.removeMember(member.id);
+      await clonaar.removeMember(member.id);
       if (isStandIn(member.id)) {
         return 'done=invitation-cancelled';
       }
@@ -242,7 +242,7 @@ export function createAdminRoutes(options: {
         return 'done=no-key';
       }
       await control.keySaved();
-      const serverName = control.settings().serverName ?? 'atrium';
+      const serverName = control.settings().serverName ?? 'clonaar-memory';
       const name = serverName.replace(/[^a-z0-9.-]/gi, '-');
       return c.body(keyFile(key, serverName, new Date(), source), 200, {
         'content-type': 'text/plain; charset=utf-8',
@@ -304,7 +304,7 @@ function back(c: Context, query: string, section: Section) {
 }
 
 function problemFor(error: unknown): Problem {
-  if (error instanceof AtriumError) {
+  if (error instanceof ClonaarMemoryError) {
     return Object.hasOwn(PROBLEMS, error.code) ? (error.code as Problem) : 'invalid';
   }
   console.error(error);

@@ -1,12 +1,12 @@
 import {
-  type Atrium,
-  AtriumError,
+  type ClonaarMemory,
+  ClonaarMemoryError,
   type Member,
   type Memory,
   type Network,
   type PersonId,
   type Photo,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import type {
   GroupInvitation,
   GroupLink,
@@ -14,7 +14,7 @@ import type {
   GroupSummary,
   GroupView,
   HomeGroups,
-} from '@atrium-memory/server';
+} from '@clonaar/server';
 
 /**
  * How one person's home reaches the rest of the service: the groups they are in (each in its own
@@ -94,7 +94,7 @@ export interface WiringDeps {
   /** The part after the @ in everyone's address. */
   readonly domain: string;
   /** This home's own service, once it runs. */
-  atrium(): Atrium;
+  clonaar(): ClonaarMemory;
   readonly list: GroupList;
   group(name: string): GroupDoor;
   home(username: string): HomeDoor;
@@ -120,7 +120,7 @@ async function each<T, R>(items: readonly T[], run: (item: T) => Promise<R>) {
 export function wire(deps: WiringDeps) {
   const { username, domain, list } = deps;
   const me = `${username}@${domain}` as PersonId;
-  const myName = async () => (await deps.atrium().getMember(me)).displayName;
+  const myName = async () => (await deps.clonaar().getMember(me)).displayName;
 
   const addToList = (name: string) => {
     const names = list.get();
@@ -149,12 +149,12 @@ export function wire(deps: WiringDeps) {
   const network: Network = {
     async people(actor) {
       if (actor !== me) return [];
-      const atrium = deps.atrium();
+      const clonaar = deps.clonaar();
       const found: Member[] = [];
       for (const [other, name] of await everyone()) {
         const id = `${other}@${domain}` as PersonId;
-        await atrium.putCard(id, name);
-        found.push(await atrium.getMember(id));
+        await clonaar.putCard(id, name);
+        found.push(await clonaar.getMember(id));
       }
       return found;
     },
@@ -288,40 +288,40 @@ export function wire(deps: WiringDeps) {
   const visitor: HomeDoor = {
     async mayBeReadBy(reader, readerName) {
       if (!usernameOf(reader, domain) || reader === me) return false;
-      const atrium = deps.atrium();
-      await atrium.putCard(reader, readerName);
-      return atrium.mayRead(reader as PersonId, me);
+      const clonaar = deps.clonaar();
+      await clonaar.putCard(reader, readerName);
+      return clonaar.mayRead(reader as PersonId, me);
     },
     async answer(asker, askerName, input) {
       if (!usernameOf(asker, domain) || asker === me) return undefined;
-      const atrium = deps.atrium();
-      await atrium.putCard(asker, askerName);
+      const clonaar = deps.clonaar();
+      await clonaar.putCard(asker, askerName);
       try {
-        return await atrium.ask(asker as PersonId, {
+        return await clonaar.ask(asker as PersonId, {
           about: me,
           question: input.question,
           limit: input.limit,
         });
       } catch (error) {
-        if (error instanceof AtriumError && error.code === 'not_available') return undefined;
+        if (error instanceof ClonaarMemoryError && error.code === 'not_available') return undefined;
         throw error;
       }
     },
     async photoFor(viewer) {
-      return (await together(viewer)) ? deps.atrium().photo(me) : undefined;
+      return (await together(viewer)) ? deps.clonaar().photo(me) : undefined;
     },
     async photoVersionFor(viewer) {
-      return (await together(viewer)) ? (await deps.atrium().photoVersions()).get(me) : undefined;
+      return (await together(viewer)) ? (await deps.clonaar().photoVersions()).get(me) : undefined;
     },
     async sharedCountFor(viewer) {
       if (!usernameOf(viewer, domain) || viewer === me) return undefined;
-      return deps.atrium().sharedCount(viewer as PersonId, me);
+      return deps.clonaar().sharedCount(viewer as PersonId, me);
     },
     async forgetGroup(name) {
       dropFromList([name]);
     },
     async removeCard(person) {
-      if (usernameOf(person, domain)) await deps.atrium().removeCard(person);
+      if (usernameOf(person, domain)) await deps.clonaar().removeCard(person);
     },
   };
 

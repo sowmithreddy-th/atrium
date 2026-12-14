@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": minor
+"@clonaar/server": minor
 ---
 
 A person's page no longer grows with every memory. It shows the five newest shared and private

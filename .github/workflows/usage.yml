@@ -1,6 +1,6 @@
 name: Usage
 
-# Once a day, adds a row to usage.csv on the `usage` branch: how many Atriums were used (from the
+# Once a day, adds a row to usage.csv on the `usage` branch: how many Clonaar Memory servers were used (from the
 # downloads of each release's latest.json, see packages/server/src/updates.ts), and the public counts
 # GitHub shows. GitHub keeps only running totals, so this branch is the history. Its README explains
 # each column. Nothing in it identifies anyone.

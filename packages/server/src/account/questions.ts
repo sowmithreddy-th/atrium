@@ -6,7 +6,7 @@ import {
   type QuestionGroup,
   splitAnswer,
   TIPS_IT,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import { escapeHtml } from '../html.js';
 import { action, formToken } from '../web/ui.js';
 import { reasonText } from './placement.js';
@@ -158,7 +158,7 @@ export function questionsSection(
     const said = view.saved
       ? '<p class="said" role="status">Saved. Next question:</p>'
       : view.refused
-        ? '<p class="said" role="status">That answer was not saved: it held something Atrium never keeps, such as a password or an ID number.</p>'
+        ? '<p class="said" role="status">That answer was not saved: it held something Clonaar Memory never keeps, such as a password or an ID number.</p>'
         : '';
     now = `<div class="now">
   ${said}<p class="eyebrow">${GROUPS[asked.group].title}</p>

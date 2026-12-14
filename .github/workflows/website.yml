@@ -46,7 +46,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm --filter @atrium-memory/website build
+      - run: pnpm --filter @clonaar/website build
         env:
           ASTRO_TELEMETRY_DISABLED: 1
 

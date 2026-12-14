@@ -1,18 +1,18 @@
 ---
 
 title: Technical report
-description: Atrium's design, threat model and evaluation, and what measuring the filter taught us.
+description: Clonaar Memory's design, threat model and evaluation, and what measuring the filter taught us.
 ---
 
-The technical report, _Atrium: Shared Memory for AI Agents with an Automatic Privacy Filter_, describes
+The technical report, _Clonaar Memory: Shared Memory for AI Agents with an Automatic Privacy Filter_, describes
 the design and how it was tested. Its source is
-[`docs/report/atrium.tex`](https://github.com/sowmithreddy-th/atrium/blob/main/docs/report/atrium.tex),
+[`docs/report/clonaar-memory.tex`](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/report/clonaar-memory.tex),
 and every figure in it comes from the benchmarks on this site.
 
 ## Summary
 
 AI assistants keep long-term memories that would be useful to the people around their users, but
-today such memory is all or nothing. Atrium places every fact, as it is learned, as `shared`,
+today such memory is all or nothing. Clonaar Memory places every fact, as it is learned, as `shared`,
 `private` or `never_store`, using a filter of two language-model checks combined so that any doubt or
 failure keeps a fact private. The server enforces placements and permissions in ordinary code.
 
@@ -40,7 +40,7 @@ happened to be unsure about them. The fix was structural: the sharing check must
 statement, whether it is about someone else, and the code keeps it private when the answer is yes or
 missing.
 
-The lesson applies beyond Atrium: a chain of checks should be measured check by check, and a property
+The lesson applies beyond Clonaar Memory: a chain of checks should be measured check by check, and a property
 that matters for privacy is better required as an answer and enforced in code than written as one more
 instruction in a prompt.
 
@@ -53,11 +53,11 @@ are hand-written rather than optimised against the filter. Measure the model you
 ## Cite
 
 ```bibtex
-@techreport{reddy2026atrium,
-  title       = {Atrium: Shared Memory for AI Agents with an Automatic Privacy Filter},
+@techreport{reddy2026clonaarmemory,
+  title       = {Clonaar Memory: Shared Memory for AI Agents with an Automatic Privacy Filter},
   author      = {Reddy, Sowmith},
   year        = {2026},
   institution = {Independent},
-  url         = {https://github.com/sowmithreddy-th/atrium}
+  url         = {https://github.com/sowmithreddy-th/clonaar-memory}
 }
 ```

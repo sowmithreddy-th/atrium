@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 The setup page states the web address when it was opened over https, as on Cloudflare, instead of

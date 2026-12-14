@@ -1,16 +1,16 @@
 ---
 
 title: Security model
-description: What Atrium protects, against whom, and how each protection is tested.
+description: What Clonaar Memory protects, against whom, and how each protection is tested.
 ---
 
-Atrium stores personal information and decides who may read it. This page says what it protects, from
+Clonaar Memory stores personal information and decides who may read it. This page says what it protects, from
 whom, what it does not cover, and how each claim is checked.
 
 ## What is protected
 
 - A member's **private** facts reach no one but that member.
-- A member's **shared** facts reach only members of the same Atrium, or only those they approved if
+- A member's **shared** facts reach only members of the same server, or only those they approved if
   they chose to approve their readers.
 - **Who asked** about a member, and what, is not kept anywhere: they see only a count.
 - A **never-store** statement is not written anywhere, not even in the database file.
@@ -54,6 +54,6 @@ whom, what it does not cover, and how each claim is checked.
 ## Reporting a vulnerability
 
 Please do not open a public issue. Report it privately through
-[GitHub's security advisories](https://github.com/sowmithreddy-th/atrium/security/advisories/new). You
+[GitHub's security advisories](https://github.com/sowmithreddy-th/clonaar-memory/security/advisories/new). You
 will hear back within three working days. The full policy is in
-[SECURITY.md](https://github.com/sowmithreddy-th/atrium/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/SECURITY.md).

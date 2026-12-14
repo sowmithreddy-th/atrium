@@ -6,9 +6,9 @@ import {
   createFilter,
   type PlacementReason,
   PROMPT_VERSION,
-} from '@atrium-memory/filter';
-import { anthropicModel } from '@atrium-memory/filter/anthropic';
-import { openAIModel } from '@atrium-memory/filter/openai';
+} from '@clonaar/filter';
+import { anthropicModel } from '@clonaar/filter/anthropic';
+import { openAIModel } from '@clonaar/filter/openai';
 import OpenAI from 'openai';
 import { SPLITS, type Split } from './cases.js';
 import { MIN_RUNS, publish, recordFile } from './publish.js';

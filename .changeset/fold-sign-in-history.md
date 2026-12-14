@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 "Sign-in history" under Password is folded behind a toggle, like a security log, instead of always

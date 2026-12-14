@@ -1,11 +1,11 @@
-import { createAtrium, type Placer } from '@atrium-memory/core';
-import { createApp } from '@atrium-memory/server';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { createClonaarMemory, type Placer } from '@clonaar/core';
+import { createApp } from '@clonaar/server';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AtriumAdmin, AtriumClient } from './client.js';
-import { AtriumApiError } from './http.js';
+import { ClonaarMemoryAdmin, ClonaarMemoryClient } from './client.js';
+import { ClonaarMemoryApiError } from './http.js';
 
-const BASE = 'https://atrium.example';
+const BASE = 'https://clonaar.example';
 const ADMIN = 'a'.repeat(40);
 
 const placer: Placer = {
@@ -24,18 +24,18 @@ const placer: Placer = {
 
 let store: SqliteStore;
 let serverFetch: typeof fetch;
-let admin: AtriumAdmin;
+let admin: ClonaarMemoryAdmin;
 
 beforeEach(async () => {
   store = await SqliteStore.open(':memory:');
   const app = createApp({
-    atrium: createAtrium({ store, placer, serverName: 'home.example' }),
+    clonaar: createClonaarMemory({ store, placer, serverName: 'home.example' }),
     adminToken: ADMIN,
   });
   // The real server, reached in memory: the client is exercised exactly as over the network.
   serverFetch = (async (input: string | URL | Request, init?: RequestInit) =>
     app.request(String(input), init)) as typeof fetch;
-  admin = new AtriumAdmin({ baseUrl: BASE, token: ADMIN, fetch: serverFetch });
+  admin = new ClonaarMemoryAdmin({ baseUrl: BASE, token: ADMIN, fetch: serverFetch });
 });
 
 afterEach(() => store.close());
@@ -43,7 +43,7 @@ afterEach(() => store.close());
 async function memberClient(handle: string) {
   await admin.addMember({ handle, displayName: handle });
   const token = await admin.issueToken(handle);
-  return new AtriumClient({ baseUrl: `${BASE}/`, token, fetch: serverFetch });
+  return new ClonaarMemoryClient({ baseUrl: `${BASE}/`, token, fetch: serverFetch });
 }
 
 async function apiError(promise: Promise<unknown>) {
@@ -51,11 +51,11 @@ async function apiError(promise: Promise<unknown>) {
     () => undefined,
     (reason: unknown) => reason,
   );
-  expect(error).toBeInstanceOf(AtriumApiError);
-  return error as AtriumApiError;
+  expect(error).toBeInstanceOf(ClonaarMemoryApiError);
+  return error as ClonaarMemoryApiError;
 }
 
-describe('AtriumClient', () => {
+describe('ClonaarMemoryClient', () => {
   it('saves, lists, moves and deletes memories with real dates', async () => {
     const mom = await memberClient('mom');
 
@@ -108,12 +108,16 @@ describe('AtriumClient', () => {
     expect(invalid).toMatchObject({ code: 'invalid', status: 400 });
     expect(invalid.message).toContain('statements');
 
-    const stranger = new AtriumClient({ baseUrl: BASE, token: 'atr_nope', fetch: serverFetch });
+    const stranger = new ClonaarMemoryClient({
+      baseUrl: BASE,
+      token: 'atr_nope',
+      fetch: serverFetch,
+    });
     expect(await apiError(stranger.me())).toMatchObject({ code: 'unauthorized', status: 401 });
   });
 
   it('reports an unreachable server as a network error', async () => {
-    const offline = new AtriumClient({
+    const offline = new ClonaarMemoryClient({
       baseUrl: BASE,
       token: 'atr_x',
       fetch: (async () => {
@@ -132,7 +136,7 @@ describe('AtriumClient', () => {
   });
 });
 
-describe('AtriumAdmin', () => {
+describe('ClonaarMemoryAdmin', () => {
   it('adds members, lists them and signs them out', async () => {
     const mom = await memberClient('mom');
 
@@ -143,13 +147,13 @@ describe('AtriumAdmin', () => {
 
   it('is refused with a member token', async () => {
     const mom = await memberClient('mom');
-    const notAdmin = new AtriumAdmin({ baseUrl: BASE, token: 'atr_x', fetch: serverFetch });
+    const notAdmin = new ClonaarMemoryAdmin({ baseUrl: BASE, token: 'atr_x', fetch: serverFetch });
 
     expect((await apiError(notAdmin.listMembers())).code).toBe('unauthorized');
     expect(await mom.me()).toMatchObject({ id: 'mom@home.example' });
   });
 
   it('requires a token', () => {
-    expect(() => new AtriumAdmin({ baseUrl: BASE, token: '' })).toThrow(TypeError);
+    expect(() => new ClonaarMemoryAdmin({ baseUrl: BASE, token: '' })).toThrow(TypeError);
   });
 });

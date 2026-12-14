@@ -1,10 +1,10 @@
-import { HANDLE_MAX, PASSWORD_LENGTH } from '@atrium-memory/core';
-import { escapeHtml, type Page, renderPage, STYLE } from '@atrium-memory/server';
+import { HANDLE_MAX, PASSWORD_LENGTH } from '@clonaar/core';
+import { escapeHtml, type Page, renderPage, STYLE } from '@clonaar/server';
 import type { Invited } from './router.js';
 
 /** What the service's own pages say about it. */
 export interface Service {
-  /** Shown to people, such as "Atrium Cloud". */
+  /** Shown to people, such as "Clonaar Memory". */
   readonly name: string;
   /** The service's one address; the part after the @ in everyone's address. */
   readonly domain: string;
@@ -146,7 +146,7 @@ function newPasswordFields(): string {
   </div>`;
 }
 
-/** The front page, for someone signed out: what Atrium is, and a way in. */
+/** The front page, for someone signed out: what Clonaar Memory is, and a way in. */
 export function frontPage(service: Service, input: { deleted?: boolean } = {}): Page {
   return servicePage({
     service,
@@ -172,7 +172,7 @@ ${input.deleted ? '<p class="notice" role="status">Your account is deleted, with
     <li><strong>Nothing to set up.</strong> ${escapeHtml(service.name)} runs it and pays for the model that checks what is safe to share. It is free for now, for up to ${service.monthlyFacts.toLocaleString('en-US')} facts a month per person.</li>
     <li><strong>Private stays private.</strong> A model sorts each fact as it is saved: everyday things are shared with your groups, private ones like health and money stay with you, locked with your own password so that nobody else, not even ${escapeHtml(service.name)}, can open them.</li>
     <li><strong>You choose who sees what.</strong> Each shared memory can be for all your groups or only some. Stop sharing with a group, or leave it, and nothing of yours is deleted.</li>
-    <li><strong>Yours to take.</strong> Download your memories any time, or delete your account. Atrium is open source, so you can also run it yourself.</li>
+    <li><strong>Yours to take.</strong> Download your memories any time, or delete your account. Clonaar Memory is open source, so you can also run it yourself.</li>
   </ul>
 </section>
 </main>`,

@@ -41,8 +41,8 @@ h1 { margin: 0; font-size: 46px; line-height: 1.08; font-weight: 750; letter-spa
 .art svg { width: 100%; height: 100%; }
 </style></head><body>
 <div class="text">
-  <div class="brand">${logo('#C4553A')}<span>Atrium</span></div>
-  <h1>Your AI knows you.<br>Atrium lets it know your people.</h1>
+  <div class="brand">${logo('#C4553A')}<span>Clonaar Memory</span></div>
+  <h1>Your AI knows you.<br>Clonaar Memory lets it know your people.</h1>
 </div>
 <div class="art">${hero}</div>
 </body></html>`;
@@ -65,8 +65,8 @@ p { margin: 28px 0 0; font-size: 27px; line-height: 1.4; color: ${t.muted}; max-
 .art svg { width: 100%; height: 100%; }
 .foot { position: absolute; left: 80px; bottom: 56px; font-size: 22px; color: ${t.accent}; font-weight: 500; }
 </style></head><body>
-<div class="brand">${logo('#C4553A')}<span>Atrium</span></div>
-<h1>Your AI knows you. Atrium lets it know your people.</h1>
+<div class="brand">${logo('#C4553A')}<span>Clonaar Memory</span></div>
+<h1>Your AI knows you. Clonaar Memory lets it know your people.</h1>
 <p>Your assistant draws on what your family and friends chose to share.</p>
 <div class="art">${hero}</div>
 <div class="foot">Open source · self-hosted</div>

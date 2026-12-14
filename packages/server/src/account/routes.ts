@@ -1,6 +1,6 @@
 import {
-  type Atrium,
-  AtriumError,
+  type ClonaarMemory,
+  ClonaarMemoryError,
   isStandIn,
   LIMITS,
   MEMORIES_FILE_LIMIT,
@@ -9,7 +9,7 @@ import {
   memoriesFile,
   memoriesText,
   type OpenKey,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import { type Context, Hono } from 'hono';
 import type { HomeHosting } from '../home.js';
 import { readForm } from '../problems.js';
@@ -59,7 +59,7 @@ type Section =
  * an access key; see `web/session.ts` for how the browser is kept signed in.
  */
 export function createAccountRoutes(options: {
-  atrium: Atrium;
+  clonaar: ClonaarMemory;
   sessions: WebSessions;
   publicUrl?: string | undefined;
   /** The makers' current announcement, while the server checks for new versions. */
@@ -69,7 +69,7 @@ export function createAccountRoutes(options: {
   /** This server is one person's home (see home.ts): the service's pages sign them up and in. */
   home?: HomeHosting | undefined;
 }) {
-  const { atrium, sessions, publicUrl, home } = options;
+  const { clonaar, sessions, publicUrl, home } = options;
   const photosOn = options.photos !== false;
   const app = new Hono<WebEnv>();
   const signedIn = sessions.signedIn();
@@ -88,7 +88,7 @@ export function createAccountRoutes(options: {
     return page(
       c,
       signInPage({
-        serverName: atrium.serverName,
+        serverName: clonaar.serverName,
         next,
         deleted: c.req.query('done') === 'deleted',
       }),
@@ -100,14 +100,14 @@ export function createAccountRoutes(options: {
     const next = returnPath(form.next);
     const username = (form.username ?? '').trim();
     try {
-      const { member, key } = await atrium.accounts.unlock(
+      const { member, key } = await clonaar.accounts.unlock(
         form.key !== undefined ? { key: form.key } : { username, password: form.password ?? '' },
       );
       await sessions.start(c, member, key);
       return c.redirect(next, 303);
     } catch (error) {
       if (
-        error instanceof AtriumError &&
+        error instanceof ClonaarMemoryError &&
         (error.code === 'forbidden' || error.code === 'rate_limited')
       ) {
         if (home) {
@@ -121,7 +121,7 @@ export function createAccountRoutes(options: {
           );
         }
         const again = signInPage({
-          serverName: atrium.serverName,
+          serverName: clonaar.serverName,
           next,
           error: error.message,
           ...(form.key === undefined && username ? { username } : {}),
@@ -160,30 +160,30 @@ export function createAccountRoutes(options: {
       withheld,
       sharedWithMe,
     ] = await Promise.all([
-      atrium.listMemories(member.id, {}, c.var.key),
-      atrium.accessOverview(member.id),
-      atrium.listBlocks(member.id),
-      atrium.connections.list(member.id),
-      atrium.answersAbout(member.id, new Date(Date.now() - ANSWER_DAYS * 86_400_000)),
-      atrium.countKeys(member.id),
-      atrium.accounts.hasPassword(member.id),
-      atrium.guideHidden(member.id),
-      atrium.listMembers(),
-      atrium.accounts.events(member.id),
-      atrium.vaults.status(member.id),
-      atrium.vaults.hasRecoveryKey(member.id),
-      atrium.readers(member.id),
-      atrium.readersOf(member.id),
-      atrium.peopleToAsk(member.id),
-      atrium.listMemories(member.id, { replaced: 'only' }, c.var.key),
-      atrium.closedAnnouncement(member.id),
+      clonaar.listMemories(member.id, {}, c.var.key),
+      clonaar.accessOverview(member.id),
+      clonaar.listBlocks(member.id),
+      clonaar.connections.list(member.id),
+      clonaar.answersAbout(member.id, new Date(Date.now() - ANSWER_DAYS * 86_400_000)),
+      clonaar.countKeys(member.id),
+      clonaar.accounts.hasPassword(member.id),
+      clonaar.guideHidden(member.id),
+      clonaar.listMembers(),
+      clonaar.accounts.events(member.id),
+      clonaar.vaults.status(member.id),
+      clonaar.vaults.hasRecoveryKey(member.id),
+      clonaar.readers(member.id),
+      clonaar.readersOf(member.id),
+      clonaar.peopleToAsk(member.id),
+      clonaar.listMemories(member.id, { replaced: 'only' }, c.var.key),
+      clonaar.closedAnnouncement(member.id),
       photosOn ? photoVersionsFor(member.id) : undefined,
-      atrium.listWithheld(member.id),
+      clonaar.listWithheld(member.id),
       home?.sharedCounts ? home.sharedCounts().catch(() => undefined) : undefined,
     ]);
     const current = options.announcement?.();
     const announcement = current && current.id !== closed ? current : undefined;
-    // A family's Atrium: everyone on it is shown by name, and can be asked without typing a username.
+    // A family's Clonaar Memory: everyone on it is shown by name, and can be asked without typing a username.
     const names = Object.fromEntries(
       [...everyone, ...(groupPeople ?? [])].map((other) => [other.id, other.displayName]),
     );
@@ -255,7 +255,7 @@ export function createAccountRoutes(options: {
 
   /** Which people have a photo, and its version; in a home, those of the people in its groups too. */
   async function photoVersionsFor(member: Member['id']) {
-    const own = await atrium.photoVersions();
+    const own = await clonaar.photoVersions();
     if (!home) {
       return own;
     }
@@ -291,7 +291,7 @@ export function createAccountRoutes(options: {
     '/announcement/close',
     signedIn,
     act('start', async (c, form) => {
-      await atrium.closeAnnouncement(c.var.member.id, form.announcement ?? '');
+      await clonaar.closeAnnouncement(c.var.member.id, form.announcement ?? '');
       return 'done=announcement-closed';
     }),
   );
@@ -300,7 +300,7 @@ export function createAccountRoutes(options: {
     '/guide/hide',
     signedIn,
     act('start', async (c) => {
-      await atrium.hideGuide(c.var.member.id);
+      await clonaar.hideGuide(c.var.member.id);
       return 'done=guide-hidden';
     }),
   );
@@ -308,7 +308,7 @@ export function createAccountRoutes(options: {
   app.post('/sign-out', signedIn, async (c) => {
     const form = await formFields(c);
     if (sessions.checkFormToken(c.var.session, form.form ?? '')) {
-      await atrium.sessions.end(c.var.session);
+      await clonaar.sessions.end(c.var.session);
       sessions.clear(c);
       return c.redirect(home ? home.links.front : '/account/sign-in', 303);
     }
@@ -339,25 +339,25 @@ export function createAccountRoutes(options: {
       if (username !== home.username) {
         return again('invalid');
       }
-      if ((await atrium.listMembers()).some((member) => !member.elsewhere)) {
+      if ((await clonaar.listMembers()).some((member) => !member.elsewhere)) {
         return again('taken');
       }
       let member: Member;
       try {
-        member = await atrium.addMember({ handle: username, displayName: name });
+        member = await clonaar.addMember({ handle: username, displayName: name });
       } catch (error) {
-        if (error instanceof AtriumError && error.code === 'invalid') {
+        if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
           return again('invalid');
         }
         throw error;
       }
       try {
-        const { key } = await atrium.accounts.setPassword(member.id, form.password ?? '');
+        const { key } = await clonaar.accounts.setPassword(member.id, form.password ?? '');
         await sessions.start(c, member.id, key);
       } catch (error) {
         // Nothing half made stays: the username is free again for the next try.
-        await atrium.removeMember(member.id);
-        if (error instanceof AtriumError && error.code === 'invalid') {
+        await clonaar.removeMember(member.id);
+        if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
           return again('password');
         }
         throw error;
@@ -370,7 +370,7 @@ export function createAccountRoutes(options: {
       const form = await formFields(c);
       const username = (form.username ?? '').trim().toLowerCase();
       try {
-        const { member, key } = await atrium.accounts.recover(
+        const { member, key } = await clonaar.accounts.recover(
           username,
           form.recovery ?? '',
           form.password ?? '',
@@ -378,7 +378,7 @@ export function createAccountRoutes(options: {
         await sessions.start(c, member, key);
         return c.redirect('/account', 303);
       } catch (error) {
-        if (error instanceof AtriumError) {
+        if (error instanceof ClonaarMemoryError) {
           const word =
             error.code === 'rate_limited'
               ? 'locked'
@@ -407,15 +407,15 @@ export function createAccountRoutes(options: {
       return back(c, 'error=expired', 'delete-account');
     }
     try {
-      await atrium.accounts.unlock({
+      await clonaar.accounts.unlock({
         username: home ? home.username : c.var.member.id,
         password: form.password ?? '',
       });
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'forbidden') {
+      if (error instanceof ClonaarMemoryError && error.code === 'forbidden') {
         return back(c, 'error=delete-wrong-password', 'delete-account');
       }
-      if (error instanceof AtriumError && error.code === 'rate_limited') {
+      if (error instanceof ClonaarMemoryError && error.code === 'rate_limited') {
         return back(c, `error=${problemFor(error)}`, 'delete-account');
       }
       throw error;
@@ -426,9 +426,9 @@ export function createAccountRoutes(options: {
       return c.redirect(`${home.links.front}?done=deleted`, 303);
     }
     try {
-      await atrium.removeMember(c.var.member.id);
+      await clonaar.removeMember(c.var.member.id);
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'forbidden') {
+      if (error instanceof ClonaarMemoryError && error.code === 'forbidden') {
         return back(c, 'error=delete-only-admin', 'delete-account');
       }
       throw error;
@@ -446,9 +446,9 @@ export function createAccountRoutes(options: {
         .map((line) => line.trim())
         .filter(Boolean);
       if (statements.length === 0 || statements.length > LIMITS.statementsPerCall) {
-        throw new AtriumError('invalid', 'Write 1 to 50 facts, one per line.');
+        throw new ClonaarMemoryError('invalid', 'Write 1 to 50 facts, one per line.');
       }
-      const results = await atrium.remember(
+      const results = await clonaar.remember(
         c.var.member.id,
         statements,
         { kind: 'page' },
@@ -467,7 +467,7 @@ export function createAccountRoutes(options: {
     '/questions/:id',
     signedIn,
     act('questions', async (c, form) => {
-      const result = await atrium.answerQuestion(
+      const result = await clonaar.answerQuestion(
         c.var.member.id,
         c.req.param('id') ?? '',
         { answer: form.answer, reason: form.reason },
@@ -495,7 +495,7 @@ export function createAccountRoutes(options: {
     }
     sessions.keep(c, c.var.session);
     const query = c.req.query();
-    const memories = await atrium.listMemories(c.var.member.id, { placement }, c.var.key);
+    const memories = await clonaar.listMemories(c.var.member.id, { placement }, c.var.key);
     const { notice, problem } = readStatus(query);
     return page(
       c,
@@ -515,12 +515,12 @@ export function createAccountRoutes(options: {
   app.get('/export', signedIn, async (c) => {
     const member = c.var.member;
     // A private memory this browser cannot open is left out; it stays kept here.
-    const memories = (await atrium.listMemories(member.id, {}, c.var.key)).filter(
+    const memories = (await clonaar.listMemories(member.id, {}, c.var.key)).filter(
       (memory) => !memory.locked,
     );
     const at = new Date();
     const handle = member.id.slice(0, member.id.lastIndexOf('@')).replace(/[^a-z0-9._-]/gi, '-');
-    const name = `atrium-${handle}-${at.toISOString().slice(0, 10)}`;
+    const name = `clonaar-memory-${handle}-${at.toISOString().slice(0, 10)}`;
     if (c.req.query('as') === 'text') {
       c.header('Content-Type', 'text/plain; charset=utf-8');
       c.header('Content-Disposition', `attachment; filename="${name}.txt"`);
@@ -528,7 +528,7 @@ export function createAccountRoutes(options: {
     }
     c.header('Content-Type', 'application/json; charset=utf-8');
     c.header('Content-Disposition', `attachment; filename="${name}.json"`);
-    const photo = photosOn ? await atrium.photo(member.id) : undefined;
+    const photo = photosOn ? await clonaar.photo(member.id) : undefined;
     return c.body(JSON.stringify(memoriesFile(member, memories, at, photo), null, 2));
   });
 
@@ -560,7 +560,7 @@ export function createAccountRoutes(options: {
       return fail(problem);
     }
     try {
-      const result = await atrium.importMemories(c.var.member.id, file, c.var.key);
+      const result = await clonaar.importMemories(c.var.member.id, file, c.var.key);
       const counts = {
         shared: result.shared,
         private: result.private,
@@ -575,7 +575,7 @@ export function createAccountRoutes(options: {
             'memories',
           );
     } catch (error) {
-      return fail(error instanceof AtriumError ? 'import-unreadable' : problemFor(error));
+      return fail(error instanceof ClonaarMemoryError ? 'import-unreadable' : problemFor(error));
     }
   });
 
@@ -588,9 +588,9 @@ export function createAccountRoutes(options: {
       async (c, form) => {
         const placement = form.placement;
         if (placement !== 'shared' && placement !== 'private') {
-          throw new AtriumError('invalid', 'Choose shared or private.');
+          throw new ClonaarMemoryError('invalid', 'Choose shared or private.');
         }
-        await atrium.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement, c.var.key);
+        await clonaar.setPlacement(c.var.member.id, c.req.param('id') ?? '', placement, c.var.key);
         return `done=memory-${placement}`;
       },
     ),
@@ -603,7 +603,7 @@ export function createAccountRoutes(options: {
     act(
       (_c, form) => (form.section === 'questions' ? 'questions' : 'memories'),
       async (c) => {
-        const { outcome } = await atrium.recheck(
+        const { outcome } = await clonaar.recheck(
           c.var.member.id,
           c.req.param('id') ?? '',
           c.var.key,
@@ -617,7 +617,7 @@ export function createAccountRoutes(options: {
     '/memories/:id/delete',
     signedIn,
     act('memories', async (c) => {
-      await atrium.forget(c.var.member.id, c.req.param('id') ?? '');
+      await clonaar.forget(c.var.member.id, c.req.param('id') ?? '');
       return 'done=memory-deleted';
     }),
   );
@@ -626,7 +626,7 @@ export function createAccountRoutes(options: {
     '/memories/:id/restore',
     signedIn,
     act('memories', async (c) => {
-      await atrium.restoreMemory(c.var.member.id, c.req.param('id') ?? '');
+      await clonaar.restoreMemory(c.var.member.id, c.req.param('id') ?? '');
       return 'done=memory-restored';
     }),
   );
@@ -638,7 +638,7 @@ export function createAccountRoutes(options: {
       if (!(form.name ?? '').trim() || [...(form.name ?? '').trim()].length > 100) {
         return 'error=name-length';
       }
-      await atrium.setDisplayName(c.var.member.id, form.name ?? '');
+      await clonaar.setDisplayName(c.var.member.id, form.name ?? '');
       return 'done=name-saved';
     }),
   );
@@ -657,9 +657,9 @@ export function createAccountRoutes(options: {
       return back(c, 'error=photo-format', 'name');
     }
     try {
-      await atrium.setPhoto(c.var.member.id, new Uint8Array(await upload.arrayBuffer()));
+      await clonaar.setPhoto(c.var.member.id, new Uint8Array(await upload.arrayBuffer()));
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'invalid') {
+      if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
         return back(c, 'error=photo-format', 'name');
       }
       return back(c, `error=${problemFor(error)}`, 'name');
@@ -671,24 +671,24 @@ export function createAccountRoutes(options: {
     '/photo/remove',
     signedIn,
     act('name', async (c) => {
-      await atrium.setPhoto(c.var.member.id, undefined);
+      await clonaar.setPhoto(c.var.member.id, undefined);
       return 'done=photo-removed';
     }),
   );
 
-  // Photos are for the people on this Atrium: served only to someone signed in here.
+  // Photos are for the people on this server: served only to someone signed in here.
   app.get('/photos/:handle', signedIn, async (c) => {
     if (!photosOn) {
       return c.body(null, 404);
     }
-    let photo: Awaited<ReturnType<typeof atrium.photo>>;
+    let photo: Awaited<ReturnType<typeof clonaar.photo>>;
     try {
-      const person = atrium.personId(c.req.param('handle') ?? '');
+      const person = clonaar.personId(c.req.param('handle') ?? '');
       // In a home, everyone else's photo is kept in their own home, and shown while you share a group.
       photo =
         home && person !== c.var.member.id
           ? await home.photoOf(person)
-          : await atrium.photo(person);
+          : await clonaar.photo(person);
     } catch {
       photo = undefined;
     }
@@ -715,7 +715,7 @@ export function createAccountRoutes(options: {
             .filter((name) => name.startsWith('keep:'))
             .map((name) => name.slice('keep:'.length))
         : undefined;
-      const readers = await atrium.setReaders(c.var.member.id, form.readers ?? '', keep);
+      const readers = await clonaar.setReaders(c.var.member.id, form.readers ?? '', keep);
       return `done=readers-${readers}`;
     }),
   );
@@ -724,7 +724,7 @@ export function createAccountRoutes(options: {
     '/people/request',
     signedIn,
     act('people', async (c, form) => {
-      await atrium.requestAccess(c.var.member.id, (form.person ?? '').trim());
+      await clonaar.requestAccess(c.var.member.id, (form.person ?? '').trim());
       return 'done=requested';
     }),
   );
@@ -734,7 +734,7 @@ export function createAccountRoutes(options: {
     '/people/:person/withhold',
     signedIn,
     act('people', async (c) => {
-      await atrium.withhold(c.var.member.id, c.req.param('person') ?? '');
+      await clonaar.withhold(c.var.member.id, c.req.param('person') ?? '');
       return 'done=withheld';
     }),
   );
@@ -743,7 +743,7 @@ export function createAccountRoutes(options: {
     '/people/:person/share-again',
     signedIn,
     act('people', async (c) => {
-      await atrium.shareAgain(c.var.member.id, c.req.param('person') ?? '');
+      await clonaar.shareAgain(c.var.member.id, c.req.param('person') ?? '');
       return 'done=shared-again';
     }),
   );
@@ -752,7 +752,7 @@ export function createAccountRoutes(options: {
     '/people/:person/approve',
     signedIn,
     act('people', async (c) => {
-      await atrium.approve(c.var.member.id, c.req.param('person') ?? '');
+      await clonaar.approve(c.var.member.id, c.req.param('person') ?? '');
       return 'done=approved';
     }),
   );
@@ -761,7 +761,7 @@ export function createAccountRoutes(options: {
     '/people/:person/remove',
     signedIn,
     act('people', async (c) => {
-      await atrium.remove(c.var.member.id, c.req.param('person') ?? '');
+      await clonaar.remove(c.var.member.id, c.req.param('person') ?? '');
       return 'done=removed';
     }),
   );
@@ -770,7 +770,7 @@ export function createAccountRoutes(options: {
     '/people/:person/leave',
     signedIn,
     act('people', async (c) => {
-      await atrium.leave(c.var.member.id, c.req.param('person') ?? '');
+      await clonaar.leave(c.var.member.id, c.req.param('person') ?? '');
       return 'done=left';
     }),
   );
@@ -780,13 +780,13 @@ export function createAccountRoutes(options: {
     signedIn,
     act('blocked', async (c, form) => {
       try {
-        await atrium.block(c.var.member.id, (form.person ?? '').trim());
+        await clonaar.block(c.var.member.id, (form.person ?? '').trim());
       } catch (error) {
         // Said plainly: who cannot be blocked, rather than a general "that did not work".
-        if (error instanceof AtriumError && error.code === 'invalid') {
+        if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
           return 'error=block-self';
         }
-        if (error instanceof AtriumError && error.code === 'not_found') {
+        if (error instanceof ClonaarMemoryError && error.code === 'not_found') {
           return 'error=block-unknown';
         }
         throw error;
@@ -799,7 +799,7 @@ export function createAccountRoutes(options: {
     '/blocks/:person/remove',
     signedIn,
     act('blocked', async (c) => {
-      await atrium.unblock(c.var.member.id, c.req.param('person') ?? '');
+      await clonaar.unblock(c.var.member.id, c.req.param('person') ?? '');
       return home ? 'done=unblocked-groups' : 'done=unblocked';
     }),
   );
@@ -808,7 +808,7 @@ export function createAccountRoutes(options: {
     '/assistants/:id/remove',
     signedIn,
     act('assistants', async (c) => {
-      await atrium.connections.remove(c.var.member.id, c.req.param('id') ?? '');
+      await clonaar.connections.remove(c.var.member.id, c.req.param('id') ?? '');
       return 'done=disconnected';
     }),
   );
@@ -819,7 +819,7 @@ export function createAccountRoutes(options: {
     if (!sessions.checkFormToken(c.var.session, form.form ?? '')) {
       return back(c, 'error=expired', 'assistants');
     }
-    const key = await atrium.issueToken(c.var.member.id, { key: c.var.key });
+    const key = await clonaar.issueToken(c.var.member.id, { key: c.var.key });
     return page(c, keyPage({ key, origin: siteOrigin(c, publicUrl) }));
   });
 
@@ -827,7 +827,7 @@ export function createAccountRoutes(options: {
     '/keys/revoke',
     signedIn,
     act('assistants', async (c) => {
-      await atrium.revokeKeys(c.var.member.id);
+      await clonaar.revokeKeys(c.var.member.id);
       return 'done=keys-revoked';
     }),
   );
@@ -841,7 +841,7 @@ export function createAccountRoutes(options: {
     if (!c.var.key) {
       return back(c, 'error=not-open', 'password');
     }
-    return page(c, recoveryKeyPage(await atrium.vaults.newRecoveryKey(c.var.key), home?.service));
+    return page(c, recoveryKeyPage(await clonaar.vaults.newRecoveryKey(c.var.key), home?.service));
   });
 
   app.post(
@@ -852,18 +852,18 @@ export function createAccountRoutes(options: {
       (_c, form) => (form.recovery === undefined ? 'memories' : 'password'),
       async (c, form) => {
         try {
-          const key = await atrium.accounts.openWith(
+          const key = await clonaar.accounts.openWith(
             c.var.member.id,
             form.password ?? '',
             form.recovery,
           );
-          await atrium.vaults.giveSession(c.var.session, key);
+          await clonaar.vaults.giveSession(c.var.session, key);
           return 'done=unlocked';
         } catch (error) {
-          if (error instanceof AtriumError && error.code === 'forbidden') {
+          if (error instanceof ClonaarMemoryError && error.code === 'forbidden') {
             return 'error=wrong-password';
           }
-          if (error instanceof AtriumError && error.code === 'invalid') {
+          if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
             return 'error=recovery-wrong';
           }
           throw error;
@@ -877,11 +877,11 @@ export function createAccountRoutes(options: {
     signedIn,
     act('password', async (c, form) => {
       try {
-        const key = await atrium.accounts.startAgain(c.var.member.id, form.password ?? '');
-        await atrium.vaults.giveSession(c.var.session, key);
+        const key = await clonaar.accounts.startAgain(c.var.member.id, form.password ?? '');
+        await clonaar.vaults.giveSession(c.var.session, key);
         return 'done=started-again';
       } catch (error) {
-        if (error instanceof AtriumError && error.code === 'forbidden') {
+        if (error instanceof ClonaarMemoryError && error.code === 'forbidden') {
           return 'error=wrong-password';
         }
         throw error;
@@ -899,23 +899,23 @@ export function createAccountRoutes(options: {
       }
       let opened: OpenKey | undefined;
       try {
-        ({ key: opened } = await atrium.accounts.changePassword(
+        ({ key: opened } = await clonaar.accounts.changePassword(
           c.var.member.id,
           form.current,
           next,
           c.var.key,
         ));
       } catch (error) {
-        if (error instanceof AtriumError && error.code === 'forbidden') {
+        if (error instanceof ClonaarMemoryError && error.code === 'forbidden') {
           return 'error=wrong-password';
         }
-        if (error instanceof AtriumError && error.code === 'invalid') {
+        if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
           return 'error=weak-password';
         }
         throw error;
       }
       // Every other browser is signed out; this one stays signed in with a new session.
-      await atrium.revokeWebSessions(c.var.member.id);
+      await clonaar.revokeWebSessions(c.var.member.id);
       await sessions.start(c, c.var.member.id, opened);
       return 'done=password-changed';
     }),
@@ -929,28 +929,28 @@ export function createAccountRoutes(options: {
  * Opening the link changes nothing, so a messaging app that previews it cannot use it up.
  */
 export function createJoinRoutes(options: {
-  atrium: Atrium;
+  clonaar: ClonaarMemory;
   sessions: WebSessions;
   publicUrl?: string | undefined;
 }) {
-  const { atrium, sessions, publicUrl } = options;
+  const { clonaar, sessions, publicUrl } = options;
   const app = new Hono();
   app.use(noStore);
   app.use(sameSiteForms);
 
   app.get('/:token', async (c) => {
     const token = c.req.param('token');
-    const member = await atrium.accounts.peekLink(token);
+    const member = await clonaar.accounts.peekLink(token);
     if (!member) {
       return page(c, linkGonePage(), 404);
     }
-    const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
-    const firstJoin = !(await atrium.accounts.hasPassword(member.id));
+    const hasLock = (await clonaar.vaults.status(member.id)) !== 'none';
+    const firstJoin = !(await clonaar.accounts.hasPassword(member.id));
     return page(
       c,
       joinPage({
         member,
-        serverName: atrium.serverName,
+        serverName: clonaar.serverName,
         origin: siteOrigin(c, publicUrl),
         token,
         hasLock,
@@ -961,14 +961,14 @@ export function createJoinRoutes(options: {
 
   app.post('/:token', async (c) => {
     const token = c.req.param('token');
-    const found = await atrium.accounts.peekLink(token);
+    const found = await clonaar.accounts.peekLink(token);
     if (!found) {
       return page(c, linkGonePage(), 404);
     }
     let member: Member = found;
     const form = await formFields(c);
-    const hasLock = (await atrium.vaults.status(member.id)) !== 'none';
-    const firstJoin = !(await atrium.accounts.hasPassword(member.id));
+    const hasLock = (await clonaar.vaults.status(member.id)) !== 'none';
+    const firstJoin = !(await clonaar.accounts.hasPassword(member.id));
     // A field left out (a page drawn before these fields existed) keeps what the link was made with.
     const values = firstJoin
       ? {
@@ -983,7 +983,7 @@ export function createJoinRoutes(options: {
         c,
         joinPage({
           member,
-          serverName: atrium.serverName,
+          serverName: clonaar.serverName,
           origin: siteOrigin(c, publicUrl),
           token,
           error,
@@ -1000,12 +1000,12 @@ export function createJoinRoutes(options: {
       // Their own name and username first: the password key their browser made is for the
       // username they typed, so the account must carry it before the password is set.
       try {
-        member = await atrium.chooseOwnName(token, { name: values.name, handle: values.username });
+        member = await clonaar.chooseOwnName(token, { name: values.name, handle: values.username });
       } catch (error) {
-        if (error instanceof AtriumError && error.code === 'invalid') {
+        if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
           return again(error.message);
         }
-        if (error instanceof AtriumError && error.code === 'not_found') {
+        if (error instanceof ClonaarMemoryError && error.code === 'not_found') {
           return page(c, linkGonePage(), 404);
         }
         throw error;
@@ -1013,12 +1013,12 @@ export function createJoinRoutes(options: {
     }
     let key: OpenKey | undefined;
     try {
-      ({ key } = await atrium.accounts.useLink(token, form.password ?? '', form.recovery));
+      ({ key } = await clonaar.accounts.useLink(token, form.password ?? '', form.recovery));
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'invalid') {
+      if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
         return again(error.message);
       }
-      if (error instanceof AtriumError && error.code === 'not_found') {
+      if (error instanceof ClonaarMemoryError && error.code === 'not_found') {
         return page(c, linkGonePage(), 404);
       }
       throw error;
@@ -1060,7 +1060,7 @@ function returnTo(value: string | undefined): string | undefined {
 }
 
 function problemFor(error: unknown): Problem {
-  if (error instanceof AtriumError) {
+  if (error instanceof ClonaarMemoryError) {
     return Object.hasOwn(PROBLEMS, error.code) ? (error.code as Problem) : 'invalid';
   }
   console.error(error);

@@ -1,5 +1,5 @@
-import { createAtrium, type PersonId, type Placer } from '@atrium-memory/core';
-import { isLockedDatabase, newKey, SqlStore } from '@atrium-memory/store-sqlite/sql';
+import { createClonaarMemory, type PersonId, type Placer } from '@clonaar/core';
+import { isLockedDatabase, newKey, SqlStore } from '@clonaar/store-sqlite/sql';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { durableDatabase } from './durable-database.js';
@@ -66,16 +66,16 @@ describe('durableDatabase', () => {
     const { storage, db, kv } = fakeStorage();
     const key = newKey();
     const store = await SqlStore.fromDatabase(durableDatabase(storage), { key });
-    const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-    await atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
-    await atrium.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
-    await atrium.requestAccess(RAVI, 'mom');
-    await atrium.approve(MOM, 'ravi');
-    const answer = await atrium.ask(RAVI, { about: 'mom', question: 'garden gifts' });
+    const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+    await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
+    await clonaar.remember(MOM, ['Loves gardening', 'Has a secret plan to retire early']);
+    await clonaar.requestAccess(RAVI, 'mom');
+    await clonaar.approve(MOM, 'ravi');
+    const answer = await clonaar.ask(RAVI, { about: 'mom', question: 'garden gifts' });
     expect(answer.memories.map((memory) => memory.text)).toEqual(['Loves gardening']);
 
-    expect(kv.get('atrium:schema_version')).toBeGreaterThan(0);
+    expect(kv.get('clonaar:schema_version')).toBeGreaterThan(0);
     expect(db.pragma('user_version', { simple: true })).toBe(0);
     expect(isLockedDatabase(durableDatabase(storage))).toBe(true);
     const texts = db.prepare('SELECT text FROM memories').all() as { text: string }[];
@@ -95,10 +95,10 @@ describe('durableDatabase', () => {
   it('counts only the rows a statement named, not the ones a delete cascaded to', async () => {
     const { storage } = fakeStorage();
     const store = await SqlStore.fromDatabase(durableDatabase(storage));
-    const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-    await atrium.issueToken(MOM);
-    await atrium.issueToken(MOM);
+    const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+    await clonaar.issueToken(MOM);
+    await clonaar.issueToken(MOM);
     await expect(store.revokeTokens(MOM)).resolves.toBe(2);
     await expect(store.revokeTokens(MOM)).resolves.toBe(0);
   });

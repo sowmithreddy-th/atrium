@@ -1,5 +1,5 @@
-import { answeringRules, createAtrium, type Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { answeringRules, createClonaarMemory, type Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -23,12 +23,12 @@ const placer: Placer = {
 
 let store: SqliteStore;
 let app: ReturnType<typeof createApp>;
-let atrium: ReturnType<typeof createAtrium>;
+let clonaar: ReturnType<typeof createClonaarMemory>;
 
 beforeEach(async () => {
   store = await SqliteStore.open(':memory:');
-  atrium = createAtrium({ store, placer, serverName: 'home.example' });
-  app = createApp({ atrium, adminToken: ADMIN, version: '1.2.3' });
+  clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+  app = createApp({ clonaar, adminToken: ADMIN, version: '1.2.3' });
 });
 
 afterEach(() => {
@@ -54,7 +54,7 @@ async function member(handle: string): Promise<string> {
 /** An MCP client that talks to the app in memory, as a real assistant would over HTTP. */
 async function connect(token: string): Promise<Client> {
   const client = new Client({ name: 'test', version: '0.0.0' });
-  const transport = new StreamableHTTPClientTransport(new URL('http://atrium.test/mcp'), {
+  const transport = new StreamableHTTPClientTransport(new URL('http://clonaar.test/mcp'), {
     fetch: (input, init) => app.request(String(input), init),
     requestInit: { headers: { authorization: `Bearer ${token}` } },
   });
@@ -83,7 +83,7 @@ describe('MCP connector', () => {
   it('introduces itself and lists its tools', async () => {
     const client = await connect(await member('mom'));
 
-    expect(client.getServerVersion()).toMatchObject({ name: 'atrium', version: '1.2.3' });
+    expect(client.getServerVersion()).toMatchObject({ name: 'clonaar-memory', version: '1.2.3' });
     expect(client.getInstructions()).toContain('ask_about_people');
     expect(client.getInstructions()).toContain('recall_my_memories');
     const { tools } = await client.listTools();
@@ -140,7 +140,7 @@ describe('MCP connector', () => {
   it('records which program saved each memory', async () => {
     const plainKey = await member('mom');
     const MOM = 'mom@home.example' as never;
-    const claudeCode = await atrium.issueToken(MOM, { label: 'Claude Code' });
+    const claudeCode = await clonaar.issueToken(MOM, { label: 'Claude Code' });
 
     await call(await connect(claudeCode), 'save_memories', { statements: ['Loves jazz'] });
     await call(await connect(plainKey), 'save_memories', { statements: ['Plays chess'] });
@@ -174,7 +174,7 @@ describe('MCP connector', () => {
 
   it('asks about an approved person and returns only what they shared', async () => {
     const momToken = await member('mom');
-    await atrium.setReaders('mom@home.example', 'approved');
+    await clonaar.setReaders('mom@home.example', 'approved');
     const raviToken = await member('ravi');
     const mom = await connect(momToken);
     await call(mom, 'save_memories', {
@@ -212,7 +212,7 @@ describe('MCP connector', () => {
     const momToken = await member('mom');
     const dadToken = await member('dad');
     const raviToken = await member('ravi');
-    await atrium.setReaders('dad@home.example', 'approved', []);
+    await clonaar.setReaders('dad@home.example', 'approved', []);
     await call(await connect(momToken), 'save_memories', { statements: ['Loves gardening'] });
     await call(await connect(dadToken), 'save_memories', { statements: ['Collects old maps'] });
     const ravi = await connect(raviToken);
@@ -281,7 +281,7 @@ describe('MCP connector', () => {
           id: 'mom@home.example',
           name: 'MOM',
           could_not_check:
-            'Atrium could not check what MOM shared just now. Say so; it does not mean they shared nothing.',
+            'Clonaar Memory could not check what MOM shared just now. Say so; it does not mean they shared nothing.',
         },
       ],
     });

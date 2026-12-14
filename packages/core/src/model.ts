@@ -1,9 +1,9 @@
-import type { Placement, PlacementReason } from '@atrium-memory/filter';
+import type { Placement, PlacementReason } from '@clonaar/filter';
 import type { PersonId } from './person-id.js';
 
 /** A person with an account on this server. */
 /**
- * Who may read a member's shared memories: everyone on this Atrium (the default: being invited is
+ * Who may read a member's shared memories: everyone on this server (the default: being invited is
  * the trust step, as in a family circle), or only people the member approved.
  */
 export type Readers = 'everyone' | 'approved';

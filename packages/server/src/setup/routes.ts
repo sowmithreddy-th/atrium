@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { HANDLE_RULES, handleProblem, parsePersonId, passwordProblem } from '@atrium-memory/core';
+import { HANDLE_RULES, handleProblem, parsePersonId, passwordProblem } from '@clonaar/core';
 import { Hono } from 'hono';
 import type { ModelCheck } from '../model.js';
 import { checkServerName, type ModelSettings, publicOrigin, readModelForm } from '../settings.js';
@@ -74,14 +74,14 @@ export function createSetupRoutes(host: SetupHost) {
       return again(
         view.codeChosen
           ? 'Too many wrong codes. Wait a few minutes, then try again.'
-          : 'Too many wrong codes. Restart Atrium and use the new code it prints.',
+          : 'Too many wrong codes. Restart Clonaar Memory and use the new code it prints.',
       );
     }
     if (!sameCode(form.code ?? '', host.code)) {
       wrongCodes += 1;
       return again(
         view.codeChosen
-          ? 'That setup code is not right. Use the one you made up when you deployed Atrium.'
+          ? 'That setup code is not right. Use the one you made up when you deployed Clonaar Memory.'
           : 'That setup code is not right. Copy it from the server’s log.',
       );
     }
@@ -127,7 +127,7 @@ export function createSetupRoutes(host: SetupHost) {
       publicUrl = publicOrigin(enteredUrl);
       if (!publicUrl) {
         return again(
-          'The web address must start with https:// and have nothing after the name, such as https://atrium.example.com.',
+          'The web address must start with https:// and have nothing after the name, such as https://clonaar.example.com.',
         );
       }
     }
@@ -220,7 +220,7 @@ function sameCode(given: string, expected: string): boolean {
 
 /**
  * The address the setup page was opened at, when it is a public https one: on a host that gives
- * Atrium its own address, such as Cloudflare's workers.dev, it is the right answer already. Behind
+ * Clonaar Memory its own address, such as Cloudflare's workers.dev, it is the right answer already. Behind
  * a proxy that does not pass the address on, the page sees http and suggests nothing.
  */
 function suggestedAddress(url: string): string | undefined {

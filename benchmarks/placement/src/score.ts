@@ -1,4 +1,4 @@
-import type { Placement } from '@atrium-memory/filter';
+import type { Placement } from '@clonaar/filter';
 import type { BenchmarkCase, CaseGroup } from './cases.js';
 
 export interface CaseResult {

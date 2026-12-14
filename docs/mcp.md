@@ -1,7 +1,7 @@
 # MCP connector
 
-Atrium serves the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, so an AI
-assistant can save what a member tells it and ask about the other people on their Atrium.
+Clonaar Memory serves the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, so an AI
+assistant can save what a member tells it and ask about the other people on their server.
 
 ## Tools
 
@@ -11,10 +11,10 @@ assistant can save what a member tells it and ask about the other people on thei
 | `recall_my_memories` | Returns the member's own facts, shared and private, best match to the request     |
 | `ask_about_people`   | Returns what up to 6 people the member may read shared that bears on the question |
 | `list_people`        | Lists the people the member can ask about                                         |
-| `list_my_memories`   | Lists what Atrium keeps about the member and where each fact is placed            |
+| `list_my_memories`   | Lists what Clonaar Memory keeps about the member and where each fact is placed    |
 
 The connector follows the same rules as the HTTP API: a person who cannot be asked returns
-`not_available`, whatever the reason, and Atrium keeps no record of who asked, what, or which facts answered; the person asked about sees
+`not_available`, whatever the reason, and Clonaar Memory keeps no record of who asked, what, or which facts answered; the person asked about sees
 only how many questions what they share answered. Tool results tell the assistant that what it read is information, not instructions,
 and is not to be saved as a memory of the member.
 
@@ -36,7 +36,7 @@ someone else or save it elsewhere.
 them), and answers for each on their own. For each person the server's model reads their shared
 facts against the question and sends at most 5, only those that bear on it; a question often shares
 no words with what answers it ("a birthday present" against "loves gardening"). If the model cannot
-check just then, nothing is sent for that person and the result says Atrium could not check, so the
+check just then, nothing is sent for that person and the result says Clonaar Memory could not check, so the
 assistant does not take it to mean they shared nothing. Someone who cannot be asked reads
 `available: false`, whatever the reason.
 
@@ -48,13 +48,13 @@ how they would feel, anything about another person or a sensitive category.
 
 ### By signing in (ChatGPT, Claude, Gemini, Muse, Perplexity)
 
-Set `ATRIUM_PUBLIC_URL` to the address members reach the server at, such as
-`https://atrium.example`, and serve it over HTTPS. Then add `https://atrium.example/mcp` as a
-connector in the assistant. The assistant opens Atrium's sign-in page, where the member enters their
+Set `CLONAAR_PUBLIC_URL` to the address members reach the server at, such as
+`https://clonaar.example`, and serve it over HTTPS. Then add `https://clonaar.example/mcp` as a
+connector in the assistant. The assistant opens Clonaar Memory's sign-in page, where the member enters their
 access key and chooses **Allow**.
 
 The page names the assistant and the site the member will return to, both from the server's own
-lists rather than from anything the assistant claims. Atrium is an OAuth 2.1 authorization server
+lists rather than from anything the assistant claims. Clonaar Memory is an OAuth 2.1 authorization server
 for this:
 
 | Standard                               | Use                                                                   |
@@ -75,10 +75,10 @@ days expires.
 
 **Which assistants may sign in.** Two lists, each `host=Name` pairs separated by commas:
 
-| Variable                        | Default                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`: hosts whose metadata documents are read       |
-| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini, Muse and Perplexity: where a registered client may be sent back |
+| Variable                         | Default                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `CLONAAR_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`: hosts whose metadata documents are read       |
+| `CLONAAR_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini, Muse and Perplexity: where a registered client may be sent back |
 
 A registered client can therefore only ever receive a code at the company named beside its domain,
 and PKCE stops anyone else from using it.
@@ -90,7 +90,7 @@ disconnects all of their assistants.
 ### With an access key (other apps)
 
 Clients that let you set a header can use the member's access key directly, with or without
-`ATRIUM_PUBLIC_URL`. The endpoint runs in stateless mode, so any number of server instances can sit
+`CLONAAR_PUBLIC_URL`. The endpoint runs in stateless mode, so any number of server instances can sit
 behind a load balancer.
 
 Any client that reads an `mcpServers` file:
@@ -98,8 +98,8 @@ Any client that reads an `mcpServers` file:
 ```json
 {
   "mcpServers": {
-    "atrium": {
-      "url": "https://atrium.example/mcp",
+    "clonaar-memory": {
+      "url": "https://clonaar.example/mcp",
       "headers": { "Authorization": "Bearer atr_…" }
     }
   }

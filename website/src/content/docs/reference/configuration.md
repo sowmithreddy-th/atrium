@@ -1,7 +1,7 @@
 ---
 
 title: Configuration
-description: Every setting of the Atrium server.
+description: Every setting of the Clonaar Memory server.
 ---
 
 Nothing needs configuring: a server started with no settings asks for its name, its model and the
@@ -9,34 +9,34 @@ first administrator on its [setup page](../../guides/run-a-server/#start-it), an
 database. The administration page can later change the web address and the model.
 
 Any setting can instead be given as an environment variable, or in a `.env` file when run with Docker
-Compose. A setting given that way wins, and the pages show it but cannot change it. Atrium refuses to
+Compose. A setting given that way wins, and the pages show it but cannot change it. Clonaar Memory refuses to
 start, and says which setting is wrong, if one is invalid.
 
 ## Server
 
-| Variable                | Default                          | Meaning                                                                                    |
-| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `ATRIUM_SERVER_NAME`    |                                  | The host name in member addresses, such as `family.example`                                |
-| `ATRIUM_PUBLIC_URL`     |                                  | The HTTPS address members use; turns on sign-in for hosted assistants                      |
-| `ATRIUM_ADMIN_TOKEN`    |                                  | At least 32 characters; lets scripts use the admin API                                     |
-| `ATRIUM_DATABASE`       | `atrium.db`                      | Path of the SQLite file (`/data/atrium.db` in the container)                               |
-| `ATRIUM_KEY_FILE`       | `atrium.key` beside the database | Where the key that locks the database is kept; made on the first start                     |
-| `ATRIUM_ENCRYPTION_KEY` |                                  | The key itself, 32 bytes as base64 (`openssl rand -base64 32`); used instead of a key file |
-| `ATRIUM_HOST`           | `127.0.0.1`                      | Address to listen on (`0.0.0.0` in the container)                                          |
-| `ATRIUM_PORT`           | `8080`                           | Port to listen on                                                                          |
-| `ATRIUM_HOST_PORT`      | `8080`                           | With Docker Compose, the port on your computer that reaches Atrium                         |
-| `ATRIUM_VERSION`        | `latest`                         | With Docker Compose, the version to run: `0.1` for that version and its fixes, or `0.1.0`  |
-| `ATRIUM_UPDATE_CHECK`   | `on`                             | `off` stops the daily check for a newer version, and the page cannot turn it back on       |
+| Variable                 | Default                                  | Meaning                                                                                    |
+| ------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `CLONAAR_SERVER_NAME`    |                                          | The host name in member addresses, such as `family.example`                                |
+| `CLONAAR_PUBLIC_URL`     |                                          | The HTTPS address members use; turns on sign-in for hosted assistants                      |
+| `CLONAAR_ADMIN_TOKEN`    |                                          | At least 32 characters; lets scripts use the admin API                                     |
+| `CLONAAR_DATABASE`       | `clonaar-memory.db`                      | Path of the SQLite file (`/data/clonaar-memory.db` in the container)                       |
+| `CLONAAR_KEY_FILE`       | `clonaar-memory.key` beside the database | Where the key that locks the database is kept; made on the first start                     |
+| `CLONAAR_ENCRYPTION_KEY` |                                          | The key itself, 32 bytes as base64 (`openssl rand -base64 32`); used instead of a key file |
+| `CLONAAR_HOST`           | `127.0.0.1`                              | Address to listen on (`0.0.0.0` in the container)                                          |
+| `CLONAAR_PORT`           | `8080`                                   | Port to listen on                                                                          |
+| `CLONAAR_HOST_PORT`      | `8080`                                   | With Docker Compose, the port on your computer that reaches Clonaar Memory                 |
+| `CLONAAR_VERSION`        | `latest`                                 | With Docker Compose, the version to run: `0.1` for that version and its fixes, or `0.1.0`  |
+| `CLONAAR_UPDATE_CHECK`   | `on`                                     | `off` stops the daily check for a newer version, and the page cannot turn it back on       |
 
 ### The encryption key
 
 Every memory, the reasons beside it, and every saved setting (the model's API key among them) are
 locked in the database with AES-256-GCM. A copy of the file, or of a backup, shows only scrambled
-text without the key. On its first start Atrium makes the key and writes it to `ATRIUM_KEY_FILE`,
+text without the key. On its first start Clonaar Memory makes the key and writes it to `CLONAAR_KEY_FILE`,
 readable only by the server's own user; a database from an older version is locked the first time
 it starts, and the readable copies are wiped from the file.
 
-Atrium refuses to start if a locked database's key is missing or wrong, and never makes a new key
+Clonaar Memory refuses to start if a locked database's key is missing or wrong, and never makes a new key
 for it. Keep a copy of the key somewhere other than the server: the administration page has a
 button to download it. If the key is lost, the memories cannot be opened again.
 
@@ -47,19 +47,19 @@ have a second lock, each member's own, which this key does not open; see
 
 ## Filter model
 
-The model is set whole or not at all: once `ATRIUM_MODEL_PROVIDER` is set, the rest it needs must
+The model is set whole or not at all: once `CLONAAR_MODEL_PROVIDER` is set, the rest it needs must
 be too.
 
-| Variable                | Meaning                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `ATRIUM_MODEL_PROVIDER` | `anthropic` or `openai`                                                        |
-| `ATRIUM_MODEL`          | The model the filter uses; required with the provider                          |
-| `ATRIUM_MODEL_BASE_URL` | An OpenAI-compatible server, for example a local Ollama                        |
-| `ANTHROPIC_API_KEY`     | Required when the provider is `anthropic`                                      |
-| `OPENAI_API_KEY`        | Required when the provider is `openai`, unless `ATRIUM_MODEL_BASE_URL` is set  |
-| `ATRIUM_MODEL_TIMEOUT`  | Seconds the model may take over what is saved at once; default `60`, 5 to 3600 |
+| Variable                 | Meaning                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `CLONAAR_MODEL_PROVIDER` | `anthropic` or `openai`                                                        |
+| `CLONAAR_MODEL`          | The model the filter uses; required with the provider                          |
+| `CLONAAR_MODEL_BASE_URL` | An OpenAI-compatible server, for example a local Ollama                        |
+| `ANTHROPIC_API_KEY`      | Required when the provider is `anthropic`                                      |
+| `OPENAI_API_KEY`         | Required when the provider is `openai`, unless `CLONAAR_MODEL_BASE_URL` is set |
+| `CLONAAR_MODEL_TIMEOUT`  | Seconds the model may take over what is saved at once; default `60`, 5 to 3600 |
 
-`ATRIUM_MODEL_TIMEOUT` can be set on its own, with a model chosen on the setup page. Past it, every
+`CLONAAR_MODEL_TIMEOUT` can be set on its own, with a model chosen on the setup page. Past it, every
 fact still waiting is kept private, so raise it for a local model on a computer without a graphics
 card.
 
@@ -71,10 +71,10 @@ See [choose a model](../../guides/choose-a-model/).
 These decide which hosted assistants may sign in to the MCP connector. Each is a comma-separated list
 of `host=Name` pairs.
 
-| Variable                        | Default                                                     |
-| ------------------------------- | ----------------------------------------------------------- |
-| `ATRIUM_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`    |
-| `ATRIUM_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini, Muse and Perplexity |
+| Variable                         | Default                                                     |
+| -------------------------------- | ----------------------------------------------------------- |
+| `CLONAAR_OAUTH_CLIENT_HOSTS`     | `chatgpt.com=ChatGPT,claude.ai=Claude,claude.com=Claude`    |
+| `CLONAAR_OAUTH_REDIRECT_DOMAINS` | The domains of ChatGPT, Claude, Gemini, Muse and Perplexity |
 
 See the [MCP connector reference](../mcp/) for what each list controls.
 

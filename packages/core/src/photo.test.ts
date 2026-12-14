@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 import { cleanPhoto, PHOTO_MAX_BYTES } from './photo.js';
 
 /** A segment: marker, then a two-byte length that counts itself, then the body. */
@@ -58,6 +58,6 @@ describe('cleanPhoto', () => {
     ['a picture too large', jpeg({ width: 4000, height: 3000 })],
     ['a file too large', new Uint8Array(PHOTO_MAX_BYTES + 1).fill(0xff)],
   ])('refuses %s with a sentence', (_, bytes) => {
-    expect(() => cleanPhoto(bytes)).toThrow(AtriumError);
+    expect(() => cleanPhoto(bytes)).toThrow(ClonaarMemoryError);
   });
 });

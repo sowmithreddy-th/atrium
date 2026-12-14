@@ -1,5 +1,5 @@
 {
-  // Atrium run for families and friends (packages/cloudflare/src/hosted), at one address,
+  // Clonaar Memory run for families and friends (packages/cloudflare/src/hosted), at one address,
   // HOSTED_DOMAIN: each person's account and memories in their own home (a Durable Object with its
   // own database and key), groups as lists of people, and one connector address for everyone,
   // https://HOSTED_DOMAIN/mcp. Needs the Workers Paid plan.
@@ -9,7 +9,7 @@
   //   wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc
   // Locally: `pnpm hosted:dev`, then open http://localhost:8788.
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "atrium-hosted",
+  "name": "clonaar-memory-hosted",
   "main": "src/hosted/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -20,7 +20,7 @@
   // ],
   "vars": {
     "HOSTED_DOMAIN": "localhost",
-    "HOSTED_NAME": "Atrium Cloud",
+    "HOSTED_NAME": "Clonaar Memory",
     "HOSTED_MODEL": "gpt-5.4-mini",
     "HOSTED_MONTHLY_FACTS": "200",
     "HOSTED_SIGNUPS_PER_DAY": "3"
@@ -43,7 +43,7 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["FamilyAtrium", "SignupLimit"] },
     { "tag": "v2", "new_sqlite_classes": ["HostedAccount"] },
-    // One Atrium per person, not per group: the family Atriums and the accounts beside them go.
+    // One server per person, not per group: the family Clonaar Memory servers and the accounts beside them go.
     {
       "tag": "v3",
       "new_sqlite_classes": ["PersonHome", "Group", "Clients"],

@@ -311,7 +311,7 @@ export const PAGE_SCRIPT = `(() => {
         if (next) { each.replaceChildren(...next.childNodes); localTimes(each); }
       }
       said = at.searchParams.get('saved') === '0.0.1'
-        ? 'Your answer to “' + entry.question + '” was not saved: it held something Atrium never keeps, such as a password or an ID number.'
+        ? 'Your answer to “' + entry.question + '” was not saved: it held something Clonaar Memory never keeps, such as a password or an ID number.'
         : 'Saved.';
     } else {
       failed.set(entry.id, entry);

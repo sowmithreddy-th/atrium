@@ -1,14 +1,14 @@
 import { timingSafeEqual } from 'node:crypto';
 import {
-  type Atrium,
-  AtriumError,
   answeringRules,
+  type ClonaarMemory,
+  ClonaarMemoryError,
   LIMITS,
   memoriesFile,
   type OpenKey,
   type PersonId,
   parsePersonId,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -45,7 +45,7 @@ export const MEMORIES_FILE_BYTES = 8 * 1024 * 1024;
 const IMPORT_PATHS = new Set(['/account/import', '/v1/memories/import']);
 
 export interface AppOptions {
-  readonly atrium: Atrium;
+  readonly clonaar: ClonaarMemory;
   /**
    * A token for the administrator routes under `/v1/admin`, for scripts. Administrators can use
    * their own access keys there too.
@@ -54,7 +54,7 @@ export interface AppOptions {
   /** Reported to MCP clients. */
   readonly version?: string;
   /**
-   * This server's public origin, such as `https://atrium.example`. When set, assistants can
+   * This server's public origin, such as `https://clonaar.example`. When set, assistants can
    * connect by signing in (OAuth); without it, only members' own tokens open `/mcp`.
    */
   readonly publicUrl?: string | undefined;
@@ -68,7 +68,7 @@ export interface AppOptions {
    */
   readonly control?: ServerControl | undefined;
   /**
-   * Whether members may add a photo (on unless false). A service that runs Atriums for others
+   * Whether members may add a photo (on unless false). A service that runs Clonaar Memory servers for others
    * turns it on once uploaded pictures are checked for known abuse images (docs/hosting.md).
    */
   readonly photos?: boolean | undefined;
@@ -111,20 +111,20 @@ const schemas = {
 };
 
 /**
- * The Atrium HTTP API and web pages. Members authenticate with `Authorization: Bearer <token>`;
+ * The server HTTP API and web pages. Members authenticate with `Authorization: Bearer <token>`;
  * administrators with their own key or the admin token. Errors are RFC 9457 problem details.
  */
 export function createApp(options: AppOptions) {
-  const { atrium, adminToken, publicUrl, version = '0.0.0' } = options;
+  const { clonaar, adminToken, publicUrl, version = '0.0.0' } = options;
   const home = options.home;
   const sessions = createWebSessions({
-    atrium,
+    clonaar,
     publicUrl,
     ...(home ? { signInUrl: (next: string) => home.links.signIn(next) } : {}),
   });
   const control: ServerControl = options.control ?? {
     settings: () => ({
-      serverName: atrium.serverName,
+      serverName: clonaar.serverName,
       publicUrl,
       fixed: { serverName: true, publicUrl: true, model: true },
     }),
@@ -165,19 +165,19 @@ export function createApp(options: AppOptions) {
     await next();
   });
   admin.get('/members', async (c) => {
-    const members = await atrium.listMembers();
+    const members = await clonaar.listMembers();
     return c.json({ members: members.map(memberView) });
   });
   admin.post('/members', async (c) => {
     const body = parse(schemas.addMember, await jsonBody(c));
-    return c.json(memberView(await atrium.addMember(body)), 201);
+    return c.json(memberView(await clonaar.addMember(body)), 201);
   });
   admin.post('/members/:person/tokens', async (c) => {
-    const member = await atrium.getMember(personParam(c, atrium));
-    return c.json({ token: await atrium.issueToken(member.id) }, 201);
+    const member = await clonaar.getMember(personParam(c, clonaar));
+    return c.json({ token: await clonaar.issueToken(member.id) }, 201);
   });
   admin.delete('/members/:person/tokens', async (c) => {
-    const revoked = await atrium.revokeTokens(personParam(c, atrium));
+    const revoked = await clonaar.revokeTokens(personParam(c, clonaar));
     return c.json({ revoked });
   });
   // A home has no administrators: nobody runs it but its own person.
@@ -188,15 +188,15 @@ export function createApp(options: AppOptions) {
   if (publicUrl) {
     const policy = options.clientPolicy ?? DEFAULT_CLIENT_POLICY;
     const clients = createClientResolver({
-      atrium,
+      clonaar,
       policy,
-      userAgent: `Atrium/${version} (+https://github.com/sowmithreddy-th/atrium)`,
+      userAgent: `Clonaar Memory/${version} (+https://github.com/sowmithreddy-th/clonaar-memory)`,
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });
     app.route(
       '/',
       createOAuthRoutes({
-        atrium,
+        clonaar,
         clients,
         policy,
         publicUrl,
@@ -210,7 +210,7 @@ export function createApp(options: AppOptions) {
   app.route(
     '/account',
     createAccountRoutes({
-      atrium,
+      clonaar,
       sessions,
       publicUrl,
       announcement: () => control.updates()?.announcement,
@@ -226,34 +226,34 @@ export function createApp(options: AppOptions) {
         home,
         sessions,
         publicUrl,
-        personId: (username) => atrium.personId(username),
+        personId: (username) => clonaar.personId(username),
         sharing: {
           withheld: async () => {
-            const held = await atrium.listWithheld(atrium.personId(home.username) as PersonId);
+            const held = await clonaar.listWithheld(clonaar.personId(home.username) as PersonId);
             return new Set(held.map((one) => one.person.slice(0, one.person.lastIndexOf('@'))));
           },
           stop: async (username) => {
-            await atrium.withhold(
-              atrium.personId(home.username) as PersonId,
-              atrium.personId(username),
+            await clonaar.withhold(
+              clonaar.personId(home.username) as PersonId,
+              clonaar.personId(username),
             );
           },
           again: (username) =>
-            atrium.shareAgain(
-              atrium.personId(home.username) as PersonId,
-              atrium.personId(username),
+            clonaar.shareAgain(
+              clonaar.personId(home.username) as PersonId,
+              clonaar.personId(username),
             ),
         },
         counts: home.sharedCounts
           ? {
               others: () => home.sharedCounts?.() ?? Promise.resolve(new Map()),
-              mine: () => atrium.sharedTotal(atrium.personId(home.username) as PersonId),
+              mine: () => clonaar.sharedTotal(clonaar.personId(home.username) as PersonId),
             }
           : undefined,
         photos: photosOn
           ? async () => {
               const all = new Map(await home.photoVersions());
-              for (const [id, version] of await atrium.photoVersions()) all.set(id, version);
+              for (const [id, version] of await clonaar.photoVersions()) all.set(id, version);
               return all;
             }
           : undefined,
@@ -262,21 +262,21 @@ export function createApp(options: AppOptions) {
   }
   // A home is joined through the service's groups, and nobody administers it.
   if (!home) {
-    app.route('/join', createJoinRoutes({ atrium, sessions, publicUrl }));
+    app.route('/join', createJoinRoutes({ clonaar, sessions, publicUrl }));
     app.route(
       '/admin',
-      createAdminRoutes({ atrium, sessions, control, photos: options.photos !== false }),
+      createAdminRoutes({ clonaar, sessions, control, photos: options.photos !== false }),
     );
   }
 
   /** True if the token is the access key of an administrator. */
   async function isAdminKey(token: string | undefined): Promise<boolean> {
-    const id = token ? await atrium.authenticate(token) : undefined;
+    const id = token ? await clonaar.authenticate(token) : undefined;
     if (!id) {
       return false;
     }
     try {
-      return (await atrium.getMember(id)).admin;
+      return (await clonaar.getMember(id)).admin;
     } catch {
       return false;
     }
@@ -286,24 +286,24 @@ export function createApp(options: AppOptions) {
   const authenticate = (allowAssistants: boolean) =>
     createMiddleware<Env>(async (c, next) => {
       const token = bearer(c);
-      const key = token ? await atrium.authenticateKey(token) : undefined;
+      const key = token ? await clonaar.authenticateKey(token) : undefined;
       const connection =
         token && !key && allowAssistants && publicUrl
-          ? await atrium.connections.identify(token, resourceUrl(publicUrl))
+          ? await clonaar.connections.identify(token, resourceUrl(publicUrl))
           : undefined;
       const member = key?.member ?? connection?.member;
       if (!member) {
         c.header(
           'WWW-Authenticate',
           allowAssistants && publicUrl
-            ? `Bearer realm="atrium", resource_metadata="${resourceMetadataUrl(publicUrl)}"`
-            : 'Bearer realm="atrium"',
+            ? `Bearer realm="clonaar-memory", resource_metadata="${resourceMetadataUrl(publicUrl)}"`
+            : 'Bearer realm="clonaar-memory"',
         );
         return problem(c, 'unauthorized', 'The access token is missing or not valid.');
       }
       c.set('member', member);
       // The member's own key, if this token holds a copy: their private memories open for it.
-      c.set('key', token ? await atrium.vaults.withToken(token) : undefined);
+      c.set('key', token ? await clonaar.vaults.withToken(token) : undefined);
       // Who is calling, as the member's page names them: the assistant that signed in, or the
       // program the key was made for.
       c.set('caller', connection?.clientName ?? key?.label ?? UNLABELLED_KEY);
@@ -323,7 +323,7 @@ export function createApp(options: AppOptions) {
   app.all('/mcp', authenticate(true), (c) =>
     handleMcpRequest(
       c.req.raw,
-      atrium,
+      clonaar,
       { member: c.var.member, assistant: c.var.caller, key: c.var.key },
       version,
     ),
@@ -332,11 +332,11 @@ export function createApp(options: AppOptions) {
   const v1 = new Hono<Env>();
   v1.use(memberAuth);
 
-  v1.get('/me', async (c) => c.json(memberView(await atrium.getMember(c.var.member))));
+  v1.get('/me', async (c) => c.json(memberView(await clonaar.getMember(c.var.member))));
 
   v1.post('/memories', async (c) => {
     const { statements } = parse(schemas.remember, await jsonBody(c));
-    const results = await atrium.remember(c.var.member, statements, { kind: 'api' }, c.var.key);
+    const results = await clonaar.remember(c.var.member, statements, { kind: 'api' }, c.var.key);
     return c.json({
       results: results.map((result) =>
         result.status === 'refused'
@@ -352,77 +352,77 @@ export function createApp(options: AppOptions) {
     });
   });
   v1.get('/memories/export', async (c) => {
-    const member = await atrium.getMember(c.var.member);
-    const memories = (await atrium.listMemories(c.var.member, {}, c.var.key)).filter(
+    const member = await clonaar.getMember(c.var.member);
+    const memories = (await clonaar.listMemories(c.var.member, {}, c.var.key)).filter(
       (memory) => !memory.locked,
     );
-    const photo = options.photos === false ? undefined : await atrium.photo(member.id);
+    const photo = options.photos === false ? undefined : await clonaar.photo(member.id);
     return c.json(memoriesFile(member, memories, new Date(), photo));
   });
   v1.post('/memories/import', async (c) => {
-    return c.json(await atrium.importMemories(c.var.member, await jsonBody(c), c.var.key));
+    return c.json(await clonaar.importMemories(c.var.member, await jsonBody(c), c.var.key));
   });
   v1.get('/memories', async (c) => {
     const query = parse(schemas.memoryQuery, c.req.query());
-    const memories = await atrium.listMemories(c.var.member, query, c.var.key);
+    const memories = await clonaar.listMemories(c.var.member, query, c.var.key);
     return c.json({ memories: memories.map(memoryView) });
   });
   v1.patch('/memories/:id', async (c) => {
     const { placement } = parse(schemas.setPlacement, await jsonBody(c));
     return c.json(
-      memoryView(await atrium.setPlacement(c.var.member, c.req.param('id'), placement, c.var.key)),
+      memoryView(await clonaar.setPlacement(c.var.member, c.req.param('id'), placement, c.var.key)),
     );
   });
   v1.delete('/memories/:id', async (c) => {
-    await atrium.forget(c.var.member, c.req.param('id'));
+    await clonaar.forget(c.var.member, c.req.param('id'));
     return c.body(null, 204);
   });
 
   v1.get('/access', async (c) => {
-    const overview = await atrium.accessOverview(c.var.member);
+    const overview = await clonaar.accessOverview(c.var.member);
     return c.json({
       viewers: overview.viewers.map(accessView),
       requests: overview.requests.map(accessView),
       reading: overview.reading.map(accessView),
       pending: overview.pending.map(accessView),
-      readers: await atrium.readers(c.var.member),
+      readers: await clonaar.readers(c.var.member),
     });
   });
   v1.put('/access/readers', async (c) => {
     const { readers } = parse(schemas.readers, await jsonBody(c));
-    return c.json({ readers: await atrium.setReaders(c.var.member, readers) });
+    return c.json({ readers: await clonaar.setReaders(c.var.member, readers) });
   });
   v1.post('/access/requests', async (c) => {
     const { person } = parse(schemas.person, await jsonBody(c));
-    return c.json(accessView(await atrium.requestAccess(c.var.member, person)), 201);
+    return c.json(accessView(await clonaar.requestAccess(c.var.member, person)), 201);
   });
   v1.delete('/access/reading/:person', async (c) => {
-    await atrium.leave(c.var.member, c.req.param('person'));
+    await clonaar.leave(c.var.member, c.req.param('person'));
     return c.body(null, 204);
   });
   v1.put('/access/viewers/:person', async (c) => {
-    return c.json(accessView(await atrium.approve(c.var.member, c.req.param('person'))));
+    return c.json(accessView(await clonaar.approve(c.var.member, c.req.param('person'))));
   });
   v1.delete('/access/viewers/:person', async (c) => {
-    await atrium.remove(c.var.member, c.req.param('person'));
+    await clonaar.remove(c.var.member, c.req.param('person'));
     return c.body(null, 204);
   });
 
   v1.get('/blocks', async (c) => {
-    const blocks = await atrium.listBlocks(c.var.member);
+    const blocks = await clonaar.listBlocks(c.var.member);
     return c.json({ blocks: blocks.map(blockView) });
   });
   v1.put('/blocks/:person', async (c) => {
-    return c.json(blockView(await atrium.block(c.var.member, c.req.param('person'))));
+    return c.json(blockView(await clonaar.block(c.var.member, c.req.param('person'))));
   });
   v1.delete('/blocks/:person', async (c) => {
-    await atrium.unblock(c.var.member, c.req.param('person'));
+    await clonaar.unblock(c.var.member, c.req.param('person'));
     return c.body(null, 204);
   });
 
   v1.post('/ask', async (c) => {
     const input = parse(schemas.ask, await jsonBody(c));
-    const answer = await atrium.ask(c.var.member, input);
+    const answer = await clonaar.ask(c.var.member, input);
     return c.json({
       about: memberView(answer.about),
       memories: answer.memories.map(sharedMemoryView),
@@ -433,11 +433,11 @@ export function createApp(options: AppOptions) {
   });
 
   v1.get('/connections', async (c) => {
-    const connections = await atrium.connections.list(c.var.member);
+    const connections = await clonaar.connections.list(c.var.member);
     return c.json({ connections: connections.map(connectionView) });
   });
   v1.delete('/connections/:id', async (c) => {
-    await atrium.connections.remove(c.var.member, c.req.param('id'));
+    await clonaar.connections.remove(c.var.member, c.req.param('id'));
     return c.body(null, 204);
   });
 
@@ -449,7 +449,7 @@ async function jsonBody(c: Context): Promise<unknown> {
   try {
     return await c.req.json();
   } catch {
-    throw new AtriumError('invalid', 'The body must be JSON.');
+    throw new ClonaarMemoryError('invalid', 'The body must be JSON.');
   }
 }
 
@@ -459,17 +459,17 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
     const detail = result.error.issues
       .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
       .join('; ');
-    throw new AtriumError('invalid', detail);
+    throw new ClonaarMemoryError('invalid', detail);
   }
   return result.data;
 }
 
-function personParam(c: Context, atrium: Atrium): PersonId {
+function personParam(c: Context, clonaar: ClonaarMemory): PersonId {
   const value = c.req.param('person') ?? '';
   try {
-    return parsePersonId(value.includes('@') ? value : `${value}@${atrium.serverName}`).id;
+    return parsePersonId(value.includes('@') ? value : `${value}@${clonaar.serverName}`).id;
   } catch {
-    throw new AtriumError('invalid', `Not a valid person: "${value}".`);
+    throw new ClonaarMemoryError('invalid', `Not a valid person: "${value}".`);
   }
 }
 

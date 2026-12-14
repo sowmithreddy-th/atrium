@@ -3,7 +3,7 @@ import {
   PASSWORD_LENGTH,
   PASSWORD_PROBLEMS,
   passwordKeySalt,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 
 /**
  * The script a page with a password form carries. Before the form is sent it turns each password

@@ -1,6 +1,6 @@
 # Contributor License Agreement
 
-This agreement applies to any contribution you submit to Atrium (the "Project"), owned and maintained by
+This agreement applies to any contribution you submit to Clonaar Memory (the "Project"), owned and maintained by
 the owner of the `sowmithreddy-th` GitHub account (the "Project Owner").
 
 You agree to it by stating so in a pull request when asked. You only need to agree once.

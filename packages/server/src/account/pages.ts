@@ -12,7 +12,7 @@ import {
   PASSWORD_LENGTH,
   type Readers,
   splitAnswer,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import type { Announcement } from '../updates.js';
 import {
@@ -48,14 +48,14 @@ import { resetWarning, signInHistory } from './sign-in-history.js';
 
 /** Messages shown after an action. Only these fixed sentences are ever shown, never text from the URL. */
 export const NOTICES = {
-  welcome: 'Welcome to Atrium. Start by connecting the assistant you already use.',
+  welcome: 'Welcome to Clonaar Memory. Start by connecting the assistant you already use.',
   'guide-hidden': 'The getting-started steps are hidden.',
   'announcement-closed': 'Closed. It will not show again.',
   'recovery-key-saved':
     'Your recovery key is made. Keep it somewhere safe: it opens your private memories if you forget your password.',
   'memory-shared': 'Shared. The people who can read what you share can now read it.',
   'readers-everyone':
-    'Everyone on this Atrium can now read what you share. Your private memories stay private.',
+    'Everyone on this server can now read what you share. Your private memories stay private.',
   'readers-approved': 'Now only people you approve can read what you share.',
   'memory-private': 'Made private. Only you can see it now.',
   'recheck-shared': 'Checked. It is safe to share, so it is shared now.',
@@ -63,7 +63,7 @@ export const NOTICES = {
   'recheck-unchecked':
     'The filter still could not check it, so it stays private. Try again in a little while.',
   'recheck-refused':
-    'Checked. It is something Atrium never keeps, such as a password or an ID number, so it is deleted.',
+    'Checked. It is something Clonaar Memory never keeps, such as a password or an ID number, so it is deleted.',
   'memory-deleted': 'Deleted for good.',
   'memory-restored':
     'Restored. It is used again, beside the fact that replaced it. Delete whichever one is wrong.',
@@ -80,8 +80,8 @@ export const NOTICES = {
     'Unblocked. In any group you are both in, you see what each other shares again.',
   disconnected: 'Disconnected. That assistant can no longer act for you.',
   'keys-revoked': 'Your keys no longer work. Programs that used them are disconnected.',
-  'name-saved': 'Saved. Everyone on this Atrium now sees your new name.',
-  'photo-saved': 'Saved. People on this Atrium now see your photo beside your name.',
+  'name-saved': 'Saved. Everyone on this server now sees your new name.',
+  'photo-saved': 'Saved. People on this server now see your photo beside your name.',
   'photo-removed': 'Your photo is removed.',
   'password-changed':
     'Password saved. Every other browser was signed out; your assistants stay connected.',
@@ -119,13 +119,13 @@ export const PROBLEMS = {
   'name-length': 'Use a name of 1 to 100 characters.',
   'block-self': 'You cannot block yourself.',
   'block-unknown':
-    'There is no one with that username on this Atrium. Check the spelling, or pick a name as you type.',
+    'There is no one with that username on this server. Check the spelling, or pick a name as you type.',
   'recovery-wrong': 'That recovery key does not match. Check it and try again.',
   'not-open': 'Open your private memories first, with your password.',
   'import-unreadable':
     'That is not a memories file, or it is damaged. Choose the .json file a memories page downloaded.',
   'import-newer':
-    'That file is from a newer Atrium. Ask your administrator to update this one first.',
+    'That file is from a newer Clonaar Memory. Ask your administrator to update this one first.',
   'import-too-large': `That file is too large. Import at most ${MEMORIES_FILE_LIMIT.toLocaleString('en')} memories at a time.`,
 } as const;
 
@@ -427,12 +427,12 @@ export function signInPage(input: {
   deleted?: boolean;
 }): Page {
   return renderPage({
-    title: 'Sign in to Atrium',
+    title: 'Sign in to Clonaar Memory',
     style: STYLE,
     formsStayHere: true,
     passwordForms: true,
     body: `<main class="page narrow"><section>
-<h1>Sign in to Atrium</h1>
+<h1>Sign in to Clonaar Memory</h1>
 ${input.deleted ? banner({ text: 'Your account is deleted, with everything of yours.' }) : ''}
 <p>See and manage what <strong>${escapeHtml(input.serverName)}</strong> keeps about you, and who can read it.</p>
 <form method="post" action="/account/sign-in" class="stack" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
@@ -448,7 +448,7 @@ ${input.deleted ? banner({ text: 'Your account is deleted, with everything of yo
   ${formError(input.error)}
   <button type="submit" class="primary">Sign in</button>
 </form>
-<p class="hint">Forgot your password? Ask whoever runs Atrium for a new sign-in link.</p>
+<p class="hint">Forgot your password? Ask whoever runs Clonaar Memory for a new sign-in link.</p>
 <details class="more"><summary>Sign in with an access key instead</summary>
 <form method="post" action="/account/sign-in" class="stack">
   <input type="hidden" name="next" value="${escapeHtml(input.next)}">
@@ -466,7 +466,7 @@ ${input.deleted ? banner({ text: 'Your account is deleted, with everything of yo
 export function joinPage(input: {
   member: Member;
   serverName: string;
-  /** This Atrium's web address, where they will sign in afterwards. */
+  /** This Clonaar Memory's web address, where they will sign in afterwards. */
   origin?: string;
   error?: string;
   token: string;
@@ -488,13 +488,13 @@ export function joinPage(input: {
     : '';
   const joinAt = `/join/${escapeHtml(encodeURIComponent(input.token))}`;
   const head = input.firstJoin
-    ? `<h1>Welcome to Atrium</h1>
+    ? `<h1>Welcome to Clonaar Memory</h1>
 <p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. ${fresh ? 'Choose your name and username' : 'Check your name and username'}, then choose a password to finish.</p>
 <form method="post" action="${joinAt}" class="stack" data-password data-username="username" data-server="${escapeHtml(input.serverName)}">
   <div>
     <label for="name">Your name</label>
     <input id="name" name="name" required maxlength="100" autocomplete="name" value="${escapeHtml(input.values?.name ?? (fresh ? '' : input.member.displayName))}" placeholder="Priya Sharma">
-    <p class="hint">Everyone on this Atrium, and their assistants, know you by this. You can change it later on your page.</p>
+    <p class="hint">Everyone on this server, and their assistants, know you by this. You can change it later on your page.</p>
   </div>
   <div>
     <label for="username">Your username</label>
@@ -502,7 +502,7 @@ export function joinPage(input: {
     <p class="hint">You sign in with this${site}, and others find you by it, as <em>username</em>@${escapeHtml(input.serverName)}. ${fresh ? 'It stays once you join.' : 'Change it now if you like: it stays once you join.'}</p>
   </div>
   ${newPasswordFields()}`
-    : `<h1>Welcome to Atrium, ${escapeHtml(input.member.displayName)}</h1>
+    : `<h1>Welcome to Clonaar Memory, ${escapeHtml(input.member.displayName)}</h1>
 <p>You have a place on <strong>${escapeHtml(input.serverName)}</strong>: your own memory, which your AI assistant can use, with a private side nobody else sees. Choose a password to finish.</p>
 <form method="post" action="${joinAt}" class="stack" data-password data-member="${escapeHtml(input.member.id)}">
   <div>
@@ -512,7 +512,7 @@ export function joinPage(input: {
   </div>
   ${newPasswordFields(true)}`;
   return renderPage({
-    title: 'Welcome to Atrium',
+    title: 'Welcome to Clonaar Memory',
     style: STYLE,
     formsStayHere: true,
     passwordForms: true,
@@ -536,13 +536,13 @@ ${head}
 
 export function linkGonePage(): Page {
   return renderPage({
-    title: 'Sign in to Atrium',
+    title: 'Sign in to Clonaar Memory',
     style: STYLE,
     body: `<main class="page narrow"><section>
 <h1>Already joined?</h1>
 <p>This link works only once, so sign in with your username and the password you chose.</p>
 <p><a class="button primary" href="/account/sign-in">Sign in</a></p>
-<p class="hint">Not joined yet? Then the link has expired, as links last seven days. Ask whoever runs Atrium to send you a new one.</p>
+<p class="hint">Not joined yet? Then the link has expired, as links last seven days. Ask whoever runs Clonaar Memory to send you a new one.</p>
 </section></main>`,
   });
 }
@@ -551,9 +551,9 @@ export function linkGonePage(): Page {
 function keepAddress(origin: string, member: Member): string {
   const address = `${origin.replace(/\/$/, '')}/account`;
   return `<section class="keep-address" aria-labelledby="keep-address">
-  <h2 id="keep-address">Welcome to Atrium, ${escapeHtml(member.displayName)}</h2>
+  <h2 id="keep-address">Welcome to Clonaar Memory, ${escapeHtml(member.displayName)}</h2>
   <p>Keep this address: it is where you come back to your page. Bookmark it, or add it to your home screen on a phone, because your invitation link works only once.</p>
-  ${copyBox('atrium-address', 'Your Atrium', address)}
+  ${copyBox('clonaar-memory-address', 'Your server', address)}
   <p class="hint">You sign in with the username <strong>${escapeHtml(member.id.slice(0, member.id.lastIndexOf('@')))}</strong> and your password. Let your browser save the password when it offers.</p>
 </section>`;
 }
@@ -582,13 +582,13 @@ export function accountPage(input: {
   photos?: ReadonlyMap<string, string> | undefined;
   /** Whether members may add a photo here. */
   photosOn?: boolean;
-  /** The other members of this Atrium, by address. */
+  /** The other members of this server, by address. */
   others?: readonly string[];
   /** Who may read this member's shared memories. */
   readers?: Readers;
   /** The members who may read this member's shared memories, by address. */
   readersOf?: readonly string[];
-  /** People the member does not share with (see `Atrium.withhold`). */
+  /** People the member does not share with (see `Clonaar Memory.withhold`). */
   withheld?: readonly string[];
   /** In a home: how many shared memories each person lets the member read now, by id. */
   sharedWithMe?: ReadonlyMap<string, number> | undefined;
@@ -597,13 +597,13 @@ export function accountPage(input: {
   /** Draw only the People list, everyone on it: its own page, reached by "See all". */
   peopleAll?: boolean;
   publicUrl: string | undefined;
-  /** This Atrium's web address, shown to a new member so they can come back. */
+  /** This Clonaar Memory's web address, shown to a new member so they can come back. */
   origin?: string;
   keys: number;
   hasPassword: boolean;
   /** Their own lock on their private memories. */
   lock?: LockState;
-  /** The account page, when their password is kept by an account for every Atrium they are in. */
+  /** The account page, when their password is kept by an account for every server they are in. */
   accountUrl?: string;
   /** Links made for them and used, newest first. */
   signIns?: readonly AccountEvent[];
@@ -665,7 +665,7 @@ export function accountPage(input: {
   const withheld = new Set<string>(input.withheld ?? []);
   const pending = new Set<string>(access.pending.map((item) => item.owner));
 
-  // One row per person on this Atrium: whether they read you, whether you can ask about them, and
+  // One row per person on this server: whether they read you, whether you can ask about them, and
   // only the buttons that apply. Anyone asking to read you comes first, since they wait on you.
   const readsMe = new Set<string>(
     mode === 'approved' ? access.viewers.map((item) => item.viewer) : (input.readersOf ?? []),
@@ -765,7 +765,7 @@ export function accountPage(input: {
         : `<ul class="items">${rows.slice(0, PEOPLE_SHOWN).join('')}</ul><p class="see-all"><a href="/account/people">See all ${rows.length} people</a></p>`
       : home
         ? `<p class="empty">No one yet. Start a group, or join one with an invitation link, on <a href="${escapeHtml(home.groupsUrl)}">your groups</a>.</p>`
-        : '<p class="empty">No one else is on this Atrium yet. Invited people appear here.</p>';
+        : '<p class="empty">No one else is on this server yet. Invited people appear here.</p>';
   // Moving to approval keeps the people reading you now; untick anyone who should ask first.
   const current = input.readersOf ?? [];
   const keepList =
@@ -786,11 +786,11 @@ export function accountPage(input: {
   // Moving back to everyone: what changes, said before Save, so picking it visibly does something.
   const toEveryone =
     mode === 'approved'
-      ? `<p class="change to-everyone">Everyone on this Atrium will be able to read what you share, without asking${access.requests.length > 0 ? `, including ${access.requests.length === 1 ? 'the person' : `the ${access.requests.length} people`} asking now` : ''}. The people you approved stay approved if you switch back. Press Save to change.</p>`
+      ? `<p class="change to-everyone">Everyone on this server will be able to read what you share, without asking${access.requests.length > 0 ? `, including ${access.requests.length === 1 ? 'the person' : `the ${access.requests.length} people`} asking now` : ''}. The people you approved stay approved if you switch back. Press Save to change.</p>`
       : '';
   const readersForm = `<form method="post" action="/account/readers" class="stack readers" data-current="${mode}">
     ${formToken(form)}
-    <label class="choice"><input type="radio" name="readers" value="everyone"${mode === 'everyone' ? ' checked' : ''}><span><strong>Everyone on this Atrium</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
+    <label class="choice"><input type="radio" name="readers" value="everyone"${mode === 'everyone' ? ' checked' : ''}><span><strong>Everyone on this server</strong><span class="meta">The people invited here. Your private memories are never shown to anyone.</span></span></label>
     ${toEveryone}
     <label class="choice"><input type="radio" name="readers" value="approved"${mode === 'approved' ? ' checked' : ''}><span><strong>Only people I approve</strong><span class="meta">Others ask first, and you choose.</span></span></label>
     ${keepList}
@@ -809,7 +809,7 @@ export function accountPage(input: {
   );
   const reads = readsSection({ answered: input.answered });
   const password = input.accountUrl
-    ? `<p>Your password and recovery key are on your Atrium account, the same for every Atrium you are in.</p>
+    ? `<p>Your password and recovery key are on your server account, the same for every server you are in.</p>
   <p><a href="${escapeHtml(input.accountUrl)}">Open your account</a></p>`
     : input.hasPassword
       ? `<p>Changing it signs out every other browser. Your connected assistants stay connected.</p>
@@ -843,7 +843,7 @@ export function accountPage(input: {
 ${statusBanner(input)}
 <section aria-labelledby="list" data-swap="list">
   <h2 id="list" class="visually-hidden">People</h2>
-  <p>${rows.length === 1 ? '1 person' : `${rows.length} people`} ${home ? 'from all your groups' : 'on this Atrium'}.</p>
+  <p>${rows.length === 1 ? '1 person' : `${rows.length} people`} ${home ? 'from all your groups' : 'on this server'}.</p>
   ${peopleHere}
 </section>
 </main>`,
@@ -851,7 +851,7 @@ ${statusBanner(input)}
   }
 
   return renderPage({
-    title: 'Your Atrium',
+    title: 'Your server',
     sendsRequests: true,
     style:
       STYLE +
@@ -877,7 +877,7 @@ ${overview(start)}
 ${assistantsSection({ form, connections: input.connections, publicUrl: input.publicUrl, keys: input.keys, admin: member.admin, saves: savesSection(summarizeSaves(input.memories, input.now ?? new Date()), input.connections.length > 0 || input.keys > 0) })}
 <section aria-labelledby="add">
   <h2 id="add">Add memories</h2>
-  <p>Write facts about yourself, one per line. Atrium decides which are safe to share and keeps the rest private.</p>
+  <p>Write facts about yourself, one per line. Clonaar Memory decides which are safe to share and keeps the rest private.</p>
   <form method="post" action="/account/memories" class="stack" data-busy-text="Sorting your facts…">
     ${formToken(form)}
     <label for="statements" class="visually-hidden">Facts about you</label>
@@ -896,7 +896,7 @@ ${questionsSection(form, input.memories, input.questions)}
   ${memoryGroup(form, input.memories, 'private')}
   ${replacedGroup(form, input.replaced ?? [], input.memories)}
   <h3>Take them with you</h3>
-  <p>Download your memories as a file, with where each one is placed. Another Atrium can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/atrium/reference/memories-file/">memories file format</a>.</p>
+  <p>Download your memories as a file, with where each one is placed. Another server can import it, and so can any app that reads the <a href="https://sowmithreddy-th.github.io/clonaar-memory/reference/memories-file/">memories file format</a>.</p>
   <p><a href="/account/export" download>Download as a file</a> · <a href="/account/export?as=text" download>Download as text</a>, one per line, to paste into any assistant's memory</p>
   <form method="post" action="/account/import" enctype="multipart/form-data" class="stack" data-busy-text="Importing…" data-import-parts="${IMPORT_PART}" data-import-limit="${MEMORIES_FILE_LIMIT}">
     ${formToken(form)}
@@ -916,7 +916,7 @@ ${questionsSection(form, input.memories, input.questions)}
       ? `<p>Everyone in your groups sees what you share, and you see what they share. On <a href="${escapeHtml(home.groupsUrl)}">a group’s page</a> you can stop sharing with that group, or leave it; below, you can stop sharing with one person. Nothing you saved is ever deleted when you leave a group.</p>`
       : `<h3>Who can read what you share</h3>
   ${readersForm}
-  <h3>People on this Atrium</h3>
+  <h3>People on this server</h3>
   <p class="hint">Who reads what you share, and whom your assistant can ask about.${mode === 'everyone' ? ' To stop someone without blocking them, choose “Only people I approve” above and untick them.' : ''}</p>`
   }
   ${peopleHere}
@@ -927,7 +927,7 @@ ${questionsSection(form, input.memories, input.questions)}
 </section>
 <section aria-labelledby="name">
   <h2 id="name">${input.photosOn === false ? 'Your name' : 'Your name and photo'}</h2>
-  <p>Everyone ${home ? 'in your groups' : 'on this Atrium'}, and their assistants, know you by this name.</p>
+  <p>Everyone ${home ? 'in your groups' : 'on this server'}, and their assistants, know you by this name.</p>
   <form method="post" action="/account/name" class="inline">
     ${formToken(form)}
     <input name="name" aria-label="Your name" required maxlength="100" autocomplete="name" value="${escapeHtml(member.displayName)}">
@@ -968,7 +968,7 @@ function deleteAccountSection(
 ): string {
   const leaves = inHome
     ? 'You leave every group. Your username is never given to anyone else.'
-    : `You leave this Atrium.${member.admin ? ' If you are its only administrator, make someone else one first, under Administration.' : ''}`;
+    : `You leave this server.${member.admin ? ' If you are its only administrator, make someone else one first, under Administration.' : ''}`;
   return `<section aria-labelledby="delete-account">
   <h2 id="delete-account">Delete your account</h2>
   <p>Everything of yours goes for good: every memory${photos ? ', your assistants’ connections and your photo' : ' and your assistants’ connections'}. ${leaves} Download your memories first if you want to keep them.</p>
@@ -986,7 +986,7 @@ function deleteAccountSection(
 </section>`;
 }
 
-/** The member's own photo: shown beside their name to the people on this Atrium. */
+/** The member's own photo: shown beside their name to the people on this server. */
 function photoForm(
   form: string,
   member: Member,
@@ -1007,7 +1007,7 @@ function photoForm(
         <div><button type="submit">${has ? 'Change photo' : 'Save photo'}</button></div>
       </form>
       ${remove}
-      <p class="hint">People on this Atrium see it beside your name. Your browser makes it a small square and removes what photos carry hidden inside, such as where they were taken. Use a photo of yourself; a photo that breaks the law is removed and reported.</p>
+      <p class="hint">People on this server see it beside your name. Your browser makes it a small square and removes what photos carry hidden inside, such as where they were taken. Use a photo of yourself; a photo that breaks the law is removed and reported.</p>
     </div>
   </div>`;
 }

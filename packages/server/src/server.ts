@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import {
-  type Atrium,
-  AtriumError,
-  type AtriumStore,
-  createAtrium,
+  type ClonaarMemory,
+  ClonaarMemoryError,
+  type ClonaarMemoryStore,
+  createClonaarMemory,
   type OpenKey,
   type Placer,
   parsePersonId,
-} from '@atrium-memory/core';
+} from '@clonaar/core';
 import { Hono } from 'hono';
 import type { ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';
@@ -31,7 +31,7 @@ import { createWebSessions } from './web/session.js';
 const KEY_SAVED = 'key_saved_at';
 
 export interface ServerOptions {
-  readonly store: AtriumStore;
+  readonly store: ClonaarMemoryStore;
   readonly config: Pick<Config, 'adminToken' | 'clientPolicy' | 'environment'>;
   readonly version: string;
   /** The key that locks the database, so the administration page can offer a copy. */
@@ -50,7 +50,7 @@ export interface ServerOptions {
   readonly setupCode?: string | undefined;
   /**
    * The daily check for a newer version (see updates.ts). Left out, as in tests, nothing is checked.
-   * `allowed` is false when `ATRIUM_UPDATE_CHECK=off`.
+   * `allowed` is false when `CLONAAR_UPDATE_CHECK=off`.
    */
   readonly updates?:
     | {
@@ -72,7 +72,7 @@ export interface ServerOptions {
 }
 
 /**
- * A whole Atrium server. Until it has a name and a model it shows only its setup page; once set
+ * A whole Clonaar Memory server. Until it has a name and a model it shows only its setup page; once set
  * up it runs the API and pages, and the administration page can change its address and model
  * without a restart. Settings in the environment always win and cannot be changed on the pages.
  */
@@ -105,7 +105,7 @@ export async function createServer(options: ServerOptions) {
       })
     : undefined;
   const background = options.background ?? ((work: Promise<void>) => void work);
-  let atrium: Atrium | undefined;
+  let clonaar: ClonaarMemory | undefined;
   /** The first administrator's key, from making their password until their session takes it. */
   const madeKeys = new Map<string, OpenKey>();
   let app: ReturnType<typeof createApp> | undefined;
@@ -161,7 +161,7 @@ export async function createServer(options: ServerOptions) {
       }
       const origin = url === undefined ? undefined : publicOrigin(url);
       if (url !== undefined && !origin) {
-        return 'The web address must start with https:// and have nothing after the name, such as https://atrium.example.com.';
+        return 'The web address must start with https:// and have nothing after the name, such as https://clonaar.example.com.';
       }
       await saveSettings(store, { publicUrl: origin ?? null });
       settings = { ...settings, publicUrl: origin };
@@ -176,7 +176,7 @@ export async function createServer(options: ServerOptions) {
       return;
     }
     placer ??= options.createPlacer(settings.model);
-    atrium ??= createAtrium({
+    clonaar ??= createClonaarMemory({
       store,
       placer: delegate,
       serverName: settings.serverName,
@@ -189,7 +189,7 @@ export async function createServer(options: ServerOptions) {
         : {}),
     });
     app = createApp({
-      atrium,
+      clonaar,
       adminToken: config.adminToken,
       version: options.version,
       publicUrl: settings.publicUrl,
@@ -212,7 +212,7 @@ export async function createServer(options: ServerOptions) {
       return {
         resuming: app === undefined && members > 0,
         // The name is part of every address, so it is fixed once the service runs or anyone joined.
-        fixedServerName: atrium?.serverName ?? (members > 0 ? settings.serverName : undefined),
+        fixedServerName: clonaar?.serverName ?? (members > 0 ? settings.serverName : undefined),
         fixedPublicUrl: settings.fixed.publicUrl ? settings.publicUrl : undefined,
         fixedModel: settings.fixed.model ? settings.model : undefined,
         savedModel: settings.fixed.model ? undefined : settings.model,
@@ -231,8 +231,8 @@ export async function createServer(options: ServerOptions) {
     checkModel: options.checkModel,
     finish,
     async signIn(c, member) {
-      if (atrium) {
-        const sessions = createWebSessions({ atrium, publicUrl: settings.publicUrl });
+      if (clonaar) {
+        const sessions = createWebSessions({ clonaar, publicUrl: settings.publicUrl });
         const id = parsePersonId(member).id;
         // The first administrator's key, made with their password a moment ago, goes to their
         // browser's session and is then forgotten here.
@@ -262,22 +262,22 @@ export async function createServer(options: ServerOptions) {
       placer = options.createPlacer(input.model);
     }
     build();
-    if (!atrium) {
+    if (!clonaar) {
       return { problem: 'The server still needs a name and a model.' };
     }
     try {
-      const member = await atrium.addMember({
+      const member = await clonaar.addMember({
         handle: input.handle,
         displayName: input.displayName,
         admin: true,
       });
-      const { key } = await atrium.accounts.setPassword(member.id, input.password);
+      const { key } = await clonaar.accounts.setPassword(member.id, input.password);
       if (key) {
         madeKeys.set(member.id, key);
       }
       return { member: member.id };
     } catch (error) {
-      if (error instanceof AtriumError && error.code === 'invalid') {
+      if (error instanceof ClonaarMemoryError && error.code === 'invalid') {
         return { problem: `The username ${input.handle} is taken. Choose another.` };
       }
       throw error;
@@ -314,7 +314,7 @@ export async function createServer(options: ServerOptions) {
       return problem(
         c,
         'not_set_up',
-        'This Atrium is not set up yet. Open /setup in a browser to finish setting it up.',
+        'This server is not set up yet. Open /setup in a browser to finish setting it up.',
       );
     }
     return c.redirect('/setup', 302);
@@ -323,7 +323,7 @@ export async function createServer(options: ServerOptions) {
   return {
     fetch: server.fetch,
     /** The service itself, once its name and model are known; a home's place calls it directly. */
-    atrium: (): Atrium | undefined => atrium,
+    clonaar: (): ClonaarMemory | undefined => clonaar,
     /** Prints how to finish setting up, while no administrator exists. */
     async announce(origin: string) {
       if (options.home) {
@@ -336,15 +336,15 @@ export async function createServer(options: ServerOptions) {
       const link = `${origin}/setup?code=${code}`;
       log(
         admin
-          ? `Atrium has no model to sort facts. To choose one, open ${link}`
+          ? `Clonaar Memory has no model to sort facts. To choose one, open ${link}`
           : app
             ? `To add the first administrator, open ${link}`
-            : `Atrium is not set up yet. To set it up, open ${link}`,
+            : `Clonaar Memory is not set up yet. To set it up, open ${link}`,
       );
       log(`Setup code: ${code}`);
     },
     get serverName() {
-      return atrium?.serverName;
+      return clonaar?.serverName;
     },
   };
 }

@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { createAtrium, type Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { createClonaarMemory, type Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 
-const BASE = 'https://atrium.example';
+const BASE = 'https://clonaar.example';
 const ADMIN = 'a'.repeat(40);
 const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const CLAUDE_REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
@@ -43,10 +43,10 @@ beforeEach(async () => {
   };
   fetched = [];
   store = await SqliteStore.open(':memory:');
-  const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-  app = createApp({ atrium, adminToken: ADMIN, publicUrl: BASE, fetch: fakeFetch });
-  await atrium.addMember({ handle: 'mom', displayName: 'Mom' });
-  momKey = await atrium.issueToken('mom@home.example' as never);
+  const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+  app = createApp({ clonaar, adminToken: ADMIN, publicUrl: BASE, fetch: fakeFetch });
+  await clonaar.addMember({ handle: 'mom', displayName: 'Mom' });
+  momKey = await clonaar.issueToken('mom@home.example' as never);
 });
 
 afterEach(() => store.close());
@@ -119,7 +119,7 @@ describe('discovery', () => {
 
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
-      `Bearer realm="atrium", resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`,
+      `Bearer realm="clonaar-memory", resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`,
     );
   });
 
@@ -139,12 +139,12 @@ describe('discovery', () => {
   });
 
   it('offers no sign-in when no public URL is configured', async () => {
-    const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-    const closed = createApp({ atrium, adminToken: ADMIN });
+    const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+    const closed = createApp({ clonaar, adminToken: ADMIN });
 
     expect((await closed.request('/.well-known/oauth-authorization-server')).status).toBe(404);
     const response = await closed.request('/mcp', { method: 'POST' });
-    expect(response.headers.get('www-authenticate')).toBe('Bearer realm="atrium"');
+    expect(response.headers.get('www-authenticate')).toBe('Bearer realm="clonaar-memory"');
   });
 });
 
@@ -153,7 +153,7 @@ describe('the sign-in page', () => {
     const { response, html } = await openPage();
 
     expect(response.status).toBe(200);
-    expect(html).toContain('Connect Claude to your Atrium');
+    expect(html).toContain('Connect Claude to your server');
     expect(html).not.toContain('Totally Claude');
     expect(html).toContain('<strong>claude.ai</strong>');
     expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
@@ -180,8 +180,8 @@ describe('the sign-in page', () => {
   });
 
   it('signs in with a username and password', { timeout: 30_000 }, async () => {
-    const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-    await atrium.accounts.setPassword('mom@home.example' as never, 'tomatoes grow in june');
+    const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+    await clonaar.accounts.setPassword('mom@home.example' as never, 'tomatoes grow in june');
     const { requestId, html } = await openPage();
     expect(html).toContain('name="username"');
 
@@ -236,7 +236,7 @@ describe('the sign-in page', () => {
       authorizeUrl({ client_id: 'muse', redirect_uri: muse }),
     );
     expect(response.status).toBe(200);
-    expect(html).toContain('Connect Muse to your Atrium');
+    expect(html).toContain('Connect Muse to your server');
     const { origin, params } = redirectParams(
       await submit({ request: requestId, decision: 'allow', key: momKey }),
     );
@@ -403,7 +403,7 @@ describe('client registration', () => {
     const { html } = await openPage(
       authorizeUrl({ client_id: client.client_id, redirect_uri: gemini }),
     );
-    expect(html).toContain('Connect Gemini to your Atrium');
+    expect(html).toContain('Connect Gemini to your server');
   });
 
   it('refuses redirect URIs anywhere else', async () => {

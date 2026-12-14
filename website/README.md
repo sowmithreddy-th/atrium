@@ -1,6 +1,6 @@
-# Atrium documentation site
+# Clonaar Memory documentation site
 
-The source of Atrium's documentation site, built with [Starlight](https://starlight.astro.build).
+The source of Clonaar Memory's documentation site, built with [Starlight](https://starlight.astro.build).
 
 ## Working on it
 
@@ -8,8 +8,8 @@ Needs Node.js 22.23.4 or later. From the repository root:
 
 ```sh
 pnpm install
-pnpm docs:dev        # serves the site at http://localhost:4321/atrium/ with live reload
-pnpm --filter @atrium-memory/website build   # builds it into website/dist and checks every link
+pnpm docs:dev        # serves the site at http://localhost:4321/clonaar-memory/ with live reload
+pnpm --filter @clonaar/website build   # builds it into website/dist and checks every link
 ```
 
 ## Where the pages come from
@@ -27,8 +27,8 @@ repository to GitHub, and fails if a link points to a file that does not exist. 
 ## Publishing
 
 `.github/workflows/website.yml` publishes the site to GitHub Pages on every change to `main`, once the
-repository is public. `ATRIUM_SITE_URL` and `ATRIUM_SITE_BASE` change where it is served from.
+repository is public. `CLONAAR_SITE_URL` and `CLONAAR_SITE_BASE` change where it is served from.
 
 ## License
 
-[Apache License 2.0](../LICENSE), like the rest of Atrium.
+[Apache License 2.0](../LICENSE), like the rest of Clonaar Memory.

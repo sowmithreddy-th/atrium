@@ -1,4 +1,4 @@
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 import type { Member } from './model.js';
 import {
   hashPasswordKey,
@@ -10,7 +10,7 @@ import {
 } from './passwords.js';
 import type { PersonId } from './person-id.js';
 import { hash, routedSecret, secret } from './secrets.js';
-import type { AtriumStore } from './store.js';
+import type { ClonaarMemoryStore } from './store.js';
 import type { OpenKey } from './vault.js';
 import type { Vaults } from './vaults.js';
 
@@ -37,9 +37,9 @@ export type SignInProof =
   | { readonly username: string; readonly password: string };
 
 export function createAccounts(deps: {
-  store: AtriumStore;
+  store: ClonaarMemoryStore;
   now: () => Date;
-  /** Resolves a member's own access token, as `Atrium.authenticate` does. */
+  /** Resolves a member's own access token, as `Clonaar Memory.authenticate` does. */
   authenticateMember: (token: string) => Promise<PersonId | undefined>;
   /** Turns a username, or a full address, into this server's member id; throws if malformed. */
   toPersonId: (input: string) => PersonId;
@@ -57,19 +57,20 @@ export function createAccounts(deps: {
   let decoy: Promise<string> | undefined;
 
   const older = () =>
-    new AtriumError(
+    new ClonaarMemoryError(
       'forbidden',
-      'This password was saved by an older Atrium. Ask your administrator for a new sign-in link.',
+      'This password was saved by an older Clonaar Memory. Ask your administrator for a new sign-in link.',
     );
 
-  const wrong = () => new AtriumError('forbidden', 'That username and password do not match.');
+  const wrong = () =>
+    new ClonaarMemoryError('forbidden', 'That username and password do not match.');
 
   function checkLock(username: string) {
     const entry = failures.get(username);
     const wait = entry ? entry.lockedUntil - now().getTime() : 0;
     if (wait > 0) {
       const minutes = Math.ceil(wait / 60_000);
-      throw new AtriumError(
+      throw new ClonaarMemoryError(
         'rate_limited',
         `Too many tries. Try again in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}.`,
       );
@@ -96,7 +97,7 @@ export function createAccounts(deps: {
     const problem = passwordProblem(password, member.id);
     const key = problem ? undefined : await passwordKeyFor(password, member.id);
     if (problem || key === undefined) {
-      throw new AtriumError('invalid', problem ?? 'That password could not be used.');
+      throw new ClonaarMemoryError('invalid', problem ?? 'That password could not be used.');
     }
     return key;
   }
@@ -110,7 +111,7 @@ export function createAccounts(deps: {
   async function requireMember(id: PersonId): Promise<Member> {
     const member = await store.getMember(id);
     if (!member) {
-      throw new AtriumError('not_found', 'No such member.');
+      throw new ClonaarMemoryError('not_found', 'No such member.');
     }
     return member;
   }
@@ -136,7 +137,7 @@ export function createAccounts(deps: {
     if ('key' in proof) {
       const member = await authenticateMember(proof.key.trim());
       if (!member) {
-        throw new AtriumError('forbidden', 'That access key is not valid.');
+        throw new ClonaarMemoryError('forbidden', 'That access key is not valid.');
       }
       return member;
     }
@@ -182,7 +183,7 @@ export function createAccounts(deps: {
     const passwordKey = await passwordKeyFor(password, member);
     if (!stored || !passwordKey || !(await verifyPassword(password, member, stored))) {
       recordFailure(member);
-      throw new AtriumError('forbidden', 'Your password is not right.');
+      throw new ClonaarMemoryError('forbidden', 'Your password is not right.');
     }
     failures.delete(member);
     return passwordKey;
@@ -239,8 +240,8 @@ export function createAccounts(deps: {
         try {
           currentKey = await checkedPasswordKey(member, current ?? '');
         } catch (error) {
-          throw error instanceof AtriumError && error.code === 'forbidden'
-            ? new AtriumError('forbidden', 'Your current password is not right.')
+          throw error instanceof ClonaarMemoryError && error.code === 'forbidden'
+            ? new ClonaarMemoryError('forbidden', 'Your current password is not right.')
             : error;
         }
       }
@@ -272,7 +273,7 @@ export function createAccounts(deps: {
         ? await vaults.recover(member, recoveryKey, passwordKey)
         : await vaults.withPasswordIfMade(member, passwordKey);
       if (!key) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           recoveryKey?.trim()
             ? 'That recovery key does not match.'
@@ -311,7 +312,7 @@ export function createAccounts(deps: {
       checkLock(name);
       const member = id ? await store.getMember(id) : undefined;
       const mismatch = () =>
-        new AtriumError('forbidden', 'That recovery key does not match this username.');
+        new ClonaarMemoryError('forbidden', 'That recovery key does not match this username.');
       if (!member || member.elsewhere) {
         recordFailure(name);
         throw mismatch();
@@ -370,22 +371,22 @@ export function createAccounts(deps: {
     ): Promise<{ member: PersonId; key?: OpenKey | undefined }> {
       const member = await linkMember(token);
       if (!member) {
-        throw new AtriumError('not_found', 'This link has expired or was already used.');
+        throw new ClonaarMemoryError('not_found', 'This link has expired or was already used.');
       }
       const problem = passwordProblem(password, member.id);
       if (problem) {
-        throw new AtriumError('invalid', problem);
+        throw new ClonaarMemoryError('invalid', problem);
       }
       const recovering = recoveryKey?.trim() ? recoveryKey.trim() : undefined;
       if (recovering && !(await vaults.recoveryFits(member.id, recovering))) {
-        throw new AtriumError(
+        throw new ClonaarMemoryError(
           'invalid',
           'That recovery key does not match. Check it and try again.',
         );
       }
       const taken = await store.takeSignInLink(hash(token), now());
       if (!taken || taken.alreadyUsed || taken.link.expiresAt <= now()) {
-        throw new AtriumError('not_found', 'This link has expired or was already used.');
+        throw new ClonaarMemoryError('not_found', 'This link has expired or was already used.');
       }
       const hadLock = (await vaults.status(member.id)) !== 'none';
       const passwordKey = await setPassword(member, password);

@@ -1,4 +1,4 @@
-import type { AtriumStore, ClientBook } from '@atrium-memory/core';
+import type { ClientBook, ClonaarMemoryStore } from '@clonaar/core';
 import {
   type Config,
   createServer,
@@ -6,13 +6,13 @@ import {
   type HomeHosting,
   type HomeLinks,
   type ServerOptions,
-} from '@atrium-memory/server';
+} from '@clonaar/server';
 import { meteredPlacer, type Tally } from './meter.js';
 import { deletedPage, respond, type Service } from './pages.js';
 import { type GroupDoor, type HomeDoor, type Wiring, wire } from './wiring.js';
 
 /**
- * One person's home: their whole Atrium, with only them in it, in its own Durable Object
+ * One person's home: their whole Clonaar Memory, with only them in it, in its own Durable Object
  * (`idFromName(<username>)`), with its own database and key. The people they share with are only
  * cards here; each answers from their own home, asked through the groups both are in.
  */
@@ -32,7 +32,7 @@ export interface HomeDeps {
   readonly config: Config;
   readonly version: string;
   /** Opens the home's database, made and locked with a new key the first time. */
-  open(): Promise<{ store: AtriumStore; encryption?: Encryption | undefined }>;
+  open(): Promise<{ store: ClonaarMemoryStore; encryption?: Encryption | undefined }>;
   /** The database and its key, gone for good. */
   wipe(): Promise<void>;
   readonly createPlacer: ServerOptions['createPlacer'];
@@ -76,10 +76,10 @@ export class HomePlace {
     this.#wiring = wire({
       username: deps.username,
       domain: deps.service.domain,
-      atrium: () => {
-        const atrium = this.#running?.atrium();
-        if (!atrium) throw new Error('This home is not running.');
-        return atrium;
+      clonaar: () => {
+        const clonaar = this.#running?.clonaar();
+        if (!clonaar) throw new Error('This home is not running.');
+        return clonaar;
       },
       list: {
         get: () => (kv.get(GROUPS) as string[] | undefined) ?? [],
@@ -270,7 +270,7 @@ function unauthorized(): Response {
 
 function clearSession(): Record<string, string> {
   return {
-    'set-cookie': '__Host-atrium-session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+    'set-cookie': '__Host-clonaar-session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
   };
 }
 
@@ -282,7 +282,7 @@ function redirect(location: string, headers: Record<string, string> = {}): Respo
   if (headers['set-cookie']) {
     response.headers.append(
       'set-cookie',
-      'atrium-session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0',
+      'clonaar-session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0',
     );
   }
   return response;

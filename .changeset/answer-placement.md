@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 An answered question now says where the answer went and why: "Shared: the people who can read you

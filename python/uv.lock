@@ -84,7 +84,7 @@ wheels = [
 ]
 
 [[package]]
-name = "atrium-memory"
+name = "clonaar-memory"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [

@@ -1,19 +1,19 @@
 /**
  * A Claude assistant that knows your people, but only what they chose to share.
  *
- * Claude gets two tools backed by Atrium: who you may read, and what one of them shared. Ask it for
+ * Claude gets two tools backed by Clonaar Memory: who you may read, and what one of them shared. Ask it for
  * a gift idea and it looks up the person before answering, instead of guessing.
  *
- *   ATRIUM_BASE_URL=... ATRIUM_TOKEN=atr_... ANTHROPIC_API_KEY=... pnpm start "What should I get Mom?"
+ *   CLONAAR_BASE_URL=... CLONAAR_TOKEN=atr_... ANTHROPIC_API_KEY=... pnpm start "What should I get Mom?"
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { AtriumApiError, AtriumClient } from '@atrium-memory/client';
+import { ClonaarMemoryApiError, ClonaarMemoryClient } from '@clonaar/client';
 import { z } from 'zod';
 
-const atrium = new AtriumClient({
-  baseUrl: process.env.ATRIUM_BASE_URL ?? 'http://127.0.0.1:8080',
-  token: process.env.ATRIUM_TOKEN ?? '',
+const clonaar = new ClonaarMemoryClient({
+  baseUrl: process.env.CLONAAR_BASE_URL ?? 'http://127.0.0.1:8080',
+  token: process.env.CLONAAR_TOKEN ?? '',
 });
 const question = process.argv.slice(2).join(' ') || 'What should I get Mom for her birthday?';
 
@@ -24,7 +24,7 @@ const listPeople = betaZodTool({
     'name like "Mom" refers to.',
   inputSchema: z.object({}),
   run: async () => {
-    const { reading } = await atrium.access.overview();
+    const { reading } = await clonaar.access.overview();
     return JSON.stringify(reading.map((access) => access.owner));
   },
 });
@@ -40,14 +40,14 @@ const askAboutPerson = betaZodTool({
   }),
   run: async ({ person, question }) => {
     try {
-      const answer = await atrium.ask(person, { question });
+      const answer = await clonaar.ask(person, { question });
       return JSON.stringify({
         person: answer.about.displayName,
         shared: answer.memories.map((memory) => memory.text),
         how_to_answer: answer.guidance,
       });
     } catch (error) {
-      if (error instanceof AtriumApiError && error.code === 'not_available') {
+      if (error instanceof ClonaarMemoryApiError && error.code === 'not_available') {
         return `${person} cannot be asked: they do not let the user read them, or are not a member.`;
       }
       throw error;

@@ -5,9 +5,9 @@ invented people, Mom and Ravi; Mom saves facts, and Ravi asks for gift ideas.
 
 ```sh
 # With a server running (see ../README.md):
-export ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=...
+export CLONAAR_BASE_URL=http://127.0.0.1:8080 CLONAAR_ADMIN_TOKEN=...
 uv run --with ../../python quickstart.py
 ```
 
-`--with ../../python` installs the client from this repository. Once `atrium-memory` is released,
-`pip install atrium-memory` works too.
+`--with ../../python` installs the client from this repository. Once `clonaar-memory` is released,
+`pip install clonaar-memory` works too.

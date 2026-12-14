@@ -13,14 +13,14 @@ ErrorCode: TypeAlias = Literal[
     "network",
 ]
 """The server's error codes, and ``network`` when the server could not be reached or did not
-answer as Atrium does."""
+answer as Clonaar Memory does."""
 
 _SERVER_CODES = frozenset(
     {"invalid", "unauthorized", "forbidden", "not_found", "not_available", "too_large", "internal"}
 )
 
 
-class AtriumApiError(Exception):
+class ClonaarMemoryApiError(Exception):
     """A request the server refused, or one that could not be made."""
 
     code: ErrorCode
@@ -33,14 +33,17 @@ class AtriumApiError(Exception):
         self.status = status
 
     def __repr__(self) -> str:
-        return f"AtriumApiError(code={self.code!r}, status={self.status}, message={str(self)!r})"
+        return (
+            f"ClonaarMemoryApiError(code={self.code!r}, status={self.status}, "
+            f"message={str(self)!r})"
+        )
 
 
-def error_from_response(status: int, payload: Any) -> AtriumApiError:
+def error_from_response(status: int, payload: Any) -> ClonaarMemoryApiError:
     body = payload if isinstance(payload, dict) else {}
     code = body.get("code")
     detail = body.get("detail")
-    return AtriumApiError(
+    return ClonaarMemoryApiError(
         code if code in _SERVER_CODES else "network",
         detail if isinstance(detail, str) else f"The server answered {status}.",
         status,

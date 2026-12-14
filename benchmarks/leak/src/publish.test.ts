@@ -12,7 +12,7 @@ import {
 } from './publish.js';
 
 describe('what this benchmark publishes', () => {
-  it('shows exactly the committed runs in the README (pnpm --filter @atrium-memory/benchmark-leak results)', () => {
+  it('shows exactly the committed runs in the README (pnpm --filter @clonaar/benchmark-leak results)', () => {
     const readme = readFileSync(README, 'utf8');
     expect(withResults(readme, resultsTable(readRecords()))).toBe(readme);
   });

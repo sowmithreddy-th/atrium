@@ -1,5 +1,5 @@
-import type { PlacementReason } from '@atrium-memory/filter';
-import { AtriumError } from './errors.js';
+import type { PlacementReason } from '@clonaar/filter';
+import { ClonaarMemoryError } from './errors.js';
 import type { Member, Memory, PlacedBy, SavedVia, StoredPlacement } from './model.js';
 import type { Photo } from './photo.js';
 
@@ -8,8 +8,10 @@ import type { Photo } from './photo.js';
  * their page downloads and the file it imports, so a member can move between servers, or to another
  * app. The format is described in docs/memories-format.md; version 1 files are still read.
  */
-export const MEMORIES_FORMAT = 'atrium-memories';
+export const MEMORIES_FORMAT = 'clonaar-memories';
 export const MEMORIES_FORMAT_VERSION = 2;
+/** The format's name in files saved while Clonaar Memory was called Atrium; they are read the same way. */
+const OLD_MEMORIES_FORMAT = 'atrium-memories';
 
 /** The most memories one file may hold. A member who keeps more imports it in parts. */
 export const MEMORIES_FILE_LIMIT = 5_000;
@@ -105,14 +107,16 @@ ${lines(kept)}
  */
 export function readMemoriesFile(input: unknown): ImportedMemory[] {
   const file = record(input);
-  if (!file || file.format !== MEMORIES_FORMAT) {
-    throw unreadable('This is not a memories file from Atrium.');
+  if (!file || (file.format !== MEMORIES_FORMAT && file.format !== OLD_MEMORIES_FORMAT)) {
+    throw unreadable('This is not a memories file from Clonaar Memory.');
   }
   if (typeof file.version !== 'number' || file.version < 1) {
     throw unreadable('This memories file has no version.');
   }
   if (file.version > MEMORIES_FORMAT_VERSION) {
-    throw unreadable('This memories file is from a newer Atrium. Update this server first.');
+    throw unreadable(
+      'This memories file is from a newer Clonaar Memory. Update this server first.',
+    );
   }
   if (!Array.isArray(file.memories)) {
     throw unreadable('This memories file has no memories in it.');
@@ -172,6 +176,6 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-function unreadable(message: string): AtriumError {
-  return new AtriumError('invalid', message);
+function unreadable(message: string): ClonaarMemoryError {
+  return new ClonaarMemoryError('invalid', message);
 }

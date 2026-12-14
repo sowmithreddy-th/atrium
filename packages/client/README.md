@@ -1,6 +1,6 @@
-# @atrium-memory/client
+# @clonaar/client
 
-A typed client for the [Atrium](../../README.md) server, for apps and agents written in TypeScript or
+A typed client for the [Clonaar Memory](../../README.md) server, for apps and agents written in TypeScript or
 JavaScript. It has no dependencies and runs wherever `fetch` does: Node.js 22 or later, browsers,
 Deno and Bun.
 
@@ -9,18 +9,18 @@ Deno and Bun.
 ## Acting for a member
 
 ```ts
-import { AtriumClient } from '@atrium-memory/client';
+import { ClonaarMemoryClient } from '@clonaar/client';
 
-const atrium = new AtriumClient({
-  baseUrl: 'https://atrium.example',
-  token: process.env.ATRIUM_TOKEN, // the member's access key, atr_…
+const clonaar = new ClonaarMemoryClient({
+  baseUrl: 'https://clonaar.example',
+  token: process.env.CLONAAR_TOKEN, // the member's access key, atr_…
 });
 
 // Save what the member said about themselves. The server places each fact.
-const results = await atrium.memories.save(['Is training for the Chicago marathon in October']);
+const results = await clonaar.memories.save(['Is training for the Chicago marathon in October']);
 
-// Read what someone on this Atrium has shared.
-const answer = await atrium.ask('mom', { question: 'birthday gift ideas' });
+// Read what someone on this server has shared.
+const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' });
 for (const memory of answer.memories) {
   console.log(memory.text);
 }
@@ -35,35 +35,35 @@ for (const memory of answer.memories) {
 | Asking     | `ask(person, { question, limit })`                                                                          |
 | Assistants | `connections.list`, `connections.remove`                                                                    |
 
-Dates are `Date` objects. People are named by handle (`mom`) or address (`mom@atrium.example`).
+Dates are `Date` objects. People are named by handle (`mom`) or address (`mom@clonaar.example`).
 
 ## Errors
 
-Every failure is an `AtriumApiError` with a `code` and the HTTP `status`:
+Every failure is an `ClonaarMemoryApiError` with a `code` and the HTTP `status`:
 
 ```ts
-import { AtriumApiError } from '@atrium-memory/client';
+import { ClonaarMemoryApiError } from '@clonaar/client';
 
 try {
-  await atrium.ask('uncle');
+  await clonaar.ask('uncle');
 } catch (error) {
-  if (error instanceof AtriumApiError && error.code === 'not_available') {
+  if (error instanceof ClonaarMemoryApiError && error.code === 'not_available') {
     // Not allowed, blocked or not a member: the server never says which.
   }
 }
 ```
 
-`network` means the server could not be reached or did not answer as Atrium does. Requests are
+`network` means the server could not be reached or did not answer as Clonaar Memory does. Requests are
 abandoned after `timeoutMs` (30 seconds by default).
 
 ## Administration
 
 ```ts
-import { AtriumAdmin } from '@atrium-memory/client';
+import { ClonaarMemoryAdmin } from '@clonaar/client';
 
-const admin = new AtriumAdmin({
-  baseUrl: 'https://atrium.example',
-  token: process.env.ATRIUM_ADMIN_TOKEN,
+const admin = new ClonaarMemoryAdmin({
+  baseUrl: 'https://clonaar.example',
+  token: process.env.CLONAAR_ADMIN_TOKEN,
 });
 await admin.addMember({ handle: 'mom', displayName: 'Mom' });
 const key = await admin.issueToken('mom'); // shown once: give it to Mom

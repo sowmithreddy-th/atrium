@@ -265,6 +265,7 @@ async function holderKey(member: PersonId, holder: CopyHolder, secret: string): 
       name: 'HKDF',
       hash: 'SHA-256',
       salt: text.encode(member),
+      // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
       info: text.encode(`atrium-vault-${holder}`),
     },
     material,
@@ -285,6 +286,7 @@ async function sealKey(
       name: 'HKDF',
       hash: 'SHA-256',
       salt: senderPublic,
+      // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
       info: text.encode(`atrium-sealed|${place}`),
     },
     material,

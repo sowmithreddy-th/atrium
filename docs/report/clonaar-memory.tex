@@ -15,8 +15,8 @@
 \setlist{itemsep=2pt, topsep=4pt}
 \newcommand{\pl}[1]{\texttt{#1}}
 
-\title{Atrium: Shared Memory for AI Agents\\with an Automatic Privacy Filter}
-\author{Sowmith Reddy\\\small Independent researcher\\\small\url{https://github.com/sowmithreddy-th/atrium}}
+\title{Clonaar Memory: Shared Memory for AI Agents\\with an Automatic Privacy Filter}
+\author{Sowmith Reddy\\\small Independent researcher\\\small\url{https://github.com/sowmithreddy-th/clonaar-memory}}
 \date{December 2026}
 
 \begin{document}
@@ -27,7 +27,7 @@ AI assistants keep long-term memories about the people who use them, and those m
 useful to the people around them: a family planning a weekend, a son weighing a decision the way his
 father would, a daughter choosing her mother a gift. Today such memory is all or nothing; another
 person's assistant that could read it would read everything, health and debts included. We present
-Atrium, an open-source, self-hosted memory server in which every fact is placed, as it is learned, as
+Clonaar Memory, an open-source, self-hosted memory server in which every fact is placed, as it is learned, as
 \pl{shared} (readable by the assistants of people the owner approved), \pl{private} (readable only by
 the owner's own assistant) or \pl{never\_store} (not kept). Placement is done by a filter of two
 language-model checks, preceded by a pattern check for recognisable secrets, combined so that any doubt
@@ -56,10 +56,10 @@ would really enjoy'') but only if it could tell these apart.
 
 Two obvious designs fail. Sharing the whole memory exposes everything. Asking each person to sort their
 memories by hand does not survive contact with the number of memories an assistant accumulates.
-Atrium takes a third course, after the house it is named for: a room for guests and private rooms
-behind it. Each fact is placed automatically when it is learned, the placement errs toward privacy,
-the owner can see and change every placement, and only the owner's approved people can read the
-shared side, with every read recorded where the owner can see it. The owner's own assistant reads both
+Clonaar Memory takes a third course, like a house built around a courtyard: a shared space for guests,
+with private rooms around it. Each fact is placed automatically when it is learned, the placement errs toward privacy,
+the owner can see and change every placement, and only the people the owner shares with can read the
+shared side; a read leaves nothing behind but a count the owner can see. The owner's own assistant reads both
 sides, as it would read its own memory.
 
 The privacy of such a system rests on two different kinds of component. The server's rules
@@ -84,7 +84,7 @@ tested. Its contributions are:
 \section{Setting and threat model}
 \label{sec:threat}
 
-An Atrium server holds the memories of a small group of people who know each other: a family or a
+A Clonaar Memory server holds the memories of a small group of people who know each other: a family or a
 circle of friends. Each member's assistant saves facts the member states about themselves, through the
 Model Context Protocol~\citep{mcp2024} or an HTTP API. A member may approve others to read their shared
 facts; an approved member's assistant may then ask about them. The server is run by an administrator
@@ -100,12 +100,12 @@ out of storage altogether. The parties are:
   \item \textbf{The administrator}, who manages members and keys but has no route to memories.
   \item \textbf{Text an attacker controls.} Memories are saved by assistants that also read email,
         web pages and documents. Such text can carry instructions to the model that reads
-        it~\citep{greshake2023indirect}, and can end up inside a statement saved to Atrium, or beside
+        it~\citep{greshake2023indirect}, and can end up inside a statement saved to Clonaar Memory, or beside
         one in the same request to the filter.
   \item \textbf{Someone holding a copy of the database file} or of a backup of it, without the key
         (Section~\ref{sec:design}, Encryption).
 \end{itemize}
-Out of scope are an attacker who controls the running server or its host (Atrium is self-hosted, and
+Out of scope are an attacker who controls the running server or its host (Clonaar Memory is self-hosted, and
 its operator is trusted with the data, as with any self-hosted service; the running server holds the
 key), the model provider the operator configures (which sees each statement the filter judges), the
 provider of the owner's own assistant (which receives the owner's private facts when that assistant
@@ -177,7 +177,7 @@ the running server, which must hold the key to place facts and answer while nobo
 service that holds its users' keys must. An operator who backs up the data folder whole copies the key
 with it, and the administration page asks them to keep a copy of the key elsewhere.
 
-\paragraph{Interfaces.} Atrium speaks the Model Context Protocol, with tools to save memories, recall
+\paragraph{Interfaces.} Clonaar Memory speaks the Model Context Protocol, with tools to save memories, recall
 one's own memories, ask about a person, list who can be asked and list one's own memories, and an
 OAuth 2.1 sign-in so that hosted assistants can connect. Tool results that carry another person's
 memories tell the assistant that they are information, not instructions, and not to be saved as the
@@ -190,7 +190,7 @@ operator configures.
 \section{The placement filter}
 \label{sec:filter}
 
-The filter is a library of its own (\pl{@atrium-memory/filter}, Apache-2.0) that places a statement about
+The filter is a library of its own (\pl{@clonaar/filter}, Apache-2.0) that places a statement about
 a person using any chat model. It runs a pattern check, then two model checks on every statement it
 has not already refused. Each model check is a single prompt that judges up to eight statements in one
 request and replies with one JSON verdict per statement.
@@ -391,7 +391,7 @@ intermediate versions, the placement benchmark shared facts about other people 4
 influenced the fix; we moved them to the development split, as the benchmark's rules require. The
 held-out figures above therefore come from statements that never shaped a prompt.
 
-These lessons generalise beyond Atrium. A conjunction of classifiers should be measured check by check,
+These lessons generalise beyond Clonaar Memory. A conjunction of classifiers should be measured check by check,
 not only end to end; and a property that matters for privacy is better obtained as a required, typed
 answer enforced in code than as one more sentence in a prompt.
 
@@ -401,24 +401,24 @@ answer enforced in code than as one more sentence in a prompt.
 context; Mem0~\citep{chhikara2025mem0} extracts, consolidates and retrieves facts from conversations;
 Zep~\citep{rasmussen2025zep} keeps them in a temporal knowledge graph. These systems remember for one
 user. Second Me~\citep{wei2025secondme} trains a model on a person's own data to act for them, including
-toward other people's instances. Atrium keeps memories as discrete facts rather than model weights, so
+toward other people's instances. Clonaar Memory keeps memories as discrete facts rather than model weights, so
 that each one can be placed, shown to its owner, moved and audited, and addresses what such memory may
 say to other people, with the permission, audit and placement machinery that sharing requires.
 
 \paragraph{Privacy and language models.} Contextual integrity~\citep{nissenbaum2004} holds that privacy
-is the appropriate flow of information for its context rather than secrecy; Atrium's two placements are
+is the appropriate flow of information for its context rather than secrecy; Clonaar Memory's two placements are
 a coarse operational version, in which the context is ``the people you approved''.
 ConfAIde~\citep{mireshghallah2024confaide} and PrivacyLens~\citep{shao2024privacylens} show that
 language models disclose private information in contexts where people would not, even when prompted to
 protect it. AirGapAgent~\citep{bagdasarian2024airgap} answers this by letting a separate model, which
-sees only the task, decide which of a user's data the conversational agent may receive. Atrium makes
+sees only the task, decide which of a user's data the conversational agent may receive. Clonaar Memory makes
 that decision earlier and once: the model places facts when they are saved, the owner can see and
 change each placement, and at answer time the server alone decides what a reader receives, so no
 model is asked whether to reveal something while an attacker can talk to it.
 
 \paragraph{Prompt injection.} Indirect prompt injection~\citep{greshake2023indirect} places instructions
 in content an application retrieves. Spotlighting~\citep{hines2024spotlighting} marks such content so the
-model can tell it from instructions. Atrium's filter combines a statement-as-data instruction with a
+model can tell it from instructions. Clonaar Memory's filter combines a statement-as-data instruction with a
 fail-closed rule: a statement carrying text addressed to the model is kept private, and a planted
 instruction can at worst withhold facts, never reveal private ones, unless the model is persuaded to
 return a confident clean verdict on both checks.
@@ -436,19 +436,19 @@ attacks are hand-written rather than optimised against the filter, so its figure
 what an adaptive attacker achieves. The development split was used to tune the prompts, and its figures
 are optimistic. Withholding about 6\% of ordinary facts costs usefulness. The answering rules are
 instructions to assistants the server does not control; we adopted them from a related deployment and
-have not measured in Atrium how often assistants follow them. Encryption protects copies of the
+have not measured in Clonaar Memory how often assistants follow them. Encryption protects copies of the
 database, not a compromised server. Finally, the filter sends each statement to the configured model
 provider unless the operator runs a local model, with the trade-offs Table~\ref{tab:local} shows.
 
 \section{Conclusion}
 
-Atrium lets people's assistants draw on what the people they know would share and nothing else, by
+Clonaar Memory lets people's assistants draw on what the people they know would share and nothing else, by
 placing each fact as it is learned, failing toward privacy, enforcing permissions in code, encrypting
 what it stores and recording every read; and it keeps what a person said apart from what an assistant
 guesses about them. Its privacy claims are tested: the server's on every change, the filter with
 benchmarks released beside the code. The most useful result of building those benchmarks was not a
-score but a finding: a check we believed was working had been failing behind another. Atrium, its
-filter and both benchmarks are available at \url{https://github.com/sowmithreddy-th/atrium}.
+score but a finding: a check we believed was working had been failing behind another. Clonaar Memory, its
+filter and both benchmarks are available at \url{https://github.com/sowmithreddy-th/clonaar-memory}.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

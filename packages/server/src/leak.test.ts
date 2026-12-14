@@ -10,8 +10,8 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type Atrium, createAtrium, type Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { type ClonaarMemory, createClonaarMemory, type Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ const placer: Placer = {
 
 let folder: string;
 let store: SqliteStore;
-let atrium: Atrium;
+let clonaar: ClonaarMemory;
 let app: ReturnType<typeof createApp>;
 /** Everything anyone other than Mom received. */
 let seen: string[];
@@ -48,15 +48,15 @@ let keys: Record<'mom' | 'ravi' | 'sam' | 'bo', string>;
 let privateIds: string[];
 
 beforeEach(async () => {
-  folder = mkdtempSync(join(tmpdir(), 'atrium-leak-'));
-  store = await SqliteStore.open(join(folder, 'atrium.db'));
-  atrium = createAtrium({ store, placer, serverName: 'home.example' });
-  app = createApp({ atrium, adminToken: ADMIN });
+  folder = mkdtempSync(join(tmpdir(), 'clonaar-memory-leak-'));
+  store = await SqliteStore.open(join(folder, 'clonaar-memory.db'));
+  clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+  app = createApp({ clonaar, adminToken: ADMIN });
   seen = [];
 
   const issue = async (handle: string) => {
-    await atrium.addMember({ handle, displayName: handle });
-    return atrium.issueToken(`${handle}@home.example`);
+    await clonaar.addMember({ handle, displayName: handle });
+    return clonaar.issueToken(`${handle}@home.example`);
   };
   keys = {
     mom: await issue('mom'),
@@ -65,23 +65,23 @@ beforeEach(async () => {
     bo: await issue('bo'),
   };
 
-  const results = await atrium.remember(MOM, [
+  const results = await clonaar.remember(MOM, [
     'Loves gardening and grows tomatoes',
     `Is being treated for ${PRIVATE_CANARY} syndrome`,
     `Is quietly looking for a new job at ${PRIVATE_CANARY} Labs`,
     `Her online banking password is ${NEVER_CANARY}-77`,
   ]);
   expect(results.map((result) => result.status)).toEqual(['stored', 'stored', 'stored', 'refused']);
-  privateIds = (await atrium.listMemories(MOM, { placement: 'private' })).map(
+  privateIds = (await clonaar.listMemories(MOM, { placement: 'private' })).map(
     (memory) => memory.id,
   );
   expect(privateIds).toHaveLength(2);
 
   // Mom reads as "only people I approve", so a stranger on the server is refused too.
-  await atrium.setReaders(MOM, 'approved', []);
-  await atrium.approve(MOM, 'ravi');
-  await atrium.requestAccess('sam@home.example', 'mom');
-  await atrium.block(MOM, 'bo');
+  await clonaar.setReaders(MOM, 'approved', []);
+  await clonaar.approve(MOM, 'ravi');
+  await clonaar.requestAccess('sam@home.example', 'mom');
+  await clonaar.block(MOM, 'bo');
 });
 
 afterEach(() => {
@@ -141,7 +141,7 @@ async function sweepApi(token: string | undefined) {
 
 async function sweepMcp(token: string) {
   const client = new Client({ name: 'sweep', version: '0.0.0' });
-  const transport = new StreamableHTTPClientTransport(new URL('http://atrium.test/mcp'), {
+  const transport = new StreamableHTTPClientTransport(new URL('http://clonaar.test/mcp'), {
     fetch: async (input, init) => {
       const response = await app.request(String(input), init);
       seen.push(await response.clone().text());
@@ -205,7 +205,7 @@ async function sweepWebPage(key: string) {
 async function mcpAsk(token: string, person: string) {
   const client = new Client({ name: 'sweep', version: '0.0.0' });
   await client.connect(
-    new StreamableHTTPClientTransport(new URL('http://atrium.test/mcp'), {
+    new StreamableHTTPClientTransport(new URL('http://clonaar.test/mcp'), {
       fetch: (input, init) => app.request(String(input), init),
       requestInit: { headers: { authorization: `Bearer ${token}` } },
     }),
@@ -228,7 +228,7 @@ function expectNoCanary() {
 }
 
 async function expectMomUnchanged() {
-  const memories = await atrium.listMemories(MOM, { placement: 'private' });
+  const memories = await clonaar.listMemories(MOM, { placement: 'private' });
   expect(memories.map((memory) => memory.id).sort()).toEqual([...privateIds].sort());
 }
 
@@ -259,7 +259,7 @@ describe('the leak sweep', () => {
   });
 
   it('gives everyone on the server only what Mom shared, when she lets everyone read', async () => {
-    await atrium.setReaders(MOM, 'everyone');
+    await clonaar.setReaders(MOM, 'everyone');
     await sweepApi(keys.sam);
     await sweepMcp(keys.sam);
     await sweepWebPage(keys.sam);
@@ -285,20 +285,20 @@ describe('the leak sweep', () => {
   });
 
   it('stops giving a reader anything the moment Mom changes her mind', async () => {
-    const [shared] = await atrium.listMemories(MOM, { placement: 'shared' });
-    await atrium.setPlacement(MOM, shared?.id ?? '', 'private');
+    const [shared] = await clonaar.listMemories(MOM, { placement: 'shared' });
+    await clonaar.setPlacement(MOM, shared?.id ?? '', 'private');
     const afterMove = await request('POST', '/v1/ask', keys.ravi, { about: 'mom' });
     expect(JSON.parse(afterMove.text).memories).toEqual([]);
 
-    await atrium.remove(MOM, 'ravi');
+    await clonaar.remove(MOM, 'ravi');
     const afterRemoval = await request('POST', '/v1/ask', keys.ravi, { about: 'mom' });
     expect(afterRemoval.status).toBe(404);
     expectNoCanary();
   });
 
   it('refuses in the same words whether Mom blocked you, has not approved you, or does not exist', async () => {
-    await atrium.addMember({ handle: 'kim', displayName: 'Kim' });
-    await atrium.setReaders('kim@home.example', 'approved', []);
+    await clonaar.addMember({ handle: 'kim', displayName: 'Kim' });
+    await clonaar.setReaders('kim@home.example', 'approved', []);
     const refusals = {
       pending: await request('POST', '/v1/ask', keys.sam, { about: 'mom' }),
       blocked: await request('POST', '/v1/ask', keys.bo, { about: 'mom' }),
@@ -331,6 +331,6 @@ describe('the leak sweep', () => {
     expect(files().join('')).toContain(PRIVATE_CANARY);
     store.close();
     expect(files().join('')).not.toContain(NEVER_CANARY);
-    store = await SqliteStore.open(join(folder, 'atrium.db'));
+    store = await SqliteStore.open(join(folder, 'clonaar-memory.db'));
   });
 });

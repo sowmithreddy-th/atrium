@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/client": minor
+"@clonaar/client": minor
 ---
 
-Add a typed TypeScript client for the Atrium server, for members and administrators.
+Add a typed TypeScript client for the Clonaar Memory server, for members and administrators.

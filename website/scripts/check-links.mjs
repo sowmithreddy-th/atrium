@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
-const base = process.env.ATRIUM_SITE_BASE ?? '/atrium';
+const base = process.env.CLONAAR_SITE_BASE ?? '/clonaar-memory';
 
 function* pages(dir) {
   for (const entry of readdirSync(dir)) {

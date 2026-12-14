@@ -1,6 +1,6 @@
-import type { PersonId } from '@atrium-memory/core';
-import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import type { PersonId } from '@clonaar/core';
+import { type ClonaarMemory, challengeOf, createClonaarMemory, type Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { PAGE_SCRIPT } from '../page-script.js';
@@ -27,13 +27,13 @@ const placer: Placer = {
 };
 
 let store: SqliteStore;
-let atrium: Atrium;
+let clonaar: ClonaarMemory;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
   store = await SqliteStore.open(':memory:');
-  atrium = createAtrium({ store, placer, serverName: 'home.example' });
-  app = createApp({ atrium, adminToken: ADMIN });
+  clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+  app = createApp({ clonaar, adminToken: ADMIN });
 });
 
 afterEach(() => store.close());
@@ -99,8 +99,8 @@ class Browser {
 }
 
 async function addMember(handle: string) {
-  await atrium.addMember({ handle, displayName: handle === 'mom' ? 'Mom' : handle });
-  return atrium.issueToken(`${handle}@home.example`);
+  await clonaar.addMember({ handle, displayName: handle === 'mom' ? 'Mom' : handle });
+  return clonaar.issueToken(`${handle}@home.example`);
 }
 
 async function signedIn(handle: string) {
@@ -121,7 +121,7 @@ describe('signing in', () => {
 
     const page = await browser.get('/account/sign-in');
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('Sign in to Atrium');
+    expect(await page.text()).toContain('Sign in to Clonaar Memory');
   });
 
   it('refuses a wrong key and sets no cookie', async () => {
@@ -143,22 +143,36 @@ describe('signing in', () => {
 
     expect(response.headers.get('location')).toBe('/account');
     const cookie = response.headers.get('set-cookie') ?? '';
-    expect(cookie).toMatch(/^atrium-session=ats_/);
+    expect(cookie).toMatch(/^clonaar-session=ats_/);
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(cookie).not.toContain(key);
     expect(await browser.page()).toContain('<h1>Mom</h1>');
   });
 
+  it('keeps a browser signed in from when Clonaar Memory was called Atrium', async () => {
+    const key = await addMember('mom');
+    const browser = new Browser();
+    await browser.post('/account/sign-in', { key });
+    browser.cookie = browser.cookie.replace(/^clonaar-session=/, 'atrium-session=');
+
+    expect(browser.cookie).toMatch(/^atrium-session=ats_/);
+    expect(await browser.page()).toContain('<h1>Mom</h1>');
+  });
+
   it('uses a Secure __Host- cookie when the server is on HTTPS', async () => {
     const key = await addMember('mom');
-    const secureApp = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example' });
-    const browser = new Browser(secureApp, 'https://atrium.example');
+    const secureApp = createApp({
+      clonaar,
+      adminToken: ADMIN,
+      publicUrl: 'https://clonaar.example',
+    });
+    const browser = new Browser(secureApp, 'https://clonaar.example');
 
     const response = await browser.post('/account/sign-in', { key });
 
     const cookie = response.headers.get('set-cookie') ?? '';
-    expect(cookie).toMatch(/^__Host-atrium-session=ats_/);
+    expect(cookie).toMatch(/^__Host-clonaar-session=ats_/);
     expect(cookie).toContain('Secure');
     expect(cookie).toContain('Path=/');
     expect(await browser.page()).toContain('<h1>Mom</h1>');
@@ -166,17 +180,24 @@ describe('signing in', () => {
 
   it('keeps a Secure cookie behind a proxy, and a plain one on another address', async () => {
     const key = await addMember('mom');
-    const secureApp = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example' });
+    const secureApp = createApp({
+      clonaar,
+      adminToken: ADMIN,
+      publicUrl: 'https://clonaar.example',
+    });
 
     // A proxy that ends TLS forwards plain HTTP for the public address.
-    const proxied = await new Browser(secureApp, 'http://atrium.example').post('/account/sign-in', {
-      key,
-    });
-    expect(proxied.headers.get('set-cookie')).toMatch(/^__Host-atrium-session=/);
+    const proxied = await new Browser(secureApp, 'http://clonaar.example').post(
+      '/account/sign-in',
+      {
+        key,
+      },
+    );
+    expect(proxied.headers.get('set-cookie')).toMatch(/^__Host-clonaar-session=/);
     // The same server reached on localhost keeps working, with a plain cookie.
     const local = new Browser(secureApp, 'http://localhost:8080');
     const response = await local.post('/account/sign-in', { key });
-    expect(response.headers.get('set-cookie')).toMatch(/^atrium-session=/);
+    expect(response.headers.get('set-cookie')).toMatch(/^clonaar-session=/);
     expect(await local.page()).toContain('<h1>Mom</h1>');
   });
 
@@ -200,7 +221,7 @@ describe('signing in', () => {
   it('ends web sessions when the administrator signs the member out everywhere', async () => {
     const browser = await signedIn('mom');
 
-    await atrium.revokeTokens('mom@home.example');
+    await clonaar.revokeTokens('mom@home.example');
 
     expect((await browser.get('/account')).headers.get('location')).toBe('/account/sign-in');
   });
@@ -214,7 +235,7 @@ describe('the page', () => {
       page.slice(page.indexOf('id="people"'), page.indexOf('id="reads"'));
     // One row per person: the <li> holding their address.
     const row = (page: string, id: string) => {
-      const list = page.slice(page.indexOf('People on this Atrium'));
+      const list = page.slice(page.indexOf('People on this server'));
       const at = list.indexOf(`<span class="meta">${id}</span>`);
       return at < 0 ? '' : list.slice(list.lastIndexOf('<li>', at), list.indexOf('</li>', at));
     };
@@ -222,7 +243,7 @@ describe('the page', () => {
     // Nothing to do: both can read each other's shared memories from the start.
     const before = people(await mom.page());
     expect(before).toContain('name="readers" value="everyone" checked');
-    expect(before).toContain('People on this Atrium');
+    expect(before).toContain('People on this server');
     expect(row(before, 'ravi@home.example')).toContain('Reads you · you can ask about them');
     expect(row(before, 'ravi@home.example')).not.toContain('Ask to read');
 
@@ -247,7 +268,7 @@ describe('the page', () => {
     expect(row(ravis, 'mom@home.example')).toContain('Approve');
     // Whoever is asking comes first in the list.
     expect(ravis.indexOf('Asks to read you')).toBeLessThan(
-      ravis.indexOf('<li>', ravis.indexOf('People on this Atrium')) + 400,
+      ravis.indexOf('<li>', ravis.indexOf('People on this server')) + 400,
     );
     await ravi.submit('/account/people/mom%40home.example/approve');
     const after = people(await mom.page());
@@ -259,8 +280,8 @@ describe('the page', () => {
   });
 
   it('puts a copy button beside every address and set of words to paste', async () => {
-    app = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example.com' });
-    const mom = new Browser(app, 'https://atrium.example.com');
+    app = createApp({ clonaar, adminToken: ADMIN, publicUrl: 'https://clonaar.example.com' });
+    const mom = new Browser(app, 'https://clonaar.example.com');
     await mom.post('/account/sign-in', { key: await addMember('mom') });
     const page = await mom.page();
 
@@ -268,7 +289,7 @@ describe('the page', () => {
       expect(page).toContain(`data-copy="connector-${id}"`);
       expect(page).toContain(`data-copy="standing-${id}"`);
     }
-    // Connecting comes first: it is how facts reach Atrium.
+    // Connecting comes first: it is how facts reach Clonaar Memory.
     expect(page.indexOf('id="assistants"')).toBeLessThan(page.indexOf('id="add"'));
   });
 
@@ -297,7 +318,7 @@ describe('the page', () => {
     expect(fresh).toContain('1 of 2 done');
     expect(fresh).toContain('href="#add">Add facts</a>');
     expect(fresh).not.toContain('Invite your people');
-    // There is no one to approve: being on the same Atrium is enough.
+    // There is no one to approve: being on the same server is enough.
     expect(fresh).not.toContain('Connect with someone');
 
     const hidden = await mom.submit('/account/guide/hide');
@@ -321,10 +342,10 @@ describe('the page', () => {
   });
 
   it('asks an administrator to invite people first', async () => {
-    await atrium.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
+    await clonaar.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
     const boss = new Browser();
     await boss.post('/account/sign-in', {
-      key: await atrium.issueToken('boss@home.example' as never),
+      key: await clonaar.issueToken('boss@home.example' as never),
     });
     const page = await boss.page();
     expect(page).toContain('Invite your people');
@@ -338,7 +359,7 @@ describe('the page', () => {
     await mom.submit('/account/memories', {
       statements: 'Loves gardening\nSees a doctor about her health',
     });
-    await atrium.setReaders('mom@home.example', 'approved');
+    await clonaar.setReaders('mom@home.example', 'approved');
     await signedIn('ravi').then((ravi) =>
       ravi.submit('/account/people/request', { person: 'mom' }),
     );
@@ -386,8 +407,8 @@ describe('the page', () => {
 
   it('sets a changed fact aside under Replaced, and restores it', async () => {
     const browser = await signedIn('mom');
-    const [old] = await atrium.remember('mom@home.example' as PersonId, ['Lives in Pune']);
-    const [now] = await atrium.remember('mom@home.example' as PersonId, ['Moved to Delhi']);
+    const [old] = await clonaar.remember('mom@home.example' as PersonId, ['Lives in Pune']);
+    const [now] = await clonaar.remember('mom@home.example' as PersonId, ['Moved to Delhi']);
     const oldId = old?.status === 'stored' ? old.memory.id : '';
     const newId = now?.status === 'stored' ? now.memory.id : '';
     await store.setReplaced(oldId, { by: newId, at: new Date('2026-12-10T10:00:00Z') });
@@ -424,7 +445,7 @@ describe('the page', () => {
     const skipped = section(await (await browser.get('/account?after=food_love_avoid')).text());
     expect(skipped).not.toContain('What food do you love');
     expect(skipped).toContain('What would you rather not be given');
-    expect(await atrium.listMemories('mom@home.example')).toHaveLength(0);
+    expect(await clonaar.listMemories('mom@home.example')).toHaveLength(0);
 
     // Saving returns to the questions, asking the one after it.
     const saved = await browser.submit('/account/questions/never_gift', {
@@ -435,7 +456,7 @@ describe('the page', () => {
     expect(after).toContain('Saved. Next question:');
     expect(after).toContain('1 of 20 answered');
     expect(after).not.toContain('<p class="question-text">What would you rather not be given');
-    expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
+    expect((await clonaar.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
       'What would you rather not be given — or already have too much of? Scented candles, I have a cupboard full',
     ]);
     // The answer waits folded below, says where it went, and its button returns here.
@@ -444,7 +465,7 @@ describe('the page', () => {
     expect(after).toContain(
       '<strong>Shared</strong>: the people who can read you can see this answer.',
     );
-    const [memory] = await atrium.listMemories('mom@home.example');
+    const [memory] = await clonaar.listMemories('mom@home.example');
     const moved = await browser.submit(`/account/memories/${memory?.id}/placement`, {
       placement: 'private',
       section: 'questions',
@@ -471,7 +492,7 @@ describe('the page', () => {
     expect(change).toContain('value="An experience" required checked');
     expect(change).toContain('<a class="skip" href="/account?q=#questions">Back</a>');
     await browser.submit('/account/questions/pick_gift_kind', { answer: 'A surprise' });
-    expect((await atrium.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
+    expect((await clonaar.listMemories('mom@home.example')).map((m) => m.text)).toEqual([
       'The best gift for you — something useful, an experience, or a surprise? A surprise',
     ]);
 
@@ -482,7 +503,7 @@ describe('the page', () => {
       '/account?saved=0.0.1&after=rule_of_thumb#questions',
     );
     expect(await (await browser.get(refused.headers.get('location') ?? '')).text()).toContain(
-      'That answer was not saved: it held something Atrium never keeps',
+      'That answer was not saved: it held something Clonaar Memory never keeps',
     );
     const missing = await browser.submit('/account/questions/nope', { answer: 'x' });
     expect(missing.headers.get('location')).toBe('/account?error=not_found#questions');
@@ -490,7 +511,7 @@ describe('the page', () => {
 
   it('says so when every question is answered, and a last one cannot be skipped', async () => {
     const browser = await signedIn('mom');
-    const { QUESTIONS } = await import('@atrium-memory/core');
+    const { QUESTIONS } = await import('@clonaar/core');
     const [last, ...rest] = [...QUESTIONS].reverse();
     for (const question of rest) {
       await browser.submit(`/account/questions/${question.id}`, {
@@ -520,7 +541,7 @@ describe('the page', () => {
 
     expect(response.headers.get('content-type')).toContain('application/json');
     expect(response.headers.get('content-disposition')).toMatch(
-      /^attachment; filename="atrium-mom-\d{4}-\d{2}-\d{2}\.json"$/,
+      /^attachment; filename="clonaar-memory-mom-\d{4}-\d{2}-\d{2}\.json"$/,
     );
     const file = (await response.json()) as {
       format: string;
@@ -528,7 +549,7 @@ describe('the page', () => {
       member: { id: string };
       memories: { text: string; placement: string; placedBy: string }[];
     };
-    expect(file).toMatchObject({ format: 'atrium-memories', version: 2 });
+    expect(file).toMatchObject({ format: 'clonaar-memories', version: 2 });
     expect(file.member.id).toBe('mom@home.example');
     expect(file.memories.map((memory) => [memory.text, memory.placement]).sort()).toEqual([
       ['Loves gardening', 'shared'],
@@ -556,7 +577,7 @@ describe('the page', () => {
     const mom = await signedIn('mom');
     await mom.submit('/account/memories', { statements: 'Loves gardening' });
     const file = JSON.stringify({
-      format: 'atrium-memories',
+      format: 'clonaar-memories',
       version: 2,
       exportedAt: '2026-12-01T00:00:00Z',
       member: { id: 'mom@elsewhere.example', name: 'Mom' },
@@ -575,7 +596,7 @@ describe('the page', () => {
     const page = await (await mom.get(response.headers.get('location') ?? '')).text();
     expect(page).toContain('Imported: 1 shared, 2 kept private, 1 not saved');
     expect(page).toContain('1 already here.');
-    const kept = await atrium.listMemories('mom@home.example' as never);
+    const kept = await clonaar.listMemories('mom@home.example' as never);
     expect(kept.map((memory) => [memory.text, memory.placement]).sort()).toEqual([
       ['Likes quiet mornings', 'private'],
       ['Loves gardening', 'shared'],
@@ -597,7 +618,7 @@ describe('the page', () => {
 
     const part = (texts: string[]) =>
       JSON.stringify({
-        format: 'atrium-memories',
+        format: 'clonaar-memories',
         version: 2,
         memories: texts.map((text) => ({ text, placement: 'shared', placedBy: 'filter' })),
       });
@@ -629,7 +650,7 @@ describe('the page', () => {
   it('shows the newest few of each kind, and all of them on their own page', async () => {
     const mom = await signedIn('mom');
     const facts = Array.from({ length: 7 }, (_, i) => `Fact number ${i + 1}`);
-    await atrium.remember('mom@home.example', facts);
+    await clonaar.remember('mom@home.example', facts);
 
     const page = await mom.page();
     const section = page.slice(page.indexOf('id="memories"'), page.indexOf('id="people"'));
@@ -648,7 +669,7 @@ describe('the page', () => {
 
   it('searches every word, in any order, and its buttons come back to the search', async () => {
     const mom = await signedIn('mom');
-    await atrium.remember('mom@home.example', [
+    await clonaar.remember('mom@home.example', [
       'Loves Agatha Christie novels',
       'Reads novels by the sea',
       'Grows tomatoes',
@@ -660,7 +681,7 @@ describe('the page', () => {
     expect(found).not.toContain('Grows tomatoes');
     expect(found).not.toContain('Reads novels by the sea');
 
-    const id = (await atrium.listMemories('mom@home.example')).find((m) =>
+    const id = (await clonaar.listMemories('mom@home.example')).find((m) =>
       m.text.startsWith('Loves Agatha'),
     )?.id;
     const moved = await mom.submit(`/account/memories/${encodeURIComponent(id ?? '')}/placement`, {
@@ -677,8 +698,8 @@ describe('the page', () => {
 
   it('sends a button back only to a memories page, whatever the form says', async () => {
     const mom = await signedIn('mom');
-    await atrium.remember('mom@home.example', ['Grows tomatoes']);
-    const id = (await atrium.listMemories('mom@home.example'))[0]?.id ?? '';
+    await clonaar.remember('mom@home.example', ['Grows tomatoes']);
+    const id = (await clonaar.listMemories('mom@home.example'))[0]?.id ?? '';
     const path = `/account/memories/${encodeURIComponent(id)}/placement`;
 
     for (const back of [
@@ -702,15 +723,15 @@ describe('the page', () => {
 
   it('shows a long list a page at a time', async () => {
     const mom = await signedIn('mom');
-    await atrium.remember(
+    await clonaar.remember(
       'mom@home.example',
       Array.from({ length: 50 }, (_, i) => `Older fact ${i}`),
     );
-    await atrium.remember(
+    await clonaar.remember(
       'mom@home.example',
       Array.from({ length: 50 }, (_, i) => `Middle fact ${i}`),
     );
-    await atrium.remember(
+    await clonaar.remember(
       'mom@home.example',
       Array.from({ length: 20 }, (_, i) => `Newest fact ${i}`),
     );
@@ -728,16 +749,19 @@ describe('the page', () => {
 
   it('lets a member delete their own account with their password, but not the only administrator', async () => {
     const password = (id: string) => `pk1:${'k'.repeat(43)}:${id}`;
-    await atrium.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
-    await atrium.accounts.setPassword(
+    await clonaar.addMember({ handle: 'boss', displayName: 'Boss', admin: true });
+    await clonaar.accounts.setPassword(
       'boss@home.example' as PersonId,
       password('boss@home.example'),
     );
     const ben = await signedIn('ben');
-    await atrium.accounts.setPassword('ben@home.example' as PersonId, password('ben@home.example'));
+    await clonaar.accounts.setPassword(
+      'ben@home.example' as PersonId,
+      password('ben@home.example'),
+    );
     const page = await ben.page();
     expect(page).toContain('Delete your account');
-    expect(page).toContain('You leave this Atrium.');
+    expect(page).toContain('You leave this server.');
 
     const wrong = await ben.submit('/account/delete', {
       password: password('someone@home.example'),
@@ -747,19 +771,19 @@ describe('the page', () => {
     );
     const right = await ben.submit('/account/delete', { password: password('ben@home.example') });
     expect(right.headers.get('location')).toBe('/account/sign-in?done=deleted');
-    expect((await atrium.listMembers()).map((m) => m.id)).not.toContain('ben@home.example');
+    expect((await clonaar.listMembers()).map((m) => m.id)).not.toContain('ben@home.example');
 
     const boss = new Browser();
-    await boss.post('/account/sign-in', { key: await atrium.issueToken('boss@home.example') });
+    await boss.post('/account/sign-in', { key: await clonaar.issueToken('boss@home.example') });
     const only = await boss.submit('/account/delete', { password: password('boss@home.example') });
     expect(only.headers.get('location')).toBe('/account?error=delete-only-admin#delete-account');
-    expect((await atrium.listMembers()).map((m) => m.id)).toContain('boss@home.example');
+    expect((await clonaar.listMembers()).map((m) => m.id)).toContain('boss@home.example');
   });
 
   it('shows the first people of a long list, and all of them on their own page', async () => {
     const mom = await signedIn('mom');
     for (const handle of ['ann', 'ben', 'cal', 'dee', 'eve', 'fay', 'gus']) {
-      await atrium.addMember({ handle, displayName: handle });
+      await clonaar.addMember({ handle, displayName: handle });
     }
 
     const page = await mom.page();
@@ -767,7 +791,7 @@ describe('the page', () => {
     expect(people).toContain('<a href="/account/people">See all 7 people</a>');
 
     const all = await (await mom.get('/account/people')).text();
-    expect(all).toContain('7 people on this Atrium.');
+    expect(all).toContain('7 people on this server.');
     expect(all).toContain('gus');
   });
 
@@ -780,9 +804,9 @@ describe('the page', () => {
 
     const otherStore = await SqliteStore.open(':memory:');
     try {
-      const other = createAtrium({ store: otherStore, placer, serverName: 'away.example' });
+      const other = createClonaarMemory({ store: otherStore, placer, serverName: 'away.example' });
       await other.addMember({ handle: 'mom', displayName: 'Mom' });
-      const away = new Browser(createApp({ atrium: other, adminToken: ADMIN }));
+      const away = new Browser(createApp({ clonaar: other, adminToken: ADMIN }));
       await away.post('/account/sign-in', { key: await other.issueToken('mom@away.example') });
 
       const response = await away.upload('/account/import', file);
@@ -800,12 +824,12 @@ describe('the page', () => {
     const notJson = await mom.upload('/account/import', 'Loves gardening');
     const newer = await mom.upload(
       '/account/import',
-      JSON.stringify({ format: 'atrium-memories', version: 99, memories: [] }),
+      JSON.stringify({ format: 'clonaar-memories', version: 99, memories: [] }),
     );
     const damaged = await mom.upload(
       '/account/import',
       JSON.stringify({
-        format: 'atrium-memories',
+        format: 'clonaar-memories',
         version: 2,
         memories: [{ placement: 'shared' }],
       }),
@@ -816,7 +840,7 @@ describe('the page', () => {
     expect(damaged.headers.get('location')).toBe('/account?error=import-unreadable#memories');
     const page = await (await mom.get(notJson.headers.get('location') ?? '')).text();
     expect(page).toContain('That is not a memories file');
-    expect(await atrium.listMemories('mom@home.example' as never)).toEqual([]);
+    expect(await clonaar.listMemories('mom@home.example' as never)).toEqual([]);
   });
 
   it('refuses an import without the page’s form token', async () => {
@@ -846,30 +870,30 @@ describe('the page', () => {
   it('moves a memory and deletes it', async () => {
     const browser = await signedIn('mom');
     await browser.submit('/account/memories', { statements: 'Loves gardening' });
-    const [memory] = await atrium.listMemories('mom@home.example');
+    const [memory] = await clonaar.listMemories('mom@home.example');
     const id = memory?.id ?? '';
 
     const moved = await browser.submit(`/account/memories/${id}/placement`, {
       placement: 'private',
     });
     expect(moved.headers.get('location')).toBe('/account?done=memory-private#memories');
-    expect((await atrium.listMemories('mom@home.example'))[0]?.placement).toBe('private');
+    expect((await clonaar.listMemories('mom@home.example'))[0]?.placement).toBe('private');
     expect(await browser.page()).toContain('You chose this.');
 
     await browser.submit(`/account/memories/${id}/delete`);
-    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+    await expect(clonaar.listMemories('mom@home.example')).resolves.toEqual([]);
   });
 
   it('cannot touch another member’s memory', async () => {
     const mom = await signedIn('mom');
     const ravi = await signedIn('ravi');
     await mom.submit('/account/memories', { statements: 'Loves gardening' });
-    const [memory] = await atrium.listMemories('mom@home.example');
+    const [memory] = await clonaar.listMemories('mom@home.example');
 
     const response = await ravi.submit(`/account/memories/${memory?.id}/delete`);
 
     expect(response.headers.get('location')).toMatch(/^\/account\?error=/);
-    await expect(atrium.listMemories('mom@home.example')).resolves.toHaveLength(1);
+    await expect(clonaar.listMemories('mom@home.example')).resolves.toHaveLength(1);
   });
 
   it('runs approvals end to end', async () => {
@@ -881,20 +905,20 @@ describe('the page', () => {
     await ravi.submit('/account/people/request', { person: 'mom' });
     expect(await mom.page()).toContain('ravi@home.example');
     await mom.submit('/account/people/ravi%40home.example/approve');
-    expect((await atrium.peopleToAsk('ravi@home.example')).map((m) => m.id)).toEqual([
+    expect((await clonaar.peopleToAsk('ravi@home.example')).map((m) => m.id)).toEqual([
       'mom@home.example',
     ]);
-    await atrium.ask('ravi@home.example', { about: 'mom' });
+    await clonaar.ask('ravi@home.example', { about: 'mom' });
     expect(await mom.page()).toContain('<strong>1</strong> question answered from what you share');
 
     await ravi.submit('/account/people/mom%40home.example/leave');
-    await expect(atrium.accessOverview('ravi@home.example')).resolves.toMatchObject({
+    await expect(clonaar.accessOverview('ravi@home.example')).resolves.toMatchObject({
       reading: [],
     });
 
     await ravi.submit('/account/people/request', { person: 'mom' });
     await mom.submit('/account/people/ravi%40home.example/remove');
-    await expect(atrium.accessOverview('mom@home.example')).resolves.toMatchObject({
+    await expect(clonaar.accessOverview('mom@home.example')).resolves.toMatchObject({
       requests: [],
     });
   });
@@ -903,7 +927,7 @@ describe('the page', () => {
     const mom = await signedIn('mom');
     await signedIn('ravi');
     await mom.submit('/account/memories', { statements: 'Loves gardening' });
-    await expect(atrium.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
+    await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
       memories: [{ text: 'Loves gardening' }],
     });
 
@@ -913,12 +937,12 @@ describe('the page', () => {
       choosing: '1',
       'keep:ravi@home.example': '1',
     });
-    await expect(atrium.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
+    await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).resolves.toMatchObject({
       memories: [{ text: 'Loves gardening' }],
     });
     await mom.submit('/account/people/ravi%40home.example/remove');
 
-    await expect(atrium.ask('ravi@home.example', { about: 'mom' })).rejects.toMatchObject({
+    await expect(clonaar.ask('ravi@home.example', { about: 'mom' })).rejects.toMatchObject({
       code: 'not_available',
     });
     expect(await mom.page()).not.toContain('Reads you');
@@ -932,11 +956,11 @@ describe('the page', () => {
     });
     await ravi.submit('/account/people/request', { person: 'mom' });
     await mom.submit('/account/people/ravi%40home.example/approve');
-    await atrium.ask('ravi@home.example', { about: 'mom', question: 'a birthday present' });
-    const novels = (await atrium.listMemories('mom@home.example')).find(
+    await clonaar.ask('ravi@home.example', { about: 'mom', question: 'a birthday present' });
+    const novels = (await clonaar.listMemories('mom@home.example')).find(
       (memory) => memory.text === 'Loves crime novels',
     );
-    await atrium.forget('mom@home.example', novels?.id ?? '');
+    await clonaar.forget('mom@home.example', novels?.id ?? '');
 
     const page = await mom.page();
     const reads = page.slice(page.indexOf('id="reads"'), page.indexOf('id="password"'));
@@ -966,7 +990,7 @@ describe('the page', () => {
     const unknown = await mom.submit('/account/blocks', { person: 'nobody' });
     expect(unknown.headers.get('location')).toBe('/account?error=block-unknown#blocked');
     expect(await (await mom.get('/account?error=block-unknown')).text()).toContain(
-      'There is no one with that username on this Atrium.',
+      'There is no one with that username on this server.',
     );
     const self = await mom.submit('/account/blocks', { person: 'mom' });
     expect(self.headers.get('location')).toBe('/account?error=block-self#blocked');
@@ -974,9 +998,9 @@ describe('the page', () => {
     expect(await mom.page()).toContain('<option value="ravi@home.example">');
 
     await mom.submit('/account/blocks', { person: 'ravi' });
-    await expect(atrium.listBlocks('mom@home.example')).resolves.toHaveLength(1);
+    await expect(clonaar.listBlocks('mom@home.example')).resolves.toHaveLength(1);
     await mom.submit('/account/blocks/ravi%40home.example/remove');
-    await expect(atrium.listBlocks('mom@home.example')).resolves.toEqual([]);
+    await expect(clonaar.listBlocks('mom@home.example')).resolves.toEqual([]);
   });
 
   it('lists connected assistants and disconnects them', async () => {
@@ -984,25 +1008,25 @@ describe('the page', () => {
     const mom = new Browser();
     await mom.post('/account/sign-in', { key });
     const verifier = 'v'.repeat(43);
-    const request = await atrium.connections.begin({
+    const request = await clonaar.connections.begin({
       clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
       clientName: 'Claude',
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
       codeChallenge: challengeOf(verifier),
       resource: `${BASE}/mcp`,
     });
-    const { code } = await atrium.connections.approve(request, { key });
-    await atrium.connections.exchangeCode({
+    const { code } = await clonaar.connections.approve(request, { key });
+    await clonaar.connections.exchangeCode({
       code,
       clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
       codeVerifier: verifier,
     });
-    const [connection] = await atrium.connections.list('mom@home.example');
+    const [connection] = await clonaar.connections.list('mom@home.example');
 
     expect(await mom.page()).toContain('Claude');
     await mom.submit(`/account/assistants/${connection?.id}/remove`);
-    await expect(atrium.connections.list('mom@home.example')).resolves.toEqual([]);
+    await expect(clonaar.connections.list('mom@home.example')).resolves.toEqual([]);
   });
 
   it('gives each assistant its own steps', async () => {
@@ -1010,21 +1034,21 @@ describe('the page', () => {
     for (const name of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity']) {
       expect(offline).toContain(`<summary class="plain">${name}<`);
     }
-    // Atrium remembers people; coding tools are not offered.
+    // Clonaar Memory remembers people; coding tools are not offered.
     for (const name of ['Claude Code', 'Cursor', 'VS Code']) {
       expect(offline).not.toContain(name);
     }
     expect(offline).toContain('<summary>Using another app?</summary>');
-    expect(offline).toContain('this Atrium is not on the internet yet');
+    expect(offline).toContain('this server is not on the internet yet');
     expect(offline).not.toContain('/mcp');
 
-    const publicUrl = 'https://atrium.example.com';
-    app = createApp({ atrium, adminToken: ADMIN, publicUrl });
+    const publicUrl = 'https://clonaar.example.com';
+    app = createApp({ clonaar, adminToken: ADMIN, publicUrl });
     const ravi = new Browser(app, publicUrl);
     await ravi.post('/account/sign-in', { key: await addMember('ravi') });
     const online = await ravi.page();
     expect(online).toContain('Add custom connector');
-    expect(online).toContain('value="https://atrium.example.com/mcp"');
+    expect(online).toContain('value="https://clonaar.example.com/mcp"');
     expect(online).not.toContain('not on the internet yet');
   });
 
@@ -1035,7 +1059,7 @@ describe('the page', () => {
     expect(steps).toContain('mcpServers');
     expect(steps).toContain('id="standing-other"');
     const key = /Bearer (atr_[\w-]+)/.exec(steps)?.[1] ?? '';
-    await expect(atrium.authenticate(key)).resolves.toBe('mom@home.example');
+    await expect(clonaar.authenticate(key)).resolves.toBe('mom@home.example');
   });
 
   it('shows what each assistant saved, and where every memory came from', async () => {
@@ -1046,11 +1070,11 @@ describe('the page', () => {
     expect(quiet).toContain('Nothing in the last 14 days.');
 
     const MOM = 'mom@home.example' as never;
-    await atrium.remember(MOM, ['Loves jazz', 'Plays chess'], {
+    await clonaar.remember(MOM, ['Loves jazz', 'Plays chess'], {
       kind: 'assistant',
       name: 'Cursor',
     });
-    await atrium.remember(MOM, ['Grows tomatoes'], { kind: 'assistant', name: 'Claude' });
+    await clonaar.remember(MOM, ['Grows tomatoes'], { kind: 'assistant', name: 'Claude' });
     await mom.submit('/account/memories', { statements: 'Walks every morning' });
     const busy = await mom.page();
     expect(busy).toContain('3 memories in the last 14 days that you still keep.');
@@ -1062,8 +1086,8 @@ describe('the page', () => {
   });
 
   it('offers the standing instructions in every assistant’s steps', async () => {
-    app = createApp({ atrium, adminToken: ADMIN, publicUrl: 'https://atrium.example.com' });
-    const mom = new Browser(app, 'https://atrium.example.com');
+    app = createApp({ clonaar, adminToken: ADMIN, publicUrl: 'https://clonaar.example.com' });
+    const mom = new Browser(app, 'https://clonaar.example.com');
     await mom.post('/account/sign-in', { key: await addMember('mom') });
     const page = await mom.page();
     for (const id of ['chatgpt', 'claude', 'gemini', 'perplexity']) {
@@ -1092,7 +1116,7 @@ describe('forged forms', () => {
     const response = await browser.post('/account/memories', { statements: 'Loves gardening' });
 
     expect(response.headers.get('location')).toBe('/account?error=expired#add');
-    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+    await expect(clonaar.listMemories('mom@home.example')).resolves.toEqual([]);
   });
 
   it('refuses another session’s form token', async () => {
@@ -1105,7 +1129,7 @@ describe('forged forms', () => {
 
     await momsOtherTab.post('/account/memories', { form: ravisForm, statements: 'Hacked' });
 
-    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+    await expect(clonaar.listMemories('mom@home.example')).resolves.toEqual([]);
   });
 
   it('refuses a form another site sent, even with the right token', async () => {
@@ -1120,7 +1144,7 @@ describe('forged forms', () => {
     );
 
     expect(response.status).toBe(403);
-    await expect(atrium.listMemories('mom@home.example')).resolves.toEqual([]);
+    await expect(clonaar.listMemories('mom@home.example')).resolves.toEqual([]);
   });
 
   it('refuses a sign-in another site sent', async () => {

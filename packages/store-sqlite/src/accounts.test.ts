@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createAtrium, type PersonId } from '@atrium-memory/core';
+import { createClonaarMemory, type PersonId } from '@clonaar/core';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MIGRATIONS } from './migrations.js';
@@ -40,19 +40,19 @@ describe('members and administrators', () => {
   });
 
   it('remove a member with everything of theirs, keeping what they read in others’ logs', async () => {
-    const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-    await atrium.addMember({ handle: 'mom', displayName: 'Mom', admin: true });
-    await atrium.addMember({ handle: 'ravi', displayName: 'Ravi' });
-    await atrium.remember(MOM, ['Grows tomatoes']);
-    await atrium.remember(RAVI, ['Plays cricket']);
-    await atrium.approve(MOM, 'ravi');
-    await atrium.approve(RAVI, 'mom');
-    await atrium.ask(RAVI, { about: 'mom' });
-    await atrium.ask(MOM, { about: 'ravi' });
-    await atrium.issueToken(RAVI);
-    await atrium.sessions.startFor(RAVI);
-    await atrium.accounts.createLink(RAVI, MOM);
-    await atrium.accounts.setPassword(RAVI, 'cricket on sundays');
+    const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+    await clonaar.addMember({ handle: 'mom', displayName: 'Mom', admin: true });
+    await clonaar.addMember({ handle: 'ravi', displayName: 'Ravi' });
+    await clonaar.remember(MOM, ['Grows tomatoes']);
+    await clonaar.remember(RAVI, ['Plays cricket']);
+    await clonaar.approve(MOM, 'ravi');
+    await clonaar.approve(RAVI, 'mom');
+    await clonaar.ask(RAVI, { about: 'mom' });
+    await clonaar.ask(MOM, { about: 'ravi' });
+    await clonaar.issueToken(RAVI);
+    await clonaar.sessions.startFor(RAVI);
+    await clonaar.accounts.createLink(RAVI, MOM);
+    await clonaar.accounts.setPassword(RAVI, 'cricket on sundays');
     expect(await store.listAccountEvents(RAVI, 10)).toEqual([
       expect.objectContaining({ member: RAVI, kind: 'link-made', by: MOM }),
     ]);
@@ -118,13 +118,13 @@ describe('upgrading a database', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'atrium-upgrade-'));
+    dir = mkdtempSync(path.join(tmpdir(), 'clonaar-memory-upgrade-'));
   });
 
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it('keeps existing members, who start without a password and not as administrators', async () => {
-    const file = path.join(dir, 'atrium.db');
+    const file = path.join(dir, 'clonaar-memory.db');
     const old = new Database(file);
     for (const sql of MIGRATIONS.slice(0, 3)) {
       old.exec(sql);

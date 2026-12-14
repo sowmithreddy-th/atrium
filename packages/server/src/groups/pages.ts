@@ -216,7 +216,7 @@ export function groupPage(input: {
   <h2 id="invite">Invite people</h2>
   ${
     input.invite
-      ? `${copyBox('invite-link', 'Invite link', input.invite.url, { share: `Join ${group.title} on Atrium:`, hideLabel: true })}
+      ? `${copyBox('invite-link', 'Invite link', input.invite.url, { share: `Join ${group.title} on Clonaar Memory:`, hideLabel: true })}
   <p class="hint">Anyone with this link can join until ${day(input.invite.expiresAt)}. Only share it with people you trust.</p>
   ${
     group.admin

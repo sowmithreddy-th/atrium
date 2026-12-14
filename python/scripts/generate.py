@@ -4,7 +4,7 @@ Run from the `python` folder after changing the description below:
 
     uv run python scripts/generate.py && uv run ruff format src
 
-Every request itself is described once in `src/atrium_memory/_api.py`; this file only says which
+Every request itself is described once in `src/clonaar_memory/_api.py`; this file only says which
 method of which client sends it.
 """
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
-PACKAGE = Path(__file__).resolve().parent.parent / "src" / "atrium_memory"
+PACKAGE = Path(__file__).resolve().parent.parent / "src" / "clonaar_memory"
 
 
 class Method(NamedTuple):
@@ -69,7 +69,7 @@ GROUPS: dict[str, list[Method]] = {
             "readers: Readers",
             "Readers",
             "set_readers(readers)",
-            "Chooses who may read my shared memories: everyone on this Atrium, or only people I\n"
+            "Chooses who may read my shared memories: everyone on this server, or only people I\n"
             "        approve.",
         ),
         Method(
@@ -144,7 +144,7 @@ MEMBER: list[Method] = [
         "Answer",
         "ask(about, question, limit)",
         "Reads what another member has shared, best match to the question first.\n\n"
-        "        Raises ``AtriumApiError`` with code ``not_available`` when this member\n"
+        "        Raises ``ClonaarMemoryApiError`` with code ``not_available`` when this member\n"
         "        may not read them, whatever the reason.",
     ),
 ]
@@ -234,7 +234,7 @@ def client_class(
         "        timeout: float = DEFAULT_TIMEOUT,\n"
         f"        http_client: {http} | None = None,\n"
         "    ) -> None:\n"
-        '        """``base_url`` and ``token`` default to ``ATRIUM_BASE_URL`` and\n'
+        '        """``base_url`` and ``token`` default to ``CLONAAR_BASE_URL`` and\n'
         f'        ``{variable}``. ``timeout`` is in seconds."""\n'
         f'        base_url, token = settings(base_url, token, "{variable}")\n'
         f"        self._transport = {transport}(base_url, token, timeout, http_client)\n"
@@ -269,11 +269,11 @@ def module(is_async: bool) -> str:
             f"{body}"
         )
 
-    member = f"{prefix}Atrium"
+    member = f"{prefix}ClonaarMemory"
     example = [
-        f'{run}with {member}(base_url="https://atrium.example", token="atr_...") as atrium:',
-        f'    {wait}atrium.memories.save(["Is training for the Chicago marathon in October"])',
-        f'    answer = {wait}atrium.ask("mom", question="birthday gift ideas")',
+        f'{run}with {member}(base_url="https://clonaar.example", token="atr_...") as clonaar:',
+        f'    {wait}clonaar.memories.save(["Is training for the Chicago marathon in October"])',
+        f'    answer = {wait}clonaar.ask("mom", question="birthday gift ideas")',
     ]
     groups = "".join(
         f"        self.{group} = {prefix}{group.capitalize()}Resource(self._transport)\n"
@@ -282,8 +282,8 @@ def module(is_async: bool) -> str:
     parts.append(
         client_class(
             member,
-            "Acts for one member of an Atrium server.",
-            "ATRIUM_TOKEN",
+            "Acts for one member of a Clonaar Memory server.",
+            "CLONAAR_TOKEN",
             example,
             is_async,
             transport,
@@ -295,9 +295,9 @@ def module(is_async: bool) -> str:
         + closing(member, is_async)
     )
 
-    admin = f"{prefix}AtriumAdmin"
+    admin = f"{prefix}ClonaarMemoryAdmin"
     example = [
-        f'{run}with {admin}(base_url="https://atrium.example", token="...") as admin:',
+        f'{run}with {admin}(base_url="https://clonaar.example", token="...") as admin:',
         f'    {wait}admin.add_member("mom", "Mom")',
         f'    key = {wait}admin.issue_token("mom")  # shown once: give it to Mom',
     ]
@@ -305,7 +305,7 @@ def module(is_async: bool) -> str:
         client_class(
             admin,
             "The server administrator's operations: adding members and issuing their keys.",
-            "ATRIUM_ADMIN_TOKEN",
+            "CLONAAR_ADMIN_TOKEN",
             example,
             is_async,
             transport,

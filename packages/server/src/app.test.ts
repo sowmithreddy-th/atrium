@@ -1,5 +1,5 @@
-import { createAtrium, type Placer } from '@atrium-memory/core';
-import { SqliteStore } from '@atrium-memory/store-sqlite';
+import { createClonaarMemory, type Placer } from '@clonaar/core';
+import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 
@@ -27,8 +27,8 @@ let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
   store = await SqliteStore.open(':memory:');
-  const atrium = createAtrium({ store, placer, serverName: 'home.example' });
-  app = createApp({ atrium, adminToken: ADMIN });
+  const clonaar = createClonaarMemory({ store, placer, serverName: 'home.example' });
+  app = createApp({ clonaar, adminToken: ADMIN });
 });
 
 afterEach(() => store.close());
@@ -211,7 +211,7 @@ describe('member routes', () => {
 
     const exported = await call('GET', '/v1/memories/export', mom);
 
-    expect(exported.body).toMatchObject({ format: 'atrium-memories', version: 2 });
+    expect(exported.body).toMatchObject({ format: 'clonaar-memories', version: 2 });
     const memories = Array.from({ length: 1_500 }, (_, index) => ({
       text: `Fact number ${index} about the garden, the kitchen, the books and the long walks`,
       placement: 'shared',

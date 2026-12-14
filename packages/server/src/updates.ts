@@ -1,19 +1,19 @@
 import { createHash } from 'node:crypto';
-import type { AtriumStore } from '@atrium-memory/core';
+import type { ClonaarMemoryStore } from '@clonaar/core';
 
 /**
- * Once a day, on a day the server is used, Atrium asks GitHub whether a newer version is out, so the
+ * Once a day, on a day the server is used, Clonaar Memory asks GitHub whether a newer version is out, so the
  * administration page can say so. It downloads one small file attached to the newest release and
  * sends nothing of its own: no name, no address, no count of people, no identifier. GitHub counts
- * downloads of release files, so the daily count of this file is how many Atriums were used that
- * day. Administrators can turn it off on the administration page, or with `ATRIUM_UPDATE_CHECK=off`.
+ * downloads of release files, so the daily count of this file is how many Clonaar Memory servers were used that
+ * day. Administrators can turn it off on the administration page, or with `CLONAAR_UPDATE_CHECK=off`.
  *
- * The same file can carry one announcement from Atrium's makers. Members see it on
+ * The same file can carry one announcement from Clonaar Memory's makers. Members see it on
  * their page until they close it. Its links may only lead to the sites in `ANNOUNCEMENT_SITES`, so
  * nobody who gains control of the file can send people anywhere else; turning the check off stops it.
  */
 export const LATEST_URL =
-  'https://github.com/sowmithreddy-th/atrium/releases/latest/download/latest.json';
+  'https://github.com/sowmithreddy-th/clonaar-memory/releases/latest/download/latest.json';
 
 /** A check at most this often: a day. */
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -43,7 +43,7 @@ export function siteHash(host: string): string {
   return createHash('sha256').update(host.toLowerCase()).digest('hex');
 }
 
-/** One announcement from Atrium's makers, shown to every member until they close it. */
+/** One announcement from Clonaar Memory's makers, shown to every member until they close it. */
 export interface Announcement {
   /** Changes when the announcement does, so a new one shows again to those who closed the last. */
   readonly id: string;
@@ -84,10 +84,10 @@ export interface UpdateCheck {
 }
 
 export async function createUpdateCheck(options: {
-  store: AtriumStore;
+  store: ClonaarMemoryStore;
   /** This server's version. */
   version: string;
-  /** `false` when `ATRIUM_UPDATE_CHECK=off`. */
+  /** `false` when `CLONAAR_UPDATE_CHECK=off`. */
   allowed: boolean;
   fetch?: typeof fetch | undefined;
   now?: () => number;
@@ -160,7 +160,7 @@ export async function createUpdateCheck(options: {
     },
     async turn(value) {
       if (!options.allowed) {
-        return 'The check is turned off by ATRIUM_UPDATE_CHECK in the server’s environment; change it there.';
+        return 'The check is turned off by CLONAAR_UPDATE_CHECK in the server’s environment; change it there.';
       }
       off = !value;
       await store.putSettings({ [NAMES.off]: off ? 'true' : null });

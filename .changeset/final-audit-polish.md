@@ -1,7 +1,7 @@
 ---
-"@atrium-memory/server": patch
-"@atrium-memory/core": patch
-"@atrium-memory/client": patch
+"@clonaar/server": patch
+"@clonaar/core": patch
+"@clonaar/client": patch
 ---
 
 Finishing touches from a walk through every page in a real browser, on a phone and a computer.

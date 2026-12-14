@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 The new-version check on the administration page is one switch, "Tell me when a new version is out",

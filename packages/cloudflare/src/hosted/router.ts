@@ -1,4 +1,4 @@
-import { handleProblem, routeOf } from '@atrium-memory/core';
+import { handleProblem, routeOf } from '@clonaar/core';
 import { forgotPage, frontPage, respond, type Service, signInPage, signUpPage } from './pages.js';
 
 /**
@@ -38,7 +38,7 @@ export interface Invited {
 const JOIN =
   /^\/g\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/join\?invite=(atg_[A-Za-z0-9_-]{20,100})$/;
 
-const COOKIES = ['__Host-atrium-session', 'atrium-session'];
+const COOKIES = ['__Host-clonaar-session', 'clonaar-session'];
 
 /** The home a secret names, when it names a real username. */
 function homeOf(secret: string | undefined | null): string | undefined {

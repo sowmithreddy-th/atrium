@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-from atrium_memory import AsyncAtrium, AsyncAtriumAdmin, AtriumApiError
+from clonaar_memory import AsyncClonaarMemory, AsyncClonaarMemoryAdmin, ClonaarMemoryApiError
 
 from .conftest import Server
 
@@ -20,15 +20,15 @@ async def test_the_async_client_does_what_the_sync_one_does(
     server: Server, new_handle: Callable[[str], str]
 ) -> None:
     mom_handle, ravi_handle = new_handle("mom"), new_handle("ravi")
-    async with AsyncAtriumAdmin(base_url=server.base_url, token=server.admin_token) as admin:
+    async with AsyncClonaarMemoryAdmin(base_url=server.base_url, token=server.admin_token) as admin:
         await admin.add_member(mom_handle, "Mom")
         await admin.add_member(ravi_handle, "Ravi")
         mom_token = await admin.issue_token(mom_handle)
         ravi_token = await admin.issue_token(ravi_handle)
 
     async with (
-        AsyncAtrium(base_url=server.base_url, token=mom_token) as mom,
-        AsyncAtrium(base_url=server.base_url, token=ravi_token) as ravi,
+        AsyncClonaarMemory(base_url=server.base_url, token=mom_token) as mom,
+        AsyncClonaarMemory(base_url=server.base_url, token=ravi_token) as ravi,
     ):
         [saved] = await mom.memories.save(["Is getting back into gardening"])
         assert saved.memory is not None
@@ -39,6 +39,6 @@ async def test_the_async_client_does_what_the_sync_one_does(
         assert [memory.text for memory in answer.memories] == ["Is getting back into gardening"]
 
         await mom.blocks.add(ravi_handle)
-        with pytest.raises(AtriumApiError) as refused:
+        with pytest.raises(ClonaarMemoryApiError) as refused:
             await ravi.ask(mom_handle)
         assert refused.value.code == "not_available"

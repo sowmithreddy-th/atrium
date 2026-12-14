@@ -1,4 +1,4 @@
-import { type Atrium, type Member, type OpenKey, SESSION_TTL } from '@atrium-memory/core';
+import { type ClonaarMemory, type Member, type OpenKey, SESSION_TTL } from '@clonaar/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
@@ -55,12 +55,12 @@ export function returnPath(value: unknown): string {
  * refused. Pages carry no scripts.
  */
 export function createWebSessions(options: {
-  atrium: Atrium;
+  clonaar: ClonaarMemory;
   publicUrl?: string | undefined;
   /** Where signing in happens, when not on this server's own page (a home's service). */
   signInUrl?: ((next: string) => string) | undefined;
 }) {
-  const { atrium, publicUrl, signInUrl } = options;
+  const { clonaar, publicUrl, signInUrl } = options;
 
   /**
    * HTTPS if this request came that way, or came to the public address, which is HTTPS behind a
@@ -78,16 +78,18 @@ export function createWebSessions(options: {
     const target = new URL(publicUrl);
     return target.protocol === 'https:' && url.host === target.host;
   };
-  const cookieName = (c: Context) => (isSecure(c) ? '__Host-atrium-session' : 'atrium-session');
+  const cookieName = (c: Context) => (isSecure(c) ? '__Host-clonaar-session' : 'clonaar-session');
+  // A browser signed in while Clonaar Memory was called Atrium holds the cookie under this name.
+  const oldCookieName = (c: Context) => (isSecure(c) ? '__Host-atrium-session' : 'atrium-session');
 
   async function current(c: Context): Promise<{ token: string; member: Member } | null> {
-    const token = getCookie(c, cookieName(c));
-    const id = token ? await atrium.sessions.authenticate(token) : undefined;
+    const token = getCookie(c, cookieName(c)) ?? getCookie(c, oldCookieName(c));
+    const id = token ? await clonaar.sessions.authenticate(token) : undefined;
     if (!token || !id) {
       return null;
     }
     try {
-      return { token, member: await atrium.getMember(id) };
+      return { token, member: await clonaar.getMember(id) };
     } catch {
       return null;
     }
@@ -105,11 +107,12 @@ export function createWebSessions(options: {
 
   function clear(c: Context) {
     deleteCookie(c, cookieName(c), { path: '/', secure: isSecure(c) });
+    deleteCookie(c, oldCookieName(c), { path: '/', secure: isSecure(c) });
   }
 
   /** Signs a member in on this browser, ending nothing else. */
   async function start(c: Context, member: Member['id'], key?: OpenKey) {
-    const session = await atrium.sessions.startFor(member, key);
+    const session = await clonaar.sessions.startFor(member, key);
     keep(c, session.token);
   }
 
@@ -140,7 +143,7 @@ export function createWebSessions(options: {
       }
       c.set('member', session.member);
       c.set('session', session.token);
-      c.set('key', await atrium.vaults.withToken(session.token));
+      c.set('key', await clonaar.vaults.withToken(session.token));
       await next();
     });
 
@@ -151,9 +154,9 @@ export function createWebSessions(options: {
     start,
     signedIn,
     isSecure,
-    formToken: (session: string) => atrium.sessions.formToken(session),
+    formToken: (session: string) => clonaar.sessions.formToken(session),
     checkFormToken: (session: string, given: string) =>
-      atrium.sessions.checkFormToken(session, given),
+      clonaar.sessions.checkFormToken(session, given),
   };
 }
 

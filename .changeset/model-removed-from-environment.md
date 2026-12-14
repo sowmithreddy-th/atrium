@@ -1,5 +1,5 @@
 ---
-"@atrium-memory/server": patch
+"@clonaar/server": patch
 ---
 
 A server set up with its name and model only in the environment no longer sends every page round in

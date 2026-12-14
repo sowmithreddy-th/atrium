@@ -1,4 +1,4 @@
-import type { Memory } from '@atrium-memory/core';
+import type { Memory } from '@clonaar/core';
 
 /** Why a private memory is private, in words. */
 export function reasonText(memory: Memory): string {

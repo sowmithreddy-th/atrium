@@ -1,8 +1,8 @@
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 import type { Memory } from './model.js';
 import type { PersonId } from './person-id.js';
 import { hash } from './secrets.js';
-import type { AtriumStore } from './store.js';
+import type { ClonaarMemoryStore } from './store.js';
 import {
   type CopyHolder,
   isMembersOwn,
@@ -35,13 +35,13 @@ interface Payload {
   readonly reasons: Memory['reasons'];
 }
 
-export function createVaults(deps: { store: AtriumStore; now: () => Date }) {
+export function createVaults(deps: { store: ClonaarMemoryStore; now: () => Date }) {
   const { store, now } = deps;
 
   async function record(member: PersonId) {
     const found = await store.getVault(member);
     if (!found) {
-      throw new AtriumError('not_found', 'There is no lock to open.');
+      throw new ClonaarMemoryError('not_found', 'There is no lock to open.');
     }
     return found;
   }
@@ -226,7 +226,7 @@ export function createVaults(deps: { store: AtriumStore; now: () => Date }) {
 
     /** Locks the private ones among new memories before they are stored. */
     async protect(memories: readonly Memory[], key?: OpenKey): Promise<Memory[]> {
-      const vaults = new Map<PersonId, Awaited<ReturnType<AtriumStore['getVault']>>>();
+      const vaults = new Map<PersonId, Awaited<ReturnType<ClonaarMemoryStore['getVault']>>>();
       const out: Memory[] = [];
       for (const memory of memories) {
         if (memory.placement !== 'private' || isMembersOwn(memory.text)) {

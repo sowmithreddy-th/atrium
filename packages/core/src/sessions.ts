@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { WebSession } from './model.js';
 import type { PersonId } from './person-id.js';
 import { hash, routedSecret, sameText } from './secrets.js';
-import type { AtriumStore } from './store.js';
+import type { ClonaarMemoryStore } from './store.js';
 import type { OpenKey } from './vault.js';
 
 /**
@@ -30,9 +30,9 @@ export interface StartedSession {
 }
 
 export function createSessions(deps: {
-  store: AtriumStore;
+  store: ClonaarMemoryStore;
   now: () => Date;
-  /** Resolves a member's own access token, as `Atrium.authenticate` does. */
+  /** Resolves a member's own access token, as `Clonaar Memory.authenticate` does. */
   authenticateMember: (token: string) => Promise<PersonId | undefined>;
   /** Named in every session token, when a service routes them (see `routedSecret`). */
   route?: string | undefined;
@@ -106,6 +106,7 @@ export function createSessions(deps: {
      * the member's behalf. Derived from the session token, which it does not reveal.
      */
     formToken(token: string): string {
+      // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
       return createHash('sha256').update(`atrium-form:${token}`).digest('base64url');
     },
 

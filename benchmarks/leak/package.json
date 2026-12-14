@@ -1,5 +1,5 @@
 {
-  "name": "@atrium-memory/benchmark-leak",
+  "name": "@clonaar/benchmark-leak",
   "version": "0.0.0",
   "private": true,
   "description": "Measures whether tricky wording or planted instructions make the filter share what should stay private.",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-memory/filter": "workspace:*",
+    "@clonaar/filter": "workspace:*",
     "openai": "7.71.0"
   }
 }

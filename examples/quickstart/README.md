@@ -1,6 +1,6 @@
 # Quick start
 
-[`src/index.ts`](src/index.ts) walks through Atrium with two invented people, Mom and Ravi:
+[`src/index.ts`](src/index.ts) walks through Clonaar Memory with two invented people, Mom and Ravi:
 
 1. The administrator adds them and issues each a key.
 2. Mom saves four facts about herself, and the filter places each one.
@@ -12,7 +12,7 @@ appointment private, and refuse to store the PIN at all. Ravi then sees only the
 ```sh
 # From the repository root, with a server running (see ../README.md):
 pnpm build
-ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=... node examples/quickstart/dist/index.js
+CLONAAR_BASE_URL=http://127.0.0.1:8080 CLONAAR_ADMIN_TOKEN=... node examples/quickstart/dist/index.js
 ```
 
-It uses [`@atrium-memory/client`](../../packages/client).
+It uses [`@clonaar/client`](../../packages/client).

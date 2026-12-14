@@ -1,6 +1,6 @@
 # Technical report
 
-[`atrium.tex`](atrium.tex) is the technical report on Atrium: its design, the placement filter, and how
+[`clonaar-memory.tex`](clonaar-memory.tex) is the technical report on Clonaar Memory: its design, the placement filter, and how
 both were tested, including what the measurements taught us. References are in
 [`references.bib`](references.bib).
 
@@ -16,7 +16,7 @@ With [Docker](https://www.docker.com), from this folder:
 
 ```sh
 docker run --rm -v "$PWD:/work" -w /work texlive/texlive:latest-small \
-  latexmk -pdf -interaction=nonstopmode -halt-on-error atrium.tex
+  latexmk -pdf -interaction=nonstopmode -halt-on-error clonaar-memory.tex
 ```
 
-Or with a local TeX Live: `latexmk -pdf atrium.tex`. CI builds the report on every change.
+Or with a local TeX Live: `latexmk -pdf clonaar-memory.tex`. CI builds the report on every change.

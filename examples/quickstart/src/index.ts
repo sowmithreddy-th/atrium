@@ -1,17 +1,17 @@
 /**
- * Atrium in a few lines. Two people join a family server; Mom saves a few facts about herself;
+ * Clonaar Memory in a few lines. Two people join a family server; Mom saves a few facts about herself;
  * Ravi, on the same server, asks his assistant for gift ideas and reads only what she shared.
  *
  * Start a server first (see README.md), then:
- *   ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=... pnpm start
+ *   CLONAAR_BASE_URL=http://127.0.0.1:8080 CLONAAR_ADMIN_TOKEN=... pnpm start
  */
-import { AtriumAdmin, AtriumClient } from '@atrium-memory/client';
+import { ClonaarMemoryAdmin, ClonaarMemoryClient } from '@clonaar/client';
 
-const baseUrl = process.env.ATRIUM_BASE_URL ?? 'http://127.0.0.1:8080';
-const adminToken = process.env.ATRIUM_ADMIN_TOKEN ?? '';
+const baseUrl = process.env.CLONAAR_BASE_URL ?? 'http://127.0.0.1:8080';
+const adminToken = process.env.CLONAAR_ADMIN_TOKEN ?? '';
 
 // 1. The administrator adds the two members and gives each a key.
-const admin = new AtriumAdmin({ baseUrl, token: adminToken });
+const admin = new ClonaarMemoryAdmin({ baseUrl, token: adminToken });
 const existing = new Set((await admin.listMembers()).map((member) => member.id.split('@')[0]));
 for (const [handle, displayName] of [
   ['mom', 'Mom'],
@@ -21,10 +21,10 @@ for (const [handle, displayName] of [
     await admin.addMember({ handle, displayName });
   }
 }
-const mom = new AtriumClient({ baseUrl, token: await admin.issueToken('mom') });
-const ravi = new AtriumClient({ baseUrl, token: await admin.issueToken('ravi') });
+const mom = new ClonaarMemoryClient({ baseUrl, token: await admin.issueToken('mom') });
+const ravi = new ClonaarMemoryClient({ baseUrl, token: await admin.issueToken('ravi') });
 
-// 2. Mom saves facts about herself. Atrium places each one: shared, private, or never stored.
+// 2. Mom saves facts about herself. Clonaar Memory places each one: shared, private, or never stored.
 const results = await mom.memories.save([
   'Is getting back into gardening and wants to grow tomatoes this summer',
   'Loves Agatha Christie novels',

@@ -1,7 +1,7 @@
 ---
-"@atrium-memory/core": minor
-"@atrium-memory/store-sqlite": minor
-"@atrium-memory/server": minor
+"@clonaar/core": minor
+"@clonaar/store-sqlite": minor
+"@clonaar/server": minor
 ---
 
 **Sign-in history.** Each person's page lists every link made for them to choose a password, who

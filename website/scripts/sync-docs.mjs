@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPOSITORY = 'https://github.com/sowmithreddy-th/atrium';
+const REPOSITORY = 'https://github.com/sowmithreddy-th/clonaar-memory';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const content = path.join(root, 'website/src/content/docs');
 
@@ -19,7 +19,8 @@ export const SOURCES = [
     from: 'docs/api.md',
     to: 'reference/http-api',
     title: 'HTTP API',
-    description: 'Every route of the Atrium server: memories, approvals, blocks and asking.',
+    description:
+      'Every route of the Clonaar Memory server: memories, approvals, blocks and asking.',
   },
   {
     from: 'docs/memories-format.md',
@@ -32,7 +33,7 @@ export const SOURCES = [
     from: 'docs/mcp.md',
     to: 'reference/mcp',
     title: 'MCP connector',
-    description: 'The tools Atrium offers AI assistants, and how assistants sign in.',
+    description: 'The tools Clonaar Memory offers AI assistants, and how assistants sign in.',
   },
   {
     from: 'packages/client/README.md',
@@ -63,13 +64,13 @@ export const SOURCES = [
     from: 'docs/releasing.md',
     to: 'project/releasing',
     title: 'Releasing',
-    description: 'How Atrium is released, and the one-time setup before the first release.',
+    description: 'How Clonaar Memory is released, and the one-time setup before the first release.',
   },
   {
     from: 'docs/roadmap.md',
     to: 'project/roadmap',
     title: 'Roadmap',
-    description: 'The milestones Atrium is built in, and where it stands.',
+    description: 'The milestones Clonaar Memory is built in, and where it stands.',
   },
 ];
 
@@ -123,7 +124,7 @@ function convert(source) {
     if (/^\s*(```|~~~)/.test(line)) {
       inFence = !inFence;
     }
-    // The page title comes from the front matter, and the repository's "part of Atrium" and
+    // The page title comes from the front matter, and the repository's "part of Clonaar Memory" and
     // "under development" notes only make sense on GitHub.
     if (!inFence && /^> (Part of|Under development)/.test(line)) {
       continue;

@@ -2,11 +2,11 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
-const repository = 'https://github.com/sowmithreddy-th/atrium';
+const repository = 'https://github.com/sowmithreddy-th/clonaar-memory';
 
-// The site is served from GitHub Pages under /atrium until it has a domain of its own.
-const site = process.env.ATRIUM_SITE_URL ?? 'https://sowmithreddy-th.github.io';
-const base = process.env.ATRIUM_SITE_BASE ?? '/atrium';
+// The site is served from GitHub Pages under /clonaar until it has a domain of its own.
+const site = process.env.CLONAAR_SITE_URL ?? 'https://sowmithreddy-th.github.io';
+const base = process.env.CLONAAR_SITE_BASE ?? '/clonaar-memory';
 
 export default defineConfig({
   site,
@@ -14,9 +14,9 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     starlight({
-      title: 'Atrium',
+      title: 'Clonaar Memory',
       description:
-        'Your AI knows you. Atrium lets it know your people: it draws on what your family and friends chose to share to plan, decide and get things right for each of them, while their private facts stay private.',
+        'Your AI knows you. Clonaar Memory lets it know your people: it draws on what your family and friends chose to share to plan, decide and get things right for each of them, while their private facts stay private.',
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repository }],

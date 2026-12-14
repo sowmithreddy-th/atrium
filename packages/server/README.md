@@ -1,9 +1,9 @@
-# @atrium-memory/server
+# @clonaar/server
 
-The Atrium server: an HTTP API where each member's memories are placed as shared or private, and
-members of the same Atrium can ask about each other.
+The Clonaar Memory server: an HTTP API where each member's memories are placed as shared or private, and
+members of the same server can ask about each other.
 
-> Part of [Atrium](../../README.md). Under development.
+> Part of [Clonaar Memory](../../README.md). Under development.
 
 It also serves an [MCP connector](../../docs/mcp.md) at `/mcp`, so AI assistants can save and ask
 directly, a web page for members at `/account`, and one for administrators at `/admin`.
@@ -14,7 +14,7 @@ From the repository root, with the published image:
 
 ```sh
 docker compose up --detach
-docker compose logs atrium
+docker compose logs clonaar-memory
 ```
 
 To build the image from this repository instead, for example to try a change:
@@ -34,7 +34,7 @@ node packages/server/dist/main.js
 Nothing needs configuring first. The log shows a link to the setup page, with a one-time setup code:
 
 ```text
-Atrium is not set up yet. To set it up, open http://localhost:8080/setup?code=K7QM-3XPA-9HTN
+Clonaar Memory is not set up yet. To set it up, open http://localhost:8080/setup?code=K7QM-3XPA-9HTN
 ```
 
 The page asks for the server's name, the model that sorts facts (checked before it is saved) and the
@@ -52,19 +52,19 @@ elsewhere. A published image arrives with the first release.
 Any setting can be fixed with an environment variable instead, or in a `.env` file beside
 `compose.yaml`. A fixed setting wins, and the pages show it but cannot change it.
 
-| Variable                | Default     | Meaning                                                     |
-| ----------------------- | ----------- | ----------------------------------------------------------- |
-| `ATRIUM_SERVER_NAME`    |             | The host name in member addresses, such as `family.example` |
-| `ATRIUM_PUBLIC_URL`     |             | The HTTPS address members use; turns on assistant sign-in   |
-| `ATRIUM_MODEL_PROVIDER` |             | `anthropic` or `openai`                                     |
-| `ATRIUM_MODEL`          |             | The model the filter uses; required with the provider       |
-| `ATRIUM_MODEL_BASE_URL` |             | An OpenAI-compatible server, for example a local Ollama     |
-| `ATRIUM_ADMIN_TOKEN`    |             | At least 32 characters; lets scripts use the admin API      |
-| `ATRIUM_DATABASE`       | `atrium.db` | Path of the SQLite file                                     |
-| `ATRIUM_HOST`           | `127.0.0.1` | Address to listen on                                        |
-| `ATRIUM_PORT`           | `8080`      | Port to listen on                                           |
-| `ATRIUM_HOST_PORT`      | `8080`      | With Docker Compose, the port on your computer              |
-| `ATRIUM_VERSION`        | `latest`    | With Docker Compose, the version to run, such as `0.1`      |
+| Variable                 | Default             | Meaning                                                     |
+| ------------------------ | ------------------- | ----------------------------------------------------------- |
+| `CLONAAR_SERVER_NAME`    |                     | The host name in member addresses, such as `family.example` |
+| `CLONAAR_PUBLIC_URL`     |                     | The HTTPS address members use; turns on assistant sign-in   |
+| `CLONAAR_MODEL_PROVIDER` |                     | `anthropic` or `openai`                                     |
+| `CLONAAR_MODEL`          |                     | The model the filter uses; required with the provider       |
+| `CLONAAR_MODEL_BASE_URL` |                     | An OpenAI-compatible server, for example a local Ollama     |
+| `CLONAAR_ADMIN_TOKEN`    |                     | At least 32 characters; lets scripts use the admin API      |
+| `CLONAAR_DATABASE`       | `clonaar-memory.db` | Path of the SQLite file                                     |
+| `CLONAAR_HOST`           | `127.0.0.1`         | Address to listen on                                        |
+| `CLONAAR_PORT`           | `8080`              | Port to listen on                                           |
+| `CLONAAR_HOST_PORT`      | `8080`              | With Docker Compose, the port on your computer              |
+| `CLONAAR_VERSION`        | `latest`            | With Docker Compose, the version to run, such as `0.1`      |
 
 The model's key goes in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; a local OpenAI-compatible server
 may need none. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).
@@ -93,7 +93,7 @@ The full reference is in [docs/api.md](../../docs/api.md).
 If the only administrator forgets their password, make a reset link on the server's machine:
 
 ```sh
-docker compose exec atrium node dist/main.js reset-password priya   # with Docker
+docker compose exec clonaar-memory node dist/main.js reset-password priya   # with Docker
 node packages/server/dist/main.js reset-password priya              # with Node.js
 ```
 
@@ -115,8 +115,8 @@ changes. Five wrong passwords pause signing in for that username.
 Only the statements members save, to the model provider you chose, so the filter can place them,
 and one tiny request to check a model when it is set. Once a day, on a day it is used, the server
 also downloads a small public file from GitHub to see whether a newer version is out. It sends
-nothing about anyone; GitHub's count of those downloads is how many Atriums are in use. Turn it off
-on the administration page or with `ATRIUM_UPDATE_CHECK=off`.
+nothing about anyone; GitHub's count of those downloads is how many Clonaar Memory servers are in use. Turn it off
+on the administration page or with `CLONAAR_UPDATE_CHECK=off`.
 
 ## License
 

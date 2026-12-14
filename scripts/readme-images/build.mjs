@@ -1,4 +1,4 @@
-// Makes every picture in the README, light and dark, from a real Atrium:
+// Makes every picture in the README, light and dark, from a real Clonaar Memory:
 //
 //   docs/images/banner-*.png          the banner
 //   docs/images/member-page-*.png     Arun's page (Ravi's dad): the numbers at the top and his memories
@@ -21,7 +21,7 @@ import { buildScene } from './scene.mjs';
 
 const images = fileURLToPath(new URL('../../docs/images/', import.meta.url));
 const here = fileURLToPath(new URL('.', import.meta.url));
-const work = mkdtempSync(join(tmpdir(), 'atrium-readme-'));
+const work = mkdtempSync(join(tmpdir(), 'clonaar-memory-readme-'));
 const THEMES = ['light', 'dark'];
 
 /**
@@ -49,7 +49,7 @@ function pageShot(html, out, { width, dark }) {
 }
 
 try {
-  console.log("Building Ravi's people in a real Atrium (the first run asks the model)…");
+  console.log("Building Ravi's people in a real Clonaar Memory (the first run asks the model)…");
   const scene = await buildScene();
   const jobs = [];
   screenshot(socialHtml(), fileURLToPath(new URL('../../website/public/og.png', import.meta.url)), {

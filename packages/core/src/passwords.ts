@@ -1,5 +1,5 @@
 import { type ScryptOptions, scrypt, timingSafeEqual } from 'node:crypto';
-import { AtriumError } from './errors.js';
+import { ClonaarMemoryError } from './errors.js';
 
 /**
  * Passwords. The slow, guess-resistant step is PBKDF2-SHA256 with 600,000 rounds, the count OWASP
@@ -51,6 +51,7 @@ export function passwordKeyMember(value: string): string | undefined {
 
 /** The salt of a member's password key. The page's script builds the same string. */
 export function passwordKeySalt(member: string): string {
+  // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
   return `atrium-password:${member}`;
 }
 
@@ -95,7 +96,7 @@ export async function passwordKeyFor(input: string, member: string): Promise<str
   try {
     return await derivePasswordKey(input, member);
   } catch {
-    throw new AtriumError('forbidden', PASSWORD_NEEDS_PAGE);
+    throw new ClonaarMemoryError('forbidden', PASSWORD_NEEDS_PAGE);
   }
 }
 
