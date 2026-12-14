@@ -31,21 +31,6 @@ private, and passwords are never kept. Nobody sorts anything by hand.
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
 
-## Our vision
-
-Every AI assistant is being built to know one person. But people don't live alone: most of what
-matters — a weekend away, a dinner, a hard choice, a gift — involves the people around you. Today
-each person's AI keeps them in a sealed room, and the only way to open it is to open everything:
-their tastes and plans, but also their health, their money and their worries.
-
-**We believe the people in your life should be able to lend your AI what they know about themselves,
-on their terms.** Only what they choose to share, read only by the people they let in, with the private
-parts never leaving. Not a copy of anyone, and never an AI speaking for them: just the people you
-love, a little closer in every answer.
-
-Atrium is an open, self-hosted start that any assistant can join through an open standard. If you
-want AI that brings people together without exposing them, build it with us.
-
 ## Memory with two sides
 
 Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
@@ -192,6 +177,9 @@ version, choose **Watch → Custom → Releases** at the top of this page, and G
 one is published.
 
 ## Development
+
+Atrium is open: any assistant can join it through the Model Context Protocol, and every part of it
+is here. If you want AI that brings people closer while what's private stays private, build it with us.
 
 Requires Node.js 22 or later and [pnpm](https://pnpm.io).
 
