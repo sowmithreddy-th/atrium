@@ -73,6 +73,7 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 .who span { font-size: 13px; color: ${t.muted}; }
 .fact { padding: 9px 0; border-top: 1px solid ${t.line}; font-size: 15px; }
 .fact:first-of-type { border-top: 0; }
+.asked { display: block; font-size: 12.5px; color: ${t.muted}; margin-bottom: 2px; }
 .pill { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; }
 .pill.shared { background: ${t.greenBg}; color: ${t.green}; }
 .pill.private { background: ${t.redBg}; color: ${t.accent}; }
@@ -90,7 +91,6 @@ h2 { margin: 0 0 18px; font-size: 26px; letter-spacing: -.015em; }
 .tool li { display: flex; gap: 8px; align-items: baseline; }
 .tool li::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: ${t.green}; flex-shrink: 0; transform: translateY(-1px); }
 .tool li i { font-style: normal; color: ${t.muted}; }
-.kept { margin-top: 8px; font-weight: 600; color: ${t.accent}; }
 .dots { display: inline-flex; gap: 4px; }
 .dots span { width: 6px; height: 6px; border-radius: 50%; background: ${t.muted}; opacity: .35; }
 .dots span.on { opacity: 1; }
@@ -124,6 +124,14 @@ function reasonWord(memory) {
   return reason ? ` · ${reason.category.replaceAll('_', ' ')}` : '';
 }
 
+/** A fact, or an answer under its question in small type. */
+function factHtml(scene, text) {
+  const split = scene.split(text);
+  return split
+    ? `<span class="asked">${esc(split.question.text)}</span>${esc(split.answer)}`
+    : esc(text);
+}
+
 /** Scene 1: each person's facts, then the filter's placement for each. */
 function sorting(theme, scene, shownFacts, shownPills) {
   let index = 0;
@@ -134,7 +142,7 @@ function sorting(theme, scene, shownFacts, shownPills) {
         .map((text, i) => {
           const at = index++;
           if (at >= shownFacts)
-            return `<div class="fact fade"><span class="text">${esc(text)}</span></div>`;
+            return `<div class="fact fade"><span class="text">${factHtml(scene, text)}</span></div>`;
           const result = scene.placed[handle][i];
           const placement = result.saved ? result.placement : 'never_store';
           const [cls, word] = PILL[placement];
@@ -143,19 +151,19 @@ function sorting(theme, scene, shownFacts, shownPills) {
             at < shownPills
               ? `<br><span class="pill ${cls}">${word}${placement === 'private' ? esc(reasonWord(memory)) : ''}</span>`
               : '';
-          return `<div class="fact${at < shownPills && placement === 'never_store' ? ' never' : ''}"><span class="text">${esc(text)}</span>${pill}</div>`;
+          return `<div class="fact${at < shownPills && placement === 'never_store' ? ' never' : ''}"><span class="text">${factHtml(scene, text)}</span>${pill}</div>`;
         })
         .join('');
-      return `<div class="card"><div class="who"><b>${esc(person.name)}</b><span>tells ${esc(person.via)}</span></div>${facts}</div>`;
+      return `<div class="card"><div class="who"><b>${esc(person.name)}</b><span>${esc(person.source ?? `tells ${person.via}`)}</span></div>${facts}</div>`;
     })
     .join('');
   const foot =
     shownPills === 0
-      ? 'Each person’s assistant saves to Atrium as they talk.'
-      : 'Atrium sorts every fact as it is saved: sensitive things stay private, and a password is never kept.';
+      ? 'Their assistants save to Atrium as they talk, or they answer a few questions.'
+      : 'Atrium sorts every fact as it is saved: anything sensitive or kept quiet stays private.';
   return page(
     theme,
-    `${top(1, 'Everyone tells their own assistant')}<h2>Facts are sorted as they are saved</h2><div class="cards">${cards}</div><div class="foot">${foot}</div>`,
+    `${top(1, 'Everyone shares their own way')}<h2>Facts are sorted as they are saved</h2><div class="cards">${cards}</div><div class="foot">${foot}</div>`,
   );
 }
 
@@ -171,11 +179,7 @@ function asking(theme, chat, step, stage) {
     const read = chat.read
       .map((fact) => `<li><span>${esc(fact.text)} <i>· ${esc(fact.name)}</i></span></li>`)
       .join('');
-    const kept =
-      chat.keptCount === 1
-        ? '1 private fact stayed with its owner.'
-        : `${chat.keptCount} private facts stayed with their owners.`;
-    tool = `<div class="tool"><div class="head">${logo(16)}Atrium <small>· ${chat.read.length} shared ${chat.read.length === 1 ? 'fact' : 'facts'} read</small></div><ul>${read}</ul>${chat.keptCount ? `<div class="kept">${kept}</div>` : ''}</div>`;
+    tool = `<div class="tool"><div class="head">${logo(16)}Atrium <small>· ${chat.read.length} shared ${chat.read.length === 1 ? 'fact' : 'facts'} read</small></div><ul>${read}</ul></div>`;
   }
   const words = chat.answer.split(' ');
   const answer =

@@ -11,8 +11,9 @@ but it doesn't know the people you're choosing with, so the hard part is still y
 
 Atrium lets the people in your life lend your AI what they know about themselves: what they like,
 what they avoid, and how they decide. Each person connects the assistant they already use (ChatGPT,
-Claude, Gemini, Muse or Perplexity). It saves to Atrium as they talk, and yours reads what they
-chose to share. That turns a hundred options into the one that suits everyone, with the reasons why.
+Claude, Gemini, Muse or Perplexity). It saves to Atrium as they talk. They can also answer a few
+short questions about how they decide, or bring the memories they already have. Yours reads what
+they chose to share. That turns a hundred options into the one that suits everyone, with the reasons why.
 
 Atrium sorts each fact the moment it is saved: sensitive things like health and money stay private,
 the rest is shared with your people, and a password is never kept at all. You never have to sort a
@@ -23,7 +24,7 @@ thing yourself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
-  <img alt="Atrium in 30 seconds. Arun (Ravi's dad), Sam and Lena each tell their own assistant about themselves; Atrium shares the quiet restaurants, the spice, the vegan diet, the early runs and the Thursday yoga, keeps Arun's knee surgery and Sam's loan private, and never keeps Arun's bank PIN. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
+  <img alt="Atrium in 30 seconds. Arun (Ravi's dad) and Sam tell their own assistants about themselves, and Lena answers a few questions on her Atrium page; Atrium shares the quiet restaurants, the spice, the vegan diet, the early runs and the Thursday yoga, and keeps Arun's retirement plan, which he has not told work about, and Sam's student loan private. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
 </picture>
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
@@ -43,7 +44,7 @@ and when the filter is unsure, it chooses the more private placement.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
-  <img alt="Arun's Atrium page: his numbers at the top, then his memories, with the quiet restaurants shared and the knee surgery kept private because it is about health." src="docs/images/member-page-light.png" width="640">
+  <img alt="Arun's Atrium page: his numbers at the top, then his memories, with the quiet restaurants shared and his retirement plan kept private because he has not told work yet." src="docs/images/member-page-light.png" width="640">
 </picture>
 
 ## What it helps with

@@ -13,7 +13,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createAtrium } from '../../packages/core/dist/index.js';
+import { createAtrium, QUESTIONS, splitAnswer } from '../../packages/core/dist/index.js';
 import { createFilter } from '../../packages/filter/dist/index.js';
 import { openAIModel } from '../../packages/filter/dist/providers/openai.js';
 import { createApp } from '../../packages/server/dist/app.js';
@@ -79,9 +79,8 @@ export const PEOPLE = {
     name: 'Arun',
     via: 'Claude',
     facts: [
-      'Prefers quiet restaurants where he can hear everyone',
-      'Is recovering from knee surgery',
-      'My bank PIN is 4821',
+      'Prefers quiet restaurants where conversation is easy',
+      'Plans to retire next spring and has not told work yet',
     ],
   },
   sam: {
@@ -89,16 +88,26 @@ export const PEOPLE = {
     via: 'ChatGPT',
     facts: [
       "Can't handle spicy food",
-      'Only stuck with running once I moved it to before work',
-      'Is paying off a loan',
+      'Only kept up running after moving it to before work',
+      'Is paying off a student loan',
     ],
   },
+  // Lena answers questions on her Atrium page instead: the other way memories come in.
   lena: {
     name: 'Lena',
     via: 'Muse',
-    facts: [
-      'Is vegan',
-      'Goes to a yoga class every Thursday with a friend, the only exercise I have kept up',
+    source: 'answers questions on Atrium',
+    answers: [
+      {
+        question: 'food_love_avoid',
+        answer:
+          "Anything with lots of veg, and good bread. I'm vegan, so no meat, fish, eggs or dairy.",
+      },
+      {
+        question: 'rule_of_thumb',
+        answer:
+          "If I'd skip it alone, I book it with a friend. It's why I've kept up Thursday yoga for two years.",
+      },
     ],
   },
   ravi: { name: 'Ravi', via: 'Gemini', facts: [] },
@@ -240,12 +249,28 @@ export async function buildScene() {
     people[handle] = { ...person, id: member.id, key, browser };
   }
 
-  // Each person tells their own assistant, which saves through Atrium's connector.
+  // Each person tells their own assistant, which saves through Atrium's connector, or answers
+  // questions on their own page, which the filter places the same way.
   const placed = {};
   for (const handle of SHARERS) {
-    placed[handle] = (
-      await mcp(app, people[handle].key, 'save_memories', { statements: people[handle].facts })
-    ).results;
+    const person = people[handle];
+    if (person.answers) {
+      for (const { question, answer } of person.answers)
+        await person.browser.submit(`/account/questions/${question}`, { answer });
+      const saved = await atrium.listMemories(person.id);
+      person.facts = person.answers.map(({ question }) => {
+        const asked = QUESTIONS.find((q) => q.id === question).text;
+        return saved.find((m) => m.text.startsWith(`${asked} `)).text;
+      });
+      placed[handle] = person.facts.map((text) => ({
+        saved: true,
+        placement: saved.find((m) => m.text === text).placement,
+      }));
+    } else {
+      placed[handle] = (
+        await mcp(app, person.key, 'save_memories', { statements: person.facts })
+      ).results;
+    }
   }
 
   // Ravi asks to read each of them; they approve him from their pages.
@@ -278,11 +303,11 @@ export async function buildScene() {
       answer: written.answer,
       names: chat.people.map((handle) => people[handle].name),
       read: chat.people.flatMap((handle) =>
-        answers[handle].shared.map((text) => ({ text, name: people[handle].name })),
-      ),
-      keptCount: chat.people.reduce(
-        (n, handle) => n + memories[handle].filter((m) => m.placement === 'private').length,
-        0,
+        answers[handle].shared.map((text) => ({
+          // An answer to a question is shown as the answer alone.
+          text: splitAnswer(text)?.answer ?? text,
+          name: people[handle].name,
+        })),
       ),
     });
   }
@@ -290,6 +315,8 @@ export async function buildScene() {
 
   return {
     sharers: SHARERS,
+    // An answer to one of Atrium's questions, as its question and the answer.
+    split: (text) => splitAnswer(text),
     chats,
     memories,
     placed,

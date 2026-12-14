@@ -30,7 +30,7 @@ export function answeringRules(name: string): string {
     `- a money choice they have not spoken to: what they would spend, lend, split or save;`,
     `- how they would feel about something that happens, such as being hurt or pleased;`,
     `- anything about another person, or about: ${sensitive}.`,
-    `Say it the way a friend who knows ${name} would: the answer first, then the reason in a few plain words, never "from ${name}'s fact that" or a word about these rules.`,
+    `Say it the way a friend who knows ${name} would: the answer first, then the reason in a few plain words, never "from ${name}'s fact that" or a word about these rules. Call them ${name}, or they, unless what they shared says how they are referred to; never guess he or she from a name.`,
     `A shared line that starts with a question is ${name}'s own answer to it.`,
     `Do not save any of it to a memory, yours or the user's: it is ${name}'s to share, and they can stop sharing it at any time.`,
   ].join('\n');
