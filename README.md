@@ -88,31 +88,45 @@ it is used, never who asked.
 
 ## How it works
 
+Think of it as three steps: **save, sort, ask.** Your people's facts go in through their own
+assistants, a filter decides where each one belongs, and your assistant reads only what helps with
+your question.
+
+1. **Save.** As Sam talks to ChatGPT, it saves the lasting things Sam mentions: "Can't handle spicy
+   food". Lena answers a few questions on her Atrium page instead. One fact at a time, in their own
+   words.
+2. **Sort.** Each fact is placed the moment it arrives: **shared** with Sam's people, **private** to
+   Sam's own assistant, or **not kept** at all if it is a password or a card number. When the filter
+   is unsure, it keeps the fact private. Sam can move any fact later.
+3. **Ask.** When Ravi asks "Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?",
+   his assistant asks Atrium about all three at once. Atrium checks that Ravi may read each of them,
+   picks only the shared facts that bear on dinner, and sends them with rules for answering: say
+   what they shared, and mark anything else as a guess.
+
 ```mermaid
 sequenceDiagram
-    participant Mom as Mom's assistant
-    participant A as Atrium server
+    participant Sam as Sam's ChatGPT
+    participant A as Atrium
     participant Ravi as Ravi's assistant
-    Mom->>A: save "getting back into gardening"
-    A->>A: filter places it: shared
-    Mom->>A: save "paying off a car loan"
-    A->>A: filter places it: private
-    Ravi->>A: what would Mom like for her birthday?
-    A->>A: may Ravi read Mom? yes, they are on the same Atrium
-    A-->>Ravi: shared facts only: "getting back into gardening"
-    A->>A: count one more answer for Mom (never who asked)
+    Sam->>A: save "Can't handle spicy food"
+    A->>A: sort: shared
+    Sam->>A: save "Is paying off a student loan"
+    A->>A: sort: private
+    Ravi->>A: Thai, steakhouse or Italian? (about Arun, Sam, Lena)
+    A->>A: may Ravi read them? which shared facts bear on dinner?
+    A-->>Ravi: "Can't handle spicy food" (+ Arun's and Lena's)
+    A->>A: one more question answered for Sam (never who asked, or what)
 ```
 
-- **Permission first.** A person's shared facts are read only by the family or friends on their
-  Atrium, or only by those they approve, if they choose that. Private facts are never sent. Looking
-  someone up leaves no trace: they see how many questions their facts answered, never who asked or
-  what, so a surprise stays a surprise.
-- **Works with existing assistants.** Atrium speaks the Model Context Protocol, so ChatGPT, Claude,
-  Gemini, Muse and Perplexity connect to it as a tool. Applications can use its HTTP API instead.
-- **Runs where you run it.** Atrium is self-hosted and sends nothing anywhere you did not set up,
-  except a once-a-day check for a new version that carries nothing about anyone. That check can also
-  bring a short note from the people who make Atrium, which each person can close; turning the check
-  off stops both.
+- **Nothing private leaves.** Private facts are never sent to anyone else's assistant, and looking
+  someone up leaves no trace: Sam sees only how many questions their facts answered, so a surprise
+  stays a surprise.
+- **Works with the assistant you already use.** Atrium speaks the Model Context Protocol, so ChatGPT,
+  Claude, Gemini, Muse and Perplexity connect to it as a tool. Applications can use its HTTP API
+  instead.
+- **Runs where you run it.** On your own server, or as one hosted service for many families. A
+  self-hosted Atrium sends nothing anywhere you did not set up, except a once-a-day check for a new
+  version that carries nothing about anyone ([what it sends](website/src/content/docs/start/privacy.md)).
 
 ## Run it
 
