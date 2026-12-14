@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/server": minor
-"@atrium-ai/core": minor
-"@atrium-ai/filter": minor
+"@atrium-memory/server": minor
+"@atrium-memory/core": minor
+"@atrium-memory/filter": minor
 ---
 
 Asking about people now works the way a plan for a group needs, and sends only what the question needs.

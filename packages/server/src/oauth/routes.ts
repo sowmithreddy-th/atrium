@@ -1,4 +1,4 @@
-import { type Atrium, AtriumError } from '@atrium-ai/core';
+import { type Atrium, AtriumError } from '@atrium-memory/core';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';

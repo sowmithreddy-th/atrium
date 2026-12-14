@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/server": minor
-"@atrium-ai/store-sqlite": minor
+"@atrium-memory/core": minor
+"@atrium-memory/server": minor
+"@atrium-memory/store-sqlite": minor
 ---
 
 Passwords are now turned into a "password key" in the person's own browser before they are sent:

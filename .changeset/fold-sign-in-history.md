@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 "Sign-in history" under Password is folded behind a toggle, like a security log, instead of always

@@ -1,12 +1,12 @@
-# @atrium-ai/store-sqlite
+# @atrium-memory/store-sqlite
 
 Keeps Atrium's members, memories, who may read them, approvals and blocks in a single SQLite file.
 
 > Part of [Atrium](../../README.md). Under development.
 
 ```ts
-import { createAtrium } from '@atrium-ai/core';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { createAtrium } from '@atrium-memory/core';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 
 const store = SqliteStore.open('atrium.db');
 const atrium = createAtrium({ store, placer, serverName: 'family.example' });

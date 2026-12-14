@@ -10,7 +10,7 @@ Start a server and set ATRIUM_BASE_URL and ATRIUM_ADMIN_TOKEN (see README.md), t
 
 import os
 
-from atrium_ai import Atrium, AtriumAdmin
+from atrium_memory import Atrium, AtriumAdmin
 
 base_url = os.environ.get("ATRIUM_BASE_URL", "http://127.0.0.1:8080")
 

@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/core": patch
+"@atrium-memory/core": patch
 ---
 
 Signing in with a username that has no password, on Atrium for Cloudflare, no longer fails with a

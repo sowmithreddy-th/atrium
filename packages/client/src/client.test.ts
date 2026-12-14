@@ -1,6 +1,6 @@
-import { createAtrium, type Placer } from '@atrium-ai/core';
-import { createApp } from '@atrium-ai/server';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { createAtrium, type Placer } from '@atrium-memory/core';
+import { createApp } from '@atrium-memory/server';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AtriumAdmin, AtriumClient } from './client.js';
 import { AtriumApiError } from './http.js';

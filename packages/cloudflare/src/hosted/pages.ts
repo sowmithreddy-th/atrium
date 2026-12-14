@@ -1,5 +1,5 @@
-import { HANDLE_MAX, PASSWORD_LENGTH } from '@atrium-ai/core';
-import { escapeHtml, type Page, renderPage, STYLE } from '@atrium-ai/server';
+import { HANDLE_MAX, PASSWORD_LENGTH } from '@atrium-memory/core';
+import { escapeHtml, type Page, renderPage, STYLE } from '@atrium-memory/server';
 import type { Invited } from './router.js';
 
 /** What the service's own pages say about it. */

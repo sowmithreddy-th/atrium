@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 People on the member's page now shows the first five, then **See all N people**, which opens

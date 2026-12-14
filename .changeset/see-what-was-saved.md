@@ -1,8 +1,8 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/store-sqlite": minor
-"@atrium-ai/server": minor
-"@atrium-ai/client": minor
+"@atrium-memory/core": minor
+"@atrium-memory/store-sqlite": minor
+"@atrium-memory/server": minor
+"@atrium-memory/client": minor
 ---
 
 See that saving works:

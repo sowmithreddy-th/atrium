@@ -6,7 +6,7 @@ import {
   type QuestionGroup,
   splitAnswer,
   TIPS_IT,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { escapeHtml } from '../html.js';
 import { action, formToken } from '../web/ui.js';
 import { reasonText } from './placement.js';

@@ -5,7 +5,7 @@ import {
   LIMITS,
   type OpenKey,
   type PersonId,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';

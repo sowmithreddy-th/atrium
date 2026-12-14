@@ -22,9 +22,9 @@
     "version-packages": "changeset version && node scripts/release/sync-python-version.mjs && pnpm build && node scripts/release/cloudflare-deploy.mjs && biome format --write .",
     "format": "biome check --write .",
     "changeset": "changeset",
-    "benchmark": "pnpm --filter @atrium-ai/benchmark-placement start",
-    "benchmark:leak": "pnpm --filter @atrium-ai/benchmark-leak start",
-    "docs:dev": "pnpm --filter @atrium-ai/website dev",
+    "benchmark": "pnpm --filter @atrium-memory/benchmark-placement start",
+    "benchmark:leak": "pnpm --filter @atrium-memory/benchmark-leak start",
+    "docs:dev": "pnpm --filter @atrium-memory/website dev",
     "readme-images": "node scripts/readme-images/build.mjs"
   },
   "devDependencies": {

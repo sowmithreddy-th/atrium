@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/server": minor
-"@atrium-ai/client": minor
+"@atrium-memory/core": minor
+"@atrium-memory/server": minor
+"@atrium-memory/client": minor
 ---
 
 How someone decides, not only what they like:

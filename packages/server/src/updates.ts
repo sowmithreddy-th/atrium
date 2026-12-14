@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AtriumStore } from '@atrium-ai/core';
+import type { AtriumStore } from '@atrium-memory/core';
 
 /**
  * Once a day, on a day the server is used, Atrium asks GitHub whether a newer version is out, so the

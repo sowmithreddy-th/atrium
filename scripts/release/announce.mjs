@@ -13,7 +13,7 @@ const repository = process.env.GITHUB_REPOSITORY ?? 'sowmithreddy-th/atrium';
 const version = JSON.parse(
   readFileSync(path.join(root, 'packages/server/package.json'), 'utf8'),
 ).version;
-const tag = `@atrium-ai/server@${version}`;
+const tag = `@atrium-memory/server@${version}`;
 const file = writeLatest({
   version,
   url: `https://github.com/${repository}/releases/tag/${encodeURIComponent(tag)}`,

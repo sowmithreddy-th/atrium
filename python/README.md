@@ -1,4 +1,4 @@
-# atrium-ai
+# atrium-memory
 
 A typed Python client for the [Atrium](https://github.com/sowmithreddy-th/atrium) server, for apps and
 agents. It has one dependency, [httpx](https://www.python-httpx.org), and comes in a normal and an
@@ -9,7 +9,7 @@ async version with the same methods. Requires Python 3.11 or later.
 ## Acting for a member
 
 ```python
-from atrium_ai import Atrium
+from atrium_memory import Atrium
 
 # Reads ATRIUM_BASE_URL and ATRIUM_TOKEN (the member's access key, atr_…) when not passed.
 with Atrium(base_url="https://atrium.example", token="atr_...") as atrium:
@@ -25,7 +25,7 @@ with Atrium(base_url="https://atrium.example", token="atr_...") as atrium:
 The async client is the same with `await`:
 
 ```python
-from atrium_ai import AsyncAtrium
+from atrium_memory import AsyncAtrium
 
 async with AsyncAtrium() as atrium:
     answer = await atrium.ask("mom", question="birthday gift ideas")
@@ -48,7 +48,7 @@ handle (`mom`) or address (`mom@atrium.example`).
 Every failure is an `AtriumApiError` with a `code` and the HTTP `status`:
 
 ```python
-from atrium_ai import AtriumApiError
+from atrium_memory import AtriumApiError
 
 try:
     atrium.ask("uncle")
@@ -65,7 +65,7 @@ retries or other connection options, pass your own `httpx.Client` (or `httpx.Asy
 ## Administration
 
 ```python
-from atrium_ai import AtriumAdmin
+from atrium_memory import AtriumAdmin
 
 # Reads ATRIUM_BASE_URL and ATRIUM_ADMIN_TOKEN when not passed.
 with AtriumAdmin() as admin:

@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 Saving the encryption key from the administration page now works the way a person keeps it. **Show

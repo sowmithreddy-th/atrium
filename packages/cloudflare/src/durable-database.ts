@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlValue } from '@atrium-ai/store-sqlite/sql';
+import type { SqlDatabase, SqlValue } from '@atrium-memory/store-sqlite/sql';
 
 /** Where the schema version is kept: a Durable Object's database does not allow `user_version`. */
 const SCHEMA_VERSION = 'atrium:schema_version';

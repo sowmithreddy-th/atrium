@@ -1,4 +1,4 @@
-import type { ClientBook, Network, PersonId, Photo } from '@atrium-ai/core';
+import type { ClientBook, Network, PersonId, Photo } from '@atrium-memory/core';
 
 /**
  * This server is one person's home, on a service that keeps each person's account and memories in

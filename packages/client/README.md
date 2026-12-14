@@ -1,4 +1,4 @@
-# @atrium-ai/client
+# @atrium-memory/client
 
 A typed client for the [Atrium](../../README.md) server, for apps and agents written in TypeScript or
 JavaScript. It has no dependencies and runs wherever `fetch` does: Node.js 22 or later, browsers,
@@ -9,7 +9,7 @@ Deno and Bun.
 ## Acting for a member
 
 ```ts
-import { AtriumClient } from '@atrium-ai/client';
+import { AtriumClient } from '@atrium-memory/client';
 
 const atrium = new AtriumClient({
   baseUrl: 'https://atrium.example',
@@ -42,7 +42,7 @@ Dates are `Date` objects. People are named by handle (`mom`) or address (`mom@at
 Every failure is an `AtriumApiError` with a `code` and the HTTP `status`:
 
 ```ts
-import { AtriumApiError } from '@atrium-ai/client';
+import { AtriumApiError } from '@atrium-memory/client';
 
 try {
   await atrium.ask('uncle');
@@ -59,7 +59,7 @@ abandoned after `timeoutMs` (30 seconds by default).
 ## Administration
 
 ```ts
-import { AtriumAdmin } from '@atrium-ai/client';
+import { AtriumAdmin } from '@atrium-memory/client';
 
 const admin = new AtriumAdmin({
   baseUrl: 'https://atrium.example',

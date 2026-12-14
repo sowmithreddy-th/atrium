@@ -1,4 +1,4 @@
-import { AtriumError, type Placer } from '@atrium-ai/core';
+import { AtriumError, type Placer } from '@atrium-memory/core';
 
 /** Where a person's count is kept: their home's own storage (`ctx.storage.kv`). */
 export interface Tally {

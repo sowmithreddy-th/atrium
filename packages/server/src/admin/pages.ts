@@ -1,4 +1,4 @@
-import { isStandIn, type Member, type MemberAccount } from '@atrium-ai/core';
+import { isStandIn, type Member, type MemberAccount } from '@atrium-memory/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import {
   describeModel,

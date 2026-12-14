@@ -7,7 +7,7 @@ import {
   createAtrium,
   type PersonId,
   type Placer,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { newKey } from './cipher.js';

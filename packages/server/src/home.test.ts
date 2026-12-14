@@ -7,8 +7,8 @@ import {
   type Placer,
   type RegisteredClient,
   routeOf,
-} from '@atrium-ai/core';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+} from '@atrium-memory/core';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CLIENT_POLICY } from './app.js';
 import type { HomeGroups, HomeHosting, HomeLinks } from './home.js';

@@ -84,7 +84,7 @@ wheels = [
 ]
 
 [[package]]
-name = "atrium-ai"
+name = "atrium-memory"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [

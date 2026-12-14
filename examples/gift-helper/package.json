@@ -1,5 +1,5 @@
 {
-  "name": "@atrium-ai/example-gift-helper",
+  "name": "@atrium-memory/example-gift-helper",
   "version": "0.0.0",
   "private": true,
   "description": "A Claude assistant that suggests a gift from what the person chose to share in Atrium.",
@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-ai/client": "workspace:*",
+    "@atrium-memory/client": "workspace:*",
     "zod": "4.6.7"
   }
 }

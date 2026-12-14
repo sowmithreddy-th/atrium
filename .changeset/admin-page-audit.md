@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/server": patch
-"@atrium-ai/core": patch
+"@atrium-memory/server": patch
+"@atrium-memory/core": patch
 ---
 
 The administration page, checked end to end:

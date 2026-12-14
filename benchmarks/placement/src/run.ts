@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
-import { type ClassifierModel, createFilter, PROMPT_VERSION } from '@atrium-ai/filter';
-import { anthropicModel } from '@atrium-ai/filter/anthropic';
-import { openAIModel } from '@atrium-ai/filter/openai';
+import { type ClassifierModel, createFilter, PROMPT_VERSION } from '@atrium-memory/filter';
+import { anthropicModel } from '@atrium-memory/filter/anthropic';
+import { openAIModel } from '@atrium-memory/filter/openai';
 import OpenAI from 'openai';
 import { type BenchmarkCase, SPLITS, type Split } from './cases.js';
 import { MIN_RUNS, publish, recordFile } from './publish.js';

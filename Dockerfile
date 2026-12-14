@@ -7,7 +7,7 @@ RUN npm install --global pnpm@12.21.0
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm build \
- && pnpm --filter @atrium-ai/server deploy --prod /app \
+ && pnpm --filter @atrium-memory/server deploy --prod /app \
  && cd /app/node_modules/.pnpm/better-sqlite3@*/node_modules/better-sqlite3 \
  && rm -rf deps src \
  && find prebuilds -mindepth 1 -maxdepth 1 ! -name 'linux-*' ! -name 'linuxmusl-*' -exec rm -rf {} +

@@ -1,4 +1,4 @@
-import { type Atrium, type Member, type OpenKey, SESSION_TTL } from '@atrium-ai/core';
+import { type Atrium, type Member, type OpenKey, SESSION_TTL } from '@atrium-memory/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';

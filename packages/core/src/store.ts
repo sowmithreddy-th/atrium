@@ -20,7 +20,7 @@ import type { Photo } from './photo.js';
 import type { VaultRecord } from './vault.js';
 
 /**
- * Where Atrium keeps its data. `@atrium-ai/store-sqlite` implements it; any other database can.
+ * Where Atrium keeps its data. `@atrium-memory/store-sqlite` implements it; any other database can.
  *
  * Methods that change more than one row must do so atomically.
  */

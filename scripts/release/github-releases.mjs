@@ -30,7 +30,7 @@ function changes(dir, version) {
 const version = (dir) => JSON.parse(read(`${dir}/package.json`)).version;
 const pythonVersion = read('python/pyproject.toml').match(/^version = "([^"]+)"/m)[1];
 
-const serverTag = `@atrium-ai/server@${version('packages/server')}`;
+const serverTag = `@atrium-memory/server@${version('packages/server')}`;
 
 // What each Atrium's daily check downloads, with the makers' announcement if there is one.
 writeLatest({
@@ -58,28 +58,28 @@ const releases = [
     ],
   },
   {
-    tag: `@atrium-ai/filter@${version('packages/filter')}`,
+    tag: `@atrium-memory/filter@${version('packages/filter')}`,
     notes: [
       changes('packages/filter', version('packages/filter')),
       '### Install',
-      `\`\`\`sh\nnpm install @atrium-ai/filter@${version('packages/filter')}\n\`\`\``,
+      `\`\`\`sh\nnpm install @atrium-memory/filter@${version('packages/filter')}\n\`\`\``,
     ],
   },
   {
-    tag: `@atrium-ai/client@${version('packages/client')}`,
+    tag: `@atrium-memory/client@${version('packages/client')}`,
     notes: [
       changes('packages/client', version('packages/client')),
       '### Install',
-      `\`\`\`sh\nnpm install @atrium-ai/client@${version('packages/client')}\n\`\`\``,
+      `\`\`\`sh\nnpm install @atrium-memory/client@${version('packages/client')}\n\`\`\``,
     ],
   },
   {
-    tag: `atrium-ai@${pythonVersion}`,
+    tag: `atrium-memory@${pythonVersion}`,
     notes: [
-      `The Python client, matching \`@atrium-ai/client\` ${pythonVersion} method for method.`,
+      `The Python client, matching \`@atrium-memory/client\` ${pythonVersion} method for method.`,
       changes('packages/client', pythonVersion),
       '### Install',
-      `\`\`\`sh\npip install atrium-ai==${pythonVersion}\n\`\`\``,
+      `\`\`\`sh\npip install atrium-memory==${pythonVersion}\n\`\`\``,
     ],
   },
 ];

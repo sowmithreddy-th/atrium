@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 `compose.yaml` now runs the published image, `ghcr.io/sowmithreddy-th/atrium`, instead of building

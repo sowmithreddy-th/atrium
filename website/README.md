@@ -9,7 +9,7 @@ Needs Node.js 22.23.4 or later. From the repository root:
 ```sh
 pnpm install
 pnpm docs:dev        # serves the site at http://localhost:4321/atrium/ with live reload
-pnpm --filter @atrium-ai/website build   # builds it into website/dist and checks every link
+pnpm --filter @atrium-memory/website build   # builds it into website/dist and checks every link
 ```
 
 ## Where the pages come from

@@ -1,5 +1,5 @@
 [project]
-name = "atrium-ai"
+name = "atrium-memory"
 version = "0.0.0"
 description = "A typed client for the Atrium server: save memories, approve people and ask about them."
 readme = "README.md"

@@ -14,8 +14,8 @@ export interface ModelRequest {
  * The only thing the filter needs from a language model: send instructions and statements, get back
  * text that holds a JSON object.
  *
- * Adapters for Anthropic, OpenAI and Ollama are exported from `@atrium-ai/filter/anthropic`,
- * `@atrium-ai/filter/openai` and `@atrium-ai/filter/ollama`. Any other provider can be used by
+ * Adapters for Anthropic, OpenAI and Ollama are exported from `@atrium-memory/filter/anthropic`,
+ * `@atrium-memory/filter/openai` and `@atrium-memory/filter/ollama`. Any other provider can be used by
  * implementing this interface.
  */
 export interface ClassifierModel {

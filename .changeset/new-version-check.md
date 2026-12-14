@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 **New versions.** Once a day, on a day it is used, Atrium downloads one small public file from

@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/store-sqlite": minor
-"@atrium-ai/server": minor
+"@atrium-memory/core": minor
+"@atrium-memory/store-sqlite": minor
+"@atrium-memory/server": minor
 ---
 
 Add the members' web page at `/account`. Members sign in with their access key and manage their

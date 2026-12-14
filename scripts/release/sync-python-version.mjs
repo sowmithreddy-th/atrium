@@ -1,4 +1,4 @@
-// The Python client mirrors @atrium-ai/client method for method, so it carries the same version.
+// The Python client mirrors @atrium-memory/client method for method, so it carries the same version.
 // Run by `pnpm version-packages` after Changesets has set the new versions.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -24,5 +24,5 @@ function setVersion(file, pattern) {
 }
 
 setVersion('python/pyproject.toml', /^(version = ")[^"]+"/m);
-setVersion('python/uv.lock', /(name = "atrium-ai"\nversion = ")[^"]+"/m);
+setVersion('python/uv.lock', /(name = "atrium-memory"\nversion = ")[^"]+"/m);
 console.log(`The Python client is now version ${version}.`);

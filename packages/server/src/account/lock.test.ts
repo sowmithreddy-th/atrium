@@ -1,4 +1,4 @@
-import type { Memory, PersonId } from '@atrium-ai/core';
+import type { Memory, PersonId } from '@atrium-memory/core';
 import { describe, expect, it } from 'vitest';
 import { lockNotice, unlockLine } from './lock.js';
 

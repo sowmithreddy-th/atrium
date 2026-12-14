@@ -1,4 +1,4 @@
-import type { Memory } from '@atrium-ai/core';
+import type { Memory } from '@atrium-memory/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, confirmed, copyButton, formToken, STYLE } from '../web/ui.js';
 

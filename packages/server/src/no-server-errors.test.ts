@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { createAtrium, derivePasswordKey, type PersonId, type Placer } from '@atrium-ai/core';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { createAtrium, derivePasswordKey, type PersonId, type Placer } from '@atrium-memory/core';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import { createServer } from './server.js';

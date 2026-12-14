@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/server": patch
-"@atrium-ai/core": patch
+"@atrium-memory/server": patch
+"@atrium-memory/core": patch
 ---
 
 A pass over every button and page of the member and group pages:

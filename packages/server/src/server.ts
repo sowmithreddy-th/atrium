@@ -7,7 +7,7 @@ import {
   type OpenKey,
   type Placer,
   parsePersonId,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { Hono } from 'hono';
 import type { ServerControl } from './admin/routes.js';
 import { createApp } from './app.js';

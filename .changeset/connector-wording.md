@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 Assistants now save what you tell them. The connector's tool text describes what each tool is for,

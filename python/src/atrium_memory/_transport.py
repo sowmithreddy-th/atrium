@@ -12,7 +12,7 @@ from ._version import __version__
 T = TypeVar("T")
 
 DEFAULT_TIMEOUT = 30.0
-USER_AGENT = f"atrium-ai-python/{__version__}"
+USER_AGENT = f"atrium-memory-python/{__version__}"
 
 
 def settings(base_url: str | None, token: str | None, token_variable: str) -> tuple[str, str]:

@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/core": patch
-"@atrium-ai/store-sqlite": patch
-"@atrium-ai/server": patch
+"@atrium-memory/core": patch
+"@atrium-memory/store-sqlite": patch
+"@atrium-memory/server": patch
 ---
 
 Changing a password is safer. Wrong current passwords on the page (changing it, unlocking private

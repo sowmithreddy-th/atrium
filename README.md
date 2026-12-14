@@ -173,15 +173,15 @@ friends](docs/hosting.md) explains how it works and how to run it.
 Two ways in.
 
 **Use the privacy filter in your own app.** Any app that remembers things about people has to decide
-what that memory may tell someone else. `@atrium-ai/filter` answers it for one fact at a time:
+what that memory may tell someone else. `@atrium-memory/filter` answers it for one fact at a time:
 `shared`, `private` or `never_store`, with the reason. Fixed-shape secrets (card numbers, PINs,
 API keys) are refused before any model sees them, and when the model is unsure, the fact stays
 private. It works with OpenAI, Anthropic or a local model.
 
 ```ts
 import OpenAI from 'openai';
-import { createFilter, MemoryVerdictCache } from '@atrium-ai/filter';
-import { openAIModel } from '@atrium-ai/filter/openai';
+import { createFilter, MemoryVerdictCache } from '@atrium-memory/filter';
+import { openAIModel } from '@atrium-memory/filter/openai';
 
 const filter = createFilter({
   model: openAIModel({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
@@ -211,14 +211,14 @@ Every run is published with its 95% range, so a zero also says how high the rate
 
 ### Packages
 
-| Package                                            | Description                                                         | License    |
-| -------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
-| [`@atrium-ai/filter`](packages/filter)             | Places each fact as shared, private or never stored                 | Apache-2.0 |
-| [`@atrium-ai/core`](packages/core)                 | Memory model, permission rules and the service                      | Apache-2.0 |
-| [`@atrium-ai/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                 | Apache-2.0 |
-| [`@atrium-ai/client`](packages/client)             | Typed client for apps and agents                                    | Apache-2.0 |
-| [`atrium-ai`](python) (Python)                     | The same client for Python, sync and async                          | Apache-2.0 |
-| [`@atrium-ai/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | Apache-2.0 |
+| Package                                                | Description                                                         | License    |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | ---------- |
+| [`@atrium-memory/filter`](packages/filter)             | Places each fact as shared, private or never stored                 | Apache-2.0 |
+| [`@atrium-memory/core`](packages/core)                 | Memory model, permission rules and the service                      | Apache-2.0 |
+| [`@atrium-memory/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                 | Apache-2.0 |
+| [`@atrium-memory/client`](packages/client)             | Typed client for apps and agents                                    | Apache-2.0 |
+| [`atrium-memory`](python) (Python)                     | The same client for Python, sync and async                          | Apache-2.0 |
+| [`@atrium-memory/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | Apache-2.0 |
 
 The [placement benchmark](benchmarks/placement) measures the filter on invented people, the
 [leak benchmark](benchmarks/leak) measures whether tricky wording or planted instructions make it

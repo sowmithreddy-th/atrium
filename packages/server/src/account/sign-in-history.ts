@@ -1,4 +1,4 @@
-import type { AccountEvent, Member } from '@atrium-ai/core';
+import type { AccountEvent, Member } from '@atrium-memory/core';
 import { escapeHtml } from '../html.js';
 import { date } from '../web/ui.js';
 

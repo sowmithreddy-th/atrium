@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 Add `atrium reset-password <username>`, which prints a link that lets a member choose a new

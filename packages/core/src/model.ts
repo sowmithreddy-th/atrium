@@ -1,4 +1,4 @@
-import type { Placement, PlacementReason } from '@atrium-ai/filter';
+import type { Placement, PlacementReason } from '@atrium-memory/filter';
 import type { PersonId } from './person-id.js';
 
 /** A person with an account on this server. */

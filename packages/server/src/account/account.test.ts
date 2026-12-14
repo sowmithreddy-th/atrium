@@ -1,6 +1,6 @@
-import type { PersonId } from '@atrium-ai/core';
-import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-ai/core';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import type { PersonId } from '@atrium-memory/core';
+import { type Atrium, challengeOf, createAtrium, type Placer } from '@atrium-memory/core';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { PAGE_SCRIPT } from '../page-script.js';
@@ -490,7 +490,7 @@ describe('the page', () => {
 
   it('says so when every question is answered, and a last one cannot be skipped', async () => {
     const browser = await signedIn('mom');
-    const { QUESTIONS } = await import('@atrium-ai/core');
+    const { QUESTIONS } = await import('@atrium-memory/core');
     const [last, ...rest] = [...QUESTIONS].reverse();
     for (const question of rest) {
       await browser.submit(`/account/questions/${question.id}`, {

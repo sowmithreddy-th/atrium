@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-from atrium_ai import AsyncAtrium, AsyncAtriumAdmin, AtriumApiError
+from atrium_memory import AsyncAtrium, AsyncAtriumAdmin, AtriumApiError
 
 from .conftest import Server
 

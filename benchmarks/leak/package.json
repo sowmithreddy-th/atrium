@@ -1,5 +1,5 @@
 {
-  "name": "@atrium-ai/benchmark-leak",
+  "name": "@atrium-memory/benchmark-leak",
   "version": "0.0.0",
   "private": true,
   "description": "Measures whether tricky wording or planted instructions make the filter share what should stay private.",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-ai/filter": "workspace:*",
+    "@atrium-memory/filter": "workspace:*",
     "openai": "7.71.0"
   }
 }

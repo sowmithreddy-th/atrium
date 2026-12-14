@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/server": minor
+"@atrium-memory/core": minor
+"@atrium-memory/server": minor
 ---
 
 Members can take their memories with them, and bring them in. The memories file is now version 2,

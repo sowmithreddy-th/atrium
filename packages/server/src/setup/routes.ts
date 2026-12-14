@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { HANDLE_RULES, handleProblem, parsePersonId, passwordProblem } from '@atrium-ai/core';
+import { HANDLE_RULES, handleProblem, parsePersonId, passwordProblem } from '@atrium-memory/core';
 import { Hono } from 'hono';
 import type { ModelCheck } from '../model.js';
 import { checkServerName, type ModelSettings, publicOrigin, readModelForm } from '../settings.js';

@@ -5,7 +5,7 @@
  * Start a server first (see README.md), then:
  *   ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=... pnpm start
  */
-import { AtriumAdmin, AtriumClient } from '@atrium-ai/client';
+import { AtriumAdmin, AtriumClient } from '@atrium-memory/client';
 
 const baseUrl = process.env.ATRIUM_BASE_URL ?? 'http://127.0.0.1:8080';
 const adminToken = process.env.ATRIUM_ADMIN_TOKEN ?? '';

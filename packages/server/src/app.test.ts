@@ -1,5 +1,5 @@
-import { createAtrium, type Placer } from '@atrium-ai/core';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { createAtrium, type Placer } from '@atrium-memory/core';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 

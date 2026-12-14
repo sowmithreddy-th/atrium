@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/store-sqlite": minor
-"@atrium-ai/server": minor
+"@atrium-memory/store-sqlite": minor
+"@atrium-memory/server": minor
 ---
 
 The database is now locked with an encryption key, so a copy of the file or a backup cannot be read
@@ -16,7 +16,7 @@ without it:
   refuses to start; a new key is never made for it.
 - **The administration page** shows where the key is, offers it as a download, and reminds the
   administrator until a copy has been taken.
-- `SqliteStore.open(path, { key })` and `newKey()` in `@atrium-ai/store-sqlite` do the same for
+- `SqliteStore.open(path, { key })` and `newKey()` in `@atrium-memory/store-sqlite` do the same for
   applications. Without a key, nothing changes.
 
 It protects copies of the file, not a running server, which holds the key so it can sort facts and

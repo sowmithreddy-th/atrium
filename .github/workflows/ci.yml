@@ -104,7 +104,7 @@ jobs:
       - name: The package builds with its type information
         run: |
           uv build
-          python -m zipfile -l dist/*.whl | grep -q "atrium_ai/py.typed"
+          python -m zipfile -l dist/*.whl | grep -q "atrium_memory/py.typed"
 
   examples:
     name: Examples
@@ -193,7 +193,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build the site and check its links
-        run: pnpm --filter @atrium-ai/website build
+        run: pnpm --filter @atrium-memory/website build
         env:
           ASTRO_TELEMETRY_DISABLED: 1
 

@@ -1,4 +1,4 @@
-import { HANDLE_RULES, PASSWORD_LENGTH } from '@atrium-ai/core';
+import { HANDLE_RULES, PASSWORD_LENGTH } from '@atrium-memory/core';
 import { modelFields } from '../admin/pages.js';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { describeModel, type ModelSettings } from '../settings.js';

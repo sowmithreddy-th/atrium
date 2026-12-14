@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from atrium_ai import Atrium, AtriumAdmin, AtriumApiError
+from atrium_memory import Atrium, AtriumAdmin, AtriumApiError
 
 from .conftest import SERVER_NAME, Server
 

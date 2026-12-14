@@ -1,4 +1,4 @@
-import type { Access, Connection, Memory, Readers } from '@atrium-ai/core';
+import type { Access, Connection, Memory, Readers } from '@atrium-memory/core';
 import { escapeHtml } from '../html.js';
 import { action, formToken } from '../web/ui.js';
 

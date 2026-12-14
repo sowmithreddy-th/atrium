@@ -1,4 +1,4 @@
-import { type Atrium, AtriumError, isStandIn, type Member } from '@atrium-ai/core';
+import { type Atrium, AtriumError, isStandIn, type Member } from '@atrium-memory/core';
 import { type Context, Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ModelCheck } from '../model.js';

@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
-import { checkModel, createPlacer, createServer, loadConfig } from '@atrium-ai/server';
-import server from '@atrium-ai/server/package.json' with { type: 'json' };
+import { checkModel, createPlacer, createServer, loadConfig } from '@atrium-memory/server';
+import server from '@atrium-memory/server/package.json' with { type: 'json' };
 import { openStore } from './open-store.js';
 
 /**

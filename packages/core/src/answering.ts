@@ -1,4 +1,4 @@
-import { SENSITIVE_CATEGORIES } from '@atrium-ai/filter';
+import { SENSITIVE_CATEGORIES } from '@atrium-memory/filter';
 
 /**
  * How an assistant should answer from what someone shared, sent with every answer about them.

@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 Members of a self-hosted Atrium can delete their own account from their page, with their

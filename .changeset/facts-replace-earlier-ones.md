@@ -1,10 +1,9 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/filter": minor
-"@atrium-ai/store-sqlite": minor
-"@atrium-ai/server": minor
-"@atrium-ai/client": minor
-"atrium-ai": minor
+"@atrium-memory/core": minor
+"@atrium-memory/filter": minor
+"@atrium-memory/store-sqlite": minor
+"@atrium-memory/server": minor
+"@atrium-memory/client": minor
 ---
 
 A new fact that changes an earlier one now replaces it, so the two do not contradict each other for

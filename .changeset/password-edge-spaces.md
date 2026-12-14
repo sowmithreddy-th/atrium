@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/core": patch
-"@atrium-ai/server": patch
+"@atrium-memory/core": patch
+"@atrium-memory/server": patch
 ---
 
 A new password can no longer start or end with a space ("Your password cannot start or end with a

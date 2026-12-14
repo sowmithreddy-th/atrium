@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/core": patch
-"@atrium-ai/server": patch
+"@atrium-memory/core": patch
+"@atrium-memory/server": patch
 ---
 
 Ordinary mistakes no longer end in "Something went wrong on the server". An empty password, or one a

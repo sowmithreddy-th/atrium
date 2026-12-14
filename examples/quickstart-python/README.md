@@ -9,5 +9,5 @@ export ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=...
 uv run --with ../../python quickstart.py
 ```
 
-`--with ../../python` installs the client from this repository. Once `atrium-ai` is released,
-`pip install atrium-ai` works too.
+`--with ../../python` installs the client from this repository. Once `atrium-memory` is released,
+`pip install atrium-memory` works too.

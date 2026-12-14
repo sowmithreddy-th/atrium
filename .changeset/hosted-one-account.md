@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/cloudflare": minor
-"@atrium-ai/core": patch
+"@atrium-memory/cloudflare": minor
+"@atrium-memory/core": patch
 ---
 
 Hosted Atrium: one account per person for every group they are in. The service's site now has

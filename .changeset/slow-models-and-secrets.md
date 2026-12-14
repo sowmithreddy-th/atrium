@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/filter": minor
-"@atrium-ai/server": minor
+"@atrium-memory/filter": minor
+"@atrium-memory/server": minor
 ---
 
 Slow local models and recognisable secrets:

@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 Choosing the model that sorts facts is clearer, on the setup page and under **Change the model** on

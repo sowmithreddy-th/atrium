@@ -1,4 +1,4 @@
-# @atrium-ai/server
+# @atrium-memory/server
 
 The Atrium server: an HTTP API where each member's memories are placed as shared or private, and
 members of the same Atrium can ask about each other.

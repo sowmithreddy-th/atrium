@@ -107315,7 +107315,7 @@ __name(createServer, "createServer");
 
 // ../server/package.json
 var package_default = {
-  name: "@atrium-ai/server",
+  name: "@atrium-memory/server",
   version: "0.0.0",
   private: true,
   description: "The Atrium server: lets people's AI assistants ask about each other, hearing only what each person shared.",
@@ -107347,9 +107347,9 @@ var package_default = {
   },
   dependencies: {
     "@anthropic-ai/sdk": "1.17.0",
-    "@atrium-ai/core": "workspace:*",
-    "@atrium-ai/filter": "workspace:*",
-    "@atrium-ai/store-sqlite": "workspace:*",
+    "@atrium-memory/core": "workspace:*",
+    "@atrium-memory/filter": "workspace:*",
+    "@atrium-memory/store-sqlite": "workspace:*",
     "@hono/node-server": "2.1.11",
     "@modelcontextprotocol/sdk": "1.32.2",
     hono: "4.13.23",

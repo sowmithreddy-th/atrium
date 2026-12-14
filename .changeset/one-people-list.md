@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 The People section shows one list, "People on this Atrium", in place of four ("Asking to read what

@@ -12,7 +12,7 @@ import {
   PASSWORD_LENGTH,
   type Readers,
   splitAnswer,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import type { Announcement } from '../updates.js';
 import {

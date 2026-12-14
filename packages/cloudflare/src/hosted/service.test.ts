@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { challengeOf, type Placer, type RegisteredClient, routeOf } from '@atrium-ai/core';
-import { checkModel, loadConfig } from '@atrium-ai/server';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { challengeOf, type Placer, type RegisteredClient, routeOf } from '@atrium-memory/core';
+import { checkModel, loadConfig } from '@atrium-memory/server';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GroupBook, type GroupStorage } from './group-book.js';
 import { FRONT, HomePlace } from './home-place.js';

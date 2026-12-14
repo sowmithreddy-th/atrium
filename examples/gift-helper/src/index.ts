@@ -8,7 +8,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { AtriumApiError, AtriumClient } from '@atrium-ai/client';
+import { AtriumApiError, AtriumClient } from '@atrium-memory/client';
 import { z } from 'zod';
 
 const atrium = new AtriumClient({

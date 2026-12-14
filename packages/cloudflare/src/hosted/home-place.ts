@@ -1,4 +1,4 @@
-import type { AtriumStore, ClientBook } from '@atrium-ai/core';
+import type { AtriumStore, ClientBook } from '@atrium-memory/core';
 import {
   type Config,
   createServer,
@@ -6,7 +6,7 @@ import {
   type HomeHosting,
   type HomeLinks,
   type ServerOptions,
-} from '@atrium-ai/server';
+} from '@atrium-memory/server';
 import { meteredPlacer, type Tally } from './meter.js';
 import { deletedPage, respond, type Service } from './pages.js';
 import { type GroupDoor, type HomeDoor, type Wiring, wire } from './wiring.js';

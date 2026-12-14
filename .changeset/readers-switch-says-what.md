@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 Picking the other choice under "Who can read what you share" now says what will change before you

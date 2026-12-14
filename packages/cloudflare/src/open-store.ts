@@ -1,5 +1,5 @@
-import type { Encryption } from '@atrium-ai/server';
-import { isLockedDatabase, newKey, SqlStore } from '@atrium-ai/store-sqlite/sql';
+import type { Encryption } from '@atrium-memory/server';
+import { isLockedDatabase, newKey, SqlStore } from '@atrium-memory/store-sqlite/sql';
 import { durableDatabase } from './durable-database.js';
 
 /**

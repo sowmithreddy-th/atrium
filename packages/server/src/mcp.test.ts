@@ -1,5 +1,5 @@
-import { answeringRules, createAtrium, type Placer } from '@atrium-ai/core';
-import { SqliteStore } from '@atrium-ai/store-sqlite';
+import { answeringRules, createAtrium, type Placer } from '@atrium-memory/core';
+import { SqliteStore } from '@atrium-memory/store-sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

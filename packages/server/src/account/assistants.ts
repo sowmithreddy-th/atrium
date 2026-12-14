@@ -1,4 +1,4 @@
-import type { Connection } from '@atrium-ai/core';
+import type { Connection } from '@atrium-memory/core';
 import { escapeHtml, type Page, renderPage } from '../html.js';
 import { action, confirmed, copyBox, copyButton, date, STYLE } from '../web/ui.js';
 

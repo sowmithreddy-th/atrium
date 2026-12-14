@@ -15,4 +15,4 @@ pnpm build
 ATRIUM_BASE_URL=http://127.0.0.1:8080 ATRIUM_ADMIN_TOKEN=... node examples/quickstart/dist/index.js
 ```
 
-It uses [`@atrium-ai/client`](../../packages/client).
+It uses [`@atrium-memory/client`](../../packages/client).

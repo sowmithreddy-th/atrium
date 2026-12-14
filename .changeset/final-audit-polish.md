@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/server": patch
-"@atrium-ai/core": patch
-"@atrium-ai/client": patch
+"@atrium-memory/server": patch
+"@atrium-memory/core": patch
+"@atrium-memory/client": patch
 ---
 
 Finishing touches from a walk through every page in a real browser, on a phone and a computer.

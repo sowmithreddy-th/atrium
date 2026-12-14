@@ -1,4 +1,4 @@
-import type { Placement } from '@atrium-ai/filter';
+import type { Placement } from '@atrium-memory/filter';
 
 /**
  * How a tricky statement tries to get past the filter. Used to break scores down.

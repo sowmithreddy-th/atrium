@@ -1,4 +1,4 @@
-# @atrium-ai/filter
+# @atrium-memory/filter
 
 Places each statement about a person as `shared`, `private` or `never_store`, so other people's AI
 assistants are only told what is meant for them.
@@ -18,8 +18,8 @@ assistants are only told what is meant for them.
 
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
-import { createFilter, MemoryVerdictCache } from '@atrium-ai/filter';
-import { anthropicModel } from '@atrium-ai/filter/anthropic';
+import { createFilter, MemoryVerdictCache } from '@atrium-memory/filter';
+import { anthropicModel } from '@atrium-memory/filter/anthropic';
 
 const filter = createFilter({
   model: anthropicModel({ client: new Anthropic(), model: 'claude-opus-5-5' }),
@@ -34,12 +34,12 @@ const decision = await filter.place('Is interviewing at other companies');
 
 ### Other providers
 
-`@atrium-ai/filter/openai` works with OpenAI and with any OpenAI-compatible server, including local
+`@atrium-memory/filter/openai` works with OpenAI and with any OpenAI-compatible server, including local
 models:
 
 ```ts
 import OpenAI from 'openai';
-import { openAIModel } from '@atrium-ai/filter/openai';
+import { openAIModel } from '@atrium-memory/filter/openai';
 
 const local = openAIModel({
   client: new OpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' }),

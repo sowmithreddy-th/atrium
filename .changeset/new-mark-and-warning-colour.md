@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 A new mark: an atrium seen from above, its roof sloping in on four sides to the opening in the

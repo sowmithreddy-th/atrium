@@ -19,7 +19,7 @@ import type {
   VaultRecord,
   WebSession,
   Withheld,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { FieldCipher, isLocked } from './cipher.js';
 import { MIGRATIONS } from './migrations.js';
 import type { SqlDatabase } from './sql-database.js';

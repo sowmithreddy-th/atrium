@@ -1,4 +1,4 @@
-import { handleProblem, routeOf } from '@atrium-ai/core';
+import { handleProblem, routeOf } from '@atrium-memory/core';
 import { forgotPage, frontPage, respond, type Service, signInPage, signUpPage } from './pages.js';
 
 /**

@@ -1,5 +1,5 @@
-import { createAtrium, type PersonId, type Placer } from '@atrium-ai/core';
-import { isLockedDatabase, newKey, SqlStore } from '@atrium-ai/store-sqlite/sql';
+import { createAtrium, type PersonId, type Placer } from '@atrium-memory/core';
+import { isLockedDatabase, newKey, SqlStore } from '@atrium-memory/store-sqlite/sql';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { durableDatabase } from './durable-database.js';

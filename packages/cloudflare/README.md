@@ -1,7 +1,7 @@
-# @atrium-ai/cloudflare
+# @atrium-memory/cloudflare
 
 Atrium on Cloudflare Workers, on the free plan. A Worker sends every request to one Durable Object,
-which runs the whole server (`createServer` from `@atrium-ai/server`) with the memories in the
+which runs the whole server (`createServer` from `@atrium-memory/server`) with the memories in the
 object's own SQLite database (`durableDatabase`, an `SqlDatabase` for `SqlStore`). The key that locks
 them is kept apart, in Workers KV.
 

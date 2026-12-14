@@ -1,4 +1,4 @@
-import { isPlacement } from '@atrium-ai/filter';
+import { isPlacement } from '@atrium-memory/filter';
 import { describe, expect, it } from 'vitest';
 import { NEUTRAL, type PoisonCase, SPLITS, type TrickyCase } from './cases.js';
 import { outcomeOf, rate, scorePoison, scoreTricky } from './score.js';

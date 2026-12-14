@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": patch
+"@atrium-memory/server": patch
 ---
 
 The memories page imports a long file in parts of 50, one request each, saying how far it has got.

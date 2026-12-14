@@ -1,4 +1,4 @@
-import { AtriumError, type AtriumStore, createAtrium } from '@atrium-ai/core';
+import { AtriumError, type AtriumStore, createAtrium } from '@atrium-memory/core';
 import type { Config } from './config.js';
 import { readSettings } from './settings.js';
 

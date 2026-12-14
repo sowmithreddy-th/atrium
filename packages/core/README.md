@@ -1,4 +1,4 @@
-# @atrium-ai/core
+# @atrium-memory/core
 
 Atrium's memory model and permission rules. It has no network or storage code, so the rules can be
 tested on their own and reused by every part of Atrium.
@@ -10,7 +10,7 @@ tested on their own and reused by every part of Atrium.
 Every person has an address of the form `handle@server`, for example `ravi@sharma-home.example`.
 
 ```ts
-import { parsePersonId } from '@atrium-ai/core';
+import { parsePersonId } from '@atrium-memory/core';
 
 parsePersonId('Ravi@Sharma-Home.Example');
 // { handle: 'ravi', server: 'sharma-home.example', id: 'ravi@sharma-home.example' }
@@ -19,10 +19,10 @@ parsePersonId('Ravi@Sharma-Home.Example');
 ## The service
 
 `createAtrium` holds every rule; a store keeps the data and a placer (such as
-[`@atrium-ai/filter`](../filter)) decides where each statement belongs.
+[`@atrium-memory/filter`](../filter)) decides where each statement belongs.
 
 ```ts
-import { createAtrium } from '@atrium-ai/core';
+import { createAtrium } from '@atrium-memory/core';
 
 const atrium = createAtrium({ store, placer, serverName: 'sharma-home.example' });
 
@@ -42,7 +42,7 @@ The rules it enforces:
 - Every reason someone cannot be asked (not a member, not approved, blocked) gives the same
   `not_available` error, so the answer reveals nothing about which.
 
-Stores implement `AtriumStore`; [`@atrium-ai/store-sqlite`](../store-sqlite) is the first.
+Stores implement `AtriumStore`; [`@atrium-memory/store-sqlite`](../store-sqlite) is the first.
 
 ## License
 

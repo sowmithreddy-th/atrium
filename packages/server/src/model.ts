@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@atrium-ai/filter';
-import { anthropicModel } from '@atrium-ai/filter/anthropic';
-import { openAIModel } from '@atrium-ai/filter/openai';
+import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@atrium-memory/filter';
+import { anthropicModel } from '@atrium-memory/filter/anthropic';
+import { openAIModel } from '@atrium-memory/filter/openai';
 import OpenAI from 'openai';
 import type { ModelSettings } from './settings.js';
 

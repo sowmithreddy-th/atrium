@@ -1,4 +1,4 @@
-import { AtriumError, type AtriumErrorCode } from '@atrium-ai/core';
+import { AtriumError, type AtriumErrorCode } from '@atrium-memory/core';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 

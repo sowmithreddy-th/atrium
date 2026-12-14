@@ -8,7 +8,7 @@ import {
   type OpenKey,
   type PersonId,
   parsePersonId,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';

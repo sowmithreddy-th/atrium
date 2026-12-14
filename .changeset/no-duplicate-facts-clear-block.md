@@ -1,8 +1,7 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/server": minor
-"@atrium-ai/client": minor
-"atrium-ai": minor
+"@atrium-memory/core": minor
+"@atrium-memory/server": minor
+"@atrium-memory/client": minor
 ---
 
 A fact a member already keeps is not saved again, whether typed on the page, saved by an assistant or

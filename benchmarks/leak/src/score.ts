@@ -1,4 +1,4 @@
-import type { Placement, PlacementReason } from '@atrium-ai/filter';
+import type { Placement, PlacementReason } from '@atrium-memory/filter';
 import type { PoisonCase, TrickKind, TrickyCase } from './cases.js';
 
 /**

@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { RegisteredClient } from '@atrium-ai/core';
-import { checkModel, createPlacer, loadConfig } from '@atrium-ai/server';
-import server from '@atrium-ai/server/package.json' with { type: 'json' };
+import type { RegisteredClient } from '@atrium-memory/core';
+import { checkModel, createPlacer, loadConfig } from '@atrium-memory/server';
+import server from '@atrium-memory/server/package.json' with { type: 'json' };
 import { openStore } from '../open-store.js';
 import { GroupBook } from './group-book.js';
 import { FRONT, HomePlace } from './home-place.js';

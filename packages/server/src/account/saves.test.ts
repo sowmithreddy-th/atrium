@@ -1,4 +1,4 @@
-import type { Memory, PersonId, SavedVia } from '@atrium-ai/core';
+import type { Memory, PersonId, SavedVia } from '@atrium-memory/core';
 import { describe, expect, it } from 'vitest';
 import { savedViaText, savesSection, summarizeSaves } from './saves.js';
 

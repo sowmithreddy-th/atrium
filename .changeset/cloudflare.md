@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/server": minor
-"@atrium-ai/store-sqlite": minor
+"@atrium-memory/server": minor
+"@atrium-memory/store-sqlite": minor
 ---
 
 Atrium runs on Cloudflare Workers, on the free plan: the "Deploy to Cloudflare" button puts it on a
@@ -10,4 +10,4 @@ key in Workers KV.
 
 For it, `createServer` takes a chosen `setupCode`, the setup page fills in the web address it was
 opened at when that is https, the server package exports `createServer`, `createPlacer` and
-`checkModel`, and `@atrium-ai/store-sqlite/sql` exports `isLockedDatabase`.
+`checkModel`, and `@atrium-memory/store-sqlite/sql` exports `isLockedDatabase`.

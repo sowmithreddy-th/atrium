@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { newKey, SqliteStore } from '@atrium-ai/store-sqlite';
+import { newKey, SqliteStore } from '@atrium-memory/store-sqlite';
 import type { Config } from './config.js';
 
 /** Where the key that locks the database came from, as the administration page shows it. */

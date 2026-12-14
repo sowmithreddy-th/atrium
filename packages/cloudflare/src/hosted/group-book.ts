@@ -4,7 +4,7 @@ import type {
   GroupProblem,
   GroupSummary,
   GroupView,
-} from '@atrium-ai/server';
+} from '@atrium-memory/server';
 
 /**
  * One group, kept in its own Durable Object (`idFromName(<name>)`): only a list of people, each

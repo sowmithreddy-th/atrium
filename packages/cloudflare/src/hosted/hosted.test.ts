@@ -1,4 +1,4 @@
-import { AtriumError, type Placer } from '@atrium-ai/core';
+import { AtriumError, type Placer } from '@atrium-memory/core';
 import { describe, expect, it, vi } from 'vitest';
 import { meteredPlacer, nextMonthStart, type Tally } from './meter.js';
 

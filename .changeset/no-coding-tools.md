@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 **Coding tools are no longer offered.** Claude Code, Cursor and VS Code are gone from "Your AI

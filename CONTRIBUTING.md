@@ -64,7 +64,7 @@ To run your own changes in Docker:
   and the refused case.
 - Run `pnpm build`, `pnpm test` and `pnpm lint` before pushing.
 - If the change affects a published package, add a changeset with `pnpm changeset` describing it for the
-  changelog. Record a change to the Python client against `@atrium-ai/client`; they share a version.
+  changelog. Record a change to the Python client against `@atrium-memory/client`; they share a version.
   How releases are made is in [docs/releasing.md](docs/releasing.md).
 - Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) form, for
   example `feat(filter): place card numbers as never_store`.

@@ -8,11 +8,11 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "@atrium-ai/benchmark-leak",
-    "@atrium-ai/benchmark-placement",
-    "@atrium-ai/example-gift-helper",
-    "@atrium-ai/example-quickstart",
-    "@atrium-ai/website"
+    "@atrium-memory/benchmark-leak",
+    "@atrium-memory/benchmark-placement",
+    "@atrium-memory/example-gift-helper",
+    "@atrium-memory/example-quickstart",
+    "@atrium-memory/website"
   ],
   "privatePackages": {
     "version": true,

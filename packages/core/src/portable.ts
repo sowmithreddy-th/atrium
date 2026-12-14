@@ -1,4 +1,4 @@
-import type { PlacementReason } from '@atrium-ai/filter';
+import type { PlacementReason } from '@atrium-memory/filter';
 import { AtriumError } from './errors.js';
 import type { Member, Memory, PlacedBy, SavedVia, StoredPlacement } from './model.js';
 import type { Photo } from './photo.js';

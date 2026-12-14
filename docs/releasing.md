@@ -6,14 +6,14 @@ bill of materials on the container image.
 
 ## What is released
 
-| Part                 | Where                                                             | Version from                           |
-| -------------------- | ----------------------------------------------------------------- | -------------------------------------- |
-| The server           | Container image `ghcr.io/sowmithreddy-th/atrium`, amd64 and arm64 | `packages/server/package.json`         |
-| `@atrium-ai/filter`  | npm                                                               | `packages/filter/package.json`         |
-| `@atrium-ai/client`  | npm                                                               | `packages/client/package.json`         |
-| `atrium-ai` (Python) | PyPI                                                              | Always the same as `@atrium-ai/client` |
+| Part                     | Where                                                             | Version from                               |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------ |
+| The server               | Container image `ghcr.io/sowmithreddy-th/atrium`, amd64 and arm64 | `packages/server/package.json`             |
+| `@atrium-memory/filter`  | npm                                                               | `packages/filter/package.json`             |
+| `@atrium-memory/client`  | npm                                                               | `packages/client/package.json`             |
+| `atrium-memory` (Python) | PyPI                                                              | Always the same as `@atrium-memory/client` |
 
-`@atrium-ai/core` and `@atrium-ai/store-sqlite` are versioned with the server but not published:
+`@atrium-memory/core` and `@atrium-memory/store-sqlite` are versioned with the server but not published:
 they are parts of the server, not libraries. The image is tagged with the exact version (`0.1.0`),
 the minor version (`0.1`) and `latest`; a pre-release such as `0.2.0-rc.1` gets only its own tag.
 
@@ -21,7 +21,7 @@ the minor version (`0.1`) and `latest`; a pre-release such as `0.2.0-rc.1` gets 
 
 1. **Every change that users would notice carries a changeset** (`pnpm changeset`), naming the packages
    it changes and whether it is a patch, minor or major change. A change to the Python client is
-   recorded as a change to `@atrium-ai/client`, since the two are released together.
+   recorded as a change to `@atrium-memory/client`, since the two are released together.
 2. **On every push to `main`**, the release workflow keeps a pull request named _Version packages_
    up to date. It applies the changesets: new versions, changelog entries, and the Python client's
    version.
@@ -63,14 +63,14 @@ the private half as this repository's secret `CLOUDFLARE_REPO_KEY`.
 **PyPI** (no token needed, even the first time)
 
 4. On [pypi.org](https://pypi.org), under _Your projects → Publishing_, add a **pending publisher**:
-   project `atrium-ai`, owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml`,
+   project `atrium-memory`, owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml`,
    environment `pypi`.
 
 **npm** (a token for the first version only)
 
-5. On [npmjs.com](https://www.npmjs.com), create the organization `atrium-ai`.
+5. On [npmjs.com](https://www.npmjs.com), create the organization `atrium-memory`.
 6. npm can only trust a workflow for a package that already exists. For the first release, create a
-   **granular access token** with read and write access to the `@atrium-ai` scope, expiring in 7 days,
+   **granular access token** with read and write access to the `@atrium-memory` scope, expiring in 7 days,
    and save it as the secret `NPM_TOKEN` in the `npm` environment.
 
 **The first release**
@@ -78,7 +78,7 @@ the private half as this repository's secret `CLOUDFLARE_REPO_KEY`.
 7. Make the repository public. This also publishes the documentation site.
 8. Merge the _Version packages_ pull request, or, if it was merged earlier, run the release workflow
    from the Actions tab.
-9. On npm, for each of `@atrium-ai/client` and `@atrium-ai/filter`: _Settings → Trusted publishing_,
+9. On npm, for each of `@atrium-memory/client` and `@atrium-memory/filter`: _Settings → Trusted publishing_,
    add GitHub Actions with owner `sowmithreddy-th`, repository `atrium`, workflow `release.yml` and
    environment `npm`. Then delete the `NPM_TOKEN` secret and the token itself. Every later release
    publishes with no stored token at all.

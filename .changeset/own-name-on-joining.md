@@ -1,7 +1,7 @@
 ---
-"@atrium-ai/core": minor
-"@atrium-ai/store-sqlite": minor
-"@atrium-ai/server": minor
+"@atrium-memory/core": minor
+"@atrium-memory/store-sqlite": minor
+"@atrium-memory/server": minor
 ---
 
 People choose their own name and username when they join. The name and username an administrator

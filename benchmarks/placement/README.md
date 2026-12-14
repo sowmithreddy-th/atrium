@@ -1,6 +1,6 @@
 # Placement benchmark
 
-Scores how well a model, through [`@atrium-ai/filter`](../../packages/filter), places statements
+Scores how well a model, through [`@atrium-memory/filter`](../../packages/filter), places statements
 about a person as `shared`, `private` or `never_store`.
 
 Every statement is invented. None describes a real person.

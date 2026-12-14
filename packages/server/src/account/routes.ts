@@ -9,7 +9,7 @@ import {
   memoriesFile,
   memoriesText,
   type OpenKey,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import { type Context, Hono } from 'hono';
 import type { HomeHosting } from '../home.js';
 import { readForm } from '../problems.js';

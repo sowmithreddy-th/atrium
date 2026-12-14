@@ -4,7 +4,7 @@ Run from the `python` folder after changing the description below:
 
     uv run python scripts/generate.py && uv run ruff format src
 
-Every request itself is described once in `src/atrium_ai/_api.py`; this file only says which
+Every request itself is described once in `src/atrium_memory/_api.py`; this file only says which
 method of which client sends it.
 """
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
-PACKAGE = Path(__file__).resolve().parent.parent / "src" / "atrium_ai"
+PACKAGE = Path(__file__).resolve().parent.parent / "src" / "atrium_memory"
 
 
 class Method(NamedTuple):

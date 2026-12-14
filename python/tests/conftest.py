@@ -23,7 +23,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from atrium_ai import Atrium, AtriumAdmin
+from atrium_memory import Atrium, AtriumAdmin
 
 SERVER_ENTRY = Path(__file__).resolve().parents[2] / "packages" / "server" / "dist" / "main.js"
 SERVER_NAME = "test.example"
@@ -147,7 +147,7 @@ def admin(server: Server) -> Iterator[AtriumAdmin]:
 @pytest.fixture
 def new_handle() -> Callable[[str], str]:
     """A handle no other test uses, since every test shares one server."""
-    return lambda name: f"{name}-{uuid.uuid4().hex[:8]}"
+    return lambda name: f"{name}_{uuid.uuid4().hex[:8]}"
 
 
 @pytest.fixture

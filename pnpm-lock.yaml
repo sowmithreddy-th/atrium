@@ -202,7 +202,7 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.17.0
         version: 1.17.0(zod@4.6.7)
-      '@atrium-ai/filter':
+      '@atrium-memory/filter':
         specifier: workspace:*
         version: link:../../packages/filter
       openai:
@@ -214,7 +214,7 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.17.0
         version: 1.17.0(zod@4.6.7)
-      '@atrium-ai/filter':
+      '@atrium-memory/filter':
         specifier: workspace:*
         version: link:../../packages/filter
       openai:
@@ -226,7 +226,7 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.17.0
         version: 1.17.0(zod@4.6.7)
-      '@atrium-ai/client':
+      '@atrium-memory/client':
         specifier: workspace:*
         version: link:../../packages/client
       zod:
@@ -235,31 +235,31 @@ importers:
 
   examples/quickstart:
     dependencies:
-      '@atrium-ai/client':
+      '@atrium-memory/client':
         specifier: workspace:*
         version: link:../../packages/client
 
   packages/client:
     devDependencies:
-      '@atrium-ai/core':
+      '@atrium-memory/core':
         specifier: workspace:*
         version: link:../core
-      '@atrium-ai/server':
+      '@atrium-memory/server':
         specifier: workspace:*
         version: link:../server
-      '@atrium-ai/store-sqlite':
+      '@atrium-memory/store-sqlite':
         specifier: workspace:*
         version: link:../store-sqlite
 
   packages/cloudflare:
     dependencies:
-      '@atrium-ai/core':
+      '@atrium-memory/core':
         specifier: workspace:*
         version: link:../core
-      '@atrium-ai/server':
+      '@atrium-memory/server':
         specifier: workspace:*
         version: link:../server
-      '@atrium-ai/store-sqlite':
+      '@atrium-memory/store-sqlite':
         specifier: workspace:*
         version: link:../store-sqlite
     devDependencies:
@@ -278,7 +278,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@atrium-ai/filter':
+      '@atrium-memory/filter':
         specifier: workspace:*
         version: link:../filter
 
@@ -296,13 +296,13 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.17.0
         version: 1.17.0(zod@4.6.7)
-      '@atrium-ai/core':
+      '@atrium-memory/core':
         specifier: workspace:*
         version: link:../core
-      '@atrium-ai/filter':
+      '@atrium-memory/filter':
         specifier: workspace:*
         version: link:../filter
-      '@atrium-ai/store-sqlite':
+      '@atrium-memory/store-sqlite':
         specifier: workspace:*
         version: link:../store-sqlite
       '@hono/node-server':
@@ -323,14 +323,14 @@ importers:
 
   packages/store-sqlite:
     dependencies:
-      '@atrium-ai/core':
+      '@atrium-memory/core':
         specifier: workspace:*
         version: link:../core
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0
     devDependencies:
-      '@atrium-ai/filter':
+      '@atrium-memory/filter':
         specifier: workspace:*
         version: link:../filter
       '@types/better-sqlite3':

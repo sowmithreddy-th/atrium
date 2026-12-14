@@ -18,8 +18,8 @@ export interface OpenAIModelOptions {
  *
  * ```ts
  * import OpenAI from 'openai';
- * import { createFilter } from '@atrium-ai/filter';
- * import { openAIModel } from '@atrium-ai/filter/openai';
+ * import { createFilter } from '@atrium-memory/filter';
+ * import { openAIModel } from '@atrium-memory/filter/openai';
  *
  * const filter = createFilter({
  *   model: openAIModel({ client: new OpenAI(), model: 'gpt-5.4-mini' }),

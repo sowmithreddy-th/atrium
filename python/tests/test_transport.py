@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from atrium_ai import Atrium, AtriumApiError, __version__
+from atrium_memory import Atrium, AtriumApiError, __version__
 
 Handler = Callable[[httpx.Request], httpx.Response]
 BASE = "https://atrium.example"
@@ -33,7 +33,7 @@ def test_sends_the_token_and_names_itself() -> None:
     assert request.method == "DELETE"
     assert request.url.raw_path == b"/v1/memories/a%2Fb%20c"
     assert request.headers["authorization"] == "Bearer atr_secret"
-    assert request.headers["user-agent"] == f"atrium-ai-python/{__version__}"
+    assert request.headers["user-agent"] == f"atrium-memory-python/{__version__}"
 
 
 def test_reads_a_refused_statement() -> None:

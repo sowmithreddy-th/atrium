@@ -1,4 +1,4 @@
-import type { Memory } from '@atrium-ai/core';
+import type { Memory } from '@atrium-memory/core';
 
 /** Why a private memory is private, in words. */
 export function reasonText(memory: Memory): string {

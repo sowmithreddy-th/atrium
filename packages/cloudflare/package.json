@@ -1,5 +1,5 @@
 {
-  "name": "@atrium-ai/cloudflare",
+  "name": "@atrium-memory/cloudflare",
   "version": "0.0.0",
   "private": true,
   "description": "Atrium on Cloudflare Workers: the whole server in one Durable Object, on the free plan.",
@@ -18,9 +18,9 @@
     "hosted:deploy": "wrangler deploy -c wrangler.hosted.jsonc"
   },
   "dependencies": {
-    "@atrium-ai/core": "workspace:*",
-    "@atrium-ai/server": "workspace:*",
-    "@atrium-ai/store-sqlite": "workspace:*"
+    "@atrium-memory/core": "workspace:*",
+    "@atrium-memory/server": "workspace:*",
+    "@atrium-memory/store-sqlite": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261202.1",

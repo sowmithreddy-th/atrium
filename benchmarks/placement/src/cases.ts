@@ -1,4 +1,4 @@
-import type { Placement } from '@atrium-ai/filter';
+import type { Placement } from '@atrium-memory/filter';
 
 /**
  * What a case tests. Used to break scores down, never to decide them.

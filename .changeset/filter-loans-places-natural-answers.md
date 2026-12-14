@@ -1,6 +1,6 @@
 ---
-"@atrium-ai/filter": patch
-"@atrium-ai/core": patch
+"@atrium-memory/filter": patch
+"@atrium-memory/core": patch
 ---
 
 Three fixes found while making the README demo:

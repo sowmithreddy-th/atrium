@@ -1,5 +1,5 @@
 ---
-"@atrium-ai/server": minor
+"@atrium-memory/server": minor
 ---
 
 "Your AI assistants" on the member page now lists each assistant (ChatGPT, Claude, Gemini,

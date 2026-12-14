@@ -1,4 +1,4 @@
-import type { Atrium } from '@atrium-ai/core';
+import type { Atrium } from '@atrium-memory/core';
 import {
   assistantForRedirect,
   type ClientPolicy,

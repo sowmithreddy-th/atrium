@@ -1,4 +1,4 @@
-import { type AtriumStore, parsePersonId } from '@atrium-ai/core';
+import { type AtriumStore, parsePersonId } from '@atrium-memory/core';
 
 /** The language model the filter uses. */
 export interface ModelSettings {

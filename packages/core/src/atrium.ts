@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { Placement, PlacementReason, Relation } from '@atrium-ai/filter';
+import type { Placement, PlacementReason, Relation } from '@atrium-memory/filter';
 import { createAccounts } from './accounts.js';
 import { type ClientBook, createConnections } from './connections.js';
 import { AtriumError } from './errors.js';
@@ -35,7 +35,7 @@ import { createVaults } from './vaults.js';
 
 const SEPARATE: Relation = { relation: 'separate' };
 
-/** Anything that places statements, such as a filter from `@atrium-ai/filter`. */
+/** Anything that places statements, such as a filter from `@atrium-memory/filter`. */
 export interface Placer {
   placeMany(
     statements: readonly string[],

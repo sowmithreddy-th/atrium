@@ -1,5 +1,5 @@
 {
-  "name": "@atrium-ai/store-sqlite",
+  "name": "@atrium-memory/store-sqlite",
   "version": "0.0.0",
   "private": true,
   "description": "Keeps Atrium's members, memories, approvals and blocks in a SQLite file.",
@@ -28,11 +28,11 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@atrium-ai/core": "workspace:*",
+    "@atrium-memory/core": "workspace:*",
     "better-sqlite3": "13.2.0"
   },
   "devDependencies": {
-    "@atrium-ai/filter": "workspace:*",
+    "@atrium-memory/filter": "workspace:*",
     "@types/better-sqlite3": "9.6.0"
   }
 }

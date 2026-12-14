@@ -6,7 +6,7 @@ import {
   type Network,
   type PersonId,
   type Photo,
-} from '@atrium-ai/core';
+} from '@atrium-memory/core';
 import type {
   GroupInvitation,
   GroupLink,
@@ -14,7 +14,7 @@ import type {
   GroupSummary,
   GroupView,
   HomeGroups,
-} from '@atrium-ai/server';
+} from '@atrium-memory/server';
 
 /**
  * How one person's home reaches the rest of the service: the groups they are in (each in its own

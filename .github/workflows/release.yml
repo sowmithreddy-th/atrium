@@ -64,7 +64,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: npm
-      url: https://www.npmjs.com/org/atrium-ai
+      url: https://www.npmjs.com/org/atrium-memory
     permissions:
       contents: read
       id-token: write # Trusted publishing and provenance.
@@ -112,7 +112,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: pypi
-      url: https://pypi.org/project/atrium-ai/
+      url: https://pypi.org/project/atrium-memory/
     permissions:
       contents: read
       id-token: write # Trusted publishing and attestations.
@@ -124,10 +124,10 @@ jobs:
       - id: check
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' python/pyproject.toml)
-          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/atrium-ai/$version/json")
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/atrium-memory/$version/json")
           case "$status" in
-            200) echo "atrium-ai $version is already published."; echo "needed=false" >> "$GITHUB_OUTPUT" ;;
-            404) echo "atrium-ai $version is not published yet."; echo "needed=true" >> "$GITHUB_OUTPUT" ;;
+            200) echo "atrium-memory $version is already published."; echo "needed=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "atrium-memory $version is not published yet."; echo "needed=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "PyPI answered $status."; exit 1 ;;
           esac
 
