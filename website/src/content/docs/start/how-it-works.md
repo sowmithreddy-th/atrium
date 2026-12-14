@@ -15,7 +15,7 @@ Mom and Ravi are members of a family server. Mom's assistant saves two facts she
 asks his assistant what Mom might like for her birthday.
 
 1. Mom's assistant saves "Is getting back into gardening". The filter places it as `shared`.
-2. It saves "Is worried about a loan". The filter places it as `private`.
+2. It saves "Is paying off a car loan". The filter places it as `private`.
 3. Ravi is on the same Atrium as Mom, so nothing more is needed.
 4. Ravi's assistant asks Atrium about Mom, with the question "birthday gift ideas".
 5. Atrium checks that Ravi may read Mom, and returns her shared facts, best match first: "Is getting

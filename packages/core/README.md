@@ -26,7 +26,7 @@ import { createAtrium } from '@atrium-ai/core';
 
 const atrium = createAtrium({ store, placer, serverName: 'sharma-home.example' });
 
-await atrium.remember(mom, ['Is getting back into gardening', 'Is worried about a loan']);
+await atrium.remember(mom, ['Is getting back into gardening', 'Is paying off a car loan']);
 const answer = await atrium.ask(ravi, { about: 'mom', question: 'birthday ideas' });
 // answer.memories holds Mom's shared memories only.
 ```

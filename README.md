@@ -33,11 +33,11 @@ thing yourself.
 
 Atrium gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
 
-| Placement     | Example                   | Who can use it                          |
-| ------------- | ------------------------- | --------------------------------------- |
-| `shared`      | "Loves gardening"         | Assistants of the people on your Atrium |
-| `private`     | "Is worried about a loan" | Only your own assistant                 |
-| `never_store` | A card number, a password | Nobody — it is not kept                 |
+| Placement     | Example                    | Who can use it                          |
+| ------------- | -------------------------- | --------------------------------------- |
+| `shared`      | "Loves gardening"          | Assistants of the people on your Atrium |
+| `private`     | "Is paying off a car loan" | Only your own assistant                 |
+| `never_store` | A card number, a password  | Nobody — it is not kept                 |
 
 Each fact is placed automatically when it is learned. Nobody has to sort hundreds of memories by hand,
 and when the filter is unsure, it chooses the more private placement.
@@ -90,7 +90,7 @@ sequenceDiagram
     participant Ravi as Ravi's assistant
     Mom->>A: save "getting back into gardening"
     A->>A: filter places it: shared
-    Mom->>A: save "worried about a loan"
+    Mom->>A: save "paying off a car loan"
     A->>A: filter places it: private
     Ravi->>A: what would Mom like for her birthday?
     A->>A: may Ravi read Mom? yes, they are on the same Atrium
