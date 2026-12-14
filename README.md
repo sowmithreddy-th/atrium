@@ -6,10 +6,20 @@
 # Atrium
 
 **Your AI knows you. Atrium lets it know your people.**
-Connect the assistants your family and friends already use, like ChatGPT and Claude. Your AI can then
-draw on what each of them chose to share (what they like, what they avoid, how they make
-choices) to plan with them, decide together, and get things right for each of them. Each fact
-is sorted as it is saved, so health, money and passwords never reach anyone else.
+
+The internet solved access: every product, place and answer is one search away. What it hasn't
+solved is **choosing**, and most choices aren't yours alone. A dinner everyone at the table will eat.
+A gift your loved ones will actually use. A trip everyone will enjoy. A job offer, a move, a big
+purchase, weighed the way the people you trust would weigh it. Your AI can list a hundred options,
+but it doesn't know the people you're choosing with, so the hard part is still yours.
+
+Atrium lets the people in your life lend your AI what they know about themselves: what they like,
+what they avoid, and how they decide. Each person connects the assistant they already use (ChatGPT,
+Claude, Gemini, Muse or Perplexity). It saves to Atrium as they talk, and yours reads what they
+chose to share. That turns a hundred options into the one that suits everyone, with the reasons why.
+
+Each fact is sorted as it is saved. Tastes and plans are shared, health, money and worries stay
+private, and passwords are never kept. Nobody sorts anything by hand.
 
 [![CI](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/atrium/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
@@ -109,8 +119,8 @@ sequenceDiagram
   Atrium, or only by those they approve, if they choose that. Private facts are never sent. Looking
   someone up leaves no trace: they see how many questions their facts answered, never who asked or
   what, so a surprise stays a surprise.
-- **Works with existing assistants.** Atrium speaks the Model Context Protocol, so assistants such as
-  ChatGPT and Claude connect to it as a tool. Applications can use its HTTP API instead.
+- **Works with existing assistants.** Atrium speaks the Model Context Protocol, so ChatGPT, Claude,
+  Gemini, Muse and Perplexity connect to it as a tool. Applications can use its HTTP API instead.
 - **Runs where you run it.** Atrium is self-hosted and sends nothing anywhere you did not set up,
   except a once-a-day check for a new version that carries nothing about anyone. That check can also
   bring a short note from the people who make Atrium, which each person can close; turning the check
@@ -149,6 +159,12 @@ However you run it, setup asks for a name, the model that sorts facts and your o
 invite people with a link, and each connects ChatGPT, Claude, Gemini, Muse or Perplexity with their own
 username and password. The [quick start](https://sowmithreddy-th.github.io/atrium/start/quick-start/)
 walks through it, and [Run a server](https://sowmithreddy-th.github.io/atrium/guides/run-a-server/) covers HTTPS, backups and updates.
+
+**One site for many families.** Atrium can also run as one service that anyone signs up to, so
+nobody needs a server, a model key or a setup of their own. Each person gets their own home for their
+memories, and a group is only a list of who shares with whom: one invite link brings a family in, and
+leaving a group stops the sharing without deleting anything. [Running Atrium for families and
+friends](docs/hosting.md) explains how it works and how to run it.
 
 ## Packages
 

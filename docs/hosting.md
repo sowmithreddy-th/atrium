@@ -21,7 +21,7 @@ groups are only lists of who shares with whom.
 - **Asking about someone** goes to their home, which checks with the groups, every time, that the two
   of you are in a group together where they share. A group that cannot be reached counts as no.
   Leaving a group, being removed, or turning sharing off for it stops the answers at once; nothing has
-  to be deleted, since nothing was copied. Each shared memory can also be meant for chosen groups only.
+  to be deleted, since nothing was copied.
 - **Joining**: a group has one invitation link, which everyone in it can see and send, as a WhatsApp
   group's link: one message to the family chat invites everyone. It works for 7 days; an administrator
   can make a new one, which ends the old one at once. Whoever opens it is told the group's name and who
