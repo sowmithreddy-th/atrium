@@ -222,7 +222,7 @@ const SECTIONS: readonly (readonly [string, string])[] = [
   ['questions', 'Questions'],
   ['memories', 'Memories'],
   ['people', 'People'],
-  ['reads', 'Who asked'],
+  ['reads', 'Asked about you'],
   // Your name, password, blocked people and deleting the account: one place, as an app's settings.
   ['name', 'Settings'],
 ];
