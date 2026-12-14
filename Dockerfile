@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Both stages use node:22-bookworm-slim pinned by digest; Dependabot proposes updates to both.
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS build
 WORKDIR /src
 RUN npm install --global pnpm@12.21.0
 COPY . .
@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile \
  && rm -rf deps src \
  && find prebuilds -mindepth 1 -maxdepth 1 ! -name 'linux-*' ! -name 'linuxmusl-*' -exec rm -rf {} +
 
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 LABEL org.opencontainers.image.title="Clonaar Memory" \
       org.opencontainers.image.description="Lets people's AI assistants ask about each other and hear only what each person chose to share." \
       org.opencontainers.image.source="https://github.com/sowmithreddy-th/clonaar-memory" \
