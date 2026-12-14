@@ -27,7 +27,8 @@ const THEMES = ['light', 'dark'];
 /**
  * Shows only some parts of a member page, as the server drew it, at the page's own width. The bar
  * of the page's parts marks `current`: its own script would mark the last part, since the hidden
- * ones all count as scrolled past.
+ * ones all count as scrolled past. "Who asked" is left out: it shows only a count, and its name
+ * alone reads as if people could see who asked what.
  */
 function only(html, keep, current) {
   const css = `<style>
@@ -36,6 +37,7 @@ function only(html, keep, current) {
     nav.jump { position: static; }
     nav.jump a[aria-current]:not([href="#${current}"]) { color: var(--muted); background: none; box-shadow: none; }
     nav.jump a[href="#${current}"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px 0 var(--accent); }
+    nav.jump a[href="#reads"] { display: none; }
   </style>`;
   return html.replace('</head>', `${css}</head>`);
 }
