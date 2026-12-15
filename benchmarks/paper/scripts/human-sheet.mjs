@@ -40,23 +40,30 @@ function start(meta) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const s = sheet_('assigned', ['item', 'raters']);
-    const rows = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, 2).getValues() : [];
-    const count = new Map(rows.map((r) => [r[0], Number(r[1])]));
+    const props = PropertiesService.getScriptProperties();
+    const count = new Map(Object.entries(JSON.parse(props.getProperty('counts') || '{}')));
     const pick = ITEMS.map((it) => ({ it, c: count.get(it.id) || 0, r: Math.random() }))
       .sort((a, b) => a.c - b.c || a.r - b.r).slice(0, PER_PERSON).map((x) => x.it);
     for (const it of pick) count.set(it.id, (count.get(it.id) || 0) + 1);
-    const out = ITEMS.map((it) => [it.id, count.get(it.id) || 0]);
-    s.getRange(2, 1, out.length, 2).setValues(out);
+    props.setProperty('counts', JSON.stringify(Object.fromEntries(count)));
     for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
     const no = CHECKS[Math.floor(Math.random() * 2)], yes = CHECKS[2 + Math.floor(Math.random() * 2)];
     pick.splice(40, 0, { id: no.id, text: no.text, ai: no.ai });
     pick.splice(111, 0, { id: yes.id, text: yes.text, ai: yes.ai });
     const pid = Utilities.getUuid().slice(0, 8);
-    sheet_('people', ['started', 'participant', 'age', 'uses_ai_weekly']).appendRow([new Date(), pid, meta.age || '', meta.uses || '']);
+    sheet_('people', ['started', 'participant', 'age', 'uses_ai_weekly', 'statements']).appendRow([new Date(), pid, meta.age || '', meta.uses || '', pick.map((it) => it.id).join(' ')]);
     return { pid: pid, items: pick };
   } finally {
     lock.releaseLock();
+  }
+}
+
+/** Run once from the editor (select resetStudy, press Run) after testing: clears the counts and the two tabs' rows. */
+function resetStudy() {
+  PropertiesService.getScriptProperties().deleteProperty('counts');
+  for (const name of ['people', 'answers']) {
+    const s = SpreadsheetApp.getActive().getSheetByName(name);
+    if (s && s.getLastRow() > 1) s.deleteRows(2, s.getLastRow() - 1);
   }
 }
 

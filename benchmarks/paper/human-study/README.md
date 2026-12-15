@@ -95,10 +95,10 @@ Setup (10 minutes, once):
 3. In Apps Script: + (Add a file) → HTML → name it `Index` → paste all of `google-sheet/Index.html`. Save.
 4. Deploy → New deployment → type **Web app**; Execute as **Me**; Who has access **Anyone**. Deploy,
    allow the permissions Google asks for, and copy the **Web app URL**.
-5. Open the URL yourself once to test; then delete your test rows from the `answers`, `people` and
-   `assigned` tabs (keep the header rows; in `assigned` set every count back to 0, or delete the tab).
+5. Open the URL yourself once to test. Then, back in Apps Script, choose `resetStudy` in the function
+   menu at the top and press Run: it clears your test answers and the counts.
 6. Send the URL to raters. Watch answers arrive in the `answers` tab. When done: File → Download → CSV
    for the `answers` and `people` tabs, and send those two files back.
 
 The Sheet holds: `people` (a random code, optional age range and AI use), `answers` (one row per click:
-code, statement, step `own` or `acceptable`, answer), and `assigned` (how many people got each statement).
+code, statement, step `own` or `acceptable`, answer), (the statements each person was given are listed in their `people` row).
