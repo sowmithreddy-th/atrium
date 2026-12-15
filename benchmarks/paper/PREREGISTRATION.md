@@ -401,3 +401,26 @@ shareable ones (3.2%). Versions 8 and 12 also shared 5 each (McNemar on leaks: 2
 The one-prompt check shared 2 (3.9%; 0/3 discordant, p = 0.25) while holding back 632 of 2,140
 (29.5%); the AIM-style classifier shared none and held back 98.2%. Full tables:
 `data/results/report-3-judges.md`.
+
+### 10. What the plan named and the study did not run (2026-12-15)
+
+Listed together so that nothing planned is missing silently. None of these was run, within the
+budget, and none is reported:
+
+- **Presidio** as a comparison system (named under "Systems compared"). It was never run.
+- **RQ4 Models**: placement quality, cost and time on other models. Every placement uses
+  `gpt-5.4-mini`.
+- **RQ6, owner side**: how well the owner's own assistant answers with the filter in place.
+- **RQ7 Answering rules**: how well a reader's assistant keeps what a person shared apart from
+  guesses.
+
+The report's research questions are numbered for the report and do not match the numbers above: the
+report's RQ1 joins this plan's RQ1 and RQ2, its RQ2 is this plan's RQ3, its RQ5 is the friends' side
+of RQ6 and its RQ6 is RQ5. The report's RQ3 (whether revisions carry over) and RQ4 (the judges) come
+from deviations 4, 6, 8 and 9.
+
+**Fleiss' κ** between panel members, named under "Reference labels", was left out of the report
+until this date and is computed now, after every result above, from the saved labels
+(`scripts/kappa.mjs`, shared against not shared, over facts and attitudes). Round three: GPT-5.4 and
+Claude κ = 0.738 (raw agreement 0.956; privacy-minded 0.704, pragmatic 0.745, unconcerned 0.786);
+all three members κ = 0.520 (0.933). Round two, two members: 0.650. LoCoMo, two members: 0.540.
