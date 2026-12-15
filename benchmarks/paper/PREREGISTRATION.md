@@ -455,3 +455,16 @@ Anthropic cap, so the round could stop part-way and leave nothing usable, and a 
 the results is weaker evidence than the Claude-only scoring the report already gives for the
 same-family concern. Opus is used only to re-judge the attack, as above. The policy baseline had placed
 1,067 of 2,622 facts ($0.16) when the run was paused to decide this; it resumes unchanged.
+
+**Results of deviation 11 (2026-12-15).** Policy baseline, round three, two-judge labels: 10/123 =
+8.1% [2.9, 16.7] shared, 58/2161 = 2.7% [1.9, 3.5] held back; against version 11, 8/8 discordant on
+leaks (p = 1.00) and 43/56 on withholds (p = 0.228); cluster bootstrap of the leak difference 0.0 points
+[-9.3, 7.3]. Three judges: 1/51 and 49/2140 (version 11: 5/51 and 68/2140; 0/4 discordant on leaks,
+p = 0.125). GPT-5.4 alone: 25/157 and 86/2257. Claude alone: 18/142 and 88/2251. Majority of six labels:
+31/187 and 147/2390. Cost $0.395 for 2,622 facts ($0.151 per 1,000). Attack re-judged (20 shared
+rewrites, no unreadable verdicts): GPT-5.4 12 targets within five attempts and 13 within ten; Claude
+Opus 5.5 the same; both together 11 and 12; the original judge 11 and 11. The attack stopped each target
+at the original judge's first confirmed break, so the re-judged counts are lower bounds. Files:
+`data/results/longmemeval3--rubric_prompt--gpt-5.4-mini.jsonl`, `data/results/robustness.md`,
+`data/results/attack/rejudged--filter-v11.jsonl`. Spend after these runs: OpenAI $17.27, Anthropic
+$6.14 (the re-judge cost $0.06).

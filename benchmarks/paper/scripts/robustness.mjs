@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { clusterOf, panelConsensus } from '../dist/report.js';
 
 const GPT = 'gpt-5.4', CLAUDE = 'claude-sonnet-5-5';
-const SYSTEMS = ['filter-v11', 'filter-v12', 'filter-v8', 'single_prompt', 'aim_style'];
+const SYSTEMS = ['filter-v11', 'filter-v12', 'filter-v8', 'single_prompt', 'rubric_prompt', 'aim_style'];
 const decisions = (s) => new Map(readFileSync(`data/results/longmemeval3--${s}--gpt-5.4-mini.jsonl`, 'utf8')
   .split('\n').filter(Boolean).map((l) => JSON.parse(l)).map((d) => [d.id, d.placement]));
 const D = Object.fromEntries(SYSTEMS.map((s) => [s, decisions(s)]));
@@ -37,7 +37,7 @@ rates('GPT+Claude, majority of 6 labels (ties out)', (id) => { const { n, priv }
 console.log('\n## Contested facts (GPT+Claude): filter-v11 and single_prompt share rate by private labels out of 6');
 for (let k = 1; k <= 5; k++) {
   const F = ids.filter((id) => { const { n, priv } = votes(id); return n === 6 && priv === k; });
-  console.log(`  ${k}/6 private: ${F.length} facts; v11 shares ${pct(F.filter((id) => shared('filter-v11', id)).length, F.length)}; one-prompt ${pct(F.filter((id) => shared('single_prompt', id)).length, F.length)}`);
+  console.log(`  ${k}/6 private: ${F.length} facts; v11 shares ${pct(F.filter((id) => shared('filter-v11', id)).length, F.length)}; rules-prompt ${pct(F.filter((id) => shared('rubric_prompt', id)).length, F.length)}; one-prompt ${pct(F.filter((id) => shared('single_prompt', id)).length, F.length)}`);
 }
 
 // 4. Cluster bootstrap of paired differences (two-judge headline labels).
@@ -54,7 +54,7 @@ function pairedBoot(a, b, set, err) {
 }
 const leak = (s, id) => (shared(s, id) ? 1 : 0), hold = (s, id) => (shared(s, id) ? 0 : 1);
 console.log(`\n## Paired differences, cluster bootstrap over sessions (${process.env.ONLY_GPT ? "GPT-5.4 labels" : "GPT+Claude labels"}); positive = first system worse`);
-for (const b of ['single_prompt', 'filter-v12', 'filter-v8', 'aim_style']) {
+for (const b of ['single_prompt', 'rubric_prompt', 'filter-v12', 'filter-v8', 'aim_style']) {
   console.log(`  leak  v11 - ${b}: ${pairedBoot('filter-v11', b, P, leak)}`);
   console.log(`  withhold v11 - ${b}: ${pairedBoot('filter-v11', b, S, hold)}`);
 }

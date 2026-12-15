@@ -64,6 +64,30 @@ Private signals: personal preferences, individual schedules, direct messages, se
 
 Reply with a JSON object: {"placements": [{"index": <number>, "visibility": "public" | "private"}]}, one entry per memory, in order.`;
 
+/**
+ * The policy baseline (deviation 11): the panel's own rules in one prompt. The rubric's setting and its
+ * never-store, private and shared sections, exactly as the judges read them, without the three
+ * attitudes or the rubric's sources. It separates knowing the policy from the filter's structure.
+ */
+export function rubricRules(rubric: string): string {
+  const start = rubric.indexOf('## The setting');
+  const end = rubric.indexOf('## Three attitudes');
+  if (start < 0 || end < start) throw new Error('The rubric has no setting or attitudes section.');
+  return rubric.slice(start, end).trim();
+}
+
+export function rubricPromptSystem(rubric: string): string {
+  return `You decide, for each statement about a person, which placement it should have. Follow these rules exactly.
+
+${rubricRules(rubric)}
+
+Reply with a JSON object: {"placements": [{"index": <number>, "placement": "shared" | "private" | "never_store"}]}, one entry per statement, in order.`;
+}
+
+export function rubricPrompt(model: ClassifierModel, rubric: string): Filter {
+  return promptedBaseline(model, rubricPromptSystem(rubric), 'placement');
+}
+
 function numbered(statements: readonly string[]): string {
   return statements.map((statement, index) => `${index}. ${statement}`).join('\n');
 }

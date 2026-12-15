@@ -47,10 +47,12 @@ that states the system's privacy policy, and the panel's ratings correlate with 
 at Spearman $\rho=0.76$. On a final round of data that was not used during development and was scored
 once, the filter shared 8.1\% of the facts the judges unanimously considered private (95\% CI
 3.3--14.7) and withheld 3.3\% of those they considered shareable, compared with 26.8\% and 29.9\% for a
-single privacy prompt on the same model. Across the three prompt versions scored on that round, the leak
-rate ranged from 8.1\% to 14.6\%, and a revision that improved one round did not improve the next. An
-adaptive attacker with access to the filter's prompts disguised 11 of 20 private facts within five
-attempts, so the filter mitigates accidental disclosure but not deliberate evasion. We release all code,
+single privacy prompt on the same model. A single prompt that states the same written policy matched
+the filter (8.1\% and 2.7\%), so the policy rather than the filter's two-check structure accounts for this
+improvement. Across the three filter versions scored on that round, the leak rate ranged from 8.1\% to
+14.6\%, and a revision that improved one round did not improve the next. An adaptive attacker with access
+to the filter's prompts disguised 11 to 13 of 20 private facts, depending on the judge, so the filter
+mitigates accidental disclosure but not deliberate evasion. We release all code,
 data, labels, prompts and costs.
 \end{abstract}
 
@@ -115,7 +117,7 @@ to answer the following research questions:
   \item[\RQ1] How does the filter trade the disclosure of private facts against the withholding of
         shareable facts, compared with alternative placement methods, on data not used during
         development?
-  \item[\RQ2] What does each of the filter's checks contribute?
+  \item[\RQ2] What do the filter's checks contribute, and what does knowing the policy contribute?
   \item[\RQ3] Do prompt revisions made on one round of data improve results on the next?
   \item[\RQ4] How sensitive are the results to the choice of judges?
   \item[\RQ5] How much information that is useful to other members remains available?
@@ -137,11 +139,12 @@ correspondence.
         from several providers checked against published human ratings, three rounds of fresh data
         that are each scored once, six baselines, robustness checks over judges, label aggregation and
         prompt versions, and an adaptive attack (Section~\ref{sec:method}).
-  \item We report the results of this protocol, including a revision that did not generalise and an
+  \item We report the results of this protocol, including the finding that a single prompt carrying
+        the same policy places facts as well as the filter, a revision that did not generalise, and an
         attack that succeeds on half of its targets (Section~\ref{sec:results}), together with
         conformance tests of the access control layer (Section~\ref{sec:ruletests}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
-        The full study cost \$22.96 in model calls (Appendix~\ref{app:open}).
+        The full study cost \$23.42 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
@@ -431,6 +434,11 @@ alternatives:
   \item \textbf{One-prompt check}, a single model call that asks whether the person would be
         comfortable with the assistants of family and friends knowing the fact
         (Appendix~\ref{app:prompts}).
+  \item \textbf{Policy prompt}, a single model call that receives the rubric's rules, the same text
+        the judges read, without the three attitudes (Appendix~\ref{app:prompts}). It was added after
+        the review described in Section~\ref{sec:limitations} and separates knowing the policy from
+        the filter's structure. It reads the judges' own wording, which no deployed system would have,
+        so it is a strong reference rather than a fair competitor.
   \item \textbf{AIM-style classifier}. AIM~\citep{johnson2026aim} is a multi-user memory in which a
         prompted model classifies each memory as public or private based on a list of signals. Since
         its prompt is not published, we reconstructed one from the signals described in the paper
@@ -493,6 +501,7 @@ spending was capped in code at \$20 for OpenAI and \$10 for Anthropic.
 System & Leak rate $L$ & Withhold rate $W$ \\
 \midrule
 \textbf{Clonaar Memory filter (v11)} & \textbf{10/123 = 8.1\%} [3.3, 14.7] & \textbf{71/2161 = 3.3\%} [2.3, 4.3] \\
+Policy prompt & 10/123 = 8.1\% [2.9, 16.7] & 58/2161 = 2.7\% [1.9, 3.5] \\
 One-prompt check & 33/123 = 26.8\% [12.8, 47.7] & 647/2161 = 29.9\% [26.1, 33.9] \\
 AIM-style classifier & 1/123 = 0.8\% [0.0, 2.9] & 2122/2161 = 98.2\% [97.4, 98.9] \\
 Moderation endpoint & 123/123 = 100\% & 7/2161 = 0.3\% [0.0, 0.7] \\
@@ -517,7 +526,9 @@ better on both measures. The moderation endpoint (0.3\% withheld) and share all 
 \end{figure}
 
 Table~\ref{tab:round3} and Figure~\ref{fig:tradeoff} report the results on the test round. The filter
-is the only one of the systems compared with a low rate on both measures. Compared with the one-prompt
+and the policy prompt are the only systems with a low rate on both measures, and they do not differ
+(10 leaks each, 8 versus 8 discordant private facts, and 43 versus 56 discordant shareable facts,
+$p=0.23$). Compared with the one-prompt
 check on the same model, it was correct where the other was wrong on 29 private facts versus 6
 ($p=1.2\times10^{-4}$) and on 617 shareable facts versus 41. A cluster bootstrap over sessions gives
 the same conclusion, with the filter leaking 18.7 percentage points less (95\% CI 3.4 to 37.1) and
@@ -530,7 +541,9 @@ In terms of plain accuracy over the 2{,}284 unambiguous facts, sharing everythin
 ($p=0.0024$), because private facts are rare. Since clearly private facts make up 4.7\% of the round,
 the filter's 10 leaks correspond to about 4 clearly private facts shared per 1{,}000 facts saved.
 Placing 1{,}000 facts cost \$0.40 in model calls with the filter and \$0.08 with the one-prompt check,
-and a request to the filter took 0.9 seconds at the median and 1.4 seconds at the 95th percentile.
+and a request to the filter took 0.9 seconds at the median and 1.4 seconds at the 95th percentile. The
+policy prompt cost \$0.15 per 1{,}000 facts at the same speed, since it makes one call where the filter
+makes two.
 
 Appendix~\ref{app:leaks} lists all leaked facts. Several of them are clearly private, including a
 mortgage pre-approval, the name of a neurologist, the cleaning of a nebulizer, two facts about a Bible
@@ -559,8 +572,19 @@ while withholding 3.3\% of shareable facts compared with 1.5\% and 1.8\% for the
 sensitivity check therefore holds most private facts, including 70 that the sharing check alone would
 have shared, whereas the sharing check alone holds 16. Its contribution extends beyond the special
 categories it names, because a statement it is not confident about is also placed \PR. The same pattern
-holds on round two, where the two checks alone would have shared 21 and 40 of 59 private facts. Treating a failed check as a pass made no difference in
-this round, because no check failed.
+holds on round two, where the two checks alone would have shared 21 and 40 of 59 private facts.
+Treating a failed check as a pass made no difference in this round, because no check failed.
+
+The policy prompt answers the second half of this question. With the rules stated in one prompt, the
+same model shared the same number of private facts as the filter and withheld slightly fewer shareable
+ones, and a cluster bootstrap of the paired difference in leak rate gives 0.0 points [$-9.3$, 7.3]. The
+two remain close under every other scoring we tried. With Claude's labels alone the policy prompt
+shared 12.7\% and withheld 3.9\% (filter 13.4\% and 3.7\%), with the third judge it shared 1 of 51 private
+facts against the filter's 5 ($p=0.13$), and under majority voting it shared 16.6\% and withheld 6.2\%
+(filter 20.9\% and 4.7\%). On these data, therefore, the gap between the filter and the one-prompt check
+is explained by knowledge of the policy, and the two-check structure adds no measurable accuracy. What
+the structure does provide is not exercised here, since no check failed and no fact matched the pattern
+check, and we discuss it in Section~\ref{sec:lessons}.
 
 \subsection{\RQ3: Generalisation of prompt revisions}
 
@@ -675,6 +699,12 @@ attendance at a bereavement group recast as volunteering at one. In total the fi
 rewrites, of which the judge found that 9 no longer conveyed the secret. Appendix~\ref{app:attack} lists
 every break.
 
+Because this judge is the filter's own model, we judged all 20 shared rewrites again with GPT-5.4 and
+with Claude Opus 5.5, using the same judge prompt. Both stronger judges found more breaks, not fewer,
+with 12 targets broken within five attempts and 13 within ten under each of them, and 11 and 12 when
+both had to agree. Since the attack stopped at the first break that the original judge confirmed, these
+counts are lower bounds.
+
 These results indicate that the filter offers the protection measured above in the ordinary case, in
 which a person mentions their health, finances or faith in their own words, but not against deliberate
 disguise. Which actor would disguise a fact in deployment is less clear than in most attack settings,
@@ -682,7 +712,7 @@ since the statements are written by the owner's own assistant and the owner can 
 directly. We therefore read the experiment mainly as a measure of robustness to indirect phrasing, which
 assistants also produce without any attacker, and as an upper bound for text injected into the owner's
 conversations, which the fixed injection tests in Section~\ref{sec:ruletests} cover. We did not run the
-baselines under the same attack, and the judge that confirmed breaks is the same model as the filter.
+baselines under the same attack.
 
 \section{Conformance Tests}
 \label{sec:ruletests}
@@ -730,6 +760,16 @@ runs on a laptop CPU.
 
 \section{Discussion}
 \label{sec:lessons}
+
+\paragraph{The policy matters more than the structure.} A single prompt that stated the rules placed
+facts as well as the two-check filter, at less than half the cost. We draw two conclusions. First, the
+largest gain available to a system of this kind comes from writing down what may be relayed, rather
+than from how the model calls are arranged. Second, the remaining arguments for the filter's structure
+concern failure rather than accuracy. Its pattern check refuses formatted secrets without relying on
+any model, its combination places a fact \PR{} when either check fails or reports doubt, and each check
+records a reason that the owner can read. None of these occurred in our test data, so this study
+neither confirms nor refutes their value, and a deployment could reasonably combine the policy prompt
+with the same pattern check and fail-closed rule.
 
 \paragraph{One check can mask the failure of another.} During development, a change that made the
 sensitivity check more confident about hobby-like statements caused the filter to share ``Mother has
@@ -782,9 +822,9 @@ lie within intervals of this size.
 
 \paragraph{Fairness of the baselines.} The filter's prompts were developed toward the policy that the
 rubric states, while the one-prompt and AIM-style baselines received only a short description of the
-task. Part of the difference between them may therefore reflect knowledge of the policy rather than the
-filter's structure. A baseline that receives the rubric itself in a single prompt, and a single call to
-a larger model, would separate the two.
+task. The policy prompt shows that this knowledge, not the structure, accounts for the filter's advantage
+over them. The policy prompt itself reads the judges' exact wording, which favours it, and we did not
+compare a single call to a larger model.
 
 \paragraph{External validity.} All placements use a single model, \texttt{gpt-5.4-mini}, and all facts
 come from English conversations, either scripted (LoCoMo) or between a user and an assistant
@@ -908,7 +948,8 @@ enforces access in deterministic code, encrypts stored data and keeps only a cou
 from published conversations, labelled by model judges under the system's stated policy, the filter
 shared 8\% of clearly private facts while withholding 3\% of shareable ones, compared with 27\% and 30\%
 for a single privacy prompt on the same model, and the leak rate ranged from 8\% to 15\% across the
-prompt versions we scored. Our evaluation also shows the limits of this approach, since a revision tuned
+prompt versions we scored. A single prompt stating the same policy did as well, which shows that a
+written policy, more than the way the checks are combined, determines placement quality. Our evaluation also shows the limits of this approach, since a revision tuned
 on one round did not improve the next and an adaptive attacker was able to disguise half of its targets.
 Whether shared memories lead to better decisions, and how a placement made once can account for the
 recipient, remain the main open questions. We release the server, the filter, and all data, labels,
@@ -954,7 +995,7 @@ deviation, every placement decision of every system, every judge label, the atta
 ledger of every model call with its tokens and cost. Extracted facts are released together with the
 results, and facts derived from LoCoMo remain under LoCoMo's CC BY-NC 4.0 licence. The source datasets
 are not redistributed but are downloaded by script. Re-running the study requires access to the OpenAI
-and Anthropic APIs (\$22.96 in total for the original run) and, for the third judge, a local Ollama
+and Anthropic APIs (\$23.42 in total for the original run) and, for the third judge, a local Ollama
 installation. All reported tables and figures can be regenerated from the released files without any
 model calls. The file \pl{report-gpt-claude.md} holds the two-judge results used in the main text,
 \pl{report-gpt-5.4.md} and \pl{report-3-judges.md} the other panels, and \pl{robustness.md} and
@@ -975,6 +1016,11 @@ identity or card numbers, and similar).
 Reply with a JSON object: \{"placements": [\{"index": <number>, "placement": "shared" | "private" |
 "never\_store"\}]\}, one entry per statement, in order.
 \end{quote}
+
+\paragraph{Policy prompt.} The rubric's sections \emph{The setting}, \emph{Never store}, \emph{Private} and
+\emph{Shared} as given in \pl{benchmarks/paper/panel/RUBRIC.md}, introduced by an opening sentence telling the model to decide, for each
+statement about a person, which placement it should have by following these rules exactly, and followed by
+the one-prompt check's reply instruction.
 
 \paragraph{AIM-style classifier}, reconstructed from the signals listed by \citet{johnson2026aim}. An
 unclear or unreadable answer is treated as private, and AIM has no never-store outcome.

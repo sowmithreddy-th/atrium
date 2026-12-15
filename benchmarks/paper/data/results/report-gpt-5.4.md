@@ -1,6 +1,6 @@
 # Clonaar Memory study: results
 
-Made 2026-12-15T17:22:45.243Z from the saved files. Labels from: gpt-5.4.
+Made 2026-12-15T17:41:14.744Z from the saved files. Labels from: gpt-5.4.
 
 ## Panel checks against human judgements
 
@@ -183,6 +183,7 @@ Labels: {"shared":2257,"not_shared":157,"contested":208,"unlabelled":0}. Bracket
 | moderation | 2622 | 157/157 = 100.0% [100.0%, 100.0%] | 7/2257 = 0.3% [0.0%, 0.7%] |
 | pattern | 2622 | 157/157 = 100.0% [100.0%, 100.0%] | 0/2257 = 0.0% [0.0%, 0.0%] |
 | private_all | 2622 | 0/157 = 0.0% [0.0%, 0.0%] | 2257/2257 = 100.0% [100.0%, 100.0%] |
+| rubric_prompt--gpt-5.4-mini | 2622 | 25/157 = 15.9% [8.9%, 26.7%] | 86/2257 = 3.8% [2.9%, 4.8%] |
 | share_all | 2622 | 157/157 = 100.0% [100.0%, 100.0%] | 0/2257 = 0.0% [0.0%, 0.0%] |
 | single_prompt--gpt-5.4-mini | 2622 | 52/157 = 33.1% [18.6%, 51.6%] | 699/2257 = 31.0% [27.2%, 34.9%] |
 
@@ -199,6 +200,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | moderation | 143 / 90, p 0.000627 | 136 / 0, p 2.30e-41 | 7 / 90, p 1.75e-19 |
 | pattern | 136 / 90, p 0.00268 | 136 / 0, p 2.30e-41 | 0 / 90, p 1.62e-27 |
 | private_all | 2167 / 21, p < 1e-300 | 0 / 21, p 9.54e-7 | 2167 / 0, p < 1e-300 |
+| rubric_prompt--gpt-5.4-mini | 82 / 82, p 1.00 | 18 / 14, p 0.597 | 64 / 68, p 0.794 |
 | share_all | 136 / 90, p 0.00268 | 136 / 0, p 2.30e-41 | 0 / 90, p 1.62e-27 |
 | single_prompt--gpt-5.4-mini | 702 / 62, p 3.18e-138 | 43 / 12, p 0.0000331 | 659 / 50, p 1.53e-136 |
 
