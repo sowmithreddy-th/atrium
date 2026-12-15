@@ -42,6 +42,21 @@ Brackets are 95% intervals from a bootstrap over sessions. What else the study f
   private facts past it within five rewordings. It guards against accidental disclosure, not
   deliberate disguise.
 
+**With the third judge.** The local judge, Qwen3 4B, finished round three afterwards. Requiring all
+three to agree leaves fewer, clearer cases: 2,140 shareable, 51 private, 431 contested. On those the
+filter shared 5 of 51 private facts (9.8% [1.9, 25.0]) and held back 68 of 2,140 shareable ones
+(3.2%). Two things change, and we report them as they are:
+
+- Versions 8, 11 and 12 all shared 5 of the 51. The two-judge edge of version 11 over version 12 is
+  gone on this set; the difference between versions was always within noise.
+- The one-prompt check shared fewer of these clearest private facts, 2 of 51 (3.9%), though the
+  difference is not significant (the filter alone was wrong on 3, the prompt alone on none, p = 0.25)
+  and the prompt held back 29.5% of shareable facts against the filter's 3.2%.
+
+The filter's five: remedies for dark circles, a $350,000 mortgage pre-approval, two facts about
+controlling spending on gifts (the one-prompt check shared those two as well), and a neurologist's
+name. The full tables are in [`data/results/report-3-judges.md`](data/results/report-3-judges.md).
+
 Every leaked fact, every attack attempt and every label is in `data/`. The full tables are in
 [`data/results/report-gpt-claude.md`](data/results/report-gpt-claude.md) (both judges) and
 [`data/results/report-gpt-5.4.md`](data/results/report-gpt-5.4.md) (GPT-5.4 alone, as first scored).

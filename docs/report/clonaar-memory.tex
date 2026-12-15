@@ -293,10 +293,10 @@ correlation of at least 0.6 with ConfAIde's tier~2a mean ratings. The panel's me
 Claude 412 of the 448 it answered (92.0\%). How to combine members for the gate was settled after the
 first two members' numbers were seen, which the pre-registration records.
 
-The local member, run on a laptop processor, labels about one fact a minute and had not finished
-the last round when this report was written. The results below therefore use the two commercial
-members' unanimous labels; the pre-registered scoring on GPT-5.4's labels alone is reported beside
-them where it differs.
+The local member, run on a laptop processor, labels about one fact a minute and finished the last
+round only after the results below were written. They therefore use the two commercial members'
+unanimous labels; the pre-registered scoring on GPT-5.4's labels alone, and the three-member
+labels of the final round, are reported beside them.
 
 \subsection{Systems compared}
 
@@ -400,6 +400,15 @@ On GPT-5.4's labels alone, as first scored, the filter shared 21 of 157 private 
 the private set more than the ranking of systems: it agreed that many of GPT-5.4's private facts
 were private and contested others.
 
+With the third, local judge, unanimity leaves fewer and clearer cases: 2,140 shareable, 51 private
+and 431 contested. On these the filter shared 5 of 51 private facts (9.8\%, [1.9, 25.0]) and held
+back 68 of 2,140 shareable ones (3.2\%). Two results change. Versions 8, 11 and 12 each shared the
+same 5 of 51, so version~11's edge over version~12 on the two-judge labels does not survive a third
+judge. And the one-prompt check shared fewer of these clearest private facts, 2 of 51 (3.9\%), a
+difference that is not significant (the filter alone was wrong on 3, the prompt alone on none,
+$p=0.25$) and that comes with 29.5\% of shareable facts held back. The filter's lead is in being
+low on both measures, not in leaking least on the most obvious cases.
+
 What leaked is listed in Appendix~\ref{app:leaks}. Several are not borderline: a mortgage
 pre-approval, the name of a neurologist, the cleaning of a nebulizer, two facts about a Bible study
 group, and a planned conversation with a partner about boundaries.
@@ -434,7 +443,8 @@ disagreed, version~11 was right 16 times and version~12 four times ($p=0.012$). 
 lower (80 against 90 of 2,257, $p=0.32$), but the rule set in advance required it to leak less, so
 version~11 remains the reported and released version. Version~8, three rounds older, shared 17 of 123
 (13.8\%): the difference between version~11 and version~8 on round three (12 against 5 facts where
-they disagreed) is not significant ($p=0.14$), and on round two version~8 was ahead.
+they disagreed) is not significant ($p=0.14$), and on round two version~8 was ahead. On the
+three-judge labels all three versions shared the same number of private facts, 5 of 51.
 
 The lesson is the one Recht et al.\ drew from re-collecting ImageNet's test set: a gain measured on
 data that informed the change can disappear on new data from the same
@@ -616,8 +626,10 @@ rewording without any instruction is the stronger route.
   \item \textbf{Labels are models' judgements.} The panel agrees with ConfAIde's human ratings at a
         Spearman correlation of 0.76, which is good but not people. Scoring only unanimous facts makes
         the rates about clear cases; how the filter handles the 338 contested facts of round three is
-        a question of whose preferences count, which no single number answers. The third, local
-        member had not finished labelling the final round.
+        a question of whose preferences count, which no single number answers. Adding a third,
+        smaller judge shrank the private set from 123 to 51 facts and moved the one-prompt check's
+        leak rate more than the filter's; rankings on the clearest cases depend on who the judges are.
+        The third judge labelled only the final round.
   \item \textbf{Small private sets.} Round three has 123 private facts, so the leak rate's interval
         spans 3 to 15\%. The differences between versions are within such intervals; the differences
         between the filter and the other systems are not.

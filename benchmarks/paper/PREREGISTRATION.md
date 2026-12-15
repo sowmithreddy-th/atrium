@@ -387,3 +387,17 @@ local member finishes, the three-member results will be added beside these, not 
 The friends' side of RQ6 is measured on LoCoMo questions only, as the plan says; LoCoMo had become
 development data by then, which the report states. The owner-side answer accuracy of RQ6 and the
 cost-and-time measures of RQ4 were not run within the budget and are not reported.
+
+### 9. The three-member results (2026-12-15)
+
+The local member finished round three on 2026-12-15, after section 8 and after every result above
+was written; nothing was changed in response. It has not finished round two or labelled LoCoMo, so
+only round three has three-member results. As promised in section 8, they are added beside the
+two-member results, which stay the headline because they were the labels the report was written on.
+
+Unanimous across all three members, round three has 2,140 shareable, 51 private and 431 contested
+facts. Version 11 shared 5 of the 51 private facts (9.8%, [1.9, 25.0]) and held back 68 of 2,140
+shareable ones (3.2%). Versions 8 and 12 also shared 5 each (McNemar on leaks: 2/2 and 1/1, p = 1).
+The one-prompt check shared 2 (3.9%; 0/3 discordant, p = 0.25) while holding back 632 of 2,140
+(29.5%); the AIM-style classifier shared none and held back 98.2%. Full tables:
+`data/results/report-3-judges.md`.
