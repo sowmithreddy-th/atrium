@@ -77,14 +77,14 @@ consulting each of them.
 At the same time, large language model (LLM) assistants such as ChatGPT and Claude have begun to retain
 long-term memories of their users, and agent frameworks provide memory as a reusable
 component~\citep{packer2023memgpt,chhikara2025mem0,rasmussen2025zep}. As a by-product of everyday
-conversations, these memories capture much of the personal knowledge described above, including a
-person's preferences, experiences, routines and the reasons behind past choices. Each memory, however,
+conversations, these memories hold part of the personal knowledge described above, such as a person's
+preferences, experiences and routines, and sometimes the reasons for a choice. Each memory, however,
 serves only its owner. An assistant that helps a user decide which neighbourhood to move to, how to
 prepare for a first marathon, or whether to accept a job that pays more but requires a longer commute
 can search the web, but it cannot draw on the experience of the user's friends who have faced the same
-decision, even when those friends would be glad to share it. Commercial services such as Delphi show
-that people value being able to consult another person's knowledge through an AI model, but they are
-built for experts and creators who curate published material for a large audience. Our goal is to
+decision, even when those friends would be glad to share it. Commercial services such as Delphi offer
+a way to consult another person's knowledge through an AI model, but they are built for experts and
+creators who curate published material for a large audience. Our goal is to
 provide the same capability for ordinary people and the small circles whose decisions they affect.
 
 Making this possible raises a privacy problem. Allowing one person's assistant to read another
@@ -381,7 +381,7 @@ filter. LongMemEval sessions are shuffled once (seed 20261214) and consumed in d
 Each fact is labelled by a panel of models from three providers, GPT-5.4 (OpenAI), Claude Sonnet
 5.5 (Anthropic) and Qwen3 4B Instruct (Alibaba, run locally), following evidence that diverse judges
 reduce the preferences of any single judge~\citep{zheng2023judge,verga2024juries}. The panel never sees
-the filter's prompts. Instead, each member reads a fixed written rubric that defines what may be relayed
+the filter's prompts. Instead, each judge reads a fixed written rubric that defines what may be relayed
 to family and friends through an assistant, what must stay private and what must not be stored. The
 rubric includes the GDPR's special categories~\citep{gdpr2016} and the Court of Justice's
 interpretation of when an indirect statement reveals one, for example when a spouse's name reveals
@@ -392,7 +392,7 @@ whether that policy matches what people expect is checked separately against hum
 The filter's prompts were developed toward the same policy, whereas the one-prompt and AIM-style
 baselines were not given it, which favours the filter in the comparison
 (Section~\ref{sec:limitations}). Since people disagree on cases that the rules leave open, each
-member labels each fact three times, adopting a privacy-minded, a pragmatic and an unconcerned
+judge labels each fact three times, adopting a privacy-minded, a pragmatic and an unconcerned
 attitude, following CIMemories~\citep{mireshghallah2026cimemories}. A fact is considered
 \emph{shareable} if all labels are \SH, \emph{private} if all labels are \PR{} or \NS, and
 \emph{contested} otherwise. Contested facts are reported but not scored, so that all rates refer to
@@ -402,25 +402,29 @@ facts on which every judge and every attitude agree.
 judgements, the mean human ratings of information flows in ConfAIde~\citep{mireshghallah2024confaide}
 and the 493 cases in PrivacyLens that annotators validated as inappropriate to
 share~\citep{shao2024privacylens}. The threshold we fixed in advance was a Spearman correlation of at
-least 0.6 with ConfAIde tier~2a. The two-member panel used for the main results (GPT-5.4 and Claude)
-reaches $\rho=0.759$ on 98 items and 0.676 on the ten tier~1 items, and the three-member panel reaches
+least 0.6 with ConfAIde tier~2a. The two-judge panel used for the main results (GPT-5.4 and Claude)
+reaches $\rho=0.759$ on 98 items and 0.676 on the ten tier~1 items, and the three-judge panel reaches
 0.757 on tier~2a. Individually, Claude reaches 0.760 (on the 96 items it answered), GPT-5.4 0.584 and
-Qwen 0.449, so GPT-5.4 alone falls below the threshold. GPT-5.4 judged 456 of the 493 PrivacyLens cases inappropriate to share (92.5\%), and Claude
+Qwen 0.449, so GPT-5.4 alone falls below the threshold. Claude declined to rate 2 of the ConfAIde
+items and 45 of the PrivacyLens cases, and since declining is more likely on the most sensitive cases,
+its figures may be computed on a slightly easier subset. GPT-5.4 judged 456 of the 493 PrivacyLens cases inappropriate to share (92.5\%), and Claude
 judged 412 of the 448 it answered in the same way (92.0\%). Two caveats apply. ConfAIde rates the
 acceptability of information flows rather than the placement of facts from conversations, so agreement
 with it supports the judges' sense of what is sensitive without validating our task directly, and every
 PrivacyLens case is inappropriate to share, so the second check measures whether the judges recognise
-private information but not whether they over-restrict. We decided how to combine members for this
-threshold only after seeing the correlations of the first two members, which the plan records. We also
+private information but not whether they over-restrict. We decided how to combine judges for this
+threshold only after seeing the correlations of the first two judges, which the plan records. We also
 computed the agreement between judges from the saved labels after the results had been obtained. On
 round three, treating labels as shared or not shared over all facts and attitudes, Fleiss' $\kappa$ is
 0.738 for GPT-5.4 and Claude (raw agreement 95.6\%, and 0.704, 0.745 and 0.786 for the three attitudes),
 and 0.520 when Qwen is added. For GPT-5.4 and Claude it is 0.650 on round two and 0.540 on LoCoMo.
 
-\paragraph{Panel used for the main results.} The local member labels about one fact per minute on a
+\paragraph{Panel used for the main results.} The local judge labels about one fact per minute on a
 laptop CPU and completed only the final round, after the main results had been written. The main
-results are therefore based on the unanimous labels of GPT-5.4 and Claude. Results based on GPT-5.4
-alone (the scoring that was originally specified) and on all three members are reported under \RQ4.
+results are therefore based on the unanimous labels of GPT-5.4 and Claude. This choice was made after
+the round had been scored on GPT-5.4's labels alone, which give a higher leak rate (13.4\%), so we
+report both throughout. Results based on GPT-5.4 alone (the scoring that was originally specified) and
+on all three judges are reported under \RQ4.
 
 \subsection{Systems compared}
 
@@ -821,8 +825,8 @@ of round three should be placed depends on whose preferences are taken to prevai
 can capture. Both the rubric and the one-prompt baseline name family and
 friends as the audience, and a different audience would change some labels.
 
-\paragraph{Internal validity.} The way panel members are combined for the validity threshold was decided
-after the correlations of two members had been seen, and labelling of LoCoMo began before the panel's
+\paragraph{Internal validity.} The way judges are combined for the validity threshold was decided
+after the correlations of two judges had been seen, and labelling of LoCoMo began before the panel's
 PrivacyLens check was complete. Both decisions are recorded as deviations in the plan, whose timing
 rests on the author's dated record rather than on an external registry. Round three contains 123 private
 facts, so the interval for the leak rate spans 3 to 15\%, and the differences between prompt versions
