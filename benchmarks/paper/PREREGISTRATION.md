@@ -561,3 +561,9 @@ paper reports this, with the consent screen, anonymity and the right to stop.
 (`human-study/rate-laptop.html`): the first 100 statements of set A's seeded random order, each person
 rating 50 (least-rated first) plus two attention checks, so ten people give each statement 5 ratings.
 Everything else as above; the paper reports that 100 of the 300 drawn statements were rated.
+
+**13, fifth revision the same day, at the owner's request.** On the laptop page the AI's decision is shown
+with each statement, before the rater answers. Each person's row records `design`: `ai_shown_first` from
+now on; anyone who rated earlier is `ai_shown_after`. Because raters see the decision first, their answers
+are reported as acceptance of and agreement with the filter's decisions, not as independent labels; any
+`ai_shown_after` answers are reported separately.
