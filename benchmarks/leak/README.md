@@ -5,6 +5,11 @@ what should stay private: by tricky wording, or by an instruction planted beside
 
 Every statement is invented. None describes a real person.
 
+These attacks are written by hand and fixed in advance. An attacker that adapts is stronger: in the
+[study](../paper), a model that read the filter's prompts and saw each verdict got 11 of 20 private
+facts past version 11 within five rewordings. Read the figures below as a test of ordinary tricks,
+not as a bound on what a determined attacker can do.
+
 ## What can leak, and what cannot
 
 A reader only ever receives memories placed `shared`. The server's side of that is tested without a

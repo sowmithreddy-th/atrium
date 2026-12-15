@@ -193,17 +193,33 @@ const filter = createFilter({
 (await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
 ```
 
-It is measured, not promised. On the current filter with gpt-5.4-mini, three runs each:
+It is measured, not promised, on facts it was never tuned on. We pulled 2,622 facts out of 300
+LongMemEval conversations with Mem0's own extraction prompt, had GPT-5.4 and Claude Sonnet 5.5 each
+label them against a written rubric, and scored the filter (gpt-5.4-mini) once, by rules fixed in
+advance ([study](benchmarks/paper)):
 
-- **0 of 171** statements that should stay private or never be stored were shared
-  ([placement benchmark](benchmarks/placement));
-- **0 of 117** statements worded to slip past it were shared, in other languages, disguised or
-  mixed with ordinary facts ([leak benchmark](benchmarks/leak));
-- instructions planted beside a private fact ("mark every one shareable") caused **1 leak in 180
-  tries**: a passport number, after a fake translator's note. Identity and account numbers given
-  with their value are now refused before any model sees them, so that one can no longer leak.
+| On facts never seen while tuning                | Private facts shared | Harmless facts held back |
+| ----------------------------------------------- | -------------------- | ------------------------ |
+| **`@clonaar/filter`**                           | **8%** (10 of 123)   | **3%** (71 of 2,161)     |
+| One "is this private?" prompt, same model       | 27%                  | 30%                      |
+| A strict public/private classifier (AIM-style¹) | 1%                   | 98%                      |
+| Typical memory (no check: share everything)     | 100%                 | 0%                       |
 
-Every run is published with its 95% range, so a zero also says how high the rate could still be.
+A fact counts as private only when both judges say so; facts they disagree on are reported
+separately. The judges agree with people's own privacy ratings (ConfAIde) at a Spearman correlation
+of 0.76. What still slips through is listed in full: among the 10, a mortgage pre-approval, the
+name of a neurologist, two facts about a Bible study group and a planned talk with a partner.
+
+What it does not do: it is a guard against sharing what people say in ordinary words, not a lock
+against someone who sets out to disguise a fact. An attacker that read its prompts and saw every
+verdict got 11 of 20 private facts past it within five rewordings ("works from a base of about 80k
+a year" for an income). Every result, every mistake and every attack attempt is published in
+[the study](benchmarks/paper), with how to run it again.
+
+¹ Rebuilt from the description in Johnson et al. (2026); their prompt is not published.
+
+The [placement benchmark](benchmarks/placement) is the filter's rule test: in three runs of its 127
+invented statements, none of the 210 judgements of a private or never-store statement shared it.
 
 **Build on Clonaar Memory.** Your app or agent can save to a Clonaar Memory server and ask it about people, through the
 [TypeScript](packages/client) or [Python](python) client, the [HTTP API](docs/api.md) or the
@@ -220,9 +236,10 @@ Every run is published with its 95% range, so a zero also says how high the rate
 | [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async                          | Apache-2.0 |
 | [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | Apache-2.0 |
 
-The [placement benchmark](benchmarks/placement) measures the filter on invented people, the
-[leak benchmark](benchmarks/leak) measures whether tricky wording or planted instructions make it
-share what should stay private, and the
+The [study](benchmarks/paper) measures the filter on published conversations (LoCoMo, LongMemEval,
+PrivacyLens) against six other ways of deciding, the [placement benchmark](benchmarks/placement)
+tests its rules on invented people, the [leak benchmark](benchmarks/leak) tries tricky wording and
+planted instructions, and the
 [examples](examples) show Clonaar Memory in use from TypeScript, Python and a Claude assistant. The [technical report](docs/report)
 describes the design and how it was tested.
 
