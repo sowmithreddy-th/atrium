@@ -544,3 +544,10 @@ asks (3) "Is the AI's decision acceptable to you?" Yes / No. The human label is 
 before the decision is shown, so the decision cannot anchor it; "No" counts as not shared, "not sure" is
 left out. Answer (3) is reported separately as the share of the filter's decisions people find acceptable,
 overall and split by whether the decision matched their own answer.
+
+**13, second revision the same day, before any rating.** Raters may instead use one web link (Google Apps
+Script, `human-study/google-sheet/`): each gets the 30 statements with the fewest raters so far plus one
+"keep private" and one "share" attention check, and every click is stored in the owner's Google Sheet.
+Target 5 ratings per statement (about 50 raters). Exclusion: a rater who fails either attention check is
+excluded. Everything else in the analysis is unchanged; a statement's label uses whatever ratings it has,
+and statements with fewer than 3 usable ratings are reported separately.
