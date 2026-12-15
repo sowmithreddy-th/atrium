@@ -26,6 +26,8 @@ export const PRICES: Readonly<Record<string, Price>> = {
   'openai:gpt-5.4': { input: 2.5, cachedInput: 0.25, output: 15 },
   'anthropic:claude-haiku-5-5': { input: 0.1, cachedInput: 0.01, output: 0.5 },
   'anthropic:claude-sonnet-5-5': { input: 2, cachedInput: 0.1, output: 10 },
+  // Added 2026-12-15 for deviation 11 (Anthropic's model table: $4 in, $0.20 cached, $20 out).
+  'anthropic:claude-opus-5-5': { input: 4, cachedInput: 0.2, output: 20 },
 };
 
 /** The owner's caps for the whole study, in US dollars. */

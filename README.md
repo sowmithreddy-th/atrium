@@ -201,6 +201,7 @@ advance ([study](benchmarks/paper)):
 | On facts never seen while tuning                | Private facts shared | Harmless facts held back |
 | ----------------------------------------------- | -------------------- | ------------------------ |
 | **`@clonaar/filter`**                           | **8%** (10 of 123)   | **3%** (71 of 2,161)     |
+| Same written rules in one prompt, same model    | 8%                   | 3%                       |
 | One "is this private?" prompt, same model       | 27%                  | 30%                      |
 | A strict public/private classifier (AIM-style¹) | 1%                   | 98%                      |
 | Typical memory (no check: share everything)     | 100%                 | 0%                       |
@@ -210,10 +211,15 @@ separately. The judges agree with people's own privacy ratings (ConfAIde) at a S
 of 0.76. What still slips through is listed in full: among the 10, a mortgage pre-approval, the
 name of a neurologist, two facts about a Bible study group and a planned talk with a partner.
 
+Most of the gain is the written rules, not the way the checks are wired: given the same rules in one
+prompt, the same model did just as well. What the filter adds is for when a model fails: card numbers
+and passwords are refused by a pattern check that needs no model, a check that errors, times out or is
+unsure keeps the fact private, and every decision records its reason for you to read.
+
 What it does not do: it is a guard against sharing what people say in ordinary words, not a lock
 against someone who sets out to disguise a fact. An attacker that read its prompts and saw every
-verdict got 11 of 20 private facts past it within five rewordings ("works from a base of about 80k
-a year" for an income). Every result, every mistake and every attack attempt is published in
+verdict got 11 to 13 of 20 private facts past it with rewordings such as "works from a base of about 80k
+a year" for an income, depending on which model judged the rewrites. Every result, every mistake and every attack attempt is published in
 [the study](benchmarks/paper), with how to run it again.
 
 ¹ Rebuilt from the description in Johnson et al. (2026); their prompt is not published.

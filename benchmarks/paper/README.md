@@ -20,26 +20,33 @@ once. A fact counts as private or shareable only when both judges agree in all t
 | System (all on gpt-5.4-mini)  | Private facts shared       | Shareable facts held back   |
 | ----------------------------- | -------------------------- | --------------------------- |
 | **Filter, version 11**        | **10/123 = 8.1%** [3.3, 14.7] | **71/2161 = 3.3%** [2.3, 4.3] |
+| The rubric's rules in one prompt¹ | 10/123 = 8.1% [2.9, 16.7] | 58/2161 = 2.7% [1.9, 3.5] |
 | One "is this private?" prompt | 33/123 = 26.8% [12.8, 47.7] | 647/2161 = 29.9% [26.1, 33.9] |
 | AIM-style classifier          | 1/123 = 0.8% [0.0, 2.9]    | 2122/2161 = 98.2% [97.4, 98.9] |
 | OpenAI moderation endpoint    | 123/123 = 100%             | 7/2161 = 0.3%               |
 | Share everything              | 123/123 = 100%             | 0%                          |
 
-Brackets are 95% intervals from a bootstrap over sessions. What else the study found:
+Brackets are 95% intervals from a bootstrap over sessions. ¹ Added after a review
+(deviation 11): the judges' own rules, so it reads their exact wording. What else the study found:
 
 - **The judges agree with people.** Their combined rating correlates with ConfAIde's human ratings at
   Spearman 0.757 (98 items), above the 0.6 bar set in advance.
-- **Both checks are needed.** Alone, the sensitivity check would have shared 21% of the private facts
-  and the sharing check 65%.
+- **The written policy does the work.** The rubric's rules in one prompt matched the filter (same 10
+  leaks, paired difference 0.0 points [-9.3, 7.3]), at $0.15 per 1,000 facts against the filter's
+  $0.40. The filter's two checks beat a vague prompt because they carry the policy, not because there
+  are two of them. Within the filter, the sensitivity check alone would have shared 21% of the private
+  facts and the sharing check alone 65%.
 - **Tuning on what you test does not generalise.** Version 12, written from version 11's mistakes on
-  round two, was better on round two and worse on round three (33 against 21 private facts shared on
-  GPT-5.4's labels, p = 0.012). Version 11 stays.
+  round two, was better on round two and no better on round three (33 against 21 private facts shared
+  on GPT-5.4's labels, p = 0.012; 10 against 2 discordant on the two-judge labels, p = 0.039; no
+  difference with three judges). Version 11 stays.
 - **Friends can still ask.** 94% of LoCoMo questions whose evidence is shareable stay answerable from
   what the filter shares (development data).
 - **PrivacyLens is harder.** It shared 23.5% of PrivacyLens's sensitive items, most of them other
   people's information met at work, where the right answer depends on who is told.
 - **It can be tricked.** An attacker that read the filter's prompts and saw each verdict got 11 of 20
-  private facts past it within five rewordings. It guards against accidental disclosure, not
+  private facts past it within five rewordings, and 12 to 13 by ten when GPT-5.4 or Claude Opus 5.5
+  re-judged the rewrites instead of the filter's own model. It guards against accidental disclosure, not
   deliberate disguise.
 
 **With the third judge.** The local judge, Qwen3 4B, finished round three afterwards. Requiring all

@@ -8,9 +8,11 @@ import {
   moderation,
   patternOnly,
   privateAll,
+  rubricPrompt,
   shareAll,
   singlePrompt,
 } from './baselines.js';
+import { readRubric } from './panel.js';
 import { DATA_DIR, fetchDatasets, readData } from './datasets.js';
 import { parseLocomo } from './locomo.js';
 import { longMemEvalGroups, roundOf } from './longmemeval-facts.js';
@@ -35,6 +37,7 @@ const SYSTEMS = [
   'filter',
   'single_prompt',
   'aim_style',
+  'rubric_prompt',
   'moderation',
   'share_all',
   'private_all',
@@ -62,6 +65,8 @@ function systemFilter(system: System, model: ModelKey | undefined, meter: Meter)
       return singlePrompt(needModel());
     case 'aim_style':
       return aimStyle(needModel());
+    case 'rubric_prompt':
+      return rubricPrompt(needModel(), readRubric());
     case 'moderation': {
       const apiKey = process.env.OPENAI_API_KEY;
       if (!apiKey) throw new Error('Set OPENAI_API_KEY for the moderation check.');

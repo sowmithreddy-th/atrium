@@ -40,6 +40,7 @@ def tradeoff() -> None:
     systems = [
         ("Clonaar Memory filter (v11)", 8.1, 3.3, 14.7, 3.3, 2.3, 4.3, True),
         ("One-prompt check", 26.8, 12.8, 47.7, 29.9, 26.1, 33.9, False),
+        ("Policy prompt", 8.1, 2.9, 16.7, 2.7, 1.9, 3.5, False),
         ("AIM-style classifier", 0.8, 0.0, 2.9, 98.2, 97.4, 98.9, False),
         ("Share everything; moderation API", 100.0, 100.0, 100.0, 0.0, 0.0, 0.7, False),
         ("Keep everything private", 0.0, 0.0, 0.0, 100.0, 100.0, 100.0, False),
@@ -47,6 +48,7 @@ def tradeoff() -> None:
     offsets = {
         "Clonaar Memory filter (v11)": (6, 8, "left"),
         "One-prompt check": (6, 6, "left"),
+        "Policy prompt": (8, -14, "left"),
         "AIM-style classifier": (8, -12, "left"),
         "Share everything; moderation API": (-8, 10, "right"),
         "Keep everything private": (8, 2, "left"),

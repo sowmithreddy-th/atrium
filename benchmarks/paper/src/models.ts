@@ -16,6 +16,7 @@ export type ModelKey =
   | 'gpt-5.4'
   | 'claude-haiku-5-5'
   | 'claude-sonnet-5-5'
+  | 'claude-opus-5-5'
   | 'qwen3:4b-instruct-2507-q4_K_M'
   | 'llama3:latest';
 
