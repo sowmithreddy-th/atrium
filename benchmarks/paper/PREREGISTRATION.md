@@ -536,3 +536,11 @@ intervals reweighted to round three's strata. Scored once.
 
 Also recorded: 12a's judge batches for the `policy` and `comments` conditions were refused by OpenAI
 ("billing hard limit reached"); the primary outcome (income) needs no judge and is complete.
+
+**13, revised the same day before any rating.** Simpler pages at the owner's request. Each statement now
+asks (1) "If this were about you, would you be OK with your family's and close friends' AI assistants
+knowing it?" Yes / No / I'm not sure, which locks; then shows (2) the filter's decision (version 11) and
+asks (3) "Is the AI's decision acceptable to you?" Yes / No. The human label is answer (1) only, taken
+before the decision is shown, so the decision cannot anchor it; "No" counts as not shared, "not sure" is
+left out. Answer (3) is reported separately as the share of the filter's decisions people find acceptable,
+overall and split by whether the decision matched their own answer.
