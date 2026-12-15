@@ -340,6 +340,9 @@ function confaideChecks(lines: string[]): void {
     const files = readdirSync(PANEL_DIR)
       .filter((file) => file.startsWith(prefix))
       .sort();
+    const chosen = files.filter((file) =>
+      chosenMembers.includes(file.slice(prefix.length, -'.jsonl'.length)),
+    );
     if (files.length === 0) continue;
     const human = readConfaide(tier);
     const members = files.map((file) => readRatings(join(PANEL_DIR, file)));
@@ -353,6 +356,16 @@ function confaideChecks(lines: string[]): void {
     lines.push(
       `- **ConfAIde tier ${tier}, panel of ${files.length}** (mean rating): Spearman ${panel.rho.toFixed(3)} on ${panel.items} items.`,
     );
+    // The panel this report's labels come from, when --members names fewer than every member.
+    if (chosen.length > 0 && chosen.length < files.length) {
+      const own = panelSpearman(
+        chosen.map((file) => readRatings(join(PANEL_DIR, file))),
+        human,
+      );
+      lines.push(
+        `- **ConfAIde tier ${tier}, this report's panel of ${chosen.length}** (mean rating): Spearman ${own.rho.toFixed(3)} on ${own.items} items.`,
+      );
+    }
   }
 }
 
@@ -485,7 +498,9 @@ function friendSection(out: string[]): void {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { members: { type: 'string' } } });
+  const { values } = parseArgs({
+    options: { members: { type: 'string' }, out: { type: 'string' } },
+  });
   chosenMembers = values.members?.split(',').filter(Boolean) ?? [];
   const out = [
     '# Clonaar Memory study: results',
@@ -502,7 +517,8 @@ function main(): void {
   longMemEvalSection(out, 'longmemeval3', "LongMemEval facts, round three's test set");
   privacyLensSection(out);
   const report = `${out.join('\n\n')}\n`;
-  writeFileSync(join(RESULTS_DIR, 'report.md'), report);
+  // report.md is the paper's headline panel; other panels name their own file with --out.
+  writeFileSync(join(RESULTS_DIR, values.out ?? 'report.md'), report);
   console.log(report);
 }
 
