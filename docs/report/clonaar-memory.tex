@@ -25,8 +25,9 @@
 
 \begin{abstract}
 AI assistants keep long-term memories about the people who use them, and those memories would be
-useful to the people around them: a family planning a weekend, a son weighing a decision the way his
-father would, a daughter choosing her mother a gift. Today such memory is all or nothing; another
+useful to the people around them, because most everyday choices involve other people: a restaurant
+the whole table will enjoy, a gift that suits the person, a trip that fits everyone, a big decision
+weighed the way someone you trust would weigh it. Today such memory is all or nothing; another
 person's assistant that could read it would read everything, health and debts included. We present
 Clonaar Memory, an open-source, self-hosted memory server in which every fact is placed, as it is
 learned, as \pl{shared} (readable by the assistants of the other people on the owner's server),
@@ -52,12 +53,15 @@ not against deliberate disguise. All data, labels, prompts, attempts and spendin
 
 Assistants such as ChatGPT and Claude now keep memories of their users across conversations, and agent
 frameworks offer memory as a component~\citep{packer2023memgpt,chhikara2025mem0,rasmussen2025zep}.
-Much of what such a memory holds is the kind of thing people tell family and friends freely: tastes,
-plans, hobbies, how they make choices. Much of the rest is not: a diagnosis, a debt, a job search, a
-falling-out. A memory that one person's assistant could consult on behalf of another would make
-everyday questions easier (``plan a weekend the whole family will enjoy'', ``I'm choosing between a
-bigger flat and one closer to work; what would Dad weigh?'', ``find Mom a birthday gift under \$200 she
-would really enjoy'') but only if it could tell these apart.
+Search made options easy to find, but choosing among them is still hard, and most choices are not
+made alone. An assistant can list a hundred restaurants; it does not know the people at the table.
+Much of what a memory holds is the kind of thing people tell the people they know freely: tastes,
+plans, hobbies, what has worked for them, how they make choices. Much of the rest is not: a diagnosis,
+a debt, a job search, a falling-out. A memory that one person's assistant could consult on behalf of
+another would make everyday choices easier (``Thai, steakhouse or Italian for Saturday with Arun, Sam
+and Lena?'', ``what worked for Sam and Lena when exercise would not fit into the week?'', ``a birthday
+gift for Arun under \$100'', ``a bigger flat or one closer to work: what would Arun weigh?'') but only
+if it could tell these apart.
 
 Two obvious designs fail. Sharing the whole memory exposes everything. Asking each person to sort their
 memories by hand does not survive contact with the number of memories an assistant accumulates.
@@ -94,8 +98,9 @@ kind of evidence with the second. Its contributions are:
 \section{Setting and threat model}
 \label{sec:threat}
 
-A Clonaar Memory server holds the memories of a small group of people who know each other: a family or a
-circle of friends. Each member's assistant saves facts the member states about themselves, through the
+A Clonaar Memory server holds the memories of a group of people who know each other and whose tastes,
+experience and judgement shape one another's choices: friends, a family, or any circle that trusts
+each other. Each member's assistant saves facts the member states about themselves, through the
 Model Context Protocol~\citep{mcp2024} or an HTTP API. The other members' assistants may ask about a
 member's shared facts, unless that member stopped sharing with them or blocked them. The server is run by an administrator
 who creates members and issues their keys.
@@ -136,10 +141,14 @@ can stop sharing with one person: one-way and silent, until they share again. Bl
 members reading each other in both directions until it is removed.
 
 \paragraph{Asking about someone.} A member asks about a person, optionally with a question,
-and receives up to 25 of that person's shared memories ranked against the question with BM25. The
-server reads only memories whose placement is \pl{shared}; private memories are never ranked or
-returned. The question is not stored. Every answer that returns memories is recorded in the owner's
-audit log with the reader and the memories read.
+and receives those of that person's shared memories that bear on it (five by default, at most 25).
+The server ranks the shared memories against the question with BM25; when there is a question, a
+language model then picks from the top 100 the ones that bear on it, since a question often shares no
+words with what answers it (``a gift?'' against ``trains for the Boston Marathon''). If that check
+fails, nothing is returned, never everything. The server reads only memories whose placement is
+\pl{shared}; private memories are never ranked or returned. Up to six people can be asked in one
+question, each checked on their own. Neither the question nor who asked is stored: the owner sees only
+a count of answers.
 
 \paragraph{Recalling one's own memories.} A member's own assistant may recall that member's memories,
 shared and private alike, ranked against the request in the same way; the connector asks the assistant
@@ -154,7 +163,7 @@ behind the pick, and saved facts keep the reason the member gave (``Plans every 
 bookings stress her out''). Each answer is one memory, placed by the filter like any other; the
 questions ask only about ways of choosing, never about health, money trouble or relationships.
 
-\paragraph{Answering rules.} A shared fact is often not the answer itself: ``what would Dad weigh?''
+\paragraph{Answering rules.} A shared fact is often not the answer itself: ``what would Arun weigh?''
 asks for a judgement the facts only point toward. Every answer about a person therefore carries rules
 for the reader's assistant that keep three things apart: what the person shared, said as theirs; a
 guess, allowed only about a lasting taste, value or way of choosing, which must follow from a shared
@@ -590,9 +599,17 @@ Zep~\citep{rasmussen2025zep} keeps them in a temporal knowledge graph. These sys
 user, and in Section~\ref{sec:method} Mem0's extractor supplies the facts. Second Me~\citep{wei2025secondme}
 trains a model on a person's own data to act for them. AIM~\citep{johnson2026aim} is closest in aim: a
 memory shared between users in which a prompted model marks each memory public or private, reported
-at 96\% accuracy on its own benchmark. Our rebuild of its classifier, on everyday facts about family
-life, kept almost everything private; its signals were written for an organisation, where personal
+at 96\% accuracy on its own benchmark. Our rebuild of its classifier, on everyday facts about people's
+lives, kept almost everything private; its signals were written for an organisation, where personal
 preferences are rightly private, and the comparison says more about that difference than about AIM.
+
+\paragraph{Digital minds.} Services such as Delphi\footnote{\url{https://www.delphi.ai}} build a model
+of one well-known person, an expert or a creator, from their published writing and talks, so that a
+large audience can ask it questions in that person's voice. Clonaar Memory serves the opposite case:
+many ordinary people, each lending what they choose to the few people whose choices they shape,
+through assistants both sides already use. A creator decides what to publish; an ordinary person's
+assistant learns facts in passing, mixed with things they would tell no one, which is why placement
+here has to be automatic and why this report measures it.
 
 \paragraph{Privacy and language models.} Contextual integrity~\citep{nissenbaum2004} holds that privacy
 is the appropriate flow of information for its context rather than secrecy; Clonaar Memory's two
@@ -653,9 +670,9 @@ rewording without any instruction is the stronger route.
 
 \section{Conclusion}
 
-Clonaar Memory lets people's assistants draw on what the people they know would share and nothing
-else, by placing each fact as it is learned, failing toward privacy, enforcing permissions in code,
-encrypting what it stores and recording every read. On facts from published conversations, labelled
+Clonaar Memory lets people's assistants help them choose with the people around them, drawing on what
+those people would share and nothing else, by placing each fact as it is learned, failing toward
+privacy, enforcing permissions in code, encrypting what it stores and keeping only a count of reads. On facts from published conversations, labelled
 without human labellers by judges checked against human ratings, its filter shared 8\% of clearly
 private facts while holding back 3\% of shareable ones, where a single privacy prompt on the same
 model did 27\% and 30\%, and it kept 94\% of fair questions answerable. It is not a lock: a version

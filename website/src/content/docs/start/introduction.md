@@ -19,7 +19,7 @@ everything. Sorting hundreds of memories by hand is not a realistic alternative.
 
 ## What Clonaar Memory does
 
-Clonaar Memory keeps memories in two places, the way a Roman house had an clonaar-memory for guests and private rooms
+Clonaar Memory keeps memories in two places, the way a Roman house had an atrium for guests and private rooms
 behind it. Every fact is placed when it is learned:
 
 | Placement     | Example                    | Who can use it                          |

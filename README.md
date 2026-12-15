@@ -31,7 +31,7 @@ thing yourself.
 
 ## Memory with two sides
 
-Clonaar Memory gives memory two sides, the way a Roman house had an clonaar-memory for guests and private rooms behind it:
+Clonaar Memory gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
 
 | Placement     | Example                    | Who can use it                          |
 | ------------- | -------------------------- | --------------------------------------- |
