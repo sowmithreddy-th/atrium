@@ -556,3 +556,8 @@ and statements with fewer than 3 usable ratings are reported separately.
 rated first) plus two attention checks, so each of the 300 statements gets 5 ratings. Raters are adults
 recruited informally by the owner, not through a university; no ethics board reviewed the study. The
 paper reports this, with the consent screen, anonymity and the right to stop.
+
+**13, fourth revision the same day, before any rating.** Run on one laptop within about an hour
+(`human-study/rate-laptop.html`): the first 100 statements of set A's seeded random order, each person
+rating 50 (least-rated first) plus two attention checks, so ten people give each statement 5 ratings.
+Everything else as above; the paper reports that 100 of the 300 drawn statements were rated.
