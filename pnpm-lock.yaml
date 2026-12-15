@@ -200,8 +200,8 @@ importers:
   benchmarks/leak:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.17.0
-        version: 1.17.0(zod@4.6.7)
+        specifier: 1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@clonaar/filter':
         specifier: workspace:*
         version: link:../../packages/filter
@@ -212,8 +212,8 @@ importers:
   benchmarks/paper:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.17.0
-        version: 1.17.0(zod@4.6.7)
+        specifier: 1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@clonaar/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -234,8 +234,8 @@ importers:
   benchmarks/placement:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.17.0
-        version: 1.17.0(zod@4.6.7)
+        specifier: 1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@clonaar/filter':
         specifier: workspace:*
         version: link:../../packages/filter
@@ -246,8 +246,8 @@ importers:
   examples/gift-helper:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.17.0
-        version: 1.17.0(zod@4.6.7)
+        specifier: 1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@clonaar/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -307,8 +307,8 @@ importers:
   packages/filter:
     devDependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.17.0
-        version: 1.17.0(zod@4.6.7)
+        specifier: 1.20.0
+        version: 1.20.0(zod@4.6.7)
       openai:
         specifier: 7.71.0
         version: 7.71.0(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
@@ -316,8 +316,8 @@ importers:
   packages/server:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: 1.17.0
-        version: 1.17.0(zod@4.6.7)
+        specifier: 1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@clonaar/core':
         specifier: workspace:*
         version: link:../core
@@ -382,8 +382,8 @@ packages:
   '@andrewbranch/untar.js@1.0.4':
     resolution: {integrity: sha512-pVXSwPsLuw8IGLo2Di0EaOfsk+ntVvpkk942J/sHYIkwvtKUakEcPh7HBgZ6tuimgzKSEHgCvO4XgQ05DEbwDw==}
 
-  '@anthropic-ai/sdk@1.17.0':
-    resolution: {integrity: sha512-5rVmx+2NYKv1UBMyG0kmPsG3IBcxeynpXfQexIZYiWeZZRsE2fP0/S9LQy/yCJ97yVkyj4r3sAheQ0WQHd8NjQ==}
+  '@anthropic-ai/sdk@1.20.0':
+    resolution: {integrity: sha512-+PVwSJ2XXWG53wqqq0Wqr2s45t3Pk3vqAFvHLuAEJbjyw0kCZwwJcvBZZ8QGRUWv+5D2yn3T9N2rCUBTnoWESA==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -3606,7 +3606,7 @@ snapshots:
 
   '@andrewbranch/untar.js@1.0.4': {}
 
-  '@anthropic-ai/sdk@1.17.0(zod@4.6.7)':
+  '@anthropic-ai/sdk@1.20.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1
