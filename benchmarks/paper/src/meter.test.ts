@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { costOf, Meter, PRICES, RESERVE_USD, SpendCapReached, usageFrom } from './meter.js';
+import { CAPS, costOf, Meter, PRICES, RESERVE_USD, SpendCapReached, usageFrom } from './meter.js';
 
 const ledger = () => join(mkdtempSync(join(tmpdir(), 'meter-')), 'ledger.jsonl');
 const MINI = PRICES['openai:gpt-5.4-mini'];
@@ -99,7 +99,7 @@ describe('Meter', () => {
 
   it('keeps the providers apart', () => {
     const file = ledger();
-    writeFileSync(file, `${JSON.stringify({ provider: 'openai', usd: 19.9 })}\n`);
+    writeFileSync(file, `${JSON.stringify({ provider: 'openai', usd: CAPS.openai - 0.1 })}\n`);
     const meter = new Meter(file);
     expect(() => meter.check('openai')).toThrow(SpendCapReached);
     expect(() => meter.check('anthropic')).not.toThrow();
