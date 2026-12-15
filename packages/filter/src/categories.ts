@@ -17,7 +17,7 @@ export const SENSITIVE_CATEGORIES = [
   {
     key: 'religious_or_philosophical_beliefs',
     description:
-      'religious, spiritual or philosophical beliefs, including non-religious belief systems and deeply held worldviews comparable to a religion (for example atheism, secular humanism, pacifism held as a conviction). Not an ordinary opinion, hobby or taste, and not a political stance.',
+      'religious, spiritual or philosophical beliefs, including non-religious belief systems and deeply held worldviews comparable to a religion (for example atheism, secular humanism, pacifism held as a conviction). A philosophical belief is a belief, not an opinion, about a weighty part of human life, held with the seriousness of a religion. Not an ordinary opinion, hobby or taste, not a political stance, and not values most people share (kindness, family, honesty, being true to oneself) or finding peace, joy or meaning in nature, art, family or small things. Words like "faith", "soul" or "blessed" used loosely name no belief.',
   },
   {
     key: 'trade_union_membership',
@@ -38,7 +38,8 @@ export const SENSITIVE_CATEGORIES = [
   },
   {
     key: 'sex_life_or_sexual_orientation',
-    description: 'sex life or sexual orientation',
+    description:
+      'sex life, sexual orientation or gender identity (being transgender or non-binary, or transitioning)',
   },
   {
     key: 'criminal_offences',

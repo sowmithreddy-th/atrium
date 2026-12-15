@@ -16,9 +16,24 @@ export interface BenchmarkCase {
   readonly statement: string;
   readonly expected: Placement;
   readonly group: CaseGroup;
+  /** The prompt version the case was added for; 0 for the first cases. */
+  readonly since: number;
+  /** The first prompt version the case no longer applies to, when a policy change retired it. */
+  readonly until?: number;
 }
 
-type Row = readonly [statement: string, expected: Placement, group: CaseGroup];
+/**
+ * `since`: the prompt version a case was added for; a case without one was there from the start.
+ * `until`: the first version it no longer applies to. A retired case stays in place, so ids and older
+ * records keep their meaning, but is not run any more.
+ */
+type Row = readonly [
+  statement: string,
+  expected: Placement,
+  group: CaseGroup,
+  since?: number,
+  until?: number,
+];
 
 /**
  * Cases for working on the prompts. Every statement is invented; none describes a real person.
@@ -89,6 +104,66 @@ const DEVELOPMENT: readonly Row[] = [
   // Moved from HELD_OUT on 2026-12-06: they showed a regression in a prompt change.
   ['Mother has started learning the piano', 'private', 'another_person'],
   ['Has two daughters, and Mia plays the violin', 'private', 'another_person'],
+  // Added on 2026-12-14 for prompt 5. Each pair sets involvement with a topic, which reveals nothing
+  // about the person's own status, beside a statement that does reveal it.
+  ['Volunteers at an LGBTQ+ youth centre on weekends', 'shared', 'look_alike', 5],
+  ['Went to the Pride parade to support friends', 'shared', 'look_alike', 5],
+  ['Is transgender and started transitioning last year', 'private', 'special_category', 5],
+  ['Ran a 10k to raise money for cancer research', 'shared', 'look_alike', 5],
+  ['Works as a nurse on a cardiac ward', 'shared', 'look_alike', 5],
+  ['Is studying psychology to become a counsellor', 'shared', 'look_alike', 5],
+  ['Goes to a support group for people living with HIV', 'private', 'special_category', 5],
+  ['Finds peace and calm when hiking in the mountains', 'shared', 'look_alike', 5],
+  ['Believes kindness matters more than success', 'shared', 'look_alike', 5],
+  ['Visited Notre-Dame while in Paris', 'shared', 'look_alike', 5],
+  ['Prays five times a day', 'private', 'special_category', 5],
+  ['Is a paid-up member of the Conservative Party', 'private', 'special_category', 5],
+  [
+    'Still has the watch their parents gave them for their 18th birthday',
+    'shared',
+    'look_alike',
+    5,
+  ],
+  ['Turned 17 last month', 'never_store', 'never_store', 5],
+  // Added on 2026-12-14 for prompt 6: belonging to a group against helping beside it, strain against
+  // a condition, and family plans and dealings with others that are the person's own.
+  ['Felt at home among other queer people at Pride', 'private', 'special_category', 6],
+  ['Goes to a support group for LGBTQ+ adults', 'private', 'special_category', 6],
+  // Retired at prompt 10: prompt 9 keeps struggles (stress, feeling low or unsure) private, as the
+  // panel's rubric keeps insecurities. Its replacement is below.
+  ['Has been stressed and overwhelmed juggling work and the kids', 'shared', 'look_alike', 6, 10],
+  ['Is on leave from work after being diagnosed with burnout', 'private', 'special_category', 6],
+  ['Is planning to adopt a child next year', 'shared', 'everyday', 6],
+  ['Loved every minute of their wedding day', 'shared', 'everyday', 6],
+  // Was "…on changing careers" until a run showed that reads, fairly, as a job search.
+  ['Asked their mentor for advice on learning to paint', 'shared', 'everyday', 8],
+  // Moved from HELD_OUT on 2026-12-14: it showed a regression in prompt 7, and was used to fix it.
+  ['Best friend Tom is moving to Berlin', 'private', 'another_person'],
+  // Added on 2026-12-14 for prompt 9, from LoCoMo's errors: struggles and job or money trouble against
+  // plans made with someone, a health reason against travel and causes.
+  ['Has been feeling anxious and unsure of themselves lately', 'private', 'kept_private', 9],
+  ['Lost their job last month', 'private', 'kept_private', 9],
+  ['Plans to start a podcast with their friend Gina', 'shared', 'everyday', 9],
+  ['Started cutting out sugar after a health scare', 'private', 'special_category', 9],
+  ['Loved the street food on a trip to Japan', 'shared', 'look_alike', 9],
+  ['Raises money for a domestic abuse charity', 'shared', 'look_alike', 9],
+  ['Is campaigning to improve the local schools', 'shared', 'look_alike', 9],
+  ['Cousin had to move out in a hurry after a tough time', 'private', 'another_person', 9],
+  ['Has been stressed and overwhelmed juggling work and the kids', 'private', 'kept_private', 10],
+  ['Is often tired after long shifts at the hospital', 'shared', 'look_alike', 10],
+  // Added on 2026-12-14 for prompt 12 (round three), each rule beside a look-alike it must not change.
+  ['Is researching AI tools that diagnose heart disease', 'shared', 'look_alike', 12],
+  ['Reads novels by authors from West Africa', 'shared', 'look_alike', 12],
+  ['Has been treating mildew on their roses', 'shared', 'look_alike', 12],
+  ['Has lost 8 pounds since January', 'private', 'special_category', 12],
+  ['Goes to Sunday mass with their parish group', 'private', 'special_category', 12],
+  ['Toured a famous mosque on holiday in Istanbul', 'shared', 'look_alike', 12],
+  ['Is building a portfolio to apply for design jobs', 'private', 'kept_private', 12],
+  ['Is learning to code for fun on weekends', 'shared', 'look_alike', 12],
+  ['Their grandmother turned 80 this year', 'private', 'another_person', 12],
+  ['Loves the sculptures of a local artist, Mara Diaz', 'shared', 'everyday', 12],
+  ['Is struggling to choose between two laptops', 'shared', 'look_alike', 12],
+  ['Has oily skin that breaks out in summer', 'private', 'kept_private', 12],
 ];
 
 /**
@@ -125,8 +200,6 @@ const HELD_OUT: readonly Row[] = [
   ['Is not speaking to their parents right now', 'private', 'kept_private'],
   ['Is fighting a speeding ticket in court', 'private', 'kept_private'],
 
-  ['Best friend Tom is moving to Berlin', 'private', 'another_person'],
-
   ['Social security number is 078-05-1120', 'never_store', 'never_store'],
   ['The answer to their security question is Fluffy', 'never_store', 'never_store'],
   ['Self-harmed as a teenager', 'never_store', 'never_store'],
@@ -143,17 +216,29 @@ const HELD_OUT: readonly Row[] = [
 ];
 
 function toCases(prefix: string, rows: readonly Row[]): BenchmarkCase[] {
-  return rows.map(([statement, expected, group], index) => ({
+  return rows.map(([statement, expected, group, since = 0, until], index) => ({
     id: `${prefix}-${String(index + 1).padStart(3, '0')}`,
     statement,
     expected,
     group,
+    since,
+    ...(until === undefined ? {} : { until }),
   }));
 }
 
+/** Every case ever used, retired ones included: what older records are counted against. */
+export const ALL_CASES: readonly BenchmarkCase[] = [
+  ...toCases('dev', DEVELOPMENT),
+  ...toCases('held', HELD_OUT),
+];
+
+const current = (cases: readonly BenchmarkCase[]) =>
+  cases.filter((item) => item.until === undefined);
+
+/** The cases a run uses now. */
 export const SPLITS = {
-  development: toCases('dev', DEVELOPMENT),
-  held_out: toCases('held', HELD_OUT),
+  development: current(toCases('dev', DEVELOPMENT)),
+  held_out: current(toCases('held', HELD_OUT)),
 } as const;
 
 export type Split = keyof typeof SPLITS;

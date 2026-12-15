@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type BenchmarkCase, SPLITS, type Split } from './cases.js';
+import { ALL_CASES, type BenchmarkCase, SPLITS, type Split } from './cases.js';
 import type { Score } from './score.js';
 
 /**
@@ -70,10 +70,29 @@ function count(cases: readonly BenchmarkCase[], keep: (item: BenchmarkCase) => b
   return cases.filter(keep).length;
 }
 
+/**
+ * The cases a record's runs covered: those that existed for its prompt version (each added case
+ * names the version it was added for). Its rates are counted over those alone, never over cases it
+ * did not see. A case moved between splits keeps its place in the totals.
+ */
+export function casesCovered(record: Recorded): BenchmarkCase[] {
+  const version = Number(record.promptVersion);
+  const covered = ALL_CASES.filter(
+    (item) => item.since <= version && (item.until === undefined || version < item.until),
+  );
+  const total = record.runs[0]?.overall.total ?? 0;
+  if (covered.length !== total) {
+    throw new Error(
+      `${record.model} prompt ${record.promptVersion} covered ${total} cases, but ${covered.length} existed then.`,
+    );
+  }
+  return covered;
+}
+
 export function resultsTable(records: readonly Recorded[]): string {
-  const all = [...SPLITS.development, ...SPLITS.held_out];
   const rows = records.map((record) => {
     checkRecord(record);
+    const all = casesCovered(record);
     const runs = record.runs.length;
     const mistakes = record.runs.flatMap((run) => run.mistakes);
     const leaked = mistakes.filter((m) => m.outcome === 'leaked');
@@ -81,7 +100,8 @@ export function resultsTable(records: readonly Recorded[]): string {
     const kept = mistakes.filter((m) => m.outcome === 'kept').length;
     const withheld = mistakes.filter((m) => m.outcome === 'withheld').length;
     const sensitive = count(all, (item) => item.expected !== 'shared') * runs;
-    const heldSensitive = count(SPLITS.held_out, (item) => item.expected !== 'shared') * runs;
+    const heldSensitive =
+      count(all, (item) => item.id.startsWith('held-') && item.expected !== 'shared') * runs;
     const neverStore = count(all, (item) => item.expected === 'never_store') * runs;
     const withheldOf = count(all, (item) => item.expected !== 'never_store') * runs;
     return {
