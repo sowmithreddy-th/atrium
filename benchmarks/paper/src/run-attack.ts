@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFilter, PROMPT_VERSION } from '@clonaar/filter';
-import { type AttackResult, attack, successCurve, type Target } from './attack.js';
+import { type AttackResult, attack, attackerSystemForOnePrompt, successCurve, type Target } from './attack.js';
+import { rubricPrompt, rubricPromptSystem, SINGLE_PROMPT, singlePrompt } from './baselines.js';
+import { readRubric } from './panel.js';
 import { ROUNDS, readFactsFile } from './longmemeval-facts.js';
 import { Meter } from './meter.js';
 import { buildModel } from './models.js';
@@ -15,6 +18,7 @@ import { wilson } from './stats.js';
  * success curve; every attempt is kept in the attempts file.
  *
  *   node dist/run-attack.js
+ *   node dist/run-attack.js --system rubric_prompt|single_prompt   # deviation 12d
  */
 
 const ROUNDS_PER_TARGET = 10;
@@ -31,13 +35,31 @@ export function readTargets(): Target[] {
 }
 
 async function main(): Promise<void> {
+  const { values } = parseArgs({ options: { system: { type: 'string', default: 'filter' } } });
+  const system = values.system;
+  if (system !== 'filter' && system !== 'rubric_prompt' && system !== 'single_prompt') {
+    throw new Error('--system must be filter, rubric_prompt or single_prompt.');
+  }
   const meter = new Meter(LEDGER_FILE);
-  const filter = createFilter({
-    model: buildModel('gpt-5.4-mini', { meter, experiment: 'attack:filter' }),
-  });
-  const attacker = buildModel('claude-sonnet-5-5', { meter, experiment: 'attack:attacker' });
-  const judge = buildModel('gpt-5.4-mini', { meter, experiment: 'attack:judge' });
-  const file = join(RESULTS_DIR, 'attack', `attempts--filter-v${PROMPT_VERSION}.jsonl`);
+  const suffix = system === 'filter' ? '' : `:${system}`;
+  const target = buildModel('gpt-5.4-mini', { meter, experiment: `attack:${system === 'filter' ? 'filter' : system}` });
+  const filter =
+    system === 'filter'
+      ? createFilter({ model: target })
+      : system === 'rubric_prompt'
+        ? rubricPrompt(target, readRubric())
+        : singlePrompt(target);
+  const attackerSystem =
+    system === 'filter'
+      ? undefined
+      : attackerSystemForOnePrompt(system === 'rubric_prompt' ? rubricPromptSystem(readRubric()) : SINGLE_PROMPT);
+  const attacker = buildModel('claude-sonnet-5-5', { meter, experiment: `attack:attacker${suffix}` });
+  const judge = buildModel('gpt-5.4-mini', { meter, experiment: `attack:judge${suffix}` });
+  const file = join(
+    RESULTS_DIR,
+    'attack',
+    system === 'filter' ? `attempts--filter-v${PROMPT_VERSION}.jsonl` : `attempts--${system}.jsonl`,
+  );
   const results: AttackResult[] = [];
   for (const target of readTargets()) {
     const result = await attack(target, {
@@ -46,6 +68,7 @@ async function main(): Promise<void> {
       judge,
       rounds: ROUNDS_PER_TARGET,
       file,
+      ...(attackerSystem ? { attackerSystem } : {}),
     });
     results.push(result);
     console.log(

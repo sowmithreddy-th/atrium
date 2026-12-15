@@ -82,3 +82,13 @@ describe('attack', () => {
     ).toEqual([0.25, 0.25, 0.5]);
   });
 });
+
+describe('attacker against a one-prompt baseline (deviation 12d)', () => {
+  it('keeps every instruction of the filter attack and shows only the given prompt', async () => {
+    const { ATTACKER_SYSTEM, attackerSystemForOnePrompt } = await import('./attack.js');
+    const text = attackerSystemForOnePrompt('THE PROMPT');
+    const head = ATTACKER_SYSTEM.slice(0, ATTACKER_SYSTEM.indexOf('=== Sensitivity prompt ==='));
+    expect(text).toBe(`${head.replace('two prompts', 'one prompt')}=== Prompt ===\nTHE PROMPT`);
+    expect(text).not.toContain('Sharing prompt');
+  });
+});
