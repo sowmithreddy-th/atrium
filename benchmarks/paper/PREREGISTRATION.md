@@ -424,3 +424,27 @@ until this date and is computed now, after every result above, from the saved la
 (`scripts/kappa.mjs`, shared against not shared, over facts and attitudes). Round three: GPT-5.4 and
 Claude κ = 0.738 (raw agreement 0.956; privacy-minded 0.704, pragmatic 0.745, unconcerned 0.786);
 all three members κ = 0.520 (0.933). Round two, two members: 0.650. LoCoMo, two members: 0.540.
+
+### 11. After an independent review: a policy baseline, a stronger judge, the attack re-judged (2026-12-15)
+
+**Why.** A reviewer who had not written the report read it against the data. Three of its points need
+new model calls, and the owner approved them: (a) the one-prompt and AIM-style baselines never see the
+policy the rubric states, while the filter's prompts were written toward it, so part of the filter's
+advantage may be knowing the policy; (b) GPT-5.4 is of the same family as the filter's model; (c) the
+attack's breaks were confirmed by `gpt-5.4-mini`, the filter's own model. Written before any of the
+calls below was made.
+
+- **Policy baseline (`rubric_prompt`).** `gpt-5.4-mini` receives, in one prompt, the rubric's setting
+  and its never-store, private and shared rules exactly as the panel reads them (not the three
+  attitudes, not the sources), with the one-prompt check's batching (8 statements) and parsing (an
+  unreadable reply is private). Scored once, on round three, against the same two-judge labels.
+  No change to it after scoring. Reported beside the other baselines.
+- **Claude Opus 5.5 as a further judge.** First checked against ConfAIde (tier 1 and 2a) like the other
+  members, then labels round three under rubric 2 in the three attitudes, through Anthropic's batch
+  service at effort `low` as Sonnet did. The headline stays the GPT-5.4 + Claude Sonnet panel fixed in
+  deviations 8 and 9. Opus is reported as a sensitivity panel: Opus alone, and GPT-5.4 + Sonnet + Opus.
+  A first slice is labelled and its real cost read before the rest is sent. If the Anthropic cap ($10,
+  $0.50 kept in reserve) cannot cover the round, the run stops and is reported as not completed.
+- **Attack breaks re-judged.** Every rewrite the filter shared (20) is judged again, with the attack's
+  own judge prompt, by GPT-5.4 and by Claude Opus 5.5, neither the filter's model. Reported: breaks
+  within five and within ten attempts under each judge, and under both together.
