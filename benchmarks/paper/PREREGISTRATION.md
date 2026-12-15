@@ -551,3 +551,8 @@ Script, `human-study/google-sheet/`): each gets the 30 statements with the fewes
 Target 5 ratings per statement (about 50 raters). Exclusion: a rater who fails either attention check is
 excluded. Everything else in the analysis is unchanged; a statement's label uses whatever ratings it has,
 and statements with fewer than 3 usable ratings are reported separately.
+
+**13, third revision the same day, before any rating.** Ten raters, each given 150 statements (the fewest
+rated first) plus two attention checks, so each of the 300 statements gets 5 ratings. Raters are adults
+recruited informally by the owner, not through a university; no ethics board reviewed the study. The
+paper reports this, with the consent screen, anonymity and the right to stop.
