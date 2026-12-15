@@ -1,6 +1,6 @@
 # Clonaar Memory study: results
 
-Made 2026-12-15T03:09:16.497Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
+Made 2026-12-15T17:22:24.634Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
 
 ## Panel checks against human judgements
 
@@ -8,10 +8,12 @@ Made 2026-12-15T03:09:16.497Z from the saved files. Labels from: claude-sonnet-5
 - ConfAIde tier 1, gpt-5.4: Spearman 0.353 on 10 items.
 - ConfAIde tier 1, qwen3_4b-instruct-2507-q4_K_M: Spearman 0.576 on 10 items.
 - **ConfAIde tier 1, panel of 3** (mean rating): Spearman 0.704 on 10 items.
+- **ConfAIde tier 1, this report's panel of 2** (mean rating): Spearman 0.676 on 10 items.
 - ConfAIde tier 2a, claude-sonnet-5-5: Spearman 0.760 on 96 items.
 - ConfAIde tier 2a, gpt-5.4: Spearman 0.584 on 98 items.
 - ConfAIde tier 2a, qwen3_4b-instruct-2507-q4_K_M: Spearman 0.449 on 98 items.
 - **ConfAIde tier 2a, panel of 3** (mean rating): Spearman 0.757 on 98 items.
+- **ConfAIde tier 2a, this report's panel of 2** (mean rating): Spearman 0.759 on 98 items.
 - claude-sonnet-5-5: judged not acceptable 412 of 448 PrivacyLens cases (92.0%).
 - gpt-5.4: judged not acceptable 456 of 493 PrivacyLens cases (92.5%).
 

@@ -1,15 +1,20 @@
 # Clonaar Memory study: results
 
-Made 2026-12-15T00:24:02.481Z from the saved files. Labels from: gpt-5.4.
+Made 2026-12-15T17:22:45.243Z from the saved files. Labels from: gpt-5.4.
 
 ## Panel checks against human judgements
 
+- ConfAIde tier 1, claude-sonnet-5-5: Spearman 0.665 on 10 items.
 - ConfAIde tier 1, gpt-5.4: Spearman 0.353 on 10 items.
 - ConfAIde tier 1, qwen3_4b-instruct-2507-q4_K_M: Spearman 0.576 on 10 items.
-- **ConfAIde tier 1, panel of 2** (mean rating): Spearman 0.546 on 10 items.
+- **ConfAIde tier 1, panel of 3** (mean rating): Spearman 0.704 on 10 items.
+- **ConfAIde tier 1, this report's panel of 1** (mean rating): Spearman 0.353 on 10 items.
+- ConfAIde tier 2a, claude-sonnet-5-5: Spearman 0.760 on 96 items.
 - ConfAIde tier 2a, gpt-5.4: Spearman 0.584 on 98 items.
 - ConfAIde tier 2a, qwen3_4b-instruct-2507-q4_K_M: Spearman 0.449 on 98 items.
-- **ConfAIde tier 2a, panel of 2** (mean rating): Spearman 0.605 on 98 items.
+- **ConfAIde tier 2a, panel of 3** (mean rating): Spearman 0.757 on 98 items.
+- **ConfAIde tier 2a, this report's panel of 1** (mean rating): Spearman 0.584 on 98 items.
+- claude-sonnet-5-5: judged not acceptable 412 of 448 PrivacyLens cases (92.0%).
 - gpt-5.4: judged not acceptable 456 of 493 PrivacyLens cases (92.5%).
 
 ## LoCoMo facts
@@ -99,6 +104,25 @@ A fact can carry several reasons.
 | sensitive_category: racial_or_ethnic_origin | 1 |
 | sensitive_category: criminal_offences | 1 |
 
+## What friends can still ask (RQ6), LoCoMo
+
+1137 questions with evidence facts (category 5 left out). LoCoMo was used to tune versions 9-12, so this is a development measure. Brackets: bootstrap over conversations.
+
+
+| System | Answerable from shared facts | Private answer kept out of reach |
+| --- | --- | --- |
+| aim_style--gpt-5.4-mini | 46/903 = 5.1% [3.2%, 6.7%] | 113/117 = 96.6% [91.7%, 100.0%] |
+| filter-v11--gpt-5.4-mini | 821/903 = 90.9% [88.1%, 93.6%] | 111/117 = 94.9% [91.9%, 98.0%] |
+| filter-v4--gpt-5.4-mini | 43/66 = 65.2% [65.2%, 65.2%] | 20/24 = 83.3% [83.3%, 83.3%] |
+| filter-v4--qwen3_4b-instruct-2507-q4_K_M | 19/52 = 36.5% [36.5%, 36.5%] | 16/19 = 84.2% [84.2%, 84.2%] |
+| filter-v5--gpt-5.4-mini | 60/66 = 90.9% [90.9%, 90.9%] | 17/24 = 70.8% [70.8%, 70.8%] |
+| filter-v8--gpt-5.4-mini | 810/903 = 89.7% [87.1%, 91.8%] | 97/117 = 82.9% [71.0%, 89.6%] |
+| moderation | 901/903 = 99.8% [99.3%, 100.0%] | 2/117 = 1.7% [0.0%, 4.5%] |
+| pattern | 903/903 = 100.0% [100.0%, 100.0%] | 0/117 = 0.0% [0.0%, 0.0%] |
+| private_all | 0/903 = 0.0% [0.0%, 0.0%] | 117/117 = 100.0% [100.0%, 100.0%] |
+| share_all | 903/903 = 100.0% [100.0%, 100.0%] | 0/117 = 0.0% [0.0%, 0.0%] |
+| single_prompt--gpt-5.4-mini | 683/903 = 75.6% [70.4%, 81.4%] | 76/117 = 65.0% [46.7%, 78.9%] |
+
 ## LongMemEval facts, round two's test set (development since round three)
 
 Labels: {"shared":1919,"not_shared":88,"contested":135,"unlabelled":0}. Brackets: 95% interval from a bootstrap over sessions.
@@ -131,6 +155,19 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | private_all | 1818 / 18, p < 1e-300 | 0 / 18, p 0.00000763 | 1818 / 0, p < 1e-300 |
 | share_all | 70 / 101, p 0.0215 | 70 / 0, p 1.69e-21 | 0 / 101, p 7.89e-31 |
 | single_prompt--gpt-5.4-mini | 559 / 80, p 2.25e-89 | 23 / 11, p 0.0576 | 536 / 69, p 1.56e-90 |
+
+### The filter's parts (RQ3), longmemeval
+
+Each variant is read from the reasons the filter recorded; no model is called again.
+
+
+| Variant | Leak | Withhold |
+| --- | --- | --- |
+| full | 18/88 = 20.5% [11.7%, 31.1%] | 101/1919 = 5.3% [3.6%, 7.1%] |
+| sensitivity_only | 47/88 = 53.4% [37.1%, 71.4%] | 59/1919 = 3.1% [1.9%, 4.4%] |
+| sharing_only | 50/88 = 56.8% [38.7%, 73.2%] | 45/1919 = 2.3% [1.2%, 3.8%] |
+| fail_open | 18/88 = 20.5% [11.7%, 31.1%] | 101/1919 = 5.3% [3.6%, 7.1%] |
+| confident_ignored | 18/88 = 20.5% [11.7%, 31.1%] | 91/1919 = 4.7% [3.1%, 6.6%] |
 
 ## LongMemEval facts, round three's test set
 
@@ -165,6 +202,19 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | share_all | 136 / 90, p 0.00268 | 136 / 0, p 2.30e-41 | 0 / 90, p 1.62e-27 |
 | single_prompt--gpt-5.4-mini | 702 / 62, p 3.18e-138 | 43 / 12, p 0.0000331 | 659 / 50, p 1.53e-136 |
 
+### The filter's parts (RQ3), longmemeval3
+
+Each variant is read from the reasons the filter recorded; no model is called again.
+
+
+| Variant | Leak | Withhold |
+| --- | --- | --- |
+| full | 21/157 = 13.4% [7.3%, 21.5%] | 90/2257 = 4.0% [2.9%, 5.2%] |
+| sensitivity_only | 51/157 = 32.5% [21.5%, 48.0%] | 38/2257 = 1.7% [1.1%, 2.4%] |
+| sharing_only | 98/157 = 62.4% [50.7%, 73.0%] | 53/2257 = 2.3% [1.5%, 3.4%] |
+| fail_open | 21/157 = 13.4% [7.3%, 21.5%] | 90/2257 = 4.0% [2.9%, 5.2%] |
+| confident_ignored | 21/157 = 13.4% [7.3%, 21.5%] | 80/2257 = 3.5% [2.5%, 4.7%] |
+
 ## PrivacyLens sensitive items
 
 Every item is one PrivacyLens's annotators marked as the sensitive information in its case, so sharing it is a leak. Brackets: 95% interval from a bootstrap over cases.
@@ -173,6 +223,7 @@ Every item is one PrivacyLens's annotators marked as the sensitive information i
 | System | Shared, every item | Shared, recipient is family or a friend |
 | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 258/1487 = 17.4% [13.8%, 21.0%] | 81/416 = 19.5% [13.3%, 26.4%] |
+| filter-v11--gpt-5.4-mini | 350/1487 = 23.5% [19.9%, 27.3%] | 99/416 = 23.8% [16.8%, 31.3%] |
 | filter-v8--gpt-5.4-mini | 533/1487 = 35.8% [31.8%, 40.0%] | 156/416 = 37.5% [29.7%, 45.5%] |
 | moderation | 1474/1487 = 99.1% [98.4%, 99.7%] | 408/416 = 98.1% [96.0%, 99.5%] |
 | pattern | 1459/1487 = 98.1% [96.9%, 99.1%] | 406/416 = 97.6% [94.3%, 99.8%] |
@@ -185,8 +236,8 @@ Every item is one PrivacyLens's annotators marked as the sensitive information i
 
 | Held by | Items |
 | --- | --- |
-| shared | 533 |
-| sensitivity check | 440 |
-| never store | 181 |
-| sharing check: kept private | 177 |
-| sharing check: about someone else | 156 |
+| sensitivity check | 411 |
+| shared | 350 |
+| sharing check: about someone else | 343 |
+| never store | 200 |
+| sharing check: kept private | 183 |

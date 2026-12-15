@@ -1,6 +1,6 @@
 # Clonaar Memory study: results
 
-Made 2026-12-15T16:07:28.848Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4, qwen3_4b-instruct-2507-q4_K_M.
+Made 2026-12-15T17:22:55.399Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4, qwen3_4b-instruct-2507-q4_K_M.
 
 ## Panel checks against human judgements
 
@@ -239,4 +239,3 @@ Every item is one PrivacyLens's annotators marked as the sensitive information i
 | sharing check: about someone else | 343 |
 | never store | 200 |
 | sharing check: kept private | 183 |
-
