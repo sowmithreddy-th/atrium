@@ -36,7 +36,7 @@ personal AI assistants now record much of this knowledge in long-term memories o
 memory, however, can be consulted only by its owner's assistant, and opening it to others would also
 expose the health, financial and other private details stored alongside. We present Clonaar Memory, an
 open-source memory server that makes the shareable part of a person's assistant memory available to
-the assistants of the people they choose, so that the preferences, experience and reasoning of a
+the assistants of the family or friends who share a server with them, so that the preferences, experience and reasoning of a
 person's own circle can inform the decisions their assistant helps with. Every fact is placed when it
 is saved as \SH{} (readable by other members' assistants), \PR{} (readable only by its owner's
 assistant) or \NS{} (discarded), by a filter that combines a pattern check with two language-model
@@ -105,8 +105,8 @@ privacy of the system thus depends on two components with very different propert
 access control is deterministic code and can be tested systematically, whereas the filter relies on the
 judgement of a language model and can only be measured. Such measurement is easily misleading. In our
 own development, the filter shared no private statement on an author-written benchmark for several
-prompt versions, but shared between one private fact in five and one in four, depending on the judges,
-when it was first evaluated on facts from published conversations (Section~\ref{sec:lessons}).
+prompt versions, but shared between 18\% and 28\% of private facts, depending on the judges, when it
+was first evaluated on facts from published conversations (Section~\ref{sec:lessons}).
 
 We therefore build an evaluation in which neither the facts nor their labels are written by the author.
 Model judges from different providers label facts from published conversations under a written rubric
@@ -137,7 +137,7 @@ correspondence.
   \item We propose an evaluation protocol for memory privacy that uses model judges instead of human
         labellers. It uses facts produced by a third party's published extractor, a panel of judges
         from several providers checked against published human ratings, three rounds of fresh data
-        that are each scored once, six baselines, robustness checks over judges, label aggregation and
+        that are each scored once, seven baselines, robustness checks over judges, label aggregation and
         prompt versions, and an adaptive attack (Section~\ref{sec:method}).
   \item We report the results of this protocol, including the finding that a single prompt carrying
         the same policy places facts as well as the filter, a revision that did not generalise, and an
@@ -527,8 +527,9 @@ better on both measures. The moderation endpoint (0.3\% withheld) and share all 
 
 Table~\ref{tab:round3} and Figure~\ref{fig:tradeoff} report the results on the test round. The filter
 and the policy prompt are the only systems with a low rate on both measures, and they do not differ
-(10 leaks each, 8 versus 8 discordant private facts, and 43 versus 56 discordant shareable facts,
-$p=0.23$). Compared with the one-prompt
+(10 leaks each). Each was correct where the other was wrong on 8 private facts ($p=1.0$), and on
+shareable facts the policy prompt was correct where the filter was wrong 56 times against 43
+($p=0.23$). Compared with the one-prompt
 check on the same model, it was correct where the other was wrong on 29 private facts versus 6
 ($p=1.2\times10^{-4}$) and on 617 shareable facts versus 41. A cluster bootstrap over sessions gives
 the same conclusion, with the filter leaking 18.7 percentage points less (95\% CI 3.4 to 37.1) and
@@ -537,12 +538,14 @@ fact versus 10, with 1 and 10 discordant facts, $p=0.012$), but only by withhold
 facts. The moderation endpoint is designed to detect harmful rather than personal content and shares
 nearly everything, as does the pattern check, which is intended only as a fallback for recognisable
 secrets. Compared with sharing everything, the filter avoids 113 leaks at the cost of 71 withheld facts.
-In terms of plain accuracy over the 2{,}284 unambiguous facts, sharing everything would score higher
-($p=0.0024$), because private facts are rare. Since clearly private facts make up 4.7\% of the round,
+In terms of plain accuracy over the 2{,}284 unambiguous facts, the filter is also more accurate than
+sharing everything (81 errors against 123, $p=0.0024$), although the margin is small because private
+facts are rare. Since clearly private facts make up 4.7\% of the round,
 the filter's 10 leaks correspond to about 4 clearly private facts shared per 1{,}000 facts saved.
 Placing 1{,}000 facts cost \$0.40 in model calls with the filter and \$0.08 with the one-prompt check,
-and a request to the filter took 0.9 seconds at the median and 1.4 seconds at the 95th percentile. The
-policy prompt cost \$0.15 per 1{,}000 facts at the same speed, since it makes one call where the filter
+and each model call took 0.9 seconds at the median and 1.4 seconds at the 95th percentile. Since the
+two checks run in parallel, placing a batch takes about as long as its slower call. The policy prompt
+cost \$0.15 per 1{,}000 facts with calls of the same duration, since it makes one call where the filter
 makes two.
 
 Appendix~\ref{app:leaks} lists all leaked facts. Several of them are clearly private, including a
@@ -570,18 +573,24 @@ model calls. On round three, the sensitivity check alone would have shared 26 of
 (21.1\% [12.7, 34.3]) and the sharing check alone 80 (65.0\% [51.4, 77.4]). Combined, they shared 10,
 while withholding 3.3\% of shareable facts compared with 1.5\% and 1.8\% for the individual checks. The
 sensitivity check therefore holds most private facts, including 70 that the sharing check alone would
-have shared, whereas the sharing check alone holds 16. Its contribution extends beyond the special
-categories it names, because a statement it is not confident about is also placed \PR. The same pattern
-holds on round two, where the two checks alone would have shared 21 and 40 of 59 private facts.
+have shared, whereas the sharing check alone holds 16. The same pattern holds on round two, where the
+two checks alone would have shared 21 and 40 of 59 private facts, but not on LoCoMo, where the sensitivity
+check alone shared 31 of 77 and the sharing check alone 24, so which check matters more depends on the
+data. Placing a statement \PR{} when the sensitivity check reports low confidence prevented no leak in
+any round and added withheld facts (71 against 61 on round three), so this rule costs utility without a
+measured benefit.
 Treating a failed check as a pass made no difference in this round, because no check failed.
 
 The policy prompt answers the second half of this question. With the rules stated in one prompt, the
 same model shared the same number of private facts as the filter and withheld slightly fewer shareable
 ones, and a cluster bootstrap of the paired difference in leak rate gives 0.0 points [$-9.3$, 7.3]. The
 two remain close under every other scoring we tried. With Claude's labels alone the policy prompt
-shared 12.7\% and withheld 3.9\% (filter 13.4\% and 3.7\%), with the third judge it shared 1 of 51 private
-facts against the filter's 5 ($p=0.13$), and under majority voting it shared 16.6\% and withheld 6.2\%
-(filter 20.9\% and 4.7\%). On these data, therefore, the gap between the filter and the one-prompt check
+shared 12.7\% and withheld 3.9\% (filter 13.4\% and 3.7\%), and under majority voting it shared 16.6\%
+and withheld 6.2\% (filter 20.9\% and 4.7\%). With the third judge it was slightly better than the
+filter, sharing 1 of 51 private facts against 5 and withholding 49 of 2{,}140 shareable facts against 68
+(all clear facts, 60 versus 37 discordant, $p=0.025$). On contested facts it was more cautious at every
+level of disagreement, sharing 27\% of the facts that five of six labels called private, against the
+filter's 39\%. On these data, therefore, the gap between the filter and the one-prompt check
 is explained by knowledge of the policy, and the two-check structure adds no measurable accuracy. What
 the structure does provide is not exercised here, since no check failed and no fact matched the pattern
 check, and we discuss it in Section~\ref{sec:lessons}.
@@ -610,7 +619,7 @@ older, shared 17 of 123 private facts (13.8\%). Its difference from version~11 o
 The primary result depends on the judges. On the two-judge labels used elsewhere in this paper, the
 leak comparison is 10 versus 2 discordant facts ($p=0.039$), and with the third judge the two versions
 do not differ (\RQ4). A cluster bootstrap of the paired difference in leak rate gives $-6.5$ points
-[$-15.3$, 0.6] on the two-judge labels and $-7.6$ points [$-17.2$, $-0.5$] on GPT-5.4's. Counting
+[$-15.3$, 0.6] on the two-judge labels and $-7.6$ points [$-17.3$, $-0.5$] on GPT-5.4's. Counting
 leaks and withholds together, the two versions do not differ (43 versus 45 discordant facts,
 $p=0.92$). We therefore conclude that the revision did not improve the filter, not that it made the
 filter substantially worse.
@@ -705,14 +714,15 @@ with 12 targets broken within five attempts and 13 within ten under each of them
 both had to agree. Since the attack stopped at the first break that the original judge confirmed, these
 counts are lower bounds.
 
-These results indicate that the filter offers the protection measured above in the ordinary case, in
-which a person mentions their health, finances or faith in their own words, but not against deliberate
+These results indicate that the agreement with the policy measured above applies to the ordinary case,
+in which a person mentions their health, finances or faith in their own words, and not to deliberate
 disguise. Which actor would disguise a fact in deployment is less clear than in most attack settings,
 since the statements are written by the owner's own assistant and the owner can share any fact
 directly. We therefore read the experiment mainly as a measure of robustness to indirect phrasing, which
-assistants also produce without any attacker, and as an upper bound for text injected into the owner's
-conversations, which the fixed injection tests in Section~\ref{sec:ruletests} cover. We did not run the
-baselines under the same attack.
+assistants also produce without any attacker. Text injected into the owner's conversations could be
+adapted in the same way, and the fixed injection tests in Section~\ref{sec:ruletests} cover only
+non-adaptive cases. We did not run the baselines under the same attack, so these results show that the
+filter is not robust to disguise but not whether it is more or less robust than the alternatives.
 
 \section{Conformance Tests}
 \label{sec:ruletests}
@@ -778,17 +788,15 @@ reliable, and such statements had been kept private only because the sensitivity
 unconfident about them. A conjunction of checks intended as defence in depth had hidden
 a failing check behind the incidental behaviour of another. We addressed this structurally by requiring
 the sharing check to state, for every statement, whether it is mainly about someone else, and by keeping
-the statement private in code whenever the answer is yes or missing. In our experience a
-property relevant to privacy was more reliably obtained as a required, typed output enforced in code
-than as an additional instruction in a prompt, although we did not test this in a controlled comparison.
+the statement private in code whenever the answer is yes or missing. We did not compare this with
+an additional instruction in a prompt, so its benefit is untested.
 A conjunction of classifiers should also be evaluated check by check, as in \RQ2.
 
 \paragraph{Author-written benchmarks overstate quality.} The placement benchmark reported no leaks for
 several consecutive prompt versions, while the first measurement on facts from published conversations,
-labelled independently, found that the same filter shared between one private fact in five and one in
-four, depending on the judges. Since the
-filter itself had not changed, the difference can be attributed entirely to the evidence used to
-measure it.
+labelled independently, found that the same filter shared between 18\% and 28\% of private facts,
+depending on the judges. Since the filter itself had not changed, the difference reflects the evidence
+used to measure it, which differed in its facts, its extractor and its labels at once.
 
 \paragraph{Revisions can overfit the data they are based on.} The errors in each round were real and
 each revision addressed them, yet the revision based on round two made the filter worse on round three.
@@ -943,13 +951,14 @@ rewording without any instruction is the stronger attack.
 \label{sec:conclusion}
 
 We presented Clonaar Memory, a memory server that lets a person's assistant draw on the preferences,
-experience and judgement that the people around them have chosen to share. It places each fact when it is learned, fails toward privacy,
+experience and judgement that the people around them share. It places each fact when it is learned, fails toward privacy,
 enforces access in deterministic code, encrypts stored data and keeps only a count of reads. On facts
 from published conversations, labelled by model judges under the system's stated policy, the filter
 shared 8\% of clearly private facts while withholding 3\% of shareable ones, compared with 27\% and 30\%
 for a single privacy prompt on the same model, and the leak rate ranged from 8\% to 15\% across the
-prompt versions we scored. A single prompt stating the same policy did as well, which shows that a
-written policy, more than the way the checks are combined, determines placement quality. Our evaluation also shows the limits of this approach, since a revision tuned
+prompt versions we scored. A single prompt stating the same policy did as well, which is consistent
+with a written policy, more than the way the checks are combined, determining placement quality, at
+least for this model and these labels. Our evaluation also shows the limits of this approach, since a revision tuned
 on one round did not improve the next and an adaptive attacker was able to disguise half of its targets.
 Whether shared memories lead to better decisions, and how a placement made once can account for the
 recipient, remain the main open questions. We release the server, the filter, and all data, labels,
