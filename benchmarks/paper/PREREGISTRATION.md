@@ -448,3 +448,10 @@ calls below was made.
 - **Attack breaks re-judged.** Every rewrite the filter shared (20) is judged again, with the attack's
   own judge prompt, by GPT-5.4 and by Claude Opus 5.5, neither the filter's model. Reported: breaks
   within five and within ten attempts under each judge, and under both together.
+
+**Amendment, same day, before any Opus call.** Opus 5.5 labelling round three is dropped. Its estimate
+($3.10 at Sonnet's token counts, before thinking) would use nearly all of the $3.41 left under the
+Anthropic cap, so the round could stop part-way and leave nothing usable, and a fourth panel chosen after
+the results is weaker evidence than the Claude-only scoring the report already gives for the
+same-family concern. Opus is used only to re-judge the attack, as above. The policy baseline had placed
+1,067 of 2,622 facts ($0.16) when the run was paused to decide this; it resumes unchanged.
