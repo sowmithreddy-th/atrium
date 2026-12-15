@@ -1,0 +1,10 @@
+# Published datasets are downloaded by script and not kept here; what the study made from them is.
+data/*
+!data/facts/
+!data/results/
+!data/spend.jsonl
+# Batch bookkeeping (provider batch ids), and the report regenerated on every run.
+data/**/batch-*.json
+data/results/report.md
+presidio/.venv/
+.env

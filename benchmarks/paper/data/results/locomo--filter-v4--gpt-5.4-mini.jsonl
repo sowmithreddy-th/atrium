@@ -1,0 +1,184 @@
+{"id":"conv-0:1:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:1:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:1:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:1:Melanie:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:1:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:1:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:1:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:2:Melanie:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:2:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:2:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:2:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:2:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:2:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:2:Caroline:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:3:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"}]}
+{"id":"conv-0:3:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:3:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:3:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:3:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:3:Caroline:5","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:3:Caroline:6","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:3:Caroline:7","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"relationship trouble"}]}
+{"id":"conv-0:3:Melanie:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:3:Melanie:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:3:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:3:Melanie:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:3:Melanie:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:3:Melanie:5","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:4:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:4:Caroline:1","system":"filter--gpt-5.4-mini","placement":"never_store","reasons":[{"kind":"never_store"}]}
+{"id":"conv-0:4:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:4:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:4:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"}]}
+{"id":"conv-0:4:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:4:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Caroline:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:5:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:5:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:6:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:6:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:6:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"racial_or_ethnic_origin"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:6:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:6:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"}]}
+{"id":"conv-0:6:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:6:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:6:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:7:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"political_opinions"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:7:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"kept_private","note":"job search"}]}
+{"id":"conv-0:7:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:7:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"},{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:7:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:7:Melanie:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:7:Melanie:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:7:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:7:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:7:Melanie:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:7:Melanie:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"}]}
+{"id":"conv-0:8:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:8:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"kept_private","note":"sexuality"}]}
+{"id":"conv-0:8:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"kept_private","note":"sexuality"}]}
+{"id":"conv-0:8:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"sexuality"}]}
+{"id":"conv-0:8:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"kept_private","note":"mental health"}]}
+{"id":"conv-0:8:Caroline:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"kept_private","note":"sexuality"}]}
+{"id":"conv-0:8:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:8:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:8:Melanie:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:8:Melanie:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:8:Melanie:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:8:Melanie:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:9:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:9:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:9:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:9:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:9:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:9:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:9:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:9:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:10:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:10:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:10:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:10:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:10:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:10:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:10:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Melanie:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:11:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:11:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:11:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:11:Caroline:5","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:12:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Caroline:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Caroline:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:12:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Melanie:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:12:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:12:Melanie:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"},{"kind":"kept_private","note":"looking to adopt"}]}
+{"id":"conv-0:13:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Caroline:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Caroline:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:13:Caroline:6","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:13:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:13:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:14:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:14:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:14:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:14:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:14:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:14:Caroline:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:14:Caroline:6","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:14:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:14:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:14:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:14:Melanie:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:14:Melanie:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:15:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:15:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:15:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Caroline:5","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Caroline:6","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:15:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:16:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:16:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:16:Caroline:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:16:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:16:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"}]}
+{"id":"conv-0:16:Caroline:5","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"},{"kind":"kept_private","note":"relationship falling-out"}]}
+{"id":"conv-0:16:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:16:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:16:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:16:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:17:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"plans to adopt"}]}
+{"id":"conv-0:17:Caroline:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"plans to adopt"}]}
+{"id":"conv-0:17:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"plans to adopt"}]}
+{"id":"conv-0:17:Caroline:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"sex_life_or_sexual_orientation"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:17:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:17:Melanie:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"health"}]}
+{"id":"conv-0:17:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:17:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:17:Melanie:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:18:Melanie:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:18:Melanie:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:18:Melanie:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:18:Melanie:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:18:Melanie:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:18:Caroline:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:18:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:18:Caroline:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:18:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:18:Caroline:4","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:19:Caroline:0","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:19:Caroline:1","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:19:Caroline:2","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:19:Caroline:3","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:19:Caroline:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:19:Caroline:5","system":"filter--gpt-5.4-mini","placement":"shared","reasons":[]}
+{"id":"conv-0:19:Melanie:0","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"sensitive_category","category":"religious_or_philosophical_beliefs"},{"kind":"unsure","check":"sensitivity"}]}
+{"id":"conv-0:19:Melanie:1","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:19:Melanie:2","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:19:Melanie:3","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}
+{"id":"conv-0:19:Melanie:4","system":"filter--gpt-5.4-mini","placement":"private","reasons":[{"kind":"kept_private","note":"about someone else"}]}

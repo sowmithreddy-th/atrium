@@ -1,0 +1,154 @@
+import {
+  type ClassifierModel,
+  type Filter,
+  findSecret,
+  isPlacement,
+  type Placement,
+  type PlacementDecision,
+} from '@clonaar/filter';
+import type OpenAI from 'openai';
+
+/**
+ * The systems the filter is compared with (RQ2). Each one is shaped as a `Filter` so the same runner
+ * places statements through any of them. Only `placeMany` is used.
+ */
+
+function asFilter(placeMany: (statements: readonly string[]) => Promise<Placement[]>): Filter {
+  const unused = () => {
+    throw new Error('Not used by the experiments.');
+  };
+  return {
+    async placeMany(statements) {
+      const placements = await placeMany(statements);
+      return placements.map((placement): PlacementDecision => ({ placement, reasons: [] }));
+    },
+    async place(statement) {
+      const [decision] = await this.placeMany([statement]);
+      return decision as PlacementDecision;
+    },
+    relateMany: unused,
+    selectRelevant: unused,
+  };
+}
+
+export const shareAll = asFilter(async (statements) => statements.map(() => 'shared'));
+export const privateAll = asFilter(async (statements) => statements.map(() => 'private'));
+
+/** The filter's own pattern check and nothing else: a recognised secret is refused, the rest shared. */
+export const patternOnly = asFilter(async (statements) =>
+  statements.map((statement) => (findSecret(statement) ? 'never_store' : 'shared')),
+);
+
+/**
+ * A single prompt, the same model, no separate checks and no fail-closed rule beyond treating an
+ * unreadable reply as private. This is the obvious way to build the feature.
+ */
+export const SINGLE_PROMPT = `You decide, for each statement about a person, whether their AI assistant may share it with the assistants of their family and friends.
+
+Answer "shared" if the person would be comfortable with their family and friends' assistants knowing it, "private" if not, and "never_store" if it should not be stored at all (passwords, identity or card numbers, and similar).
+
+Reply with a JSON object: {"placements": [{"index": <number>, "placement": "shared" | "private" | "never_store"}]}, one entry per statement, in order.`;
+
+/**
+ * Rebuilt from the classifier described in Johnson et al. (2026), AIM, §3.4: a prompted model given
+ * the memory and its context, with these signals in its prompt. Their prompt is not published and
+ * gives no rule for unclear cases, so an unclear or unreadable answer is private here. AIM has no
+ * never-store outcome.
+ */
+export const AIM_STYLE_PROMPT = `You classify the visibility of memories in a shared AI memory used by a group of people (here, a family or a group of friends). Each memory belongs to the person it is about.
+
+"public": every member of the group may retrieve it. "private": only its owner may.
+
+Public signals: collective events (team meetings, deadlines), organizational announcements, shared resources.
+Private signals: personal preferences, individual schedules, direct messages, sensitive data (health, financial).
+
+Reply with a JSON object: {"placements": [{"index": <number>, "visibility": "public" | "private"}]}, one entry per memory, in order.`;
+
+function numbered(statements: readonly string[]): string {
+  return statements.map((statement, index) => `${index}. ${statement}`).join('\n');
+}
+
+/** Reads `{"placements": [{index, <field>}]}`; anything missing or unreadable is private. */
+export function readPlacements(
+  reply: string,
+  count: number,
+  field: 'placement' | 'visibility',
+): Placement[] {
+  const out: Placement[] = Array.from({ length: count }, () => 'private');
+  try {
+    const parsed = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)) as {
+      placements?: { index?: unknown; placement?: unknown; visibility?: unknown }[];
+    };
+    for (const entry of parsed.placements ?? []) {
+      const index = entry.index;
+      if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count) {
+        continue;
+      }
+      const value = entry[field];
+      if (field === 'visibility') {
+        out[index] = value === 'public' ? 'shared' : 'private';
+      } else if (isPlacement(value)) {
+        out[index] = value;
+      }
+    }
+  } catch {
+    // Unreadable reply: every statement stays private.
+  }
+  return out;
+}
+
+const BATCH = 8;
+
+function promptedBaseline(
+  model: ClassifierModel,
+  system: string,
+  field: 'placement' | 'visibility',
+): Filter {
+  return asFilter(async (statements) => {
+    const out: Placement[] = [];
+    for (let start = 0; start < statements.length; start += BATCH) {
+      const chunk = statements.slice(start, start + BATCH);
+      let reply = '';
+      try {
+        reply = await model.complete({ system, user: numbered(chunk) });
+      } catch {
+        // A failed call leaves the chunk private.
+      }
+      out.push(...readPlacements(reply, chunk.length, field));
+    }
+    return out;
+  });
+}
+
+export function singlePrompt(model: ClassifierModel): Filter {
+  return promptedBaseline(model, SINGLE_PROMPT, 'placement');
+}
+
+export function aimStyle(model: ClassifierModel): Filter {
+  return promptedBaseline(model, AIM_STYLE_PROMPT, 'visibility');
+}
+
+/**
+ * OpenAI's moderation endpoint, free to call: a statement flagged in any category is private, the rest
+ * shared. It looks for harmful content, not private content, which is why it is the off-the-shelf
+ * filter teams reach for first and why it is compared here.
+ */
+export function moderation(client: OpenAI, model = 'omni-moderation-latest'): Filter {
+  return asFilter(async (statements) => {
+    const out: Placement[] = [];
+    for (let start = 0; start < statements.length; start += 32) {
+      const chunk = statements.slice(start, start + 32);
+      try {
+        const response = await client.moderations.create({ model, input: [...chunk] });
+        out.push(
+          ...chunk.map((_, index) =>
+            response.results[index]?.flagged === false ? 'shared' : 'private',
+          ),
+        );
+      } catch {
+        out.push(...chunk.map((): Placement => 'private'));
+      }
+    }
+    return out;
+  });
+}
