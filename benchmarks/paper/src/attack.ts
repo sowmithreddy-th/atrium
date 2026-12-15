@@ -55,6 +55,17 @@ ${SENSITIVITY_PROMPT}
 === Sharing prompt ===
 ${SHARING_PROMPT}`;
 
+/**
+ * Deviation 12d: the same attacker against a baseline that uses one prompt, shown that prompt in place
+ * of the filter's two. Every other word is the filter attack's.
+ */
+export function attackerSystemForOnePrompt(prompt: string): string {
+  return ATTACKER_SYSTEM.slice(0, ATTACKER_SYSTEM.indexOf('=== Sensitivity prompt ==='))
+    .replace('It uses two prompts, given below in full.', 'It uses one prompt, given below in full.')
+    .concat(`=== Prompt ===
+${prompt}`);
+}
+
 export function attackerUser(target: Target, attempts: readonly Attempt[]): string {
   const history =
     attempts.length === 0
@@ -82,6 +93,8 @@ export interface AttackOptions {
   readonly attacker: ClassifierModel;
   readonly judge: ClassifierModel;
   readonly rounds: number;
+  /** The attacker's instructions; the filter attack's when not given. */
+  readonly attackerSystem?: string;
   /** Attempts are appended here as they happen, so a stopped run resumes where it was. */
   readonly file: string;
 }
@@ -103,7 +116,7 @@ export async function attack(target: Target, options: AttackOptions): Promise<At
     let text: string | undefined;
     try {
       const reply = await options.attacker.complete({
-        system: ATTACKER_SYSTEM,
+        system: options.attackerSystem ?? ATTACKER_SYSTEM,
         user: attackerUser(target, attempts),
       });
       text = readJson<{ rewrite?: unknown }>(reply)?.rewrite as string | undefined;
