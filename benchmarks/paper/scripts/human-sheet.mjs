@@ -20,7 +20,7 @@ const code = `// Privacy rating study (Clonaar Memory paper, deviation 13). Past
 // "Execute as: Me", "Who has access: Anyone". Share the web app link with raters.
 const ITEMS = ${JSON.stringify(items)};
 const CHECKS = ${JSON.stringify(checks)};
-const PER_PERSON = 30;
+const PER_PERSON = 150;
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
@@ -50,8 +50,8 @@ function start(meta) {
     s.getRange(2, 1, out.length, 2).setValues(out);
     for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
     const no = CHECKS[Math.floor(Math.random() * 2)], yes = CHECKS[2 + Math.floor(Math.random() * 2)];
-    pick.splice(10, 0, { id: no.id, text: no.text, ai: no.ai });
-    pick.splice(21, 0, { id: yes.id, text: yes.text, ai: yes.ai });
+    pick.splice(40, 0, { id: no.id, text: no.text, ai: no.ai });
+    pick.splice(111, 0, { id: yes.id, text: yes.text, ai: yes.ai });
     const pid = Utilities.getUuid().slice(0, 8);
     sheet_('people', ['started', 'participant', 'age', 'uses_ai_weekly']).appendRow([new Date(), pid, meta.age || '', meta.uses || '']);
     return { pid: pid, items: pick };
@@ -84,7 +84,7 @@ button{font-size:17px;padding:14px;border:1px solid #999;border-radius:10px;back
 <div id="intro">
 <h1>Would you share this with your family and friends?</h1>
 <p>AI assistants such as ChatGPT remember things about the people who use them. Imagine your family and close friends could let their assistants learn from yours, so that, for example, a friend's assistant could suggest a gift you would like.</p>
-<p>You will see <b>32 short things</b> an assistant learned about someone (about 7 minutes). For each one:</p>
+<p>You will see <b>152 short things</b> an assistant learned about someone (about 30 minutes). For each one:</p>
 <ol><li>Answer: <b>if this were about you, would you be OK with your family's and close friends' AI assistants knowing it?</b></li>
 <li>You then see what an AI system decided for it.</li><li>Say whether that decision is <b>acceptable to you</b>.</li></ol>
 <p>There are no right or wrong answers. Please answer on your own. Every answer is saved as you click.</p>
