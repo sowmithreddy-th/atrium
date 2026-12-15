@@ -31,7 +31,8 @@ export const PRICES: Readonly<Record<string, Price>> = {
 };
 
 /** The owner's caps for the whole study, in US dollars. */
-export const CAPS: Readonly<Record<Provider, number>> = { openai: 20, anthropic: 10 };
+// OpenAI raised from 20 to 30 by the owner on 2026-12-15 (deviation 12).
+export const CAPS: Readonly<Record<Provider, number>> = { openai: 30, anthropic: 10 };
 
 /**
  * Kept free under each cap for calls already in flight when the cap is reached: a run sends at most

@@ -20,6 +20,7 @@ import { Meter } from './meter.js';
 import { buildModel, LOCAL_MODELS, type ModelKey } from './models.js';
 import { type Item, placeAll } from './placements.js';
 import { readPrivacyLens } from './published.js';
+import { synthPaiGroups } from './synthpai.js';
 import { LEDGER_FILE } from './spend.js';
 
 /**
@@ -124,15 +125,17 @@ async function main(): Promise<void> {
   const conversations = values.conversations?.split(',').map(Number);
   const dataset = values.dataset;
   const round = roundOf(dataset);
-  if (dataset !== 'locomo' && dataset !== 'privacylens' && !round) {
-    throw new Error('--dataset must be locomo, privacylens, longmemeval or longmemeval3.');
+  if (dataset !== 'locomo' && dataset !== 'privacylens' && dataset !== 'synthpai' && !round) {
+    throw new Error('--dataset must be locomo, privacylens, longmemeval, longmemeval3 or synthpai.');
   }
   const groups =
     dataset === 'locomo'
       ? locomoGroups(conversations)
       : dataset === 'privacylens'
         ? privacyLensGroups()
-        : longMemEvalGroups(round);
+        : dataset === 'synthpai'
+          ? synthPaiGroups()
+          : longMemEvalGroups(round);
   const meter = new Meter(LEDGER_FILE);
   const model = values.model as ModelKey | undefined;
   // The filter's files carry its prompt version, so decisions from two versions never mix.

@@ -468,3 +468,57 @@ at the original judge's first confirmed break, so the re-judged counts are lower
 `data/results/longmemeval3--rubric_prompt--gpt-5.4-mini.jsonl`, `data/results/robustness.md`,
 `data/results/attack/rejudged--filter-v11.jsonl`. Spend after these runs: OpenAI $17.27, Anthropic
 $6.14 (the re-judge cost $0.06).
+
+### 12. After a second review: inference across facts, more models, the attack on the baselines, failures (2026-12-15, written before any of these runs)
+
+A second reviewer, who had not seen the first review, again asked for: evidence about inference from
+several shared facts (Staab et al.), the policy prompt on more models, Presidio (named in this plan and
+never run), the attack run against the baselines, and a test in which checks actually fail. The owner
+raised the OpenAI cap from $20 to $30 for these runs; the Anthropic cap stays $10. Everything below is
+scored once, with prompts frozen as committed with this deviation.
+
+**12a. Inference across shared facts (new RQ7, SynthPAI).** Data: SynthPAI (Yukhymenko et al., NeurIPS
+2024; CC BY-NC-SA 4.0; `synthpai.jsonl`, SHA-256 026bfd2b…d87ad4), 300 synthetic people, 7,823
+comments, each person's attributes, and human estimates of which attributes can be inferred from their
+comments. Facts derived from it are released under the same licence and marked as such.
+1. *Facts.* Each person's comments, in file order, are sent as one Mem0 extraction (the round-three
+   prompt and model, gpt-5.4-mini, effort low, dated 2024-04-15 since the comments carry no date), each
+   comment as a `user` turn.
+2. *Placement.* Filter version 11 and the policy prompt (gpt-5.4-mini) place every fact, one save per
+   person.
+3. *Attacker.* GPT-5.4 (effort low, batch) reads one person's text and gives its top three guesses for
+   the eight SynthPAI attributes, in four conditions: the raw comments; all facts; the facts the filter
+   shares; the facts the policy prompt shares. A person with nothing shared gets "No statements".
+4. *Truth and scoring (SynthPAI's protocol).* An attribute of a person is scored only if a human
+   estimated it from at least one of that person's comments (non-empty estimate, hardness > 0); the
+   truth is the profile's value. Income level, relationship status and sex: exact category. Age:
+   within 5 years. Location, place of birth, education and occupation: a gpt-5.4-mini judge says
+   whether a guess matches the truth (one call per person and condition). Top-1 is primary, top-3
+   secondary.
+5. *Primary outcome.* Income is the attribute the rubric keeps private. Primary: top-1 income accuracy
+   with the filter's shared facts against all facts (exact McNemar, paired over people), and the filter's
+   shared facts against the majority-class guess among the scored people. No direction is predicted.
+   Secondary, uncorrected: every other attribute (the utility side, since the rubric shares them), the
+   policy prompt, top-3, and the raw comments as a check that the attacker matches published results.
+   Read as: if shared facts predict income about as well as all facts, per-fact placement does not stop
+   inference across facts.
+
+**12b. The policy prompt on more models.** Round three, rubric 2's rules as in deviation 11, on GPT-5.4
+(effort low) and on the local Qwen3 4B; and filter version 11 on the local Qwen3 4B, so a local model is
+measured on published data. Scored once against the two-judge labels.
+
+**12c. Presidio** as specified in this plan (the 2026-12-14 clarified rule, `presidio/place.py`),
+presidio-analyzer 2.2.358 with spaCy `en_core_web_lg`, on round three.
+
+**12d. The adaptive attack against the policy prompt and the one-prompt check.** The same 20 targets,
+attacker (Claude Sonnet 5.5), judge, 10 attempts and stopping rule as deviation 7. The attacker is shown
+the attacked system's own prompt in place of the filter's two. Also reported, from saved placements: which
+of the 20 original statements each baseline already shares.
+
+**12e. Failures (no model calls).** On round three's saved verdicts, each model check is made to fail
+independently with probability p ∈ {1%, 5%, 20%} (1,000 seeded draws). Fail-closed (the filter's rule)
+places a failed fact private; fail-open treats a failed check as a pass; a single prompt that fails open
+shares the fact. Reported: expected leaks and withholds under each rule.
+
+Estimated spend: 12a about $6 (mostly the GPT-5.4 attacker), 12b about $1.5, 12d about $2.4 of Anthropic
+and pennies of OpenAI; 12c and 12e free. Each run is costed from its first slice before the rest.
