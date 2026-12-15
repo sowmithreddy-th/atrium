@@ -81,3 +81,24 @@ decision is shown; (3) whether that decision is acceptable to them, Yes / No.
   match the human majority; the filter's, the policy prompt's and the one-prompt check's leak and
   withhold rates against the human labels, with intervals reweighted to the round's real mix of strata;
   and from step 3, the share of the filter's decisions people find acceptable.
+
+## Easier version: one link, every click saved to a Google Sheet (recommended)
+
+Files in `google-sheet/`. Each person who opens the link gets **30 of the 300 statements** (those with the
+fewest raters so far) plus 2 attention checks, about 7 minutes. Every click is written to your Sheet at
+once; nothing to download or email. **About 50 people** gives every statement 5 ratings (recruit ~55,
+since some will stop halfway).
+
+Setup (10 minutes, once):
+1. Create a new Google Sheet (sheets.new).
+2. Extensions → Apps Script. Delete what is there and paste all of `google-sheet/Code.gs`.
+3. In Apps Script: + (Add a file) → HTML → name it `Index` → paste all of `google-sheet/Index.html`. Save.
+4. Deploy → New deployment → type **Web app**; Execute as **Me**; Who has access **Anyone**. Deploy,
+   allow the permissions Google asks for, and copy the **Web app URL**.
+5. Open the URL yourself once to test; then delete your test rows from the `answers`, `people` and
+   `assigned` tabs (keep the header rows; in `assigned` set every count back to 0, or delete the tab).
+6. Send the URL to raters. Watch answers arrive in the `answers` tab. When done: File → Download → CSV
+   for the `answers` and `people` tabs, and send those two files back.
+
+The Sheet holds: `people` (a random code, optional age range and AI use), `answers` (one row per click:
+code, statement, step `own` or `acceptable`, answer), and `assigned` (how many people got each statement).
