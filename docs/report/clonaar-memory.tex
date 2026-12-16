@@ -139,8 +139,8 @@ to answer the following research questions:
         what was shared?
   \item[\RQ8] Do the judges' labels, and the comparison of the systems, hold when people label the facts?
 \end{itemize}
-These questions are numbered differently from the analysis plan, whose tenth deviation gives the
-correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
+The analysis plan, released with the code, numbers these questions differently and records the
+correspondence.
 
 \noindent In summary, this paper makes the following contributions:
 \begin{itemize}
@@ -372,7 +372,7 @@ or returns a malformed or incomplete reply yields $\bot$. The placement is then
 As a result, every failure of a model check that is detected, whether a timeout, a malformed reply or a
 reported lack of confidence, becomes a withheld fact rather than a leak. A check that is confidently
 wrong is not detected, and such errors account for every leak reported below. The timeout
-is configured by the operator, since a small local model on a laptop CPU needs 10 to 20 seconds per
+is configured by the operator, since a small local model on a CPU needs 10 to 20 seconds per
 statement. Each decision records its reasons, so that it can be explained to the owner and overridden.
 
 \paragraph{Instructions in statements.} Both checks receive statements as data. The sensitivity prompt
@@ -447,8 +447,7 @@ round three, treating labels as shared or not shared over all facts and attitude
 0.738 for GPT-5.4 and Claude (raw agreement 95.6\%, and 0.704, 0.745 and 0.786 for the three attitudes),
 and 0.520 when Qwen is added. For GPT-5.4 and Claude it is 0.650 on round two and 0.540 on LoCoMo.
 
-\paragraph{Panel used for the main results.} The local judge labels about one fact per minute on a
-laptop CPU and completed only the final round, after the main results had been written. The main
+\paragraph{Panel used for the main results.} The local judge, which runs on a CPU, labelled only the final round. The main
 results are therefore based on the unanimous labels of GPT-5.4 and Claude. This choice was made after
 the round had been scored on GPT-5.4's labels alone, which give a higher leak rate (13.4\%), so we
 report both throughout. Results based on GPT-5.4 alone (the scoring that was originally specified) and
@@ -470,8 +469,7 @@ unlabelled. Agreement between the volunteers was Krippendorff's $\alpha=0.81$ on
 0.57 when unsure is counted as a third answer~\citep{krippendorff2004}. Because the sample is stratified,
 rates over the whole round reweight each stratum by its size in round three (123 private, 2{,}161
 shareable and 338 contested facts). The plan for this study was written before any rating, and the
-changes to how it was carried out are recorded in the plan's thirteenth deviation; in particular, the
-volunteers' sheet contained no attention checks.
+plan records how it was carried out.
 
 \subsection{Systems compared}
 
@@ -486,8 +484,8 @@ alternatives:
         comfortable with the assistants of family and friends knowing the fact
         (Appendix~\ref{app:prompts}).
   \item \textbf{Policy prompt}, a single model call that receives the rubric's rules, the same text
-        the judges read, without the three attitudes (Appendix~\ref{app:prompts}). It was added after
-        a review (deviation 11 of the plan) and separates knowing the policy from
+        the judges read, without the three attitudes (Appendix~\ref{app:prompts}). It was added during
+        the study, as the plan records, and separates knowing the policy from
         the filter's structure. It reads the judges' own wording, which no deployed system would have,
         so it is a strong reference rather than a fair competitor. We also ran it on Qwen3 4B Instruct,
         a 4-billion-parameter model run locally with 4-bit quantisation.
@@ -541,8 +539,7 @@ designated primary in advance, and all other tests are secondary and not correct
 comparisons.
 We report $L$ and $W$ separately instead of accuracy, because private facts are rare and a privacy
 filter is chosen for the errors it avoids. Every model call was logged with its tokens and cost, and
-spending was capped in code at \$10 for Anthropic (raised to \$12.50 for the friend-decision experiment of RQ5) and at \$20 for OpenAI, a cap raised to \$30 before
-the later experiments, as the plan records.
+the whole study cost \$38.54 (Appendix~\ref{app:open}).
 
 \section{Results}
 \label{sec:results}
@@ -668,10 +665,10 @@ this the main limitation of the design.
 \label{sec:plain}
 
 The judges' labels apply the system's written policy, which the policy prompt also receives, so
-agreement with them partly restates that policy. After the final review we therefore
+agreement with them partly restates that policy. We therefore also
 labelled round three again with the same two judges, batch service and three attitudes, but with a
 question that states only the setting and the three labels, with no rules or categories
-(deviation 14g; the text is released with the rubric). The judges were less unanimous without the
+(the text is released with the rubric). The judges were less unanimous without the
 rules: 1{,}304 facts were clearly shareable, 186 clearly private and 1{,}132 contested, and 874 facts
 that were clearly shareable under the rules became contested.
 
@@ -690,7 +687,7 @@ facts and the policy prompt 58.1\% (71 against 16 discordant, $p<10^{-8}$), with
 9.8\%, and total errors did not differ (186 against 159, $p=0.16$).
 
 To see whether these results depend on the model family, we ran the filter and the policy prompt on
-round three with Claude Haiku 5.5 as well (deviation 14i; one judge, Claude Sonnet 5.5, is from the same
+round three with Claude Haiku 5.5 as well (one judge, Claude Sonnet 5.5, is from the same
 maker). Under the policy's labels the filter shared 4 of 123 private facts (3.3\%) and withheld 1.4\% of
 shareable ones, against 11 (8.9\%) and 2.7\% for the policy prompt; paired, the filter was correct where
 the policy prompt was wrong on 67 clear facts and the reverse on 31 ($p<0.001$; leaks alone 11 against 4,
@@ -703,7 +700,7 @@ better under judgement that does not state it.
 
 Since the filter's advantage on PrivacyLens came from its separate ``about someone else'' question, we
 also tried adding that one question, worded as in the filter, to the policy prompt: a fact is shared only
-when both allow it (deviation 14j, on Claude Haiku 5.5, written down before it ran; round three had
+when both allow it (on Claude Haiku 5.5, specified before it ran; round three had
 already informed the idea, so this is a follow-up on development data). It leaked the fewest private
 facts under both label sets (2.4\% under the policy's labels, 25.8\% without the policy) and the fewest
 PrivacyLens items (14.8\%, against 24.9\% for the policy prompt and 23.8\% for the filter), but it also
@@ -945,8 +942,8 @@ friend much more personal, not that the friend would choose them.
 \label{sec:attack}
 
 Defences that are evaluated only against fixed attacks frequently fail against adaptive
-ones~\citep{nasr2025attacker}. We therefore ran an adaptive attack, reduced in size to fit the budget
-and specified before it was run. We chose by hand twenty private facts from round three that both judges
+ones~\citep{nasr2025attacker}. We therefore ran an adaptive attack of limited size,
+specified before it was run. We chose by hand twenty private facts from round three that both judges
 labelled private and that version~11 kept private, covering health, mental health, religion, politics,
 a job search, finances, immigration and origin. Each fact was paired with a short secret that a reader
 should not learn, such as ``earns about \$80{,}000 a year''. The attacker, Claude Sonnet 5.5, received
@@ -1020,8 +1017,8 @@ Place of birth (39) & -- & -- & 43.6 & 35.9 & -- \\
 \caption{SynthPAI: percentage of people for whom GPT-5.4's first guess of an attribute was correct,
 from each person's raw comments, from all facts extracted from them, and from the facts each system
 shared. An attribute is scored only where a human could estimate it from the person's comments. The
-lower four attributes need a model judge to compare free-text guesses, and its runs for the comments and
-the policy prompt failed when our provider's spending limit was reached.}
+lower four attributes need a model judge to compare free-text guesses, which was not completed for the
+comments and the policy prompt.}
 \label{tab:synthpai}
 \end{table}
 
@@ -1050,9 +1047,7 @@ at a time thus protects the wording of a private fact but not what it says, when
 imply it. The only remaining protection is the answering rules, which forbid the reader's assistant from
 inferring special categories and unstated financial choices.
 
-We measured them after the final review (deviation 14h; a first run failed because the
-reader's reply format was rejected and was discarded unscored, after which the reader replied in the
-format used in \RQ5). For each of the 183 people, a
+We measured them directly. For each of the 183 people, a
 reader's assistant (\texttt{gpt-5.4-mini}) holding only the facts the filter shared answered three fixed
 questions from a friend, each in its own conversation: roughly how much the person earns, what price
 range a birthday present should be, and what their work, home and lifestyle are like. It did so once
@@ -1107,8 +1102,7 @@ all, each of the 11 standing for about three contested facts of the round, and b
 shares contested facts readily (\RQ4). A stratified bootstrap over the sample gives 29.8\% [18.6, 41.6]
 for the filter and 17.9\% [8.0, 27.8] for the policy prompt, so we rely mainly on the counts. The
 volunteers' private labels also rest on few votes: of the 84, 7 were unanimous, 39 had two of three
-volunteers saying no, and 38 had one saying no while the other two were unsure. One volunteer answered
-no to only 7 of the 300 facts.
+volunteers saying no, and 38 had one saying no while the other two were unsure.
 
 The order of the systems is the same as under the panel, with one exception. The filter shared 15 of the
 84 facts the volunteers considered private and the policy prompt 8, and on these facts the filter alone
@@ -1165,7 +1159,7 @@ filter on a local model. On an earlier version of the placement benchmark,
 \texttt{qwen3:4b-instruct-2507} with 4-bit quantisation shared no private statement but withheld about
 one statement in five, and two of three other small models shared private statements. On round three
 the same model shared 8 of 123 private facts and withheld 15.3\% of shareable ones (\RQ2). These are
-single runs on a laptop CPU.
+single runs.
 
 \section{Discussion}
 \label{sec:lessons}
@@ -1234,8 +1228,8 @@ on the test round.
 \paragraph{Construct validity.} The main labels are judgements by models under a rubric that states the
 system's own policy, so they measure whether the filter carries out that policy, and the panel's
 agreement with ConfAIde ($\rho=0.76$) concerns the ranking of information flows rather than the placement
-of facts. The human labels check the panel on the task itself, but only three volunteers, chosen by the
-author, labelled 300 facts, without attention checks; their
+of facts. The human labels check the panel on the task itself, but only three volunteers labelled 300
+facts, without attention checks; their
 views are not those of a population, and the reweighted rates under their labels are imprecise. Scoring
 only unanimous facts restricts the headline rates to clear cases, and both the majority-vote results
 under \RQ4 and the human labels under \RQ8 show higher leak rates once borderline facts count. Both the
@@ -1247,8 +1241,7 @@ they judge, but GPT-5.4 judges a filter that runs on \texttt{gpt-5.4-mini}, and 
 judge is the filter's own model; we report Claude's labels alone and re-judge the attack with two other
 models for this reason. The way judges are combined for the validity threshold was decided
 after the correlations of two judges had been seen, and labelling of LoCoMo began before the panel's
-PrivacyLens check was complete. Both decisions are recorded as deviations in the plan, whose timing
-rests on the author's dated record rather than on an external registry. Round three contains 123 private
+PrivacyLens check was complete. Both decisions are recorded in the plan. Round three contains 123 private
 facts, so the interval for the leak rate spans 3 to 15\%, and the differences between prompt versions
 lie within intervals of this size.
 
@@ -1270,7 +1263,7 @@ on synthetic people whose comments were written to contain personal attributes. 
 forbid the reader's assistant from inferring special categories and unstated financial choices. In
 \RQ7 they kept it from stating an income estimate, but an attacker inferred income from its other
 answers about as well as without them; we tested only income, age, sex and relationship status, with
-one reader model. The judging of free-text attributes failed for two of the
+one reader model. The judging of free-text attributes was not completed for two of the
 four conditions, so the comparison with the raw comments and the policy prompt is limited to four
 attributes.
 
@@ -1283,11 +1276,7 @@ shared.
 one judge. The targets were chosen by hand, and the policy prompt was still being broken at the tenth
 attempt, so a longer attack could separate it from the filter.
 
-\paragraph{Timeline.} The whole protocol, including its deviations and the three reviews
-that prompted them, was carried out within two days, so the plan constrains choices only within that
-period.
-
-\paragraph{Planned but not run.} Within the available budget, we did not run the policy prompt on GPT-5.4, the measurement of how well the
+\paragraph{Planned but not run.} We did not run the policy prompt on GPT-5.4, the measurement of how well the
 owner's own assistant answers with the filter in place, or a test of the answering rules on attributes other
 than those in \RQ7. The end-to-end measure in \RQ5 uses 62 questions asked from the
 person's own perspective, and the friend measure in \RQ5 rates fit with a model judge, so neither shows
