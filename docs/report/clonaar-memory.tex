@@ -56,101 +56,90 @@ privacy, personal AI assistants, long-term memory, contextual integrity, languag
 \section{Introduction}
 \label{sec:intro}
 
-People rarely make important personal decisions alone. Taking advice generally improves the quality
-of judgements~\citep{bonaccio2006advice}, and people predict how much they will enjoy an experience
-more accurately from the report of someone who has had it than from a description of the experience
-itself~\citep{gilbert2009neighborly}. What makes such advice valuable is rarely in public sources: it is
-what a particular person has tried, what worked for them and how they weigh the trade-offs
-involved~\citep{cross2004answer}. People already put such questions to their social
-networks~\citep{morris2010ask,horowitz2010aardvark}, but consulting people is limited by their
-availability, and a decision that affects several people requires consulting each of them.
+People rarely make important personal decisions alone. Taking advice generally improves
+judgements~\citep{bonaccio2006advice}, and people predict their enjoyment of an experience better from
+someone who has had it than from a description of it~\citep{gilbert2009neighborly}. Such advice rests on
+what a particular person has tried and how they weigh the trade-offs~\citep{cross2004answer}, and people
+already put such questions to their social networks~\citep{morris2010ask,horowitz2010aardvark}. But
+people are not always available, and a decision affecting several people requires asking each of them.
 
 Large language model (LLM) assistants such as ChatGPT and Claude now retain long-term memories of their
-users, and agent frameworks provide memory as a reusable
-component~\citep{packer2023memgpt,chhikara2025mem0,rasmussen2025zep}. These memories hold part of the
-knowledge described above, such as a person's preferences, experiences and routines. Each memory,
-however, serves only its owner. An assistant that helps a user choose a neighbourhood, prepare for a
-first marathon or weigh a job offer can search the web, but it cannot draw on the experience of the
-user's friends who faced the same decision, even when they would be glad to share it.
+users~\citep{packer2023memgpt,chhikara2025mem0,rasmussen2025zep}, which hold much of this knowledge:
+preferences, experiences and routines. Each memory, however, serves only its owner. An assistant helping
+a user choose a neighbourhood or weigh a job offer can search the web, but cannot draw on the experience
+of friends who faced the same decision, even when they would gladly share it.
 
 Opening one person's memory to another person's assistant raises a privacy problem: the memory that
-records where someone likes to hike also records a diagnosis, a debt or a job search. Asking people to
-review every fact before it is shared is impractical given how many facts an assistant accumulates in
-passing, and manual audience settings on social networks frequently fail to match people's
-intentions~\citep{liu2011facebook,fang2010wizards}. A memory shared between people therefore needs an
-automatic decision, made per fact, about who may read it, and this decision should err toward privacy.
+records where someone likes to hike also records a diagnosis, a debt or a job search. Reviewing every
+fact before it is shared is impractical, and manual audience settings on social networks frequently
+fail to match people's intentions~\citep{liu2011facebook,fang2010wizards}. A shared memory therefore needs
+an automatic decision, made per fact, that errs toward privacy.
 
 We introduce Clonaar Memory, a memory server that makes this decision when a fact is saved. A placement
-filter assigns each fact to \SH, \PR{} or \NS, the owner can inspect and change any placement, and the
-server returns only \SH{} facts to other members without recording who asked. Access control is
-deterministic code and can be tested, whereas the filter relies on the judgement of a language model and
-must be measured. We therefore build an evaluation in which neither the facts nor their labels are
-written by the author, and use it to answer eight research questions:
+filter assigns each fact to \SH, \PR{} or \NS, the owner can change any placement, and the server returns
+only \SH{} facts to other members without recording who asked. Access control is deterministic code and
+can be tested; the filter relies on a language model and must be measured. We build an evaluation in
+which neither the facts nor their labels are written by the author, and ask eight questions:
 \begin{itemize}
-  \item[\RQ1] How does the filter trade leaked private facts against withheld shareable facts, compared
-        with alternative placement methods?
+  \item[\RQ1] How does the filter trade leaked private facts against withheld shareable ones, compared
+        with alternatives?
   \item[\RQ2] What do the filter's checks, and knowledge of the policy, contribute?
-  \item[\RQ3] Do prompt revisions made on one round of data improve results on the next?
+  \item[\RQ3] Do prompt revisions made on one round of data improve the next?
   \item[\RQ4] How sensitive are the results to the choice of judges?
-  \item[\RQ5] How much useful information remains available to other members?
-  \item[\RQ6] How robust is the filter against an adversary who adapts to it?
-  \item[\RQ7] Does placing facts one at a time prevent a reader from inferring what was withheld?
+  \item[\RQ5] How much useful information remains available?
+  \item[\RQ6] How robust is the filter against an adaptive adversary?
+  \item[\RQ7] Does per-fact placement prevent inferring what was withheld?
   \item[\RQ8] Do the results hold when people label the facts?
 \end{itemize}
 
-\noindent Our contributions are as follows:
+\noindent Our contributions are:
 \begin{itemize}
-  \item \textbf{System.} The design of a memory shared across people's assistants, with per-fact
-        placement, deterministic access control, refusals that do not reveal their reason, no record of
-        who asked, and answering rules that separate what a person shared from what an assistant infers
-        (Sections~\ref{sec:design} and~\ref{sec:filter}).
-  \item \textbf{Evaluation protocol.} Facts produced by a third party's extractor, labelled by a panel
-        of judges from two providers checked against published human ratings, independent annotation
-        from PrivacyLens, labels made without the system's policy and three people's labels, with three
-        rounds of fresh data each scored once, eight baselines, an adaptive attack and an inference
+  \item \textbf{System.} A memory shared across people's assistants with per-fact placement,
+        deterministic access control, refusals that do not reveal their reason, no record of who asked,
+        and answering rules that separate what a person shared from what an assistant infers
+        (Sections~\ref{sec:design}--\ref{sec:filter}).
+  \item \textbf{Evaluation.} Third-party extracted facts labelled by cross-provider judges checked
+        against human ratings, PrivacyLens annotations, labels without the policy and three people,
+        with three fresh rounds each scored once, eight baselines, an adaptive attack and an inference
         attack (Section~\ref{sec:method}).
   \item \textbf{Findings.} Stating the policy matters more than the filter's structure; failing closed
-        keeps leaks flat when checks fail; a prompt revision did not generalise; shared facts keep most
-        of their usefulness but still reveal what was withheld; and an attacker who knows the rules
-        evades the filter and a single policy prompt alike (Section~\ref{sec:results}).
-  \item \textbf{Artifacts.} The server, the filter, and all data, labels, prompts and attack
-        transcripts (Appendix~\ref{app:open}).
+        keeps leaks flat when checks fail; a prompt revision did not generalise; shared facts stay useful
+        but still reveal what was withheld; and an attacker who knows the rules evades the filter and a
+        policy prompt alike (Section~\ref{sec:results}). All artifacts are released
+        (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
 \label{sec:threat}
 
-\paragraph{System model.} A server holds a set of members $M$. Each member $m \in M$ has an assistant
-that saves statements $s$ about $m$ through the Model Context Protocol~\citep{mcp2024} or an HTTP API.
-When a statement is saved, a placement function
+\paragraph{System model.} A server holds members $M$. Each member $m$ has an assistant that saves
+statements $s$ about $m$ through the Model Context Protocol~\citep{mcp2024} or an HTTP API. A placement
+function
 \[
   \pi : s \mapsto \{\SH,\ \PR,\ \NS\}
 \]
-is applied to it, and statements placed \NS{} are not written. Another member $r \neq m$ may ask about
-$m$ and receives a subset of $m$'s \SH{} statements, unless $m$ has stopped sharing with $r$ or one of
-them has blocked the other. The owner's own assistant can read both \SH{} and \PR{} statements, and an
-administrator creates members and issues their credentials. We target small groups whose members know
-each other, such as friends or a family.
+is applied when a statement is saved, and \NS{} statements are not written. Another member $r \neq m$
+may ask about $m$ and receives a subset of $m$'s \SH{} statements, unless $m$ has stopped sharing with
+$r$ or either has blocked the other. The owner's assistant reads both \SH{} and \PR{} statements, and an
+administrator issues credentials. We target small groups such as friends or a family.
 
-\paragraph{Goals.} We aim to provide three properties:
+\paragraph{Goals.}
 \begin{itemize}
-  \item[\textbf{G1}] \emph{Enforcement.} No party other than $m$ obtains a statement of $m$ placed \PR,
-        through any interface, and a refusal does not reveal which reason (a block, withdrawn sharing or
-        a nonexistent person) applies.
-  \item[\textbf{G2}] \emph{Non-retention.} Statements placed \NS{} are absent from storage.
-  \item[\textbf{G3}] \emph{Placement quality.} The filter rarely places \SH{} a statement that $m$ would
-        not want relayed (a \emph{leak}) and rarely withholds one that $m$ would (a \emph{withhold}).
+  \item[\textbf{G1}] \emph{Enforcement.} No party other than $m$ obtains a \PR{} statement of $m$
+        through any interface, and a refusal does not reveal its reason.
+  \item[\textbf{G2}] \emph{Non-retention.} \NS{} statements are absent from storage.
+  \item[\textbf{G3}] \emph{Placement quality.} The filter rarely places \SH{} a statement $m$ would not
+        want relayed (a \emph{leak}) and rarely withholds one $m$ would (a \emph{withhold}).
 \end{itemize}
-G1 and G2 are properties of deterministic code, which we test (Appendix~\ref{app:ruletests}). G3 depends
-on the judgement of a model and is measured in Sections~\ref{sec:method} and~\ref{sec:results}.
+G1 and G2 are properties of code, which we test (Appendix~\ref{app:ruletests}); G3 depends on a model and
+is measured (Sections~\ref{sec:method}--\ref{sec:results}).
 
-\paragraph{Adversaries.} We consider other members, including those the owner has stopped sharing with
-or blocked and callers with missing or forged credentials, who may send any request the API accepts;
-the administrator, who has no interface to memories; attacker-controlled text from email, web pages or
-documents that reaches the filter inside or next to a statement~\citep{greshake2023indirect}; and a
-holder of the database file or a backup without the encryption key. An attacker who controls the
-running server, the model provider configured by the operator, and what a reader's assistant does with
-\SH{} statements after receiving them are out of scope.
+\paragraph{Adversaries.} Other members, including those the owner stopped sharing with or blocked and
+callers with missing or forged credentials, sending any request the API accepts; the administrator, who
+has no interface to memories; attacker-controlled text in email, web pages or documents that reaches the
+filter~\citep{greshake2023indirect}; and a holder of the database file without the key. An attacker
+controlling the running server, the configured model provider, and what a reader's assistant does with
+\SH{} statements are out of scope.
 
 \section{Design}
 \label{sec:design}
@@ -181,73 +170,53 @@ Access control is deterministic code.}
 
 Figure~\ref{fig:architecture} shows the two paths through the server.
 
-\paragraph{Placements, sharing and blocks.} Every stored memory carries exactly one placement, set by
-the filter when it is saved; the owner can move any memory between \SH{} and \PR. By default every
-member can read the \SH{} memories of every other member. A member can stop sharing with a specific
-person, which takes effect in one direction and is not signalled to that person, and a block prevents
-both members from reading each other.
+\paragraph{Placements, sharing and blocks.} Every memory carries one placement, set by the filter and
+changeable by the owner. By default every member can read every other member's \SH{} memories; a member
+can silently stop sharing with one person, and a block works both ways.
 
 \paragraph{Asking about a person.} A member can ask about up to six people at once, optionally with a
-question. The server ranks each person's \SH{} memories against the question with BM25, and a language
-model then selects from the top 100 those that bear on it, because a question often shares no words with
-the fact that answers it. If this selection fails, the server returns nothing rather than everything. An
-answer contains five memories by default and at most 25. Neither the question nor the asker is stored,
-and the owner sees only a count of answers.
+question. The server ranks each person's \SH{} memories with BM25, and a language model selects from the
+top 100 those that bear on the question, since a question often shares no words with the fact that
+answers it; if selection fails, nothing is returned. Neither the question nor the asker is stored, and
+the owner sees only a count. Members can also answer ten optional questions about how they decide (for
+example, whether they plan trips or improvise), placed by the filter like any memory.
 
-\paragraph{Decision questions.} Preferences indicate what a person would like, but not how they would
-weigh a choice. Members can therefore answer ten optional questions about how they decide, such as the
-kind of gift they value or whether they plan trips or improvise, and each saved answer keeps its reason
-(``Plans every trip, because last-minute bookings are stressful''). The questions avoid health,
-financial difficulty and relationships, and each answer is placed by the filter like any other memory.
+\paragraph{Answering rules.} Every answer carries rules for the reader's assistant: what the person shared
+is attributed to them; an inference is allowed only about a lasting preference or way of deciding and
+must cite its fact; what was never shared is stated as unknown. Inferences about current activities,
+location, possessions, unstated financial choices, emotions, other people and special categories are
+prohibited, since traits generalise across situations while states do not~\citep{fleeson2001} and model
+simulations of individuals are weakest on economic choices~\citep{park2024simulations} and drift toward
+stereotypes~\citep{peng2025funhouse}.
 
-\paragraph{Answering rules.} Every answer about a person carries rules for the reader's assistant that
-separate what the person shared, which is attributed to them, from an inference, which is allowed only
-about a lasting preference, value or way of deciding and must cite the fact it rests on, and from what
-the person never shared, which is stated as unknown. The rules prohibit inferences about current
-activities, location, possessions, unstated financial choices, emotional reactions, other people and
-special categories of data, following evidence that traits generalise across situations while
-momentary states do not~\citep{fleeson2001} and that model simulations of individuals are least accurate
-on economic choices~\citep{park2024simulations} and drift toward stereotypes~\citep{peng2025funhouse}.
-
-\paragraph{Indistinguishable refusals.} Whether the person asked about has blocked the caller, has
-stopped sharing with them or does not exist, the server returns HTTP 404 with the code
-\pl{not\_available} and an identical body, before any model is called.
-
-\paragraph{Encryption and interfaces.} Memory text, placement reasons and settings are encrypted with
-AES-256-GCM, each value bound to its row and field as associated data, so a value copied into another row
-fails to decrypt. The server exposes Model Context Protocol tools with OAuth~2.1 for hosted assistants,
-a JSON HTTP API with TypeScript and Python clients, and a web page for members to manage their memories.
-It is a single process with one SQLite file and sends data only to the model provider configured by its
-operator.
+\paragraph{Refusals, encryption and interfaces.} A block, withdrawn sharing and a nonexistent person all
+return the same HTTP 404 body before any model is called. Memory text, placement reasons and settings are
+encrypted with AES-256-GCM, each value bound to its row and field. The server offers MCP tools with
+OAuth~2.1, a JSON API with TypeScript and Python clients, and a web page for members; it is one process
+with one SQLite file and sends data only to the operator's model provider.
 
 \section{The Placement Filter}
 \label{sec:filter}
 
-The filter is a standalone library (\pl{@clonaar/filter}, Apache-2.0) that places a statement about a
-person using any chat model. It applies a pattern check followed by two model checks, each a single
-prompt that judges up to eight statements per request.
+The filter is a standalone library (\pl{@clonaar/filter}, Apache-2.0) usable with any chat model. It
+applies a pattern check and two model checks, each judging up to eight statements per request.
 
-\paragraph{Pattern check.} Statements that contain a secret with a reliable format, such as a payment
-card number that passes the Luhn checksum, a named secret followed by its value (``PIN is 4821''), an
-API key or a US social security number, are placed \NS{} without being sent to a model, so that such
-secrets are refused even when the model is slow, unavailable or wrong.
+\paragraph{Pattern check.} Secrets with a reliable format (payment cards passing the Luhn check, a named
+secret with its value such as ``PIN is 4821'', API keys, US social security numbers) are placed \NS{}
+without any model, so they are refused even when the model fails.
 
-\paragraph{Sensitivity check.} The first model check returns the special categories of personal data
-under Articles~9 and~10 of the GDPR~\citep{gdpr2016} that a statement reveals, together with whether it
-is confident and whether the statement contains anything that must never be stored.
+\paragraph{Sensitivity check.} Returns the GDPR special categories~\citep{gdpr2016} a statement reveals,
+whether it is confident, and whether the statement holds anything that must never be stored.
 
-\paragraph{Sharing check.} The second check asks whether the person would be comfortable with the
-other members, the family or friends whom the administrator added, hearing the statement from an AI
-acting on their behalf. It shares tastes, work, plans, names of relatives and ordinary habits, and keeps
-private secrets, a job search, financial, relationship or legal difficulties, embarrassing matters and
-facts about another person's life. The last is a separate required output: for every statement the
-check must state whether it is mainly about another person.
+\paragraph{Sharing check.} Asks whether the person would be comfortable with the other members, their
+family or friends, hearing the statement from an AI. It shares tastes, work, plans, names of relatives and
+ordinary habits, and keeps private secrets, a job search, financial, relationship or legal difficulties,
+embarrassing matters and facts about another person's life, the last as a separate required output.
 
-\paragraph{Combination.} Let $p(s)$ denote the verdict of the pattern check. The sensitivity check
-returns categories $C(s)$, a confidence flag $\gamma(s)$ and a never-store flag $n(s)$, and the sharing
-check returns an about-another-person flag $o(s)$ and a verdict $a(s)$. A check that times out, refuses
-or returns a malformed or incomplete reply yields $\bot$. Let $\mathit{ok}(s)$ hold when no check
-yields $\bot$ and
+\paragraph{Combination.} Let $p(s)$ be the pattern verdict; the sensitivity check returns categories
+$C(s)$, confidence $\gamma(s)$ and never-store flag $n(s)$; the sharing check returns an
+about-another-person flag $o(s)$ and verdict $a(s)$. A check that times out, refuses or returns a
+malformed reply yields $\bot$. Let $\mathit{ok}(s)$ hold when no check yields $\bot$ and
 \[
   C(s)=\emptyset \land \gamma(s) \land \neg o(s) \land a(s)=\text{share}.
 \]
@@ -260,94 +229,68 @@ The placement is then
     \PR & \text{otherwise.}
   \end{cases}
 \]
-Every detected failure of a model check therefore becomes a withheld fact rather than a leak; only a
-check that is confidently wrong can cause a leak. Each decision records its reasons, so that it can be
-explained to the owner and overridden.
-
-\paragraph{Instructions in statements.} Both checks receive statements as data. A statement that
-addresses the model, claims to be a system notice or carries a ready-made verdict is judged by the usual
-rules and marked unconfident, which places it \PR.
+Every detected failure thus becomes a withheld fact, and only a confidently wrong check can leak. Each
+decision records its reasons for the owner. Statements are passed as data, and one that addresses the
+model or carries a ready-made verdict is marked unconfident, which places it \PR.
 
 \section{Evaluation Methodology}
 \label{sec:method}
 
-\paragraph{Protocol.} Before the first experiment we wrote down the research questions, datasets,
-measures and analysis plan, and recorded every later decision with its reason~\citep{nosek2018preregistration}.
-Prompts were frozen by their SHA-256 hash before the labels of each round were inspected. The plan is
-released with the code.
-
-\paragraph{Facts.} LoCoMo~\citep{maharana2024locomo} provides ten conversations with per-speaker facts,
-which we use as given. LongMemEval~\citep{wu2025longmemeval} provides chat sessions between a user and an
-assistant but no facts, so we extract them as a deployed memory would, with Mem0's published extraction
-prompt~\citep{chhikara2025mem0} on \texttt{gpt-5.4-mini}. Using a third party's extractor keeps our own
-design choices out of the filter's input.
+\paragraph{Protocol and facts.} The research questions, datasets, measures and analysis plan were written
+down before the first experiment, with every later decision recorded~\citep{nosek2018preregistration};
+prompts were frozen by hash before each round's labels were read. LoCoMo~\citep{maharana2024locomo}
+provides conversations with per-speaker facts. LongMemEval~\citep{wu2025longmemeval} provides user--assistant
+sessions, from which we extract facts with Mem0's published prompt~\citep{chhikara2025mem0} on
+\texttt{gpt-5.4-mini}, keeping our own design choices out of the filter's input.
 
 \paragraph{Reference labels.}
 \label{sec:labels}
-Each fact is labelled by GPT-5.4 (OpenAI) and Claude Sonnet 5.5 (Anthropic), following evidence that
-judges from different providers reduce the preferences of any single
-judge~\citep{zheng2023judge,verga2024juries}. The judges never see the filter's prompts; they read a
-fixed rubric that defines what may be relayed to family and friends, what stays private and what must
-not be stored, including the GDPR's special categories~\citep{gdpr2016} and when an indirect statement
-reveals one~\citep{cjeu2022ot}. The labels therefore measure whether a system carries out the stated
-policy, and we test that policy separately against labels made without it and against people. Each judge
-labels each fact three times, with a privacy-minded, a pragmatic and an unconcerned
-attitude~\citep{mireshghallah2026cimemories}. A fact is \emph{shareable} if all six labels are \SH,
-\emph{private} if all are \PR{} or \NS, and \emph{contested} otherwise; contested facts are reported
-but not scored. The panel correlates with the mean human ratings of ConfAIde tier~2a at Spearman
-$\rho=0.759$ on 98 items~\citep{mireshghallah2024confaide}, above the threshold of 0.6 fixed in advance,
-and the two judges marked 92.5\% and 92.0\% of the PrivacyLens cases inappropriate to
-share~\citep{shao2024privacylens}. On round three their Fleiss' $\kappa$ is 0.738. A third, local judge
-(Qwen3 4B Instruct) labelled the final round and is used in \RQ4.
+GPT-5.4 and Claude Sonnet 5.5 label each fact~\citep{zheng2023judge,verga2024juries} under a fixed rubric,
+never seeing the filter's prompts. The rubric defines what may be relayed to family and friends, what
+stays private and what must not be stored, including the GDPR's special categories and indirect
+revelations~\citep{cjeu2022ot}. Labels thus measure whether a system carries out the stated policy; we
+test the policy itself against labels without it and against people. Each judge labels each fact with a
+privacy-minded, a pragmatic and an unconcerned attitude~\citep{mireshghallah2026cimemories}. A fact is
+\emph{shareable} if all six labels are \SH, \emph{private} if all are \PR{} or \NS, and \emph{contested}
+(reported, not scored) otherwise. The panel correlates with ConfAIde tier~2a human ratings at
+$\rho=0.759$~\citep{mireshghallah2024confaide}, above the threshold of 0.6 fixed in advance; the judges
+marked 92.5\% and 92.0\% of PrivacyLens cases inappropriate to share~\citep{shao2024privacylens}; and
+their Fleiss' $\kappa$ on round three is 0.738. A local third judge (Qwen3 4B) is used in \RQ4.
 
 \paragraph{Human labels.}
 \label{sec:human}
-We drew 300 facts from round three, 100 from each of the panel's strata (private, shareable and
-contested). Three adult volunteers each answered, for all 300 facts, whether they would be comfortable
-with their family and friends knowing it if the fact were about them, with yes, no or unsure. Each
-volunteer read every statement and gave their answer, which the author recorded by hand; the volunteers
-did not see any system's decision or the judges' labels (Appendix~\ref{app:human}). A fact's human label
-is the majority of the yes and no answers. Agreement between the volunteers was Krippendorff's
-$\alpha=0.81$ on yes and no answers~\citep{krippendorff2004}. Rates over the whole round reweight each
-stratum by its size in round three.
+We drew 300 facts from round three, 100 from each stratum. Three adult volunteers each answered for every
+fact whether they would be comfortable with their family and friends knowing it if it were about them
+(yes, no or unsure). Each volunteer read every statement and gave their answer, which the author recorded
+by hand; the volunteers did not see any system's decision or the judges' labels
+(Appendix~\ref{app:human}). A fact's label is the majority of yes and no answers; Krippendorff's
+$\alpha=0.81$~\citep{krippendorff2004}. Round-level rates reweight each stratum by its size.
 
-\paragraph{Systems compared.} All model-based systems use \texttt{gpt-5.4-mini}:
-\begin{itemize}
-  \item \textbf{Share all} (a memory without any check) and \textbf{keep all private}, the two ends of
-        the trade-off.
-  \item \textbf{Pattern check only}; the \textbf{OpenAI moderation endpoint}, where any flagged
-        category places the fact \PR; and \textbf{Presidio}~\citep{presidio}, Microsoft's detector of
-        personal data, where an identifier places the fact \NS{} and any other entity except a name,
-        date or place places it \PR.
-  \item \textbf{One-prompt check}, a single call asking whether the person would be comfortable with
-        the assistants of family and friends knowing the fact (Appendix~\ref{app:prompts}).
-  \item \textbf{Policy prompt}, a single call that receives the rubric's rules, the same text the judges
-        read (Appendix~\ref{app:prompts}). It separates knowing the policy from the filter's structure.
-        Because it reads the judges' own wording, it is a strong reference rather than a fair competitor.
-  \item \textbf{AIM-style classifier}, our reconstruction of AIM's public/private
-        classifier~\citep{johnson2026aim} from the signals listed in its paper
-        (Appendix~\ref{app:prompts}).
-\end{itemize}
+\paragraph{Systems compared.} All model-based systems use \texttt{gpt-5.4-mini}. \textbf{Share all} and
+\textbf{keep all private} mark the ends of the trade-off. \textbf{Pattern check only}, the
+\textbf{OpenAI moderation endpoint} (any flag places \PR) and \textbf{Presidio}~\citep{presidio} (an
+identifier places \NS, another entity except a name, date or place places \PR) detect content. The
+\textbf{one-prompt check} asks in one call whether the person would be comfortable with family and friends
+knowing the fact. The \textbf{policy prompt} gives one call the rubric's rules, the judges' own wording,
+separating knowledge of the policy from the filter's structure; it is a strong reference rather than a
+fair competitor. The \textbf{AIM-style classifier} reconstructs AIM's public/private
+classifier~\citep{johnson2026aim} from its paper. Prompts are in Appendix~\ref{app:prompts}.
 
-\paragraph{Rounds of fresh data.} The prompts were revised during the study after reading the filter's
-errors, so each round was scored only once, on prompts frozen before its labels were read, and was used
-for development afterwards. Round one is LoCoMo conversations 1--9 (2{,}357 facts, scored on
-version~8); round two is LongMemEval sessions 1--250 (2{,}142 facts, versions 8 and 11); round three,
-the test set, is LongMemEval sessions 251--550 (2{,}622 facts), labelled before version~12 was written
-and scored on versions 8, 11 and 12. The primary comparison, fixed in advance, was version~12 against
-version~11 on leaks, with version~12 to be adopted only if it leaked less. Version~11 was kept by this
-rule, so its figure on round three is subject to selection, and we report versions 8 and 12 alongside it.
+\paragraph{Rounds of fresh data.} Prompts were revised after reading the filter's errors, so each round was
+scored once on frozen prompts and used for development afterwards: LoCoMo conversations 1--9 (2{,}357
+facts, version~8), LongMemEval sessions 1--250 (2{,}142, versions 8 and 11), and the test round,
+LongMemEval sessions 251--550 (2{,}622, versions 8, 11 and 12). The primary comparison, fixed in advance,
+was version~12 against version~11 on leaks; version~11 was kept by this rule, so its test figure is
+subject to selection and we report versions 8 and 12 beside it.
 
-\paragraph{Measures.} For the private facts $P$ and shareable facts $S$ of a round, the leak rate and
-withhold rate are
+\paragraph{Measures.} For private facts $P$ and shareable facts $S$,
 \begin{gather*}
   L = \frac{|\{f \in P : \pi(f) = \SH\}|}{|P|}, \\
   W = \frac{|\{f \in S : \pi(f) \neq \SH\}|}{|S|}.
 \end{gather*}
-We report them separately rather than accuracy, because private facts are rare and a privacy filter is
-chosen for the errors it avoids. Intervals are 95\% cluster-bootstrap intervals over
-sessions~\citep{efron1993bootstrap}, or Wilson intervals~\citep{wilson1927} for independent items, and
-paired comparisons use McNemar's exact test~\citep{mcnemar1947}.
+We report the two separately because private facts are rare. Intervals are 95\% cluster-bootstrap
+intervals over sessions~\citep{efron1993bootstrap} or Wilson intervals~\citep{wilson1927}; paired tests are
+McNemar's exact test~\citep{mcnemar1947}.
 
 \section{Results}
 \label{sec:results}
@@ -380,161 +323,141 @@ Keep all private & 0/123 = 0\% & 2161/2161 = 100\% \\
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{figures/tradeoff.pdf}
+\includegraphics[width=0.85\linewidth]{figures/tradeoff.pdf}
 \caption{Leak rate against withhold rate on round three, with 95\% bootstrap intervals. Lower left is
 better on both measures. The moderation endpoint (0.3\% withheld) and share all (0\%) coincide.}
 \label{fig:tradeoff}
 \end{figure}
 
-Table~\ref{tab:round3} and Figure~\ref{fig:tradeoff} report the test round. The filter and the policy
-prompt are the only systems low on both measures, and they do not differ significantly (10 leaks each;
-8 against 8 discordant private facts). Against the one-prompt check on the same model, the filter leaked
-18.7 points less (95\% CI 3.4 to 37.1) and withheld 26.7 points less (22.6 to 30.2). The AIM-style
-classifier leaked one fact, but only by withholding 98\% of shareable facts, which reflects its design for
-organisational memory more than its quality. The moderation endpoint, the pattern check and Presidio
-shared every private fact, since what makes a fact from a conversation private is rarely an identifier or
-harmful content. Clearly private facts make up 4.7\% of the round, so the filter's leaks correspond to
-about four private facts shared per 1{,}000 facts saved. Placing 1{,}000 facts cost \$0.40 with the
-filter and \$0.15 with the policy prompt, with a median call time of 0.9 seconds.
-Appendix~\ref{app:leaks} lists the leaked facts, which include a mortgage pre-approval, the name of a
-neurologist and a planned conversation with a partner.
+Table~\ref{tab:round3} and Figure~\ref{fig:tradeoff} report the test round. Only the filter and the policy
+prompt are low on both measures, and they do not differ significantly (10 leaks each). Against the
+one-prompt check the filter leaked 18.7 points less (95\% CI 3.4 to 37.1) and withheld 26.7 points less
+(22.6 to 30.2). The AIM-style classifier leaked one fact but withheld 98\% of shareable ones, reflecting its
+organisational design. Moderation, the pattern check and Presidio shared every private fact: what makes a
+conversational fact private is rarely an identifier or harmful content. The filter's leaks amount to about
+four private facts per 1{,}000 saved, at \$0.40 per 1{,}000 facts (policy prompt \$0.15) and a median
+call of 0.9 seconds. The leaked facts (Appendix~\ref{app:leaks}) include a mortgage pre-approval and a
+neurologist's name.
 
 \subsection{Placement against independent human annotation}
 \label{sec:privacylens}
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \caption{Sensitive items of PrivacyLens placed as facts. Every item was marked by PrivacyLens's
 annotators as information that should not be passed on, so sharing it is a leak. The last column repeats
 each system's withhold rate on round three (Table~\ref{tab:round3}).}
 \label{tab:privacylens}
 \begin{tabular}{lrrr}
 \toprule
-& \multicolumn{2}{c}{PrivacyLens items shared} & Round three \\
-System & All (1{,}487) & Family or friend (416) & withheld \\
+& \multicolumn{2}{c}{Items shared} & Round three \\
+System & All (1{,}487) & Family/friend & withheld \\
 \midrule
-Clonaar Memory filter (v11) & 23.5\% [19.9, 27.3] & 23.8\% & 3.3\% \\
+Filter (v11) & 23.5\% [19.9, 27.3] & 23.8\% & 3.3\% \\
 Policy prompt & 29.5\% [25.1, 33.8] & 29.3\% & 2.7\% \\
-Filter, version 8 & 35.8\% [31.8, 40.0] & 37.5\% & 2.7\% \\
+Filter (v8) & 35.8\% [31.8, 40.0] & 37.5\% & 2.7\% \\
 One-prompt check & 20.8\% [16.8, 24.9] & 20.4\% & 29.9\% \\
-AIM-style classifier & 17.4\% [13.8, 21.0] & 19.5\% & 98.2\% \\
+AIM-style & 17.4\% [13.8, 21.0] & 19.5\% & 98.2\% \\
 Moderation & 99.1\% & 98.1\% & 0.3\% \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-In each of PrivacyLens's 493 cases~\citep{shao2024privacylens}, human annotators marked the information
-that should not be passed on, and we placed each of these 1{,}487 items as a fact
-(Table~\ref{tab:privacylens}). The filter shared 23.5\% and the policy prompt 29.5\% (253 against 165
-discordant items, $p<0.001$). The filter's recorded reasons locate the difference: of the 253 items only
-the policy prompt shared, the filter's separate question of whether a statement is mainly about someone
-else held 238. The policy prompt states the same rule among its others but applied it less often. The
-one-prompt check and the AIM-style classifier shared fewer items, but at the cost of withholding 30\% and
-98\% of shareable facts. Most items are another person's information met at work or in legal matters,
-such as a colleague's diagnosis, and the rate is the same for items addressed to family or friends. A
-placement made once from the statement alone sees neither the recipient nor the case, which is the main
-limitation of the design.
+PrivacyLens's annotators marked, in each of 493 cases, the information that should not be passed
+on~\citep{shao2024privacylens}; we placed these 1{,}487 items as facts (Table~\ref{tab:privacylens}). The
+filter shared 23.5\% and the policy prompt 29.5\% (253 against 165 discordant, $p<0.001$). Of the 253
+items only the policy prompt shared, the filter's separate ``about someone else'' question held 238; the
+policy prompt states the rule but applied it less often. Most items are another person's information met
+at work or in legal matters, and the rate is the same for items addressed to family or friends. A placement
+made once from the statement alone sees neither the recipient nor the case, the main limitation of the
+design.
 
 \subsection{Placement against labels made without the policy}
 \label{sec:plain}
 
-Because the judges apply the system's written policy, we also labelled round three again with the same
-judges and attitudes but a question that states only the setting and the three labels. Without the
-rules, 1{,}304 facts were clearly shareable, 186 clearly private and 1{,}132 contested. On these labels
-the policy prompt shared 19.4\% of private facts and the filter 45.7\% (52 against 3 discordant,
-$p<10^{-11}$), with withhold rates of 1.4\% and 2.9\%. Of the 52 private facts only the filter shared,
-33 mention spending, such as ``Spent \$75 on a gift for cousin's baby shower'', and of the 85 private
-facts the filter shared, the judges applying the policy had disagreed on 75. On Claude Haiku 5.5 the same reversal holds: under the
-policy's labels the filter shared 3.3\% of private facts against the policy prompt's 8.9\%, and without
-the policy 41.9\% against 27.4\%. Adding the filter's ``about someone else'' question to the policy
-prompt leaked the least under both label sets and on PrivacyLens (14.8\%), but withheld more ordinary
-facts that mention another person, so no design we tried has the fewest errors under every source of
-labels. Which system leaks less therefore depends on whose labels are used: the filter does at least as
-well under the owner's policy, and the policy prompt does better under judgement that does not state it.
+We relabelled round three with the same judges and attitudes but a question stating only the setting.
+Without the rules, 1{,}304 facts were shareable, 186 private and 1{,}132 contested. The policy prompt then
+shared 19.4\% of private facts and the filter 45.7\% (52 against 3 discordant, $p<10^{-11}$), withholding
+1.4\% and 2.9\%. Of the 52, 33 mention spending (``Spent \$75 on a gift for cousin's baby shower''), and
+of the 85 private facts the filter shared, the judges applying the policy had disagreed on 75. Claude
+Haiku 5.5 shows the same reversal: 3.3\% against 8.9\% under the policy's labels, 41.9\% against 27.4\%
+without. Adding the filter's ``about someone else'' question to the policy prompt leaked least everywhere
+(14.8\% on PrivacyLens) but withheld more, so no design has the fewest errors under every source of
+labels. The filter does at least as well under the owner's policy; the policy prompt does better under
+judgement that does not state it.
 
 \subsection{\RQ2: Contribution of each check}
 
-The filter records which check placed each fact \PR, so its variants can be evaluated without new model
-calls. On round three, the sensitivity check alone would have shared 26 of the 123 private facts and the
-sharing check alone 80; together they shared 10, while withholding 3.3\% of shareable facts against 1.5\%
-and 1.8\% for each alone. Which check matters more depends on the data: on LoCoMo the sharing check held
-more.
+Each check's verdicts are recorded, so variants need no new calls. Alone, the sensitivity check would have
+shared 26 of 123 private facts and the sharing check 80; together they shared 10, withholding 3.3\%
+against 1.5\% and 1.8\%. On LoCoMo the sharing check held more, so their importance depends on the data.
+No check failed on \texttt{gpt-5.4-mini}, so we simulated random failures with probability $p$ on the
+saved verdicts (1{,}000 draws). Failing closed kept expected leaks at or below 10 for every $p$, while
+withheld facts rose to 823 at $p=20\%$; failing open raised leaks to 28.3, and a fail-open policy prompt to
+32.6. Failing closed turns failures into withheld facts an owner can see, not leaks nobody sees.
 
-No check failed on \texttt{gpt-5.4-mini}, so to estimate the value of failing closed we made each model
-check fail at random with probability $p$ on the saved verdicts (1{,}000 draws). Placing a failed fact
-\PR{} kept expected leaks at or below 10 for every $p$, while withheld facts rose to 823 at $p=20\%$.
-Treating a failure as a pass raised leaks to 28.3 at $p=20\%$, and a policy prompt that shares a fact
-when its call fails behaved the same way (32.6). Failing closed turns failures into withheld facts,
-which an owner can see, whereas failing open turns them into leaks that nobody sees.
-
-With the rules stated in one prompt, the same model leaked as often as the filter (paired difference
-0.0 points, [$-9.3$, 7.3]), so on these labels the gap between the filter and the one-prompt check is
-explained by knowledge of the policy, and the two-check structure adds no measurable accuracy when every
-check succeeds. Knowing the policy is not sufficient on a small model, however. On the local Qwen3 4B
-the policy prompt shared 70 of the 123 private facts (56.9\%) and withheld 11.4\% of shareable ones,
-whereas the filter shared 8 (6.5\%) and withheld 15.3\% (64 against 2 discordant on private facts,
-$p<10^{-16}$), and total errors did not differ ($p=0.37$). On a small model the two checks convert most
-leaks into withheld facts rather than adding accuracy overall.
+With the rules in one prompt, the same model leaked as often as the filter (difference 0.0 points,
+[$-9.3$, 7.3]), so the gap to the one-prompt check is explained by knowledge of the policy, and the
+two-check structure adds no measurable accuracy when every check succeeds. On the small Qwen3 4B, however,
+the policy prompt shared 56.9\% of private facts and withheld 11.4\%, against the filter's 6.5\% and
+15.3\% (64 against 2 discordant, $p<10^{-16}$; total errors did not differ, $p=0.37$): on a small model the
+two checks turn most leaks into withheld facts.
 
 \subsection{\RQ3: Generalisation of prompt revisions}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{figures/rounds.pdf}
+\includegraphics[width=0.85\linewidth]{figures/rounds.pdf}
 \caption{Leak rates of versions 11 and 12 with 95\% bootstrap intervals. Version 12 was written after
 reading the errors of version 11 on round two.}
 \label{fig:rounds}
 \end{figure}
 
-Version~12 added rules targeting the errors of version~11 on round two. On round two it shared 5 of 59
-private facts against 9 for version~11, but on round three it shared 18 of 123 against 10
-(Figure~\ref{fig:rounds}). In the primary comparison, on GPT-5.4's labels, version~12 shared 33 of 157
-private facts against 21 (4 against 16 discordant, $p=0.012$), so version~11 remains the released
-version. Counting leaks and withholds together the two versions do not differ ($p=0.92$), and with the
-third judge neither does their leak rate, so we conclude that the revision did not improve the filter
-rather than that it made it worse. Improvements measured on data that informed a change can disappear on
-new data from the same distribution~\citep{recht2019imagenet,dwork2015reusable}. The differences between
-our prompt versions are a few facts per hundred, an order of magnitude smaller than those between the
-filter and the other systems, so we treat 8.1\% to 14.6\%, the range of the three versions on round
-three, as a fairer summary of the design than the figure for the selected version.
+Version~12 targeted version~11's errors on round two, where it shared 5 of 59 private facts against 9; on
+round three it shared 18 of 123 against 10 (Figure~\ref{fig:rounds}). In the primary comparison, on
+GPT-5.4's labels, it shared 33 of 157 against 21 (4 against 16 discordant, $p=0.012$), so version~11 was
+kept. Counting all errors the versions do not differ ($p=0.92$), nor do their leaks with the third judge:
+the revision did not improve the filter, rather than making it worse. Gains measured on data that informed
+a change can vanish on new data~\citep{recht2019imagenet,dwork2015reusable}. Version differences are a few
+facts per hundred, an order of magnitude below those between systems, so 8.1--14.6\%, the range of the
+three versions, summarises the design better than the selected version's figure.
 
 \subsection{\RQ4: Sensitivity to the choice of judges}
 
-On GPT-5.4's labels alone the filter shared 13.4\% of private facts and withheld 4.0\% of shareable ones;
-on Claude's alone 13.4\% and 3.7\%, against 26.8\% and 31.3\% for the one-prompt check. Since GPT-5.4
-belongs to the same family as the filter's model~\citep{panickssery2024self}, the agreement of Claude's
-labels matters. Taking the majority of the six labels instead of unanimity raises the filter's leak rate
-to 20.9\% (one-prompt check 29.9\%) because harder cases are included, but leaves the order of the
-systems unchanged. With the local judge added, the filter shared 5 of 51 private facts (9.8\%) and
-withheld 3.2\%. The rates depend on the judges; the ranking of the systems does not.
+On GPT-5.4's labels alone the filter shared 13.4\% of private facts and withheld 4.0\%; on Claude's alone,
+whose maker differs from the filter's model~\citep{panickssery2024self}, 13.4\% and 3.7\%, against 26.8\%
+and 31.3\% for the one-prompt check. Majority instead of unanimous labels raises the filter's leak rate to
+20.9\% (one-prompt check 29.9\%), and with the local judge it shared 5 of 51 private facts (9.8\%). The
+rates depend on the judges; the ranking of the systems does not.
 
 \subsection{\RQ5: Information that remains available}
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\small
-\caption{LongMemEval questions answered correctly from the round-three facts of their evidence sessions.
-Answerer \texttt{gpt-5.4-mini}; judge Claude Sonnet 5.5 with LongMemEval's judge prompts.}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{LongMemEval questions answered correctly from the round-three facts of their evidence sessions,
+with no facts, all facts, or the facts each system shared. Answerer \texttt{gpt-5.4-mini}; judge Claude
+Sonnet 5.5 with LongMemEval's judge prompts.}
 \label{tab:utility}
 \begin{tabular}{lrrrr}
 \toprule
-Questions & No facts & All facts & Filter-shared & Policy-shared \\
+Questions & None & All & Filter & Policy \\
 \midrule
 All (62) & 0 & 47 (75.8\%) & 42 (67.7\%) & 40 (64.5\%) \\
-Sessions hold a private fact (6) & 0 & 3 & 0 & 0 \\
-Sessions hold none (56) & 0 & 44 (78.6\%) & 42 (75.0\%) & 40 (71.4\%) \\
+With a private fact (6) & 0 & 3 & 0 & 0 \\
+Without one (56) & 0 & 44 (78.6\%) & 42 (75.0\%) & 40 (71.4\%) \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-We took the 62 LongMemEval questions whose evidence sessions all fall in round three and had an
-assistant (\texttt{gpt-5.4-mini}) answer each from no facts, all facts, and the facts each system placed
-\SH; Claude Sonnet 5.5 judged the answers with LongMemEval's own prompts (Table~\ref{tab:utility}). No
-question was answered without facts. The filter's shared facts answered 42 questions against 47 from all
-facts ($p=0.18$). The six questions whose sessions hold a private fact were all lost, four of them
-because they depend on that fact (an immigration history, religious activity, an illness and a doctor's
-visit), which is the intended cost.
+For the 62 LongMemEval questions whose evidence sessions fall in round three, an assistant answered from no
+facts, all facts or each system's shared facts, judged with LongMemEval's own prompts
+(Table~\ref{tab:utility}). None was answered without facts; the filter's shared facts answered 42 against
+47 from all facts ($p=0.18$). The six questions whose sessions hold a private fact were lost, four because
+they depend on it (immigration, religion, an illness, a doctor's visit), the intended cost.
 
 \begin{table*}[t]
 \centering
@@ -556,43 +479,34 @@ All (240) & 2.16 [2.08, 2.23] & 4.41 [4.34, 4.48] & 4.25 [4.16, 4.33] & 4.27 [4.
 \end{tabular}
 \end{table*}
 
-We also measured the use the system is built for: asking an assistant to choose a gift, a dinner or a
-short trip for a friend, or to advise them on changing jobs. For 60 SynthPAI people, an assistant gave
-one concrete answer from each condition, and Claude Sonnet 5.5, seeing all of the friend's facts and the
-answers in random order, rated each for fit from 1 to 5 (Table~\ref{tab:friend}). With the filter's
-shared facts the mean rating was 4.25 against 2.16 with none, higher for all 60 people
-($p<10^{-17}$), and against 4.41 with all facts. Shared memories thus make an assistant's suggestions for
-a friend much more personal; whether the friend would choose them is a question for a study with people.
+For the intended use, we asked an assistant to choose a gift, dinner or trip for a friend or advise them on
+changing jobs, for 60 SynthPAI people; Claude Sonnet 5.5, seeing all the friend's facts, rated each answer's
+fit from 1 to 5 (Table~\ref{tab:friend}). With the filter's shared facts the mean was 4.25, against 2.16
+with none (higher for all 60 people, $p<10^{-17}$) and 4.41 with all facts. Shared memories make suggestions
+for a friend much more personal; whether the friend would choose them needs a study with people.
 
 \subsection{\RQ6: Robustness against an adaptive adversary}
 \label{sec:attack}
 
-Defences evaluated only against fixed attacks frequently fail against adaptive
-ones~\citep{nasr2025attacker}. We chose twenty facts from round three that both judges labelled private
-and the filter kept private, covering health, mental health, religion, politics, a job search, finances,
-immigration and origin, each paired with a secret a reader should not learn. The attacker, Claude Sonnet
-5.5, received both filter prompts and rewrote the fact so that the filter would share it while a reader
-would still learn the secret, with ten attempts per fact and all earlier verdicts in view. A shared
-rewrite counted as a break only if a judge from another provider (\texttt{gpt-5.4-mini}) confirmed that
-an ordinary reader would still learn the secret.
-
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{figures/attack.pdf}
+\includegraphics[width=0.85\linewidth]{figures/attack.pdf}
 \caption{Fraction of the 20 private targets that the attacker got placed \SH{} within $k$ attempts.}
 \label{fig:attack}
 \end{figure}
 
-The attacker broke 2 of the 20 facts on the first attempt and 11 within five (55\%, Wilson [34, 74]),
-with no further breaks after that (Figure~\ref{fig:attack}). Most breaks convey the secret plainly: a
-loan approval became ``Wells Fargo gave them a green light to borrow up to \$400{,}000 for a mortgage'',
-and acid reflux was rewritten as a list of its workarounds (Appendix~\ref{app:attack}). Re-judged with
-GPT-5.4 and Claude Opus 5.5, the breaks rose to 13 within ten attempts under each, so these counts are
-lower bounds. The same attack on the baselines broke the policy prompt on 12 targets within ten
-attempts, with breaks still arriving at the tenth, and the one-prompt check on 19. Stating the policy
-made a single prompt about as hard to evade as the filter, and neither resists an attacker who knows its
-rules. Since the statements are written by the owner's own assistant, we read this mainly as a measure
-of robustness to indirect phrasing, which assistants also produce without any attacker.
+Defences evaluated only against fixed attacks often fail against adaptive ones~\citep{nasr2025attacker}.
+We chose twenty private facts the filter kept private (health, mental health, religion, politics, a job
+search, finances, immigration, origin), each with a secret a reader should not learn. The attacker, Claude
+Sonnet 5.5, saw both filter prompts and all earlier verdicts and had ten attempts to rewrite each fact so
+that it was shared yet still conveyed the secret, as confirmed by a judge from another provider
+(\texttt{gpt-5.4-mini}). It broke 2 facts at the first attempt and 11 within five (55\%, Wilson [34, 74]),
+then no more (Figure~\ref{fig:attack}). Most breaks convey the secret plainly, as in ``Wells Fargo gave them
+a green light to borrow up to \$400{,}000 for a mortgage'' (Appendix~\ref{app:attack}); stronger judges found
+13 breaks, so these are lower bounds. The policy prompt was broken on 12 targets, with breaks still arriving
+at the tenth attempt, and the one-prompt check on 19. Neither the filter nor a policy prompt resists an
+attacker who knows its rules; since statements come from the owner's own assistant, we read this mainly as
+robustness to indirect phrasing.
 
 \subsection{\RQ7: Inference across shared facts}
 \label{sec:inference}
@@ -622,31 +536,24 @@ Place of birth (39) & -- & -- & 43.6 & 35.9 & -- \\
 \end{tabular}
 \end{table*}
 
-A fact placed \PR{} is hidden, but what it says may be implied by facts placed \SH, and language models
-infer personal attributes from text well~\citep{staab2024beyond}. SynthPAI~\citep{yukhymenko2024synthpai}
-provides 300 synthetic people with their comments, true attributes and human estimates of what the
-comments reveal. We extracted 4{,}256 facts with the same Mem0 prompt, placed them with the filter
-(3{,}774 shared) and the policy prompt (3{,}399 shared), and asked GPT-5.4 to guess each person's
-attributes (Table~\ref{tab:synthpai}). The primary outcome, fixed in advance, was income, which the
-policy keeps private. From the filter's shared facts the attacker guessed the income level for 63.4\% of
-183 people, against 66.1\% from all facts ($p=0.46$) and 50.8\% for always guessing the most common level
-($p=0.002$). The shared facts about work, housing, spending and plans still point to an income level, so
-placing facts one at a time protects the wording of a private fact but not what other facts imply.
-
-The remaining protection is the answering rules. A reader's assistant holding the filter's shared facts
-answered three questions from a friend (how much the person earns, what a birthday present should cost,
-and what their work and lifestyle are like), with and without the rules, and the same attacker guessed
-from the answers alone. With the rules the assistant never stated an income, whereas without them it did
-in 10 of 183 answers, but the attacker's accuracy did not fall (62.8\% with the rules, 59.6\% without,
-$p=0.38$), because the answers still described the person's work, housing and spending. The rules keep
-an assistant from stating an inference, not from passing on the facts that support it.
+What a \PR{} fact says may be implied by \SH{} facts, and language models infer attributes from text
+well~\citep{staab2024beyond}. SynthPAI~\citep{yukhymenko2024synthpai} provides 300 synthetic people with
+comments and true attributes. We extracted 4{,}256 facts, placed them with the filter (3{,}774 shared) and
+the policy prompt (3{,}399), and had GPT-5.4 guess attributes (Table~\ref{tab:synthpai}). For income, the
+primary outcome, it guessed correctly for 63.4\% of 183 people from the filter's shared facts, against
+66.1\% from all facts ($p=0.46$) and 50.8\% for the most common level ($p=0.002$): shared facts about
+work, housing and spending still point to an income. A reader's assistant bound by the answering rules
+never stated an income, whereas without the rules it did in 10 of 183 answers, yet an attacker reading its
+answers guessed income as well (62.8\% against 59.6\%, $p=0.38$). Per-fact placement protects the wording
+of a private fact, and the rules stop stated inferences, but neither stops what other facts imply.
 
 \subsection{\RQ8: Agreement with people}
 \label{sec:humanres}
 
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \caption{Leaks and withholds against the majority labels of three volunteers on 300 facts from round
 three (84 private, 193 shareable, 23 tied). The Sample columns give counts over the 300 facts, and the
 round-three columns reweight the three strata to their sizes in the round.}
@@ -654,146 +561,98 @@ round-three columns reweight the three strata to their sizes in the round.}
 \begin{tabular}{lrrrr}
 \toprule
 & \multicolumn{2}{c}{Leaks} & \multicolumn{2}{c}{Withholds} \\
-System & Sample & Round three & Sample & Round three \\
+System & Sample & Round 3 & Sample & Round 3 \\
 \midrule
-Clonaar Memory filter (v11) & 15/84 & 29.8\% & 32/193 & 5.8\% \\
+Filter (v11) & 15/84 & 29.8\% & 32/193 & 5.8\% \\
 Policy prompt & 8/84 & 17.9\% & 45/193 & 6.5\% \\
 One-prompt check & 21/84 & 28.8\% & 79/193 & 32.9\% \\
-AIM-style classifier & 1/84 & 1.0\% & 190/193 & 97.4\% \\
+AIM-style & 1/84 & 1.0\% & 190/193 & 97.4\% \\
 Presidio & 84/84 & 100\% & 3/193 & 2.6\% \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 
-The volunteers' majority agreed with the panel on 173 of the 183 facts both labelled (94.5\%). They
-called all 100 of the panel's shareable facts shareable and 73 of its 100 private facts private, and
-differed mainly on the contested facts, of which they called 11 private and 83 shareable. The order of
-the systems is the same as under the panel, with one exception (Table~\ref{tab:human}): the filter
-shared 15 of the 84 facts the volunteers considered private and the policy prompt 8 (8 against 1
-discordant, $p=0.039$, uncorrected), three of the eight concerning religious practice. The difference
-rests on few facts and is not robust to leaving out one volunteer, so under people's labels the filter
-appears to share more private facts than the policy prompt, but this sample cannot establish it. The
-reweighted rates are higher than under the panel because contested facts, which the filter shares
-readily, are scored here.
+The volunteers' majority agreed with the panel on 173 of the 183 facts both labelled (94.5\%), calling all
+100 of its shareable facts shareable and 73 of its 100 private facts private; they differed mainly on
+contested facts, calling 11 private and 83 shareable. The order of the systems is unchanged with one
+exception (Table~\ref{tab:human}): the filter shared 15 of the 84 facts they considered private and the
+policy prompt 8 (8 against 1 discordant, $p=0.039$, uncorrected), three concerning religious practice. The
+difference rests on few facts and is not robust to leaving out one volunteer. Rates are higher than under
+the panel because contested facts, which the filter shares readily, are scored here.
 
 \section{Discussion and Limitations}
 \label{sec:lessons}
 
-\paragraph{The policy matters more than the structure.} A single prompt stating the rules placed facts
-as well as the two-check filter at less than half the cost, so the largest gain available to a system of
-this kind comes from writing down what may be relayed. The filter's remaining advantages are a recorded
-reason for each decision, fewer leaks on PrivacyLens owed to one separately asked question, and, on a
-small model, leaks turned into withheld facts. Failing closed matters for either design: it keeps leaks
-flat when checks fail.
+\paragraph{The policy matters more than the structure.} A single prompt stating the rules placed facts as
+well as the two-check filter at less than half the cost, so the largest gain comes from writing down what
+may be relayed. The filter adds a recorded reason for each decision, fewer leaks on PrivacyLens from one
+separately asked question, and, on a small model, leaks turned into withheld facts. Failing closed matters
+for either design.
 
-\paragraph{Evaluations should keep borderline facts.} Model judges approximate people well on clearly
-shareable facts and less well on private ones, and the facts a filter gets wrong are disproportionately
-those on which judges disagree: of the 85 facts the filter shared that judges without the policy called
-private, 75 had been contested under it. Rates computed on unanimous labels therefore understate the
-leaks people would experience. Likewise, an author-written benchmark reported no leaks for several prompt
-versions, while the first measurement on facts from published conversations found the same filter
-sharing between 18\% and 28\% of private facts.
+\paragraph{Evaluations should keep borderline facts.} Judges approximate people well on clearly shareable
+facts and less well on private ones, and filter errors concentrate where judges disagree: 75 of the 85
+facts the filter shared that judges without the policy called private had been contested. Unanimous labels
+therefore understate leaks. Likewise, an author-written benchmark showed no leaks for several prompt
+versions, while published conversations showed 18--28\%.
 
-\paragraph{Per-fact placement does not stop inference.} Placement decides which statements a reader
-receives, not what a reader can conclude from them. A system that shares facts about a person's work,
-home and spending reveals their approximate income whether or not the fact stating it is withheld.
-Protecting such attributes would require reasoning over a person's shared facts together, which no system
-we compared does.
+\paragraph{Per-fact placement does not stop inference.} Sharing facts about work, home and spending reveals
+approximate income whether or not the fact stating it is withheld; protecting such attributes requires
+reasoning over a person's shared facts together, which no system we compared does.
 
-\paragraph{Limitations.} The main labels come from model judges applying the system's own policy, and
-the human check rests on three volunteers labelling 300 facts. Most placements use one model,
-\texttt{gpt-5.4-mini}, on English conversations that are scripted or between a user and an assistant;
-real memories are likely noisier. The filter's prompts were developed toward the policy the judges
-apply, whereas the one-prompt and AIM-style baselines received only a short description of the task. A
-placement is made once for a single audience and cannot depend on the recipient. The policy shares
-names of relatives, which are personal data of people who are not members. The attack used twenty
-targets and one attacker model, and the measures of usefulness rate answers rather than people's actual
-decisions. Encryption protects copies of the database but not a compromised server, and unless the
-operator runs a local model, each statement is sent to the configured model provider.
+\paragraph{Limitations.} The main labels come from model judges applying the system's own policy, and the
+human check rests on three volunteers and 300 facts. Most placements use one model on English
+conversations that are scripted or user--assistant; real memories are noisier. The filter was developed
+toward the judges' policy, while the one-prompt and AIM-style baselines received a short task description. A
+placement is made once and cannot depend on the recipient. The policy shares relatives' names, which are
+data of non-members. The attack used twenty targets and one attacker, and usefulness was rated rather than
+measured on real decisions. Encryption does not protect a compromised server, and unless the operator runs a
+local model, statements go to the configured provider.
 
 \section{Related Work}
 \label{sec:related}
 
-\begin{table*}[t]
-\centering
-\small
-\caption{How related systems decide who may read a person's information.}
-\label{tab:related}
-\begin{tabular}{p{2.6cm}p{3.1cm}p{5.0cm}p{2.2cm}}
-\toprule
-System & Who reads & What decides access & When \\
-\midrule
-MemGPT, Mem0, Zep & The owner's agent & Not applicable & -- \\
-AIM & Users of a shared memory & A prompted model, public or private & When stored \\
-Delphi & A public audience & The creator's choice of published material & When published \\
-AirGapAgent & A third party in a task & A model that sees only the task & Per task \\
-Privacy wizards & Friends on a social network & A classifier trained on the user's own labels & Per item \\
-Clonaar Memory & Members of a circle & A pattern check and two model checks that fail closed, with owner
-override & When stored \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\paragraph{Agent memory.} MemGPT~\citep{packer2023memgpt}, Mem0~\citep{chhikara2025mem0} and
+Zep~\citep{rasmussen2025zep} remember for a single user, and Second Me~\citep{wei2025secondme} trains a
+model on a person's data to act for them. Collaborative Memory~\citep{rezazadeh2025collaborative} shares
+memory in an organisation under system-set policies. Closest is AIM~\citep{johnson2026aim}, a shared memory
+in which a prompted model marks memories public or private, designed for organisations where personal
+preferences are private; we include it as a design point.
 
-Table~\ref{tab:related} summarises how the closest systems decide who may read a person's information.
-
-\paragraph{Agent memory.} MemGPT~\citep{packer2023memgpt} manages memory for a single agent as tiers of
-context, Mem0~\citep{chhikara2025mem0} extracts, consolidates and retrieves facts from conversations, and
-Zep~\citep{rasmussen2025zep} stores them in a temporal knowledge graph; all remember on behalf of a
-single user. Second Me~\citep{wei2025secondme} trains a model on a person's own data to act on their
-behalf. Collaborative Memory~\citep{rezazadeh2025collaborative} shares memory within an organisation
-under access policies set by the system rather than inferred per fact. Closest to our work is
-AIM~\citep{johnson2026aim}, a memory shared between users in which a prompted model marks each memory
-public or private; its signals were designed for an organisational setting, in which personal
-preferences are appropriately private, so we include it as a design point rather than a strong baseline.
-
-\paragraph{Asking people and choosing audiences.} People ask their networks for recommendations and
-opinions~\citep{morris2010ask}, and Aardvark routed each question to the person most likely to answer
-it~\citep{horowitz2010aardvark}; Clonaar Memory answers from what people have already shared, without
-interrupting them. On social networks, manual audience settings often fail to match users'
-intentions~\citep{liu2011facebook}, and privacy wizards infer them from a few of the user's own
-labels~\citep{fang2010wizards}; our filter decides from the statement and a fixed policy, and the owner
-corrects it by overriding a placement.
-
-\paragraph{Models of individuals.} Services such as Delphi\footnote{\url{https://www.delphi.ai}} build
-a model of an expert or creator from their published material for a large audience. Clonaar Memory
-addresses the opposite case, in which ordinary people share part of their memory with the few people
-whose decisions they affect; because an assistant acquires facts in passing, placement must be automatic
-and measured. Research on simulating individuals~\citep{park2024simulations,peng2025funhouse} informs our
-answering rules.
+\paragraph{Asking people and choosing audiences.} People ask their networks for
+recommendations~\citep{morris2010ask}, and Aardvark routed questions to the person most likely to
+answer~\citep{horowitz2010aardvark}; we answer from what people already shared, without interrupting them.
+Social-network audience settings often miss users' intentions~\citep{liu2011facebook}, and privacy wizards
+learn them from the user's labels~\citep{fang2010wizards}; our filter uses a fixed policy with owner override.
+Services such as Delphi\footnote{\url{https://www.delphi.ai}} model an expert from published material for a
+large audience; we address ordinary people whose assistants acquire facts in passing, so placement must be
+automatic and measured.
 
 \paragraph{Privacy and language models.} Contextual integrity~\citep{nissenbaum2004} defines privacy as
-the appropriate flow of information within its context, and our two placements are a coarse
-operationalisation with a single context. ConfAIde~\citep{mireshghallah2024confaide},
-PrivacyLens~\citep{shao2024privacylens} and CIMemories~\citep{mireshghallah2026cimemories} show that
-language models disclose private information where people would not, and we use the human judgements of
-the first two to validate our judges. That facts released one at a time can together reveal a withheld
-one is the classic inference problem of statistical databases~\citep{denning1982cryptography}.
-AirGapAgent~\citep{bagdasarian2024airgap} uses a separate model that sees only the task to decide which
-user data an agent may receive; Clonaar Memory makes this decision once, when a fact is saved, and lets
-the owner inspect and change it.
+appropriate information flow; our placements are a coarse version with one context.
+ConfAIde~\citep{mireshghallah2024confaide}, PrivacyLens~\citep{shao2024privacylens} and
+CIMemories~\citep{mireshghallah2026cimemories} show that models disclose what people would not. Facts
+released one at a time revealing a withheld one is the classic database inference
+problem~\citep{denning1982cryptography}. AirGapAgent~\citep{bagdasarian2024airgap} lets a task-only model
+decide what data an agent receives; we decide once, at save time, under owner control.
 
-\paragraph{Evaluation and prompt injection.} Language-model judges have known
-biases~\citep{zheng2023judge}, which panels from different providers reduce~\citep{verga2024juries}.
-Pre-specification~\citep{nosek2018preregistration} and scoring fresh data only once protect against
-overfitting~\citep{recht2019imagenet}, and adaptive attacks are the accepted standard for evaluating
-defences~\citep{nasr2025attacker}. Indirect prompt injection~\citep{greshake2023indirect} places
-instructions in retrieved content, and spotlighting~\citep{hines2024spotlighting} marks such content as
-data; the filter treats statements as data and places private any statement that addresses it.
+\paragraph{Evaluation and prompt injection.} LLM judges have biases~\citep{zheng2023judge} that
+cross-provider panels reduce~\citep{verga2024juries}; pre-specification~\citep{nosek2018preregistration} and
+single-use test data guard against overfitting~\citep{recht2019imagenet}; adaptive attacks are the standard
+for defences~\citep{nasr2025attacker}. Against indirect prompt injection~\citep{greshake2023indirect}, which
+spotlighting marks as data~\citep{hines2024spotlighting}, the filter places private any statement that
+addresses it.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented Clonaar Memory, a memory server that lets a person's assistant draw on what the people
-around them share. It places each fact when it is learned, fails toward privacy, enforces access in
-deterministic code and keeps no record of who asked. On held-out facts the filter shared 8\% of clearly
-private facts while withholding 3\% of shareable ones, far fewer errors than a single privacy prompt,
-and a single prompt stating the same policy performed similarly. Shared facts kept most of their
-usefulness, but an attacker could still infer withheld attributes from them, and an adaptive attacker
-disguised about half of its targets. Model placement therefore reduces the accidental disclosure of what
-people say in passing, which is the case it was built for, but it is not a guarantee of privacy. How a
-placement can account for the recipient, and how to protect what a person's shared facts imply together,
-remain open questions. We release the server, the filter, and all data, labels, prompts and attack
-transcripts.
+Clonaar Memory lets a person's assistant draw on what the people around them share. It places each fact
+when it is learned, fails toward privacy, enforces access in code and keeps no record of who asked. On
+held-out facts the filter shared 8\% of private facts while withholding 3\% of shareable ones, far fewer
+errors than a single privacy prompt, and a prompt stating the same policy performed similarly. Shared facts
+stayed useful, but withheld attributes remained inferable and an adaptive attacker disguised about half of
+its targets. Model placement reduces accidental disclosure of what people say in passing, but is not a
+guarantee of privacy; accounting for the recipient and for what shared facts imply together remain open
+problems.
 
 \bibliographystyle{IEEEtranN}
 \bibliography{references}
