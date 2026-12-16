@@ -787,3 +787,12 @@ under the plain labels (14g); on PrivacyLens, the share rate of the 1,487 sensit
 We call the combined design better than a system on a label set only if it has fewer total errors with
 p < 0.05. Round three is not untouched (it informed this design through 14g and 14i), so any result here is
 a follow-up on development data, not a clean test; it is reported as such. Budget: under $1 Anthropic.
+
+**14j, result (2026-12-16).** Claude Haiku 5.5; Anthropic $0.58. Round three, policy labels: combined
+3/123 = 2.4% leaked, 85/2161 = 3.9% withheld, 88 errors (policy prompt 70, filter 34); combined vs policy
+prompt 8 vs 26 (p = 0.003), vs filter 19 vs 73 (p = 1.2e-8). Plain labels: combined 48/186 = 25.8%,
+35/1304 = 2.7%, 83 errors (policy prompt 71, filter 100); vs policy prompt 3 vs 15 (p = 0.008), vs filter
+49 vs 32 (p = 0.075). PrivacyLens: combined 220/1487 = 14.8% shared, policy prompt 370 = 24.9%, filter
+354 = 23.8% (4 failed checks, kept private); combined held 150 vs 0 against the policy prompt, 164 vs 30
+against the filter. By the rule written in 14j the combined design is better than neither system on
+round three. Totals: OpenAI $28.54, Anthropic $10.00 ($38.54).
