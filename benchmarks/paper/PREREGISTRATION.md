@@ -678,3 +678,11 @@ policy prompt on the same model at 70 (56.9%) and 246 (11.4%). Paired exact McNe
 prompt on Qwen: leaks 64 vs 2, p = 6e-17; withholds 203 vs 287, p = 1.7e-4 (the filter withholds more);
 all clear facts 267 vs 289, p = 0.37. GPT-5.4 alone: 17/157 vs 99/157 shared; three judges: 3/51 vs
 14/51. Reports regenerated (`report*.md`).
+
+**Corrections (2026-12-16, after the final review).** (1) 14b says "none failed": that
+meant no run errors. In fact the sharing check returned an unreadable reply for 37 facts on Qwen3 4B,
+all placed private by the fail-closed rule (28 shareable, 3 private, 6 contested); without them the
+filter withholds 302 of 2,161 (14.0%). (2) 14c gives the filter's breaks as "13 (11)"; the counts are
+13 within ten attempts under each stronger judge and 12 when both agree (11 within five), as in the
+paper. (3) 14e: the first draft named three questions; the owner added the advice question before the
+run, and the paper says so.
