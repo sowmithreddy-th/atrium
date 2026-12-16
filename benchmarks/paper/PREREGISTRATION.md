@@ -628,3 +628,6 @@ pass (three explained before answering, two failed calls), so a reply that does 
 is read from its last line, and a pair without a readable judgement is answered and judged again (the
 newest row counts). Results in `data/results/utility.md`. Total spend after 14a–14d: OpenAI $24.19,
 Anthropic $7.23.
+
+**13, how the answers were collected (2026-12-15).** Each volunteer read every statement themselves
+and gave their answer, and the author wrote the answers down. The paper describes the method this way.
