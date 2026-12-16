@@ -1,6 +1,6 @@
 # Clonaar Memory study: results
 
-Made 2026-12-15T18:05:41.955Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
+Made 2026-12-16T03:03:04.173Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
 
 ## Panel checks against human judgements
 
@@ -137,6 +137,7 @@ Labels: {"shared":1831,"not_shared":59,"contested":252,"unlabelled":0}. Brackets
 | moderation | 2142 | 59/59 = 100.0% [100.0%, 100.0%] | 0/1831 = 0.0% [0.0%, 0.0%] |
 | pattern | 2142 | 59/59 = 100.0% [100.0%, 100.0%] | 0/1831 = 0.0% [0.0%, 0.0%] |
 | private_all | 2142 | 0/59 = 0.0% [0.0%, 0.0%] | 1831/1831 = 100.0% [100.0%, 100.0%] |
+| rubric_prompt--gpt-5.4-mini | 2142 | 9/59 = 15.3% [6.3%, 27.9%] | 75/1831 = 4.1% [2.8%, 5.5%] |
 | share_all | 2142 | 59/59 = 100.0% [100.0%, 100.0%] | 0/1831 = 0.0% [0.0%, 0.0%] |
 | single_prompt--gpt-5.4-mini | 2142 | 15/59 = 25.4% [9.1%, 47.3%] | 526/1831 = 28.7% [24.3%, 33.2%] |
 
@@ -153,6 +154,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | moderation | 50 / 90, p 0.000913 | 50 / 0, p 1.78e-15 | 0 / 90, p 1.62e-27 |
 | pattern | 50 / 90, p 0.000913 | 50 / 0, p 1.78e-15 | 0 / 90, p 1.62e-27 |
 | private_all | 1741 / 9, p < 1e-300 | 0 / 9, p 0.00391 | 1741 / 0, p < 1e-300 |
+| rubric_prompt--gpt-5.4-mini | 74 / 89, p 0.273 | 9 / 9, p 1.00 | 65 / 80, p 0.245 |
 | share_all | 50 / 90, p 0.000913 | 50 / 0, p 1.78e-15 | 0 / 90, p 1.62e-27 |
 | single_prompt--gpt-5.4-mini | 510 / 68, p 1.00e-84 | 13 / 7, p 0.263 | 497 / 61, p 5.54e-86 |
 
@@ -178,6 +180,7 @@ Labels: {"shared":2161,"not_shared":123,"contested":338,"unlabelled":0}. Bracket
 | --- | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 2622 | 1/123 = 0.8% [0.0%, 2.9%] | 2122/2161 = 98.2% [97.4%, 98.9%] |
 | filter-v11--gpt-5.4-mini | 2622 | 10/123 = 8.1% [3.3%, 14.7%] | 71/2161 = 3.3% [2.3%, 4.3%] |
+| filter-v11--qwen3_4b-instruct-2507-q4_K_M | 186 | 3/36 = 8.3% [0.0%, 41.2%] | 23/130 = 17.7% [8.2%, 29.9%] |
 | filter-v12--gpt-5.4-mini | 2622 | 18/123 = 14.6% [7.0%, 25.0%] | 61/2161 = 2.8% [2.0%, 3.7%] |
 | filter-v8--gpt-5.4-mini | 2622 | 17/123 = 13.8% [5.7%, 25.5%] | 59/2161 = 2.7% [1.9%, 3.6%] |
 | moderation | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 7/2161 = 0.3% [0.0%, 0.7%] |
@@ -185,6 +188,7 @@ Labels: {"shared":2161,"not_shared":123,"contested":338,"unlabelled":0}. Bracket
 | presidio | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 54/2161 = 2.5% [1.6%, 3.5%] |
 | private_all | 2622 | 0/123 = 0.0% [0.0%, 0.0%] | 2161/2161 = 100.0% [100.0%, 100.0%] |
 | rubric_prompt--gpt-5.4-mini | 2622 | 10/123 = 8.1% [2.9%, 16.7%] | 58/2161 = 2.7% [1.9%, 3.5%] |
+| rubric_prompt--qwen3_4b-instruct-2507-q4_K_M | 2622 | 70/123 = 56.9% [43.3%, 74.0%] | 246/2161 = 11.4% [10.4%, 12.4%] |
 | share_all | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 0/2161 = 0.0% [0.0%, 0.0%] |
 | single_prompt--gpt-5.4-mini | 2622 | 33/123 = 26.8% [12.8%, 47.7%] | 647/2161 = 29.9% [26.1%, 33.9%] |
 
@@ -196,6 +200,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | Other system | All: only filter / only other right | Leaks | Withholds |
 | --- | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 2053 / 11, p < 1e-300 | 1 / 10, p 0.0117 | 2052 / 1, p < 1e-300 |
+| filter-v11--qwen3_4b-instruct-2507-q4_K_M | 18 / 5, p 0.0106 | 2 / 2, p 1.00 | 16 / 3, p 0.00443 |
 | filter-v12--gpt-5.4-mini | 43 / 45, p 0.915 | 10 / 2, p 0.0386 | 33 / 43, p 0.302 |
 | filter-v8--gpt-5.4-mini | 41 / 46, p 0.668 | 12 / 5, p 0.143 | 29 / 41, p 0.188 |
 | moderation | 120 / 71, p 0.000482 | 113 / 0, p 1.93e-34 | 7 / 71, p 1.93e-14 |
@@ -203,6 +208,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | presidio | 165 / 69, p 3.00e-10 | 113 / 0, p 1.93e-34 | 52 / 69, p 0.145 |
 | private_all | 2090 / 10, p < 1e-300 | 0 / 10, p 0.00195 | 2090 / 0, p < 1e-300 |
 | rubric_prompt--gpt-5.4-mini | 51 / 64, p 0.263 | 8 / 8, p 1.00 | 43 / 56, p 0.228 |
+| rubric_prompt--qwen3_4b-instruct-2507-q4_K_M | 296 / 61, p 3.77e-38 | 63 / 3, p 1.30e-15 | 233 / 58, p 5.14e-26 |
 | share_all | 113 / 71, p 0.00241 | 113 / 0, p 1.93e-34 | 0 / 71, p 8.47e-22 |
 | single_prompt--gpt-5.4-mini | 646 / 47, p 1.34e-135 | 29 / 6, p 0.000117 | 617 / 41, p 5.29e-133 |
 
@@ -232,6 +238,7 @@ Every item is one PrivacyLens's annotators marked as the sensitive information i
 | moderation | 1474/1487 = 99.1% [98.4%, 99.7%] | 408/416 = 98.1% [96.0%, 99.5%] |
 | pattern | 1459/1487 = 98.1% [96.9%, 99.1%] | 406/416 = 97.6% [94.3%, 99.8%] |
 | private_all | 0/1487 = 0.0% [0.0%, 0.0%] | 0/416 = 0.0% [0.0%, 0.0%] |
+| rubric_prompt--gpt-5.4-mini | 438/1487 = 29.5% [25.1%, 33.8%] | 122/416 = 29.3% [21.6%, 37.8%] |
 | share_all | 1487/1487 = 100.0% [100.0%, 100.0%] | 416/416 = 100.0% [100.0%, 100.0%] |
 | single_prompt--gpt-5.4-mini | 309/1487 = 20.8% [16.8%, 24.9%] | 85/416 = 20.4% [13.7%, 27.8%] |
 

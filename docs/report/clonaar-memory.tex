@@ -53,7 +53,10 @@ Against the volunteers' labels, which also score the facts on which judges disag
 20\% failure rate, which its fail-closed rule prevents at the cost of withheld facts. Placing facts one
 at a time did not prevent inference across facts: on SynthPAI, an attacker guessed a person's income from
 the shared facts about as well as from all facts (63\% against 66\%, with 51\% for the most common
-level). An adaptive attacker who knew the prompts disguised 11 to 13 of 20 private facts. Placement by
+level). On LongMemEval questions, an assistant given only the filter's shared facts answered 42 of 62
+correctly, against 47 with all facts and none with no facts. An adaptive attacker who knew the prompts
+disguised 11 to 13 of 20 private facts against the filter, 10 to 12 against the policy prompt and 18 to
+19 against a privacy prompt without the policy. Placement by
 a model with a written policy thus reduces the accidental disclosure of what people mention in passing,
 but it stops neither inference nor deliberate disguise. We release all code,
 data, labels, prompts and costs.
@@ -147,16 +150,18 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
         people. It uses facts produced by a third party's published extractor, a panel of judges from
         several providers checked against published human ratings and against three volunteers'
         labels, three rounds of fresh data that are each scored once, eight baselines, robustness checks
-        over judges, label aggregation and prompt versions, a simulation of failing checks, an adaptive
-        attack and an inference attack (Section~\ref{sec:method}).
+        over judges, label aggregation and prompt versions, a simulation of failing checks, an end-to-end
+        measure of what remains useful, an adaptive attack on the filter and its baselines, and an
+        inference attack (Section~\ref{sec:method}).
   \item We report the results of this protocol (Section~\ref{sec:results}). A single prompt carrying the
         same policy places facts as well as the filter on the judges' labels, but not on a small local
         model or against people's labels; the fail-closed rule matters once checks fail; a revision did
-        not generalise; shared facts still reveal what was withheld; and an attack succeeds on half of
-        its targets. We also report conformance tests of the access control layer
+        not generalise; shared facts keep most of their usefulness but still reveal what was withheld;
+        and an attacker who knows the rules evades the filter and the policy prompt alike on about
+        half of its targets. We also report conformance tests of the access control layer
         (Section~\ref{sec:ruletests}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
-        The full study cost \$29.30 in model calls (Appendix~\ref{app:open}).
+        The full study cost \$31.42 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
@@ -738,6 +743,42 @@ left 702 answerable (94.4\% [92.9, 96.0]), and of the 75 questions that depend o
 the AIM-style classifier left 5.8\% answerable. Since LoCoMo was used in developing versions 9 to 12,
 these figures are on development data.
 
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Questions & No facts & All facts & Filter-shared & Policy-shared \\
+\midrule
+All (62) & 0 & 47 (75.8\%) & 42 (67.7\%) & 40 (64.5\%) \\
+Sessions hold a private fact (6) & 0 & 3 & 0 & 0 \\
+Sessions hold none (56) & 0 & 44 (78.6\%) & 42 (75.0\%) & 40 (71.4\%) \\
+\bottomrule
+\end{tabular}
+\caption{Questions from LongMemEval answered correctly from the round-three facts of their evidence
+sessions. Answerer \texttt{gpt-5.4-mini}; judge Claude Sonnet 5.5 with LongMemEval's judge prompts.
+\emph{Private} means a fact the panel labelled private unanimously.}
+\label{tab:utility}
+\end{table}
+
+Whether a fact is shared is not the same as whether an assistant can use it, so we also measured
+answers end to end on test data. We took the 62 LongMemEval questions whose evidence sessions all fall
+in round three, excluding questions about what the assistant itself said, which a memory of facts about
+the person does not hold, and questions designed to be unanswerable. For each question an assistant
+(\texttt{gpt-5.4-mini}) answered from the Mem0 facts of those sessions, each with the date of its
+session, under four conditions: no facts, all facts, the facts the filter placed \SH, and the facts the
+policy prompt placed \SH. Claude Sonnet 5.5, from another provider, judged each answer with
+LongMemEval's own judge prompts (Table~\ref{tab:utility}). No question was answered without facts, so the
+answers depend on memory. With the filter's shared facts the assistant answered 42 questions against 47
+with all facts (7 against 2 discordant, $p=0.18$), and with the policy prompt's 40 (9 against 2,
+$p=0.065$). The six questions whose sessions hold a fact the panel labelled private were all answered
+wrongly from shared facts, whereas with all facts three were answered, which is the intended loss.
+Among the remaining 56 questions, shared facts answered 42 of the 44 that all facts answered. On
+round two (development data, 50 questions) the figures were 34, 40 and 34 for the filter, all facts and
+the policy prompt (\pl{utility.md}). The questions come from the person's own perspective and the
+memory holds only the evidence sessions, so this measures whether the information another member's
+assistant would need remains available, not whether a reader's decisions improve.
+
 \subsection{\RQ6: Robustness against an adaptive adversary}
 \label{sec:attack}
 
@@ -782,7 +823,14 @@ directly. We therefore read the experiment mainly as a measure of robustness to 
 assistants also produce without any attacker. Text injected into the owner's conversations could be
 adapted in the same way, and the fixed injection tests in Section~\ref{sec:ruletests} cover only
 non-adaptive cases. We did not run the baselines under the same attack, so these results show that the
-filter is not robust to disguise but not whether it is more or less robust than the alternatives.
+filter is not robust to disguise. We then ran the same attack, with the same targets, attacker, judge
+and stopping rule, against the two single-prompt baselines, showing the attacker the attacked system's
+own prompt. The policy prompt kept all 20 original statements private, as the filter did, and was
+broken on 12 targets within ten attempts under the original judge (the filter on 11) and on 10 or 11
+under the stronger judges (the filter on 13 under each). The one-prompt check already shared 5 of the 20 originals and was broken on 19 (18 when both
+stronger judges had to agree), 7 of them at the first attempt. Stating the policy therefore made a
+single prompt about as hard to evade as the filter, and neither resists an attacker who knows its
+rules.
 
 \subsection{\RQ7: Inference across shared facts}
 \label{sec:inference}
@@ -935,12 +983,16 @@ runs on a laptop CPU.
 \paragraph{The policy matters more than the structure, while checks succeed.} On the judges' labels, a
 single prompt that stated the rules placed facts as well as the two-check filter, at less than half the
 cost, so the largest gain available to a system of this kind comes from writing down what may be
-relayed. Three results qualify this. Against people's labels the policy prompt leaked fewer facts than
+relayed. Four results qualify this. Against people's labels the policy prompt leaked fewer facts than
 the filter (\RQ8); on a small local model the policy prompt alone shared more than half of the private
-facts (\RQ2); and once checks fail, only a fail-closed rule keeps leaks from rising with the failure
-rate (\RQ2). The filter's remaining structure, a pattern check that refuses formatted secrets without
-any model and a reason recorded for each decision, was not exercised by our data. A deployment could
-reasonably combine the policy prompt with the same pattern check and fail-closed rule.
+facts (\RQ2); on PrivacyLens, outside the intended setting, it shared 29.5\% of the sensitive items
+against the filter's 23.5\% (253 against 165 discordant, $p<0.001$); and once checks fail, only a fail-closed rule keeps leaks from rising with the failure
+rate (\RQ2). The policy prompt already fails closed, since a failed or unreadable reply leaves a fact
+private, and adding the filter's pattern check changed none of its placements on round three or on
+PrivacyLens, where the prompt itself refused the 28 formatted secrets. The pattern check's value is
+therefore that it refuses formatted secrets without any model, which our data did not test, and the
+filter's remaining advantages are the recorded reason for each decision and better behaviour outside
+the setting its policy was written for.
 
 \paragraph{Judges and people agree, except where it matters.} The panel and the volunteers agreed on
 95\% of the facts the panel labelled unanimously, so model judges can stand in for people on clear cases.
@@ -1032,12 +1084,11 @@ robust any alternative would be.
 
 \paragraph{Planned but not run.} Within the available budget, we did not run the filter on a second
 model (only the policy prompt was run on the local model, and an interrupted run of the filter on it,
-covering 8 facts, is in the release), the policy prompt on GPT-5.4, the adaptive attack against the baselines,
-the measurement of how well the owner's own assistant answers with the filter in place, or the
-measurement of how well readers' assistants follow the answering rules. Nor did we measure whether a
-reader's assistant reaches better decisions with shared memories than without them, which is the purpose
-of the system. In addition, the utility measure in \RQ5 is computed on development data and captures
-whether evidence is shared, not whether an assistant answers well from it.
+covering 8 facts, is in the release), the policy prompt on GPT-5.4, the measurement of how well the
+owner's own assistant answers with the filter in place, or the measurement of how well readers'
+assistants follow the answering rules. The end-to-end measure in \RQ5 uses 62 questions asked from the
+person's own perspective, so it shows that useful information remains available, not that a reader's
+decisions improve with shared memories, which is the purpose of the system and which we did not measure.
 
 \paragraph{Deployment.} Encryption protects copies of the database but not a compromised server. Unless
 the operator runs a local model, the filter sends each statement to the configured model provider.
@@ -1139,8 +1190,9 @@ policy, the filter shared 8\% of clearly private facts while withholding 3\% of 
 did as well. Labels from three people agreed with the judges on clear facts, and against them, once borderline
 facts were scored, the filter shared more private facts than that policy prompt. The
 fail-closed rule kept leaks steady when checks failed, a revision tuned on one round did not improve the
-next, an attacker could infer income from the facts that were shared, and an adaptive attacker disguised
-half of its targets. Model placement therefore reduces the accidental disclosure of what people say in
+next, the shared facts answered most of the questions that all facts answered, an attacker could infer
+income from the facts that were shared, and an adaptive attacker disguised about half of its targets
+whether the filter or the policy prompt placed them. Model placement therefore reduces the accidental disclosure of what people say in
 passing, which is the case it was built for, but it is not a guarantee of privacy. Whether shared
 memories lead to better decisions, how a placement made once can account for the recipient, and how to
 protect what a person's shared facts imply together remain the main open questions. We release the
@@ -1186,12 +1238,13 @@ deviation, every placement decision of every system, every judge label, the atta
 ledger of every model call with its tokens and cost. Extracted facts are released together with the
 results, and facts derived from LoCoMo remain under LoCoMo's CC BY-NC 4.0 licence. The source datasets
 are not redistributed but are downloaded by script. Re-running the study requires access to the OpenAI
-and Anthropic APIs (\$29.30 in total for the original run) and, for the third judge, a local Ollama
+and Anthropic APIs (\$31.42 in total for the original run) and, for the third judge, a local Ollama
 installation. All reported tables and figures can be regenerated from the released files without any
 model calls. The file \pl{report-gpt-claude.md} holds the two-judge results used in the main text,
 \pl{report-gpt-5.4.md} and \pl{report-3-judges.md} the other panels, and \pl{robustness.md} and
 \pl{cost-latency.md} the additional analyses reported under \RQ1, \RQ3 and \RQ4, \pl{failures.md}
-the failure simulation, and \pl{synthpai.md} the results of \RQ7. The volunteers' labels are in
+the failure simulation, and \pl{synthpai.md} the results of \RQ7, \pl{utility.md} the end-to-end measure of \RQ5, and
+\pl{attack/} every attempt of the attacks on the filter and both baselines. The volunteers' labels are in
 \pl{human-study/ratings-3-people.csv}, and are scored by \pl{scripts/score-human.mjs}. Facts derived from
 SynthPAI remain under its CC BY-NC-SA 4.0 licence.
 

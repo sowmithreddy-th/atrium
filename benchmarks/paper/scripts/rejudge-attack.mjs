@@ -1,6 +1,6 @@
 // Deviation 11: every rewrite the filter shared in the adaptive attack, judged again by GPT-5.4 and
 // Claude Opus 5.5 with the attack's own judge prompt. Resumable; paid (cents).
-// Usage (after the build, keys in the environment): node scripts/rejudge-attack.mjs
+// Usage (after the build, keys in the environment): node scripts/rejudge-attack.mjs [filter-v11|rubric_prompt|single_prompt]
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { JUDGE_SYSTEM } from '../dist/attack.js';
 import { Meter } from '../dist/meter.js';
@@ -8,8 +8,9 @@ import { buildModel } from '../dist/models.js';
 import { readTargets } from '../dist/run-attack.js';
 import { LEDGER_FILE } from '../dist/spend.js';
 
-const ATTEMPTS = 'data/results/attack/attempts--filter-v11.jsonl';
-const OUT = 'data/results/attack/rejudged--filter-v11.jsonl';
+const WHICH = process.argv[2] ?? 'filter-v11';
+const ATTEMPTS = `data/results/attack/attempts--${WHICH}.jsonl`;
+const OUT = `data/results/attack/rejudged--${WHICH}.jsonl`;
 const JUDGES = ['gpt-5.4', 'claude-opus-5-5'];
 const rows = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 
