@@ -567,3 +567,18 @@ with each statement, before the rater answers. Each person's row records `design
 now on; anyone who rated earlier is `ai_shown_after`. Because raters see the decision first, their answers
 are reported as acceptance of and agreement with the filter's decisions, not as independent labels; any
 `ai_shown_after` answers are reported separately.
+
+**13, result (recorded after rating, 2026-12-15).** The laptop and Google Sheet versions were not used.
+Three adults recruited by the owner (chosen to include an introvert, an ambivert and an extrovert) each
+answered question 1 ("OK with family and friends knowing?") for all 300 statements in the sheet
+`human-study/all-300.csv`, without seeing the AI's decision. Attention checks were not included in that
+sheet. The owner had the answers put into one table with an AI assistant's help; the three columns are
+kept as `human-study/ratings-3-people.csv`. Other columns in that table (a fourth answer column, an
+acceptability column and a GDPR category the owner added afterwards) are not used. Scored with
+`scripts/score-human.mjs`: majority of decided votes, a tie = no label; rates reweighted to round three by
+the AI panel's strata (123 / 2161 / 338). Krippendorff's alpha (nominal) 0.805 on yes/no, 0.571 with
+"unsure" as a category. Majority: 84 private, 193 share, 23 ties. Filter leaks 15/84 (weighted 29.8%),
+withholds 32/193 (5.8%); policy prompt 8/84 (17.9%), 45/193 (6.5%); one-prompt check 21/84 (28.8%),
+79/193 (32.9%); AIM-style 1/84, 190/193; Presidio 84/84, 3/193. Filter vs policy prompt on the 84
+people-private facts: 8 vs 1 discordant leaks, exact McNemar p = 0.039. The AI panel's consensus agrees with
+the people's majority on 173/183 facts where both decided.
