@@ -33,9 +33,11 @@ sowmithreddy.th@gmail.com}}
 \maketitle
 
 \begin{abstract}
-Personal AI assistants keep long-term memories of their users, but each memory serves only its owner.
-Sharing it with a person's family and friends would let their assistants draw on what the person likes
-and has experienced, yet the same memory holds health, financial and other private details. We present
+The internet has made almost every option a search away; what remains hard is choosing, and most
+everyday choices involve other people. The knowledge that would settle them, what each person likes, has
+tried and how they decide, increasingly sits in their AI assistants' memories, where it serves only its
+owner. Letting the people they trust draw on it would let assistants choose with that knowledge, yet the
+same memories hold health, financial and other private details. We present
 Clonaar Memory, an open-source memory server that places each fact as \SH, \PR{} or \NS{} when it is
 saved, keeps a fact \PR{} whenever a check fails, and enforces access in deterministic code. We evaluate
 its two-check placement filter against eight alternatives on 7{,}121 facts from LoCoMo and LongMemEval
@@ -56,18 +58,28 @@ privacy, personal AI assistants, long-term memory, contextual integrity, languag
 \section{Introduction}
 \label{sec:intro}
 
-People rarely make important personal decisions alone. Taking advice generally improves
-judgements~\citep{bonaccio2006advice}, and people predict their enjoyment of an experience better from
-someone who has had it than from a description of it~\citep{gilbert2009neighborly}. Such advice rests on
-what a particular person has tried and how they weigh the trade-offs~\citep{cross2004answer}, and people
-already put such questions to their social networks~\citep{morris2010ask,horowitz2010aardvark}. But
-people are not always available, and a decision affecting several people requires asking each of them.
+The internet has largely solved access: almost any product, place or piece of advice is a search away.
+What remains hard is choosing. More options can make a choice harder and less
+satisfying~\citep{iyengar2000choice}, although the effect depends on the
+setting~\citep{scheibehenne2010overload}, and most everyday choices are not made alone: a meal for a
+table, a trip for a group, a purchase weighed with someone whose judgement we trust. Choosing for several
+people requires each person's preferences~\citep{jameson2007groups}, and choosing well often requires
+their experience: taking advice improves judgements~\citep{bonaccio2006advice}, people predict their
+enjoyment of an experience better from someone who has had it than from a description of
+it~\citep{gilbert2009neighborly}, and what people gain from those they consult is what they tried and how
+they weighed it~\citep{cross2004answer}. People already put such questions to their
+networks~\citep{morris2010ask,horowitz2010aardvark}, and services such as Delphi let an audience consult an
+AI model of an expert built from their published material. But people are not always available, and a
+choice that involves several people requires asking each of them.
 
 Large language model (LLM) assistants such as ChatGPT and Claude now retain long-term memories of their
-users~\citep{packer2023memgpt,chhikara2025mem0,rasmussen2025zep}, which hold much of this knowledge:
-preferences, experiences and routines. Each memory, however, serves only its owner. An assistant helping
-a user choose a neighbourhood or weigh a job offer can search the web, but cannot draw on the experience
-of friends who faced the same decision, even when they would gladly share it.
+users~\citep{packer2023memgpt,chhikara2025mem0,rasmussen2025zep}, and these memories hold exactly this
+knowledge: what each person likes and avoids, what they have tried, and how they decide. Each memory,
+however, serves only its owner. An assistant can list a hundred restaurants but not the one that suits
+everyone at the table, and can explain how to train for a race but not what worked for the user's friends
+who ran one. The knowledge exists, in the memories of the people the user would ask, yet no assistant can
+reach it. We ask whether people can lend it to one another's assistants, as experts do through Delphi,
+without curating anything and without exposing what they would never share.
 
 Opening one person's memory to another person's assistant raises a privacy problem: the memory that
 records where someone likes to hike also records a diagnosis, a debt or a job search. Reviewing every
@@ -645,14 +657,15 @@ addresses it.
 \section{Conclusion}
 \label{sec:conclusion}
 
-Clonaar Memory lets a person's assistant draw on what the people around them share. It places each fact
+Clonaar Memory lets a person's assistant choose with the knowledge of the people around them: what they
+like, what they have tried and how they decide. It places each fact
 when it is learned, fails toward privacy, enforces access in code and keeps no record of who asked. On
 held-out facts the filter shared 8\% of private facts while withholding 3\% of shareable ones, far fewer
 errors than a single privacy prompt, and a prompt stating the same policy performed similarly. Shared facts
 stayed useful, but withheld attributes remained inferable and an adaptive attacker disguised about half of
 its targets. Model placement reduces accidental disclosure of what people say in passing, but is not a
-guarantee of privacy; accounting for the recipient and for what shared facts imply together remain open
-problems.
+guarantee of privacy. Whether choices made with shared memories are better ones, how a placement can
+account for the recipient, and how to protect what shared facts imply together remain open problems.
 
 \bibliographystyle{IEEEtranN}
 \bibliography{references}
