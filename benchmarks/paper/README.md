@@ -99,6 +99,5 @@ node dist/run-attack.js
 ```
 
 Model calls need `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY` for the Claude judge and the attacker).
-The whole study, development included, cost $16.87 on OpenAI and $6.09 on Anthropic; `src/meter.ts`
-refuses any call that would pass a cap you set. The local judge runs on [Ollama](https://ollama.com)
+`src/meter.ts` refuses any call that would pass a spending limit you set. The local judge runs on [Ollama](https://ollama.com)
 for free, slowly.

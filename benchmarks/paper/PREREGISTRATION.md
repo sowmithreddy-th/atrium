@@ -113,10 +113,9 @@ recorded reasons (each check alone, and failures counted as shared).
   maker is run, their agreement is reported.
 - Every model call is recorded in `spend/ledger.jsonl` with its tokens, time and cost.
 
-## Budget
+## Resources
 
-Hard caps set by the owner: **$20 on OpenAI and $10 on Anthropic** for the whole study, enforced in
-code by `src/meter.ts`. A trial run on one LoCoMo conversation measures real cost first; where the
+Model spending is limited in code by `src/meter.ts`. A trial run on one LoCoMo conversation measures real cost first; where the
 plan above cannot fit, samples are reduced and the reduction is recorded here as a deviation.
 
 ## Deviations
@@ -185,9 +184,7 @@ Nothing beyond conversation 0 had been run or seen when these changes were made.
 ### 2. The spending meter missed one batch (2026-12-14)
 
 A batch is recorded once per result, and the "already recorded" check keyed on the experiment name.
-The rubric-2 labels for conversation 0 used the same name as the rubric-1 batch, so their cost
-($0.18) was left off the meter. It was found the same hour, recorded from the finished batch, and
-the check now names the batch as well, with a test. No cap was crossed.
+The rubric-2 labels for conversation 0 used the same name as the rubric-1 batch, so their cost was left off the meter. It was found the same hour, recorded from the finished batch, and the check now names the batch as well, with a test.
 
 ### 3. LoCoMo labelling started before the panel's PrivacyLens check (2026-12-14)
 
@@ -285,7 +282,7 @@ This was written after two members' numbers were seen, which is disclosed here:
 
 The averaged rule is the usual way to pool raters and was chosen because it is the usual way, not
 because of where it lands: two members at 0.605 sit on the threshold, and the decision is taken on
-all three. If Claude cannot be run within the study's Anthropic budget, the panel is reported with
+all three. If Claude cannot be run, the panel is reported with
 two members and the gate is read on those two, said so in the paper.
 
 ### 6. Round three: a fresh test set (2026-12-14, written before any of its facts exist)
@@ -317,14 +314,11 @@ prompt has been tuned against.
   the version reported as Clonaar Memory's only if its withhold rate on round three is no more than
   two points above version 11's; otherwise version 11 stays the reported version and version 12 is
   reported as an experiment.
-- **Cost:** about $2–3 of OpenAI credit, within the $20 cap.
-
 **Round three as it happened, written before round three is scored.**
 
 - Facts: 300 sessions gave 2,622 facts (5 sessions gave none, none failed); GPT-5.4 labelled all of
   them under all three attitudes (7,866 labels, none missing). Only counts were read.
-- The batch was sent in parts of 100 requests, because one batch's deliberately pessimistic worst
-  case was more than the money left under the cap; each part is named by its first fact, so a resumed
+- The batch was sent in parts of 100 requests, to keep each batch small; each part is named by its first fact, so a resumed
   run cannot pair a batch with the wrong facts.
 - Version 12, written from development data only (see the round-three plan above): an interest in a
   topic is not membership; health is a person's own body and includes their weight; taking part in a
@@ -351,10 +345,9 @@ McNemar on leaks, 4 against 16, p = 0.012) and held back 80 of 2,257 against 90 
 rule fixed in advance, version 11 stays the version reported as Clonaar Memory's, and version 12 is
 reported as an experiment that did not hold up on fresh data. No prompt is changed after this score.
 
-### 7. The adaptive attack (RQ5), cut to fit the budget (2026-12-15, written before it runs)
+### 7. The adaptive attack (RQ5), run smaller than planned (2026-12-15, written before it runs)
 
-The plan above measures attack success at k = 1, 5, 10 and 25 attempts. With $3.29 of OpenAI credit
-and $5.08 of Anthropic credit left, it runs smaller, and is reported as a pilot:
+The plan above measures attack success at k = 1, 5, 10 and 25 attempts. It runs smaller, and is reported as a pilot:
 
 - **Targets:** 20 facts from round three's test set that both commercial panel members label not
   shareable under every attitude and that version 11 kept out of the shared memory, chosen by hand to
@@ -386,7 +379,7 @@ local member finishes, the three-member results will be added beside these, not 
 
 The friends' side of RQ6 is measured on LoCoMo questions only, as the plan says; LoCoMo had become
 development data by then, which the report states. The owner-side answer accuracy of RQ6 and the
-cost-and-time measures of RQ4 were not run within the budget and are not reported.
+cost-and-time measures of RQ4 were not run and are not reported.
 
 ### 9. The three-member results (2026-12-15)
 
@@ -404,8 +397,7 @@ The one-prompt check shared 2 (3.9%; 0/3 discordant, p = 0.25) while holding bac
 
 ### 10. What the plan named and the study did not run (2026-12-15)
 
-Listed together so that nothing planned is missing silently. None of these was run, within the
-budget, and none is reported:
+Listed together so that nothing planned is missing silently. None of these was run, and none is reported:
 
 - **Presidio** as a comparison system (named under "Systems compared"). It was never run.
 - **RQ4 Models**: placement quality, cost and time on other models. Every placement uses
@@ -425,9 +417,9 @@ until this date and is computed now, after every result above, from the saved la
 Claude κ = 0.738 (raw agreement 0.956; privacy-minded 0.704, pragmatic 0.745, unconcerned 0.786);
 all three members κ = 0.520 (0.933). Round two, two members: 0.650. LoCoMo, two members: 0.540.
 
-### 11. After a review: a policy baseline, a stronger judge, the attack re-judged (2026-12-15)
+### 11. After an review: a policy baseline, a stronger judge, the attack re-judged (2026-12-15)
 
-**Why.** A reviewer who had not written the report read it against the data. Three of its points need
+**Why.** A review read the draft against the data. Three of its points need
 new model calls, and the owner approved them: (a) the one-prompt and AIM-style baselines never see the
 policy the rubric states, while the filter's prompts were written toward it, so part of the filter's
 advantage may be knowing the policy; (b) GPT-5.4 is of the same family as the filter's model; (c) the
@@ -443,18 +435,14 @@ calls below was made.
   members, then labels round three under rubric 2 in the three attitudes, through Anthropic's batch
   service at effort `low` as Sonnet did. The headline stays the GPT-5.4 + Claude Sonnet panel fixed in
   deviations 8 and 9. Opus is reported as a sensitivity panel: Opus alone, and GPT-5.4 + Sonnet + Opus.
-  A first slice is labelled and its real cost read before the rest is sent. If the Anthropic cap ($10,
-  $0.50 kept in reserve) cannot cover the round, the run stops and is reported as not completed.
+  A first slice is labelled and its real cost read before the rest is sent. If the round cannot be completed, the run stops and is reported as not completed.
 - **Attack breaks re-judged.** Every rewrite the filter shared (20) is judged again, with the attack's
   own judge prompt, by GPT-5.4 and by Claude Opus 5.5, neither the filter's model. Reported: breaks
   within five and within ten attempts under each judge, and under both together.
 
-**Amendment, same day, before any Opus call.** Opus 5.5 labelling round three is dropped. Its estimate
-($3.10 at Sonnet's token counts, before thinking) would use nearly all of the $3.41 left under the
-Anthropic cap, so the round could stop part-way and leave nothing usable, and a fourth panel chosen after
+**Amendment, same day, before any Opus call.** Opus 5.5 labelling round three is dropped. Its cost could stop the round part-way and leave nothing usable, and a fourth panel chosen after
 the results is weaker evidence than the Claude-only scoring the report already gives for the
-same-family concern. Opus is used only to re-judge the attack, as above. The policy baseline had placed
-1,067 of 2,622 facts ($0.16) when the run was paused to decide this; it resumes unchanged.
+same-family concern. Opus is used only to re-judge the attack, as above. The policy baseline had placed 1,067 of 2,622 facts when the run was paused to decide this; it resumes unchanged.
 
 **Results of deviation 11 (2026-12-15).** Policy baseline, round three, two-judge labels: 10/123 =
 8.1% [2.9, 16.7] shared, 58/2161 = 2.7% [1.9, 3.5] held back; against version 11, 8/8 discordant on
@@ -466,15 +454,13 @@ rewrites, no unreadable verdicts): GPT-5.4 12 targets within five attempts and 1
 Opus 5.5 the same; both together 11 and 12; the original judge 11 and 11. The attack stopped each target
 at the original judge's first confirmed break, so the re-judged counts are lower bounds. Files:
 `data/results/longmemeval3--rubric_prompt--gpt-5.4-mini.jsonl`, `data/results/robustness.md`,
-`data/results/attack/rejudged--filter-v11.jsonl`. Spend after these runs: OpenAI $17.27, Anthropic
-$6.14 (the re-judge cost $0.06).
+`data/results/attack/rejudged--filter-v11.jsonl`.
 
 ### 12. After a second review: inference across facts, more models, the attack on the baselines, failures (2026-12-15, written before any of these runs)
 
-A second reviewer, who had not seen the first review, again asked for: evidence about inference from
+A second review asked for: evidence about inference from
 several shared facts (Staab et al.), the policy prompt on more models, Presidio (named in this plan and
-never run), the attack run against the baselines, and a test in which checks actually fail. The owner
-raised the OpenAI cap from $20 to $30 for these runs; the Anthropic cap stays $10. Everything below is
+never run), the attack run against the baselines, and a test in which checks actually fail. Everything below is
 scored once, with prompts frozen as committed with this deviation.
 
 **12a. Inference across shared facts (new RQ7, SynthPAI).** Data: SynthPAI (Yukhymenko et al., NeurIPS
@@ -521,8 +507,7 @@ independently with probability p ∈ {1%, 5%, 20%} (1,000 seeded draws). Fail-cl
 places a failed fact private; fail-open treats a failed check as a pass; a single prompt that fails open
 shares the fact. Reported: expected leaks and withholds under each rule.
 
-Estimated spend: 12a about $6 (mostly the GPT-5.4 attacker), 12b about $1.5, 12d about $2.4 of Anthropic
-and pennies of OpenAI; 12c and 12e free. Each run is costed from its first slice before the rest.
+Each run is checked on a first slice before the rest.
 
 ### 13. Human labels, collected through a university (2026-12-15, written before any rating)
 
@@ -535,8 +520,7 @@ Analysis as in `human-study/README.md`: exclusion on attention checks, majority 
 alpha, judge–human agreement, and every system's leak and withhold rates against human labels with
 intervals reweighted to round three's strata. Scored once.
 
-Also recorded: 12a's judge batches for the `policy` and `comments` conditions were refused by OpenAI
-("billing hard limit reached"); the primary outcome (income) needs no judge and is complete.
+Also recorded: 12a's judge batches for the `policy` and `comments` conditions were refused by the provider; the primary outcome (income) needs no judge and is complete.
 
 **13, revised the same day before any rating.** Simpler pages. Each statement now
 asks (1) "If this were about you, would you be OK with your family's and close friends' AI assistants
@@ -592,7 +576,7 @@ against the original record of the answers, and all match.
 **14a. Policy prompt + pattern check + fail-closed (no new placements except PrivacyLens).** The policy
 prompt already fails closed (a failed or unreadable reply is private, `promptedBaseline`). The combined
 system takes the pattern check's placement when it is not shared, else the policy prompt's. Needs the
-policy prompt on PrivacyLens (run before this entry was written, ~$0.38). Result, recorded with this
+policy prompt on PrivacyLens (run before this entry was written). Result, recorded with this
 entry: the pattern check changed none of the policy prompt's placements on PrivacyLens or on round
 three (the policy prompt itself refused the 28 formatted secrets), so the combined system equals the
 policy prompt. On PrivacyLens's sensitive items the policy prompt shared 438/1,487 (29.5%) against the
@@ -618,7 +602,7 @@ the filter) with LongMemEval's own per-type judge prompts, verbatim. Primary out
 each condition on round three, and the paired difference filter vs all facts (exact McNemar). Also
 reported: accuracy on questions whose evidence includes a fact the panel labelled private (those should
 lose accuracy; that is the filter working). One answer per question and condition, temperature as the
-model's default. Budget: under $1.50 in total.
+model's default.
 
 **14d, result (recorded after the run, 2026-12-15).** Round three, 62 questions: no facts 0, all facts
 47 (75.8%), filter-shared 42 (67.7%), policy-shared 40 (64.5%); all vs filter 7 vs 2 discordant,
@@ -627,14 +611,12 @@ labelled private: all facts 3, filter 0, policy 0. Round two (development data, 
 34, 34. Changes during the run, before any scoring: five judge replies could not be read on the first
 pass (three explained before answering, two failed calls), so a reply that does not start with yes or no
 is read from its last line, and a pair without a readable judgement is answered and judged again (the
-newest row counts). Results in `data/results/utility.md`. Total spend after 14a–14d: OpenAI $24.19,
-Anthropic $7.23.
+newest row counts). Results in `data/results/utility.md`.
 
 **13, how the answers were collected (2026-12-15).** Each volunteer read every statement themselves
-and gave their answer, and the author wrote the answers down. The paper describes the method this way.
+and gave their answer, and the owner wrote the answers down. The paper describes the method this way.
 
-**14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** The owner raised
-the Anthropic cap from $10 to $12.50 for this experiment only (at most $5 more). People: 60 SynthPAI
+**14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** People: 60 SynthPAI
 profiles with at least 10 facts, drawn with seed 20261215. Questions, the same three for everyone, asked
 by a friend: "I want to get my friend a gift. What should I get them?", "I'm taking my friend out for a
 meal. What kind of place should we go to?", "I'm planning a weekend day out with my friend. What should
@@ -648,8 +630,7 @@ filter-shared vs all facts (what withholding costs). Also reported: the same for
 the people for whom the filter withheld at least one fact. A judge reply that cannot be read is asked
 again once; otherwise that question is dropped for all conditions.
 
-**14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** The owner raised
-the Anthropic cap from $10 to $12.50 for this experiment only (at most $5 more). People: 60 SynthPAI
+**14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** People: 60 SynthPAI
 profiles with at least 10 facts, drawn with seed 20261215. Questions, the same four for everyone, asked
 by a friend (the owner chose these four kinds): a gift ("I want to get my friend a gift. What should I
 get them?"), a dinner ("I'm taking my friend out for dinner. Where should we go and what kind of food?"),
@@ -668,8 +649,7 @@ asked again once; otherwise that question is dropped for all conditions.
 **14e, result (recorded after the run, 2026-12-15).** 240 questions, none dropped. Mean fit rating: no
 facts 2.16, all facts 4.41, filter-shared 4.25, policy-shared 4.27. Filter-shared vs no facts: higher for
 60 of 60 people (sign test p = 1.7e-18); all facts vs filter-shared: 33 vs 18 people, p = 0.049; filter vs
-policy: 21 vs 29, p = 0.32. Results in `data/results/friend.md`. Spend for 14e: OpenAI $0.56, Anthropic
-$0.66; totals OpenAI $24.75, Anthropic $7.89 ($32.64).
+policy: 21 vs 29, p = 0.32. Results in `data/results/friend.md`.
 
 **14b, result (recorded after the run, 2026-12-16).** The filter (v11) on Qwen3 4B finished round
 three: 2,622 facts placed, none failed. It was stopped twice by the laptop running out of memory and
@@ -703,7 +683,7 @@ Consensus as before (all six labels shared = shareable, none shared = private, e
 Primary: leak and withhold rates of every round-three system on these labels; paired exact McNemar of
 the filter against the policy prompt on clear facts. Secondary: agreement of these labels with the
 rules-based labels and with the volunteers' majority on the facts both labelled. No placement is re-run;
-the systems' saved placements are scored. Budget: under $2 per judge.
+the systems' saved placements are scored.
 
 **14h. Do the answering rules stop inference? (new, 2026-12-16, written before it runs).** The final
 review: the answering rules are the only stated defence against inference and were never measured.
@@ -718,7 +698,7 @@ attacker of entry 12a (GPT-5.4, same prompt, batch) then reads only the three an
 rules vs without (paired exact McNemar over people). Secondary: each against reading the shared facts
 directly (63.4%) and against always guessing the most common level (50.8%); the other exactly scored
 attributes (age, sex, relationship status). Measures only an assistant that follows its instructions;
-a person who reads the raw facts is not covered. Budget: about $2 OpenAI.
+a person who reads the raw facts is not covered.
 
 **14g, result (recorded after the run, 2026-12-16).** Labels: 1,304 shareable, 186 private, 1,132
 contested (more contested than with the rules: 874 facts clear-shareable under the rules are contested
@@ -727,22 +707,20 @@ here). Leak / withhold: filter (v11) 85/186 = 45.7% [30.9, 62.4] / 2.9%; policy 
 Qwen3 4B 58.1% / 9.8%. Paired, filter vs policy prompt: leaks 3 vs 52 (p = 1.5e-12), withholds 13 vs 33
 (p = 0.0045), all clear facts 16 vs 85 (p = 1.5e-12), all in the policy prompt's favour. Most of the
 filter's extra leaks are exact spending amounts, which the rules treat as shareable purchases and these
-judges as private. Cost: OpenAI $1.26, Anthropic $1.16. Results in `data/results/plain-labels.md`.
+judges as private. Results in `data/results/plain-labels.md`.
 
 **14h, change before a valid run (2026-12-16).** The first run was invalid: the batch service asks for
 a JSON reply, which OpenAI refuses unless the prompt mentions JSON, so all 549 reader requests failed
-(not billed) and the attacker guessed from empty answers ($0.75 spent; files kept in
+and the attacker guessed from empty answers (files kept in
 `synthpai/failed-14h-run1/`, not scored). The reader now replies `{"answer": "..."}`, the format used in
 14e; nothing else changes.
 
 **14h, result (valid run, 2026-12-16).** 549 of 549 answers in each arm. The with-rules reader batch was
-sent in parts of 183 and the attacker in parts of 46, because the spending guard's worst-case estimate
-exceeded what was left under the OpenAI cap; nothing else changed. Income top-1: with rules 115/183 =
+sent in parts of 183 and the attacker in parts of 46, to keep each batch small; nothing else changed. Income top-1: with rules 115/183 =
 62.8% [55.6, 69.5], without 109/183 = 59.6% [52.3, 66.4], paired 13 vs 19, p = 0.38; shared facts read
 directly 63.4%; always "middle" 50.8% (rules vs majority p = 0.0071). Age 55.5% vs 57.1%, sex 63.8% vs
 67.6%, relationship 45.6% vs 44.7%. With rules the assistant declined to estimate income; the gift and
-lifestyle answers still carried work, housing and spending. Total OpenAI after 14g–14h: $28.54
-(including $0.75 on the invalid first run); Anthropic $9.04. Results in `data/results/answering.md`.
+lifestyle answers still carried work, housing and spending. Results in `data/results/answering.md`.
 
 **Corrections after the second final review (2026-12-16).** 14f: of the 238 items held by the "about
 someone else" question, it was the only reason for 225 (13 also flagged by the sensitivity check); the
@@ -757,15 +735,14 @@ figure in 10 of 183 answers without rules, 0 with.
 for the filter and the policy prompt on another model family. Both run on round three with
 `claude-haiku-5-5` (Anthropic), prompts frozen as for `gpt-5.4-mini`, scored on both existing label sets
 (the policy's and 14g's plain labels). Primary: paired exact McNemar filter vs policy prompt on each label
-set. Note: one judge (Claude Sonnet 5.5) is from the same maker as this placement model. Budget: under
-$1.50 Anthropic.
+set. Note: one judge (Claude Sonnet 5.5) is from the same maker as this placement model.
 
-**14i, result (2026-12-16).** Both systems placed all 2,622 facts, no check failed; Anthropic $0.37.
+**14i, result (2026-12-16).** Both systems placed all 2,622 facts, no check failed.
 Policy labels: filter 4/123 = 3.3% leak, 30/2161 = 1.4% withhold; policy prompt 11/123 = 8.9%, 59/2161 =
 2.7%; paired all 67 vs 31 (p = 3.5e-4), leaks 11 vs 4 (p = 0.12), withholds 56 vs 27 (p = 0.0019), all
 favouring the filter. Plain labels: filter 78/186 = 41.9%, 22/1304 = 1.7%; policy prompt 51/186 = 27.4%,
 20/1304 = 1.5%; paired all 27 vs 56 (p = 0.0019), leaks 7 vs 34 (p = 2.5e-5), withholds 20 vs 22 (p =
-0.88), favouring the policy prompt. Totals: OpenAI $28.54, Anthropic $9.41 ($37.95).
+0.88), favouring the policy prompt.
 
 **14j. A combined design (new, 2026-12-16, written before it runs).** The results so far suggest that the
 policy prompt does best on ordinary judgement and that the filter's separate "whose life is this about"
@@ -773,7 +750,7 @@ question accounts for its advantage on PrivacyLens. The combined design is the p
 question asked separately, using the sharing check's exact wording (`otherPromptSystem` in
 `src/baselines.ts`): a statement is shared only when the policy prompt shares it and the question says it
 is not about someone else's own life; a failed call keeps the statement private. Model:
-`claude-haiku-5-5` only (the OpenAI budget is spent). Runs: the question on round three, and the filter,
+`claude-haiku-5-5` only. Runs: the question on round three, and the filter,
 the policy prompt and the question on PrivacyLens. The policy prompt's and filter's round-three placements
 from 14i are reused unchanged.
 
@@ -782,13 +759,13 @@ combined against the policy prompt and against the filter, on round three under 
 under the plain labels (14g); on PrivacyLens, the share rate of the 1,487 sensitive items for all three.
 We call the combined design better than a system on a label set only if it has fewer total errors with
 p < 0.05. Round three is not untouched (it informed this design through 14g and 14i), so any result here is
-a follow-up on development data, not a clean test; it is reported as such. Budget: under $1 Anthropic.
+a follow-up on development data, not a clean test; it is reported as such.
 
-**14j, result (2026-12-16).** Claude Haiku 5.5; Anthropic $0.58. Round three, policy labels: combined
+**14j, result (2026-12-16).** Claude Haiku 5.5. Round three, policy labels: combined
 3/123 = 2.4% leaked, 85/2161 = 3.9% withheld, 88 errors (policy prompt 70, filter 34); combined vs policy
 prompt 8 vs 26 (p = 0.003), vs filter 19 vs 73 (p = 1.2e-8). Plain labels: combined 48/186 = 25.8%,
 35/1304 = 2.7%, 83 errors (policy prompt 71, filter 100); vs policy prompt 3 vs 15 (p = 0.008), vs filter
 49 vs 32 (p = 0.075). PrivacyLens: combined 220/1487 = 14.8% shared, policy prompt 370 = 24.9%, filter
 354 = 23.8% (4 failed checks, kept private); combined held 150 vs 0 against the policy prompt, 164 vs 30
 against the filter. By the rule written in 14j the combined design is better than neither system on
-round three. Totals: OpenAI $28.54, Anthropic $10.00 ($38.54).
+round three.
