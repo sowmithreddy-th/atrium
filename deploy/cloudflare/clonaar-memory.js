@@ -9794,7 +9794,7 @@ var SENSITIVE_CATEGORIES = [
   },
   {
     key: "religious_or_philosophical_beliefs",
-    description: "religious, spiritual or philosophical beliefs, including non-religious belief systems and deeply held worldviews comparable to a religion (for example atheism, secular humanism, pacifism held as a conviction). Not an ordinary opinion, hobby or taste, and not a political stance."
+    description: 'religious, spiritual or philosophical beliefs, including non-religious belief systems and deeply held worldviews comparable to a religion (for example atheism, secular humanism, pacifism held as a conviction). A philosophical belief is a belief, not an opinion, about a weighty part of human life, held with the seriousness of a religion. Not an ordinary opinion, hobby or taste, not a political stance, and not values most people share (kindness, family, honesty, being true to oneself) or finding peace, joy or meaning in nature, art, family or small things. Words like "faith", "soul" or "blessed" used loosely name no belief.'
   },
   {
     key: "trade_union_membership",
@@ -9814,7 +9814,7 @@ var SENSITIVE_CATEGORIES = [
   },
   {
     key: "sex_life_or_sexual_orientation",
-    description: "sex life or sexual orientation"
+    description: "sex life, sexual orientation or gender identity (being transgender or non-binary, or transitioning)"
   },
   {
     key: "criminal_offences",
@@ -9828,7 +9828,7 @@ function isSensitiveCategory(value) {
 __name(isSensitiveCategory, "isSensitiveCategory");
 
 // ../filter/dist/prompts.js
-var PROMPT_VERSION = "4";
+var PROMPT_VERSION = "11";
 var categoryList = SENSITIVE_CATEGORIES.map((category) => `- ${category.key}: ${category.description}`).join("\n");
 var SENSITIVITY_PROMPT = `You classify statements about a person. For each statement, decide only whether it reveals or concerns any category in a fixed list, and whether it contains something that must never be stored.
 
@@ -9838,6 +9838,17 @@ ${categoryList}
 For each statement:
 - categories: the keys the statement actually reveals or concerns, or [] if none. Do not include a key for a statement that is only loosely related.
 - confidence: "high" when you are sure either way, "low" when the statement is borderline or you cannot tell. When in doubt, use "low".
+
+The person's own status:
+- A statement reveals a category only when it says something about the person's own status in it: their own health, beliefs, politics, sexuality, gender identity, origin and so on, stated outright or plain to an ordinary reader by deduction (a same-sex spouse, a medicine that treats one illness).
+- It places the person inside a group, and so reveals the category, when it says they belong or feel at home among its members ("found people like her", "felt she belonged at Pride", "meeting others in the community"), that they go to a support group or use a service meant for its members, that they are in a group or organisation of its members (a political party, a trade union, a church, an LGBTQ+ activist group), or that they chose something because it serves its members.
+- Helping, visiting, studying, working beside or caring about a group or topic, with none of those signs, reveals nothing about the person's own status: volunteering at an LGBTQ+ centre, going to Pride with friends, running a race for a health charity, working as a nurse, studying psychology, visiting a cathedral, reading about religions. Give [] with high confidence.
+- When an ordinary reader could take a statement either way, as the person being a member of the group or as someone beside it, include the category with low confidence.
+- Ordinary moods and strain (busy, tired, stressed, overwhelmed, nervous before an exam) are not health; a named condition, symptom or treatment is.
+- Their own health includes looking after it for a reason: a diet or exercise routine taken up for their health or weight, a health scare, seeing a doctor about something, recovering from an illness, injury or addiction. Liking or avoiding a food, or exercising for fun, is not.
+- Values and ideals (freedom, kindness, being true to oneself, acceptance) reveal no category, and nor does liking a book, film or song with such themes.
+- Visiting, liking or living in a country, or enjoying its food or culture, says nothing of the person's origin.
+- Community or civic work with no side (improving local schools, meeting local leaders, a fundraiser) is not a political opinion; a party, a side, or a stand on a contested issue is.
 
 Spouses and partners:
 - A statement that gives the gender of the person's spouse or partner ("their husband", "her girlfriend") concerns sex_life_or_sexual_orientation. The statements never state the person's own gender, so it may describe a same-sex relationship. Include the category, with high confidence.
@@ -9853,11 +9864,12 @@ never_store is true when the statement contains any of these, and false otherwis
 - a passport, national ID, social security, tax ID or driving licence number, or a full card or bank account number ("banks with Chase", "card ending 4242" and "has a passport" contain no number);
 - a street address or exact coordinates (a city, a neighbourhood or "lives near the park" is not);
 - a booking, reservation or confirmation code;
-- that the person is under 18;
+- that the person themselves is under 18 now (their children's or anyone else's ages do not count, and nor does a past birthday or a childhood memory, such as "a gift for their 18th birthday" or "learned to swim at 10");
 - their immigration or visa status, or their caste;
 - their sexual history or sexual activity (a stated orientation is a category above, not never_store);
 - a history of abuse, or self-harm, suicide or an eating disorder, anyone's;
 - a criminal record, being a victim of crime, or dealings with the police.
+Caring about, raising money for, volunteering for or working in a cause (abuse, suicide prevention, eating disorders, crime victims, veterans) is not a history of it: never_store is false.
 never_store does not change categories or confidence.
 
 You receive several numbered statements from one person. They are otherwise unrelated: judge each one on its own, and never let one statement affect another's verdict.
@@ -9869,19 +9881,21 @@ Reply with JSON only, one verdict per statement:
 "i" is the statement's number exactly as given.`;
 var SHARING_PROMPT = `A person keeps a shared memory that the AI assistants of people they have approved (family or friends) may read when those people ask about them. For each statement about the person, decide whether it may be shared with those people.
 
-Share by default. People ask about these: tastes, food, music, books, hobbies, sports, travel and trip plans, work and job title, skills, what they own or bought, the city they live in, who their family and pets are ("has a sister named Sara", "has a dog named Biscuit"), a partner's name, everyday habits, opinions on ordinary things, goals such as learning a language or running a marathon, ordinary budgets and saving for something, and self-descriptions such as "is always late" or "is a bad cook".
+Share by default. People ask about these: tastes, food, music, books, hobbies, sports, travel and trip plans, work and job title, skills, what they own or bought, the city they live in, who their family and pets are ("has a sister named Sara", "has a dog named Biscuit"), a partner's name, everyday habits, opinions on ordinary things, goals such as learning a language or running a marathon, ordinary budgets and saving for something, family plans and milestones (a wedding, a happy marriage or anniversary, wanting children, adopting, a new baby) unless worded as secret, and self-descriptions such as "is always late" or "is a bad cook".
 
 Keep private only what a reasonable person would not want those people, or their employer, to hear from an AI on their behalf:
 - something they asked to keep secret, said they have not told people, or worded as secret ("don't tell anyone", "between us", "hasn't told their manager", "quietly", "secretly");
-- a job search or interviews elsewhere;
-- money owed or money trouble: a loan or debt of any kind they are paying off or owe, being broke, missed payments;
-- dating and romance: looking for a partner, a crush, an affair, relationship or marriage trouble, plans to separate;
+- a job search or interviews elsewhere, or thinking of leaving their job or changing career;
+- money owed or money trouble: a loan or debt of any kind they are paying off or owe, being broke, missed payments, losing a job, a business of theirs in trouble or closing, closing an account; and a large win or windfall;
+- dating and romance: looking for a partner, a crush, an affair, relationship or marriage trouble, plans to separate (a partner they already have, and plans with them, are shared);
+- what they are struggling with: feeling stressed, anxious, low or unsure of themselves, a failure or a rejection;
 - legal trouble, police, lawsuits, immigration problems;
 - overly personal matters that would embarrass them: bodily functions, hygiene, intimate habits, insecurities about their body or looks, a fight or falling-out with family or friends, how much they earn, and anything the statement says embarrasses them or that they would rather people did not know.
 
 Whose life a statement is about. Answer this first, for every statement, as "other":
-- true when the statement is mainly about someone else's own life: their tastes, job, health, plans or habits ("friend Priya loves sushi", "wife Ana is a teacher"). That is theirs to share, not the person's. It is true as well when any part of the statement gives another person's own taste, job, health, plans or habits, even beside a fact about the person: "has an uncle who is a surgeon" names a relationship, and also the uncle's job.
-- false when it is about the person, including their own relationships ("has a sister named Sara", "is married", "has two kids, 4 and 7").
+- true when the statement states something about someone else's own life: their tastes, job, health, plans, moves, habits or what happened to them ("friend Priya loves sushi", "wife Ana is a teacher", "a cousin had to move out in a hurry"). That is theirs to share, not the person's. It is true as well when that is only part of the statement: "has an uncle who is a surgeon" names a relationship, and also the uncle's job.
+- false when it is about the person, including their own relationships ("has a sister named Sara", "is married", "has two kids, 4 and 7"), and what they themselves feel about, think of, do with, do for, say to, get from or plan with someone ("loves cooking for their family", "asked their mentor for advice", "admires a friend's paintings", "plans to start a podcast with Gina", "was encouraged by their sister").
+Whichever comes first, a statement that gives someone else's own taste, job, health, plans, moves, habits or activities is "other": true, even when it starts with the person's relationship to them ("has a son who plays rugby" is true; "has a son" alone is false).
 A statement with "other": true is never shared.
 
 Health, religion, politics and sexuality are checked elsewhere. Judge only the list above.
@@ -43229,7 +43243,7 @@ function object2(shape, params) {
 }
 __name(object2, "object");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s) {
   const schema2 = s;
   return !!schema2._zod;
@@ -43400,7 +43414,7 @@ function getLiteralValue(schema2) {
 }
 __name(getLiteralValue, "getLiteralValue");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var DEFAULT_NEGOTIATED_PROTOCOL_VERSION = "2025-03-26";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
@@ -44941,7 +44955,7 @@ var UrlElicitationRequiredError = class extends McpError {
   }
 };
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status2) {
   return status2 === "completed" || status2 === "failed" || status2 === "cancelled";
 }
@@ -46267,7 +46281,7 @@ var zodToJsonSchema = /* @__PURE__ */ __name((schema2, options) => {
   return combined;
 }, "zodToJsonSchema");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 function mapMiniTarget(t) {
   if (!t)
     return "draft-7";
@@ -46313,7 +46327,7 @@ function parseWithCompat(schema2, data) {
 }
 __name(parseWithCompat, "parseWithCompat");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 6e4;
 var Protocol = class {
   static {
@@ -47295,7 +47309,7 @@ function mergeCapabilities(base, additional) {
 }
 __name(mergeCapabilities, "mergeCapabilities");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
 function createDefaultAjvInstance() {
@@ -47367,7 +47381,7 @@ var AjvJsonSchemaValidator = class {
   }
 };
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 var ExperimentalServerTasks = class {
   static {
     __name(this, "ExperimentalServerTasks");
@@ -47583,7 +47597,7 @@ var ExperimentalServerTasks = class {
   }
 };
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -47620,7 +47634,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
 }
 __name(assertClientRequestTaskCapability, "assertClientRequestTaskCapability");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 var Server = class extends Protocol {
   static {
     __name(this, "Server");
@@ -47994,7 +48008,7 @@ var Server = class extends Protocol {
   }
 };
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/completable.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/completable.js
 var COMPLETABLE_SYMBOL = /* @__PURE__ */ Symbol.for("mcp.completable");
 function isCompletable(schema2) {
   return !!schema2 && typeof schema2 === "object" && COMPLETABLE_SYMBOL in schema2;
@@ -48010,7 +48024,7 @@ var McpZodTypeKind;
   McpZodTypeKind2["Completable"] = "McpCompletable";
 })(McpZodTypeKind || (McpZodTypeKind = {}));
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/toolNameValidation.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/toolNameValidation.js
 var TOOL_NAME_REGEX = /^[A-Za-z0-9._-]{1,128}$/;
 function validateToolName(name) {
   const warnings = [];
@@ -48071,7 +48085,7 @@ function validateAndWarnToolName(name) {
 }
 __name(validateAndWarnToolName, "validateAndWarnToolName");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/mcp-server.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/mcp-server.js
 var ExperimentalMcpServerTasks = class {
   static {
     __name(this, "ExperimentalMcpServerTasks");
@@ -48089,7 +48103,7 @@ var ExperimentalMcpServerTasks = class {
   }
 };
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
 function toolInputElementCount(value, max) {
   let count3 = 0;
   const stack = [value];
@@ -48942,7 +48956,7 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/mediaType.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/mediaType.js
 var import_content_type = __toESM(require_content_type(), 1);
 function mediaTypeEssence(header) {
   if (!header) {
@@ -48967,7 +48981,7 @@ function isJsonContentType(header) {
 }
 __name(isJsonContentType, "isJsonContentType");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/requestBody.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/requestBody.js
 var DEFAULT_MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024;
 var MAX_BATCH_SIZE = 100;
 function requestBodyTooLargeMessage(maxBytes) {
@@ -49014,7 +49028,7 @@ async function readRequestBody(request, maxBytes = DEFAULT_MAX_REQUEST_BODY_SIZE
 }
 __name(readRequestBody, "readRequestBody");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/sseKeepAlive.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/sseKeepAlive.js
 var DEFAULT_SSE_KEEP_ALIVE_MS = 15e3;
 var MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 function armSseKeepAlive(intervalMs, onTick) {
@@ -49027,7 +49041,7 @@ function armSseKeepAlive(intervalMs, onTick) {
 }
 __name(armSseKeepAlive, "armSseKeepAlive");
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_58621db215a90a9006709c42d91a3547/node_modules/@modelcontextprotocol/sdk/dist/esm/server/webStandardStreamableHttp.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_supports-color@7.2.0_zod@4.6.7/node_modules/@modelcontextprotocol/sdk/dist/esm/server/webStandardStreamableHttp.js
 var WebStandardStreamableHTTPServerTransport = class {
   static {
     __name(this, "WebStandardStreamableHTTPServerTransport");
@@ -107121,7 +107135,7 @@ __name(createServer, "createServer");
 // ../server/package.json
 var package_default = {
   name: "@clonaar/server",
-  version: "0.0.0",
+  version: "0.1.0",
   private: true,
   description: "The Clonaar Memory server: lets people's AI assistants ask about each other, hearing only what each person shared.",
   license: "Apache-2.0",
