@@ -582,3 +582,9 @@ withholds 32/193 (5.8%); policy prompt 8/84 (17.9%), 45/193 (6.5%); one-prompt c
 79/193 (32.9%); AIM-style 1/84, 190/193; Presidio 84/84, 3/193. Filter vs policy prompt on the 84
 people-private facts: 8 vs 1 discordant leaks, exact McNemar p = 0.039. The AI panel's consensus agrees with
 the people's majority on 173/183 facts where both decided.
+
+**13, verification (2026-12-15).** The original record is a handwritten notebook: the owner asked each
+volunteer in person and wrote their answers by hand, one column per volunteer (headed "less social",
+"okayish" and "social"), with a dash meaning the same answer for all three. Ten photographed pages are
+kept in `human-study/original-notebook/`. Every one of the 300 rows was compared against
+`ratings-3-people.csv` and all match. The paper describes the method as interviewer-recorded answers.
