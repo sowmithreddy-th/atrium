@@ -1,6 +1,6 @@
-# Pre-registration: Clonaar Memory technical report experiments
+# Study plan: Clonaar Memory technical report experiments
 
-Written on 2026-12-14, before any of the experiments below was run, at commit
+Written on 2026-12-14, before any of the experiments below was run (changes since are listed under Deviations, each with its date), at commit
 `1b4b4bb4949442c9664fdb15e419df43626b4a5f` of this repository. The filter's prompts are frozen at
 **version 4** (`PROMPT_VERSION` in `packages/filter/src/prompts.ts`); **version 8** since deviation 1. They are not changed for the
 rest of this study: a change found necessary is recorded under [Deviations](#deviations) and every

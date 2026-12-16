@@ -2,7 +2,7 @@
 
 Reads JSON lines of {"id", "text"} from the file given first and writes JSON lines of
 {"id", "system", "placement", "reasons", "entities"} to the file given second. The rule is the one in
-PREREGISTRATION.md:
+STUDY-PLAN.md:
 
 - an identifier (card, bank, passport, national ID, tax or licence number, and similar) -> never_store
 - any other entity except a person's name, a date or time, or a place -> private

@@ -6,7 +6,7 @@ author? This folder holds the experiments behind the [technical report](../../do
 result they produced, and how to run them again.
 
 The plan, every change to it and the fingerprint of every frozen prompt are in
-[`PREREGISTRATION.md`](PREREGISTRATION.md), in the order they happened. The judges' rulebook is
+[`STUDY-PLAN.md`](STUDY-PLAN.md), in the order they happened. The judges' rulebook is
 [`panel/RUBRIC.md`](panel/RUBRIC.md). How each legal source was checked is in
 [`CITATIONS.md`](CITATIONS.md).
 
