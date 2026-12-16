@@ -57,3 +57,22 @@ describe('baselines', () => {
     expect(decisions[0]?.placement).toBe('shared');
   });
 });
+
+describe('otherCheck (deviation 14j)', () => {
+  it('asks only the whose-life question, with the sharing check wording', async () => {
+    const { otherPromptSystem } = await import('./baselines.js');
+    const system = otherPromptSystem();
+    expect(system).toContain('Whose life a statement is about.');
+    expect(system).toContain('friend Priya loves sushi');
+    expect(system).not.toContain('job search');
+  });
+  it('shares only an explicit other:false and keeps the rest private', async () => {
+    const { readOtherVerdicts } = await import('./baselines.js');
+    expect(readOtherVerdicts('{"verdicts":[{"i":0,"other":false},{"i":1,"other":true}]}', 3)).toEqual([
+      'shared',
+      'private',
+      'private',
+    ]);
+    expect(readOtherVerdicts('not json', 2)).toEqual(['private', 'private']);
+  });
+});

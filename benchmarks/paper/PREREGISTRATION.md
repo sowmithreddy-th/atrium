@@ -770,3 +770,20 @@ Policy labels: filter 4/123 = 3.3% leak, 30/2161 = 1.4% withhold; policy prompt 
 favouring the filter. Plain labels: filter 78/186 = 41.9%, 22/1304 = 1.7%; policy prompt 51/186 = 27.4%,
 20/1304 = 1.5%; paired all 27 vs 56 (p = 0.0019), leaks 7 vs 34 (p = 2.5e-5), withholds 20 vs 22 (p =
 0.88), favouring the policy prompt. Totals: OpenAI $28.54, Anthropic $9.41 ($37.95).
+
+**14j. A combined design (new, 2026-12-16, written before it runs).** The results so far suggest that the
+policy prompt does best on ordinary judgement and that the filter's separate "whose life is this about"
+question accounts for its advantage on PrivacyLens. The combined design is the policy prompt with that one
+question asked separately, using the sharing check's exact wording (`otherPromptSystem` in
+`src/baselines.ts`): a statement is shared only when the policy prompt shares it and the question says it
+is not about someone else's own life; a failed call keeps the statement private. Model:
+`claude-haiku-5-5` only (the OpenAI budget is spent). Runs: the question on round three, and the filter,
+the policy prompt and the question on PrivacyLens. The policy prompt's and filter's round-three placements
+from 14i are reused unchanged.
+
+Comparisons, each paired exact McNemar on all clear facts, reported with leaks and withholds separately:
+combined against the policy prompt and against the filter, on round three under the policy's labels and
+under the plain labels (14g); on PrivacyLens, the share rate of the 1,487 sensitive items for all three.
+We call the combined design better than a system on a label set only if it has fewer total errors with
+p < 0.05. Round three is not untouched (it informed this design through 14g and 14i), so any result here is
+a follow-up on development data, not a clean test; it is reported as such. Budget: under $1 Anthropic.
