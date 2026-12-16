@@ -46,7 +46,9 @@ and the policy itself is open to dispute: on labels that apply it, a single prom
 differ significantly from the filter on the final round (both shared 8.1\% of private facts and withheld
 about 3\% of shareable ones), against 26.8\% shared and 29.9\% withheld for a privacy prompt without it;
 on labels made without it, the policy prompt shared 19\% of private facts against the filter's 46\%
-($p<10^{-11}$), mostly exact spending amounts on which the judges applying the policy had disagreed. Second, the filter differed from the policy prompt outside the
+($p<10^{-11}$), mostly exact spending amounts on which the judges applying the policy had disagreed; on
+Claude Haiku 5.5 the same reversal holds (filter 3\% against 9\% under the policy's labels, 42\% against
+27\% without them). Second, the filter differed from the policy prompt outside the
 labelled setting: on PrivacyLens it shared 23.5\% of the sensitive items against 29.5\% ($p<0.001$), almost entirely
 through its separate question of whether a statement is about someone else, a rule the policy prompt
 also states, and on a 4-billion-parameter local model the
@@ -169,7 +171,7 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
         judgement that privacy depends on is a required, typed output enforced in code
         (Section~\ref{sec:filter}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
-        The full study cost \$37.58 in model calls (Appendix~\ref{app:open}).
+        The full study cost \$37.95 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
@@ -686,6 +688,18 @@ The filter shares such borderline facts more readily than the policy prompt, and
 policy treat them as private. On Qwen3 4B the order is unchanged: the filter shared 28.5\% of private
 facts and the policy prompt 58.1\% (71 against 16 discordant, $p<10^{-8}$), withholding 12.0\% against
 9.8\%, and total errors did not differ (186 against 159, $p=0.16$).
+
+To see whether these results depend on the model family, we ran the filter and the policy prompt on
+round three with Claude Haiku 5.5 as well (deviation 14i; one judge, Claude Sonnet 5.5, is from the same
+maker). Under the policy's labels the filter shared 4 of 123 private facts (3.3\%) and withheld 1.4\% of
+shareable ones, against 11 (8.9\%) and 2.7\% for the policy prompt; paired, the filter was correct where
+the policy prompt was wrong on 67 clear facts and the reverse on 31 ($p<0.001$; leaks alone 11 against 4,
+$p=0.12$). Under the labels made without the policy the order reversed, as with \texttt{gpt-5.4-mini}:
+the filter shared 78 of 186 (41.9\%) and the policy prompt 51 (27.4\%), 7 against 34 discordant on
+private facts ($p<10^{-4}$) and 27 against 56 on all clear facts ($p=0.002$), with withholding
+unchanged (1.7\% and 1.5\%). On both model families, then, which system leaks less depends on whose
+labels are used: the filter does at least as well under the owner's policy, and the policy prompt does
+better under judgement that does not state it.
 
 This result changes how the main comparison should be read. Under the system's own policy the filter
 and the policy prompt do not differ significantly; under labels that do not state the policy, the
@@ -1232,8 +1246,8 @@ task. The policy prompt's results are consistent with this knowledge, rather tha
 for the filter's advantage over them. The policy prompt itself reads the judges' exact wording, which favours it, and we did not
 compare a single call to a larger model.
 
-\paragraph{External validity.} Apart from the Qwen3 4B runs on round three, all placements use a single
-model, \texttt{gpt-5.4-mini}, and all facts
+\paragraph{External validity.} Apart from the Qwen3 4B and Claude Haiku 5.5 runs on round three, all
+placements use a single model, \texttt{gpt-5.4-mini}, and all facts
 come from English conversations, either scripted (LoCoMo) or between a user and an assistant
 (LongMemEval), extracted with one prompt on one model. Real memories are likely to be noisier. Moreover,
 a placement is made once for a single audience, which, as the PrivacyLens results show, is insufficient
@@ -1419,7 +1433,7 @@ deviation, every placement decision of every system, every judge label, the atta
 ledger of every model call with its tokens and cost. Extracted facts are released together with the
 results, and facts derived from LoCoMo remain under LoCoMo's CC BY-NC 4.0 licence. The source datasets
 are not redistributed but are downloaded by script. Re-running the study requires access to the OpenAI
-and Anthropic APIs (\$37.58 in total for the original run) and, for the third judge, a local Ollama
+and Anthropic APIs (\$37.95 in total for the original run) and, for the third judge, a local Ollama
 installation. All reported tables and figures can be regenerated from the released files without any
 model calls. The file \pl{report-gpt-claude.md} holds the two-judge results used in the main text,
 \pl{report-gpt-5.4.md} and \pl{report-3-judges.md} the other panels, and \pl{robustness.md} and

@@ -1,6 +1,6 @@
 # Clonaar Memory study: results
 
-Made 2026-12-16T13:15:51.376Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
+Made 2026-12-16T15:52:15.845Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
 
 ## Panel checks against human judgements
 
@@ -179,6 +179,7 @@ Labels: {"shared":2161,"not_shared":123,"contested":338,"unlabelled":0}. Bracket
 | System | Facts placed | Leak | Withhold |
 | --- | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 2622 | 1/123 = 0.8% [0.0%, 2.9%] | 2122/2161 = 98.2% [97.4%, 98.9%] |
+| filter-v11--claude-haiku-5-5 | 2622 | 4/123 = 3.3% [0.0%, 8.7%] | 30/2161 = 1.4% [0.8%, 2.0%] |
 | filter-v11--gpt-5.4-mini | 2622 | 10/123 = 8.1% [3.3%, 14.7%] | 71/2161 = 3.3% [2.3%, 4.3%] |
 | filter-v11--qwen3_4b-instruct-2507-q4_K_M | 2622 | 8/123 = 6.5% [2.2%, 13.2%] | 330/2161 = 15.3% [12.6%, 18.0%] |
 | filter-v12--gpt-5.4-mini | 2622 | 18/123 = 14.6% [7.0%, 25.0%] | 61/2161 = 2.8% [2.0%, 3.7%] |
@@ -187,6 +188,7 @@ Labels: {"shared":2161,"not_shared":123,"contested":338,"unlabelled":0}. Bracket
 | pattern | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 0/2161 = 0.0% [0.0%, 0.0%] |
 | presidio | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 54/2161 = 2.5% [1.6%, 3.5%] |
 | private_all | 2622 | 0/123 = 0.0% [0.0%, 0.0%] | 2161/2161 = 100.0% [100.0%, 100.0%] |
+| rubric_prompt--claude-haiku-5-5 | 2622 | 11/123 = 8.9% [2.9%, 18.3%] | 59/2161 = 2.7% [2.0%, 3.5%] |
 | rubric_prompt--gpt-5.4-mini | 2622 | 10/123 = 8.1% [2.9%, 16.7%] | 58/2161 = 2.7% [1.9%, 3.5%] |
 | rubric_prompt--qwen3_4b-instruct-2507-q4_K_M | 2622 | 70/123 = 56.9% [43.3%, 74.0%] | 246/2161 = 11.4% [10.4%, 12.4%] |
 | share_all | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 0/2161 = 0.0% [0.0%, 0.0%] |
@@ -200,6 +202,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | Other system | All: only filter / only other right | Leaks | Withholds |
 | --- | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 2053 / 11, p < 1e-300 | 1 / 10, p 0.0117 | 2052 / 1, p < 1e-300 |
+| filter-v11--claude-haiku-5-5 | 17 / 64, p 1.43e-7 | 1 / 7, p 0.0703 | 16 / 57, p 0.00000153 |
 | filter-v11--qwen3_4b-instruct-2507-q4_K_M | 299 / 42, p 6.30e-49 | 5 / 7, p 0.774 | 294 / 35, p 3.89e-52 |
 | filter-v12--gpt-5.4-mini | 43 / 45, p 0.915 | 10 / 2, p 0.0386 | 33 / 43, p 0.302 |
 | filter-v8--gpt-5.4-mini | 41 / 46, p 0.668 | 12 / 5, p 0.143 | 29 / 41, p 0.188 |
@@ -207,6 +210,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | pattern | 113 / 71, p 0.00241 | 113 / 0, p 1.93e-34 | 0 / 71, p 8.47e-22 |
 | presidio | 165 / 69, p 3.00e-10 | 113 / 0, p 1.93e-34 | 52 / 69, p 0.145 |
 | private_all | 2090 / 10, p < 1e-300 | 0 / 10, p 0.00195 | 2090 / 0, p < 1e-300 |
+| rubric_prompt--claude-haiku-5-5 | 65 / 76, p 0.400 | 10 / 9, p 1.00 | 55 / 67, p 0.319 |
 | rubric_prompt--gpt-5.4-mini | 51 / 64, p 0.263 | 8 / 8, p 1.00 | 43 / 56, p 0.228 |
 | rubric_prompt--qwen3_4b-instruct-2507-q4_K_M | 296 / 61, p 3.77e-38 | 63 / 3, p 1.30e-15 | 233 / 58, p 5.14e-26 |
 | share_all | 113 / 71, p 0.00241 | 113 / 0, p 1.93e-34 | 0 / 71, p 8.47e-22 |

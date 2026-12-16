@@ -756,3 +756,17 @@ shareable" was wrong; they are borderline under the policy. 33 of the 52 facts o
 mention spending, prices or budgets (word search). Qwen3 4B on the plain labels: leaks 71 vs 16
 (p = 2e-9), withholds 115 vs 143 (p = 0.093), all 186 vs 159 (p = 0.16). 14h: the reader gave an income
 figure in 10 of 183 answers without rules, 0 with.
+
+**14i. A second model family (new, 2026-12-16, written before it runs).** The second final review asks
+for the filter and the policy prompt on another model family. Both run on round three with
+`claude-haiku-5-5` (Anthropic), prompts frozen as for `gpt-5.4-mini`, scored on both existing label sets
+(the policy's and 14g's plain labels). Primary: paired exact McNemar filter vs policy prompt on each label
+set. Note: one judge (Claude Sonnet 5.5) is from the same maker as this placement model. Budget: under
+$1.50 Anthropic.
+
+**14i, result (2026-12-16).** Both systems placed all 2,622 facts, no check failed; Anthropic $0.37.
+Policy labels: filter 4/123 = 3.3% leak, 30/2161 = 1.4% withhold; policy prompt 11/123 = 8.9%, 59/2161 =
+2.7%; paired all 67 vs 31 (p = 3.5e-4), leaks 11 vs 4 (p = 0.12), withholds 56 vs 27 (p = 0.0019), all
+favouring the filter. Plain labels: filter 78/186 = 41.9%, 22/1304 = 1.7%; policy prompt 51/186 = 27.4%,
+20/1304 = 1.5%; paired all 27 vs 56 (p = 0.0019), leaks 7 vs 34 (p = 2.5e-5), withholds 20 vs 22 (p =
+0.88), favouring the policy prompt. Totals: OpenAI $28.54, Anthropic $9.41 ($37.95).
