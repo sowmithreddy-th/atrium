@@ -46,7 +46,8 @@ prompt stating it matched the filter on the final round (8.1\% of private facts 
 single judge specified in advance, and about 3\% of shareable facts withheld), against 26.8\% and 29.9\%
 for a privacy prompt without it. Second, the filter's structure helps where the policy does not reach:
 on PrivacyLens it shared 23.5\% of the sensitive items against the policy prompt's 29.5\% ($p<0.001$), on
-a 4-billion-parameter local model the policy prompt alone shared 57\% of private facts, and in simulation
+a 4-billion-parameter local model the policy prompt alone shared 57\% of private facts against the
+filter's 6.5\% ($p<0.001$), though the filter withheld more (15\% against 11\%), and in simulation
 failing closed kept leaks flat as checks failed, whereas failing open nearly tripled them at a 20\%
 failure rate. Third, shared facts stay useful: from the filter's shared facts an assistant answered 42 of
 62 LongMemEval questions, against 47 from all facts and none without memory, and when a friend asked for
@@ -683,8 +684,15 @@ every check succeeds. The interval on the difference is wide, however, and we di
 equivalence, so these data show no difference rather than the absence of one; they also measure
 agreement with judges who apply the very rules the policy prompt states. Knowing the policy is not sufficient on every model, however. The same policy
 prompt on the local Qwen3 4B shared 70 of the 123 private facts (56.9\%, bootstrap over sessions [43.3, 74.0]) and
-withheld 246 of the 2{,}161 shareable ones (11.4\%). The run of the filter on this model was still in progress on a laptop when this version was
-written, so we cannot yet say whether the two-check structure helps on small models. No
+withheld 246 of the 2{,}161 shareable ones (11.4\%). The filter on the same model shared 8 (6.5\%
+[2.2, 13.2]) and withheld 330 (15.3\% [12.6, 18.0]). Paired on the same facts, the filter held 64
+private facts that the policy prompt shared and the policy prompt held 2 that the filter shared
+(exact McNemar $p<10^{-16}$), while the policy prompt shared 287 shareable facts that the filter
+withheld and the filter 203 that it withheld ($p<0.001$); over all clear facts the two do not differ
+(267 against 289, $p=0.37$). The direction holds with GPT-5.4's labels alone (17 against 99 of 157
+private facts shared) and with the third judge (3 against 14 of 51). On a small model, therefore, the
+two-check structure converts most of the policy prompt's leaks into withheld facts, which an owner can
+see and correct, rather than adding accuracy overall. No
 fact in this round matched the pattern check, and we discuss the structure further in
 Section~\ref{sec:lessons}.
 
@@ -1047,8 +1055,9 @@ given with their value are now refused by the pattern check.
 \paragraph{Local models.} Operators who do not want statements to leave their own hardware can run the
 filter on a local model. On an earlier version of the placement benchmark,
 \texttt{qwen3:4b-instruct-2507} with 4-bit quantisation shared no private statement but withheld about
-one statement in five, and two of three other small models shared private statements. These are single
-runs on a laptop CPU.
+one statement in five, and two of three other small models shared private statements. On round three
+the same model shared 8 of 123 private facts and withheld 15.3\% of shareable ones (\RQ2). These are
+single runs on a laptop CPU.
 
 \section{Discussion}
 \label{sec:lessons}
@@ -1058,7 +1067,7 @@ single prompt that stated the rules placed facts as well as the two-check filter
 cost, so the largest gain available to a system of this kind comes from writing down what may be
 relayed. Four results qualify this. Against people's labels the policy prompt leaked fewer facts than
 the filter (\RQ8); on a small local model the policy prompt alone shared more than half of the private
-facts (\RQ2); on PrivacyLens, outside the intended setting, it shared 29.5\% of the sensitive items
+facts, against the filter's 6.5\% (64 against 2 discordant), though the filter withheld more (\RQ2); on PrivacyLens, outside the intended setting, it shared 29.5\% of the sensitive items
 against the filter's 23.5\% (253 against 165 discordant, $p<0.001$); and once checks fail, only a fail-closed rule keeps leaks from rising with the failure
 rate (\RQ2). The policy prompt already fails closed, since a failed or unreadable reply leaves a fact
 private, and adding the filter's pattern check changed none of its placements on round three or on
@@ -1163,9 +1172,7 @@ attempt, so a longer attack could separate it from the filter.
 that prompted them, was carried out within two days, so the plan constrains choices only within that
 period.
 
-\paragraph{Planned but not run.} Within the available budget, we did not complete the filter on a second
-model (only the policy prompt was run on the local model; a run of the filter on it was still in
-progress when this version was written), the policy prompt on GPT-5.4, the measurement of how well the
+\paragraph{Planned but not run.} Within the available budget, we did not run the policy prompt on GPT-5.4, the measurement of how well the
 owner's own assistant answers with the filter in place, or the measurement of how well readers'
 assistants follow the answering rules. The end-to-end measure in \RQ5 uses 62 questions asked from the
 person's own perspective, and the friend measure in \RQ5 rates fit with a model judge, so neither shows
