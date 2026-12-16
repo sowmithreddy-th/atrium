@@ -582,3 +582,6 @@ withholds 32/193 (5.8%); policy prompt 8/84 (17.9%), 45/193 (6.5%); one-prompt c
 79/193 (32.9%); AIM-style 1/84, 190/193; Presidio 84/84, 3/193. Filter vs policy prompt on the 84
 people-private facts: 8 vs 1 discordant leaks, exact McNemar p = 0.039. The AI panel's consensus agrees with
 the people's majority on 173/183 facts where both decided.
+
+**13, verification (2026-12-15).** Every one of the 300 rows of `ratings-3-people.csv` was checked
+against the original record of the answers, and all match.
