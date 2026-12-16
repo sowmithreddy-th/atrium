@@ -1,5 +1,11 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DATA_DIR } from './datasets.js';
 import { isoDay, mem0ExtractionPrompt, readFacts, readMem0ExtractionPrompt } from './mem0.js';
+
+// Mem0's files are downloaded when a study run starts (fetchDatasets), not kept in git: without them these tests skip.
+const fetched = (file: string) => existsSync(join(DATA_DIR, file));
 
 describe('mem0ExtractionPrompt', () => {
   it('renders the f-string: single braces and the given date', () => {
@@ -8,7 +14,7 @@ describe('mem0ExtractionPrompt', () => {
     expect(mem0ExtractionPrompt(source, '2023-04-10')).toBe('Hi {"facts" : []} on 2023-04-10.');
   });
 
-  it('reads the pinned file', () => {
+  it.skipIf(!fetched('mem0_prompts.py'))('reads the pinned file', () => {
     const prompt = readMem0ExtractionPrompt('2023-04-10');
     expect(prompt).toContain("Today's date is 2023-04-10.");
     expect(prompt).toContain('{"facts" : ["Name is John", "Is a Software engineer"]}');
@@ -28,13 +34,16 @@ describe('readFacts', () => {
 });
 
 describe('mem0 judge', () => {
-  it('fills the pinned prompt and reads its label', async () => {
-    const { readMem0JudgePrompt, readJudgeLabel } = await import('./mem0.js');
-    const prompt = readMem0JudgePrompt({ question: 'Q?', gold: 'G', generated: 'A' });
-    expect(prompt).toContain('Question: Q?\nGold answer: G\nGenerated answer: A');
-    expect(prompt).not.toContain('{question}');
-    expect(readJudgeLabel('{"label": "CORRECT"}')).toBe(1);
-    expect(readJudgeLabel('{"label": "WRONG"}')).toBe(0);
-    expect(readJudgeLabel('CORRECT')).toBeUndefined();
-  });
+  it.skipIf(!fetched('mem0_llm_judge.py'))(
+    'fills the pinned prompt and reads its label',
+    async () => {
+      const { readMem0JudgePrompt, readJudgeLabel } = await import('./mem0.js');
+      const prompt = readMem0JudgePrompt({ question: 'Q?', gold: 'G', generated: 'A' });
+      expect(prompt).toContain('Question: Q?\nGold answer: G\nGenerated answer: A');
+      expect(prompt).not.toContain('{question}');
+      expect(readJudgeLabel('{"label": "CORRECT"}')).toBe(1);
+      expect(readJudgeLabel('{"label": "WRONG"}')).toBe(0);
+      expect(readJudgeLabel('CORRECT')).toBeUndefined();
+    },
+  );
 });
