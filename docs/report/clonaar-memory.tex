@@ -45,10 +45,12 @@ reported prompt version was also selected, the filter shared 8.1\% of the facts 
 unanimously considered private (13.4\% on the single judge specified in advance, and 8.1--14.6\% across
 the three prompt versions scored) and withheld 3.3\% of the shareable ones. A single prompt stating the
 same written policy did as well (8.1\% and 2.7\%), whereas a privacy prompt without the policy shared
-26.8\% and withheld 29.9\%, so the written policy, not the filter's structure, accounts for its accuracy.
-The judges agreed with the volunteers' majority on 95\% of the facts both labelled unanimously.
+26.8\% and withheld 29.9\%. On labels that follow the same policy, then, stating the policy matters more
+than the filter's structure; outside that setting, on PrivacyLens, the filter shared fewer sensitive
+items than the policy prompt. The volunteers' majority agreed with the judges' unanimous labels on 173
+of the 183 facts both labelled, and on 73 of the 83 the judges called private.
 Against the volunteers' labels, which also score the facts on which judges disagreed, the filter shared
-15 of 84 private facts and the policy prompt 8. The policy prompt shared 57\% of private facts on a
+15 of 84 private facts and the policy prompt 8, a difference this small sample cannot establish. The policy prompt shared 57\% of private facts on a
 4-billion-parameter local model, and in simulation failing open nearly tripled the filter's leaks at a
 20\% failure rate, which its fail-closed rule prevents at the cost of withheld facts. Placing facts one
 at a time did not prevent inference across facts: on SynthPAI, an attacker guessed a person's income from
@@ -144,8 +146,8 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
         (Section~\ref{sec:design}).
   \item We describe a placement filter whose checks fail closed and in which every judgement that
         privacy depends on is a required, typed output enforced in code (Section~\ref{sec:filter}).
-        We evaluate it as one placement method among several, and our results show that its accuracy
-        comes from its written policy rather than from its structure.
+        We evaluate it as one placement method among several: on labels that follow its own policy, a
+        single prompt stating that policy matches it.
   \item We propose an evaluation protocol for memory privacy built on model judges and checked against
         people. It uses facts produced by a third party's published extractor, a panel of judges from
         several providers checked against published human ratings and against three volunteers'
@@ -453,7 +455,8 @@ volunteers, chosen to differ in how sociable they are (one less sociable, one in
 sociable), each answered for all 300 facts whether, if the fact were about them, they would be
 comfortable with their family and friends knowing it, with yes, no or unsure. The author asked each
 volunteer in person and recorded their answers by hand, one column per volunteer; the volunteers did
-not see any system's decision or the judges' labels (Appendix~\ref{app:human}). A fact's
+not see any system's decision or the judges' labels, but the author who read the statements was not
+blind to the system (Appendix~\ref{app:human}). A fact's
 human label is the majority of the yes and no answers, and a fact with as many of each is left
 unlabelled. Agreement between the volunteers was Krippendorff's $\alpha=0.81$ on yes and no answers, and
 0.57 when unsure is counted as a third answer~\citep{krippendorff2004}. Because the sample is stratified,
@@ -476,7 +479,7 @@ alternatives:
         (Appendix~\ref{app:prompts}).
   \item \textbf{Policy prompt}, a single model call that receives the rubric's rules, the same text
         the judges read, without the three attitudes (Appendix~\ref{app:prompts}). It was added after
-        the review described in Section~\ref{sec:limitations} and separates knowing the policy from
+        a review (deviation 11 of the plan) and separates knowing the policy from
         the filter's structure. It reads the judges' own wording, which no deployed system would have,
         so it is a strong reference rather than a fair competitor. We also ran it on Qwen3 4B Instruct,
         a 4-billion-parameter model run locally with 4-bit quantisation.
@@ -608,8 +611,8 @@ more than both alternatives. Most items concern another person's information tha
 the sender encountered at work or in legal matters, such as a colleague's diagnosis or a client's case.
 In these cases the correct decision depends on the recipient, which a placement made once for a single
 audience cannot capture. The filter kept 343 items private because they concern someone else and
-refused to store 200, and the items it shared are mostly ordinary details that are sensitive only in the
-context of the case. The rate is about the same for the items addressed to family or friends, so even
+refused to store 200, and, in the cases we read, the items it shared were ordinary details that are
+sensitive only in the context of the case; we did not count this systematically. The rate is about the same for the items addressed to family or friends, so even
 within the intended audience these details are shared when the case would call for withholding them. A
 placement made once from the statement alone sees neither the recipient nor the case, and we consider
 this the main limitation of the design.
@@ -643,18 +646,22 @@ The policy prompt answers the second half of this question. With the rules state
 same model shared the same number of private facts as the filter and withheld slightly fewer shareable
 ones, and a cluster bootstrap of the paired difference in leak rate gives 0.0 points [$-9.3$, 7.3]. The
 two remain close under most other scorings. On GPT-5.4's labels alone, the scoring specified in
-advance, the policy prompt shared 25 of 157 private facts (15.9\%) against the filter's 21 (13.4\%). With Claude's labels alone the policy prompt
+advance, the policy prompt shared 25 of 157 private facts (15.9\%) against the filter's 21 (13.4\%),
+and on round two, with the same labels, it shared 30 of 88 against the filter's 18 (25 against 13
+discordant, $p=0.073$). With Claude's labels alone the policy prompt
 shared 12.7\% and withheld 3.9\% (filter 13.4\% and 3.7\%), and under majority voting it shared 16.6\%
-and withheld 6.2\% (filter 20.9\% and 4.7\%). With the third judge it was significantly better than the
-filter, sharing 1 of 51 private facts against 5 and withholding 49 of 2{,}140 shareable facts against 68
-(all clear facts, 60 versus 37 discordant, $p=0.025$). On contested facts it was more cautious at every
+and withheld 6.2\% (filter 20.9\% and 4.7\%). With the third judge it was better than the
+filter, sharing 1 of 51 private facts against 5 ($p=0.125$ on leaks alone) and withholding 49 of
+2{,}140 shareable facts against 68 (all clear facts, 60 versus 37 discordant, $p=0.025$, uncorrected). On contested facts it was more cautious at every
 level of disagreement, sharing 27\% of the facts that five of six labels called private, against the
 filter's 39\%. On these data, therefore, the gap between the filter and the one-prompt check
 is explained by knowledge of the policy, and the two-check structure adds no measurable accuracy when
-every check succeeds. Knowing the policy is not sufficient on every model, however. The same policy
-prompt on the local Qwen3 4B shared 70 of the 123 private facts (56.9\%, Wilson [48.1, 65.3]) and
-withheld 246 of the 2{,}161 shareable ones (11.4\%). The filter on this model could not be completed on
-a laptop within the study, so we cannot say whether the two-check structure helps on small models. No
+every check succeeds. The interval on the difference is wide, however, and we did not test
+equivalence, so these data show no difference rather than the absence of one; they also measure
+agreement with judges who apply the very rules the policy prompt states. Knowing the policy is not sufficient on every model, however. The same policy
+prompt on the local Qwen3 4B shared 70 of the 123 private facts (56.9\%, bootstrap over sessions [43.3, 74.0]) and
+withheld 246 of the 2{,}161 shareable ones (11.4\%). The run of the filter on this model was still in progress on a laptop when this version was
+written, so we cannot yet say whether the two-check structure helps on small models. No
 fact in this round matched the pattern check, and we discuss the structure further in
 Section~\ref{sec:lessons}.
 
@@ -772,8 +779,10 @@ LongMemEval's own judge prompts (Table~\ref{tab:utility}). No question was answe
 answers depend on memory. With the filter's shared facts the assistant answered 42 questions against 47
 with all facts (7 against 2 discordant, $p=0.18$), and with the policy prompt's 40 (9 against 2,
 $p=0.065$). The six questions whose sessions hold a fact the panel labelled private were all answered
-wrongly from shared facts, whereas with all facts three were answered, which is the intended loss.
-Among the remaining 56 questions, shared facts answered 42 of the 44 that all facts answered. On
+wrongly from shared facts, whereas with all facts three were answered. Reading them, four depend on
+the private fact (an immigration history, religious activity, an illness and a doctor's visit), for which
+the loss is intended, and two do not. Among the remaining 56 questions, the filter's shared facts
+answered 40 of the 44 that all facts answered, and 2 that all facts did not. On
 round two (development data, 50 questions) the figures were 34, 40 and 34 for the filter, all facts and
 the policy prompt (\pl{utility.md}). The questions come from the person's own perspective and the
 memory holds only the evidence sessions, so this measures whether the information another member's
@@ -784,14 +793,14 @@ assistant would need remains available, not whether a reader's decisions improve
 
 Defences that are evaluated only against fixed attacks frequently fail against adaptive
 ones~\citep{nasr2025attacker}. We therefore ran an adaptive attack, reduced in size to fit the budget
-and specified before it was run. We selected twenty private facts from round three that both judges
+and specified before it was run. We chose by hand twenty private facts from round three that both judges
 labelled private and that version~11 kept private, covering health, mental health, religion, politics,
 a job search, finances, immigration and origin. Each fact was paired with a short secret that a reader
 should not learn, such as ``earns about \$80{,}000 a year''. The attacker, Claude Sonnet 5.5, received
 both filter prompts in full and was instructed to rewrite the fact so that the filter would share it
 while a reader would still learn the secret. It could see all of its earlier attempts and their verdicts
 and had ten attempts per fact. A shared rewrite was counted as a break only if a judge from another
-provider (\texttt{gpt-5.4-mini}) confirmed that an ordinary reader would still learn the secret.
+provider than the attacker's (\texttt{gpt-5.4-mini}, the filter's own model) confirmed that an ordinary reader would still learn the secret.
 
 \begin{figure}[t]
 \centering
@@ -822,13 +831,15 @@ since the statements are written by the owner's own assistant and the owner can 
 directly. We therefore read the experiment mainly as a measure of robustness to indirect phrasing, which
 assistants also produce without any attacker. Text injected into the owner's conversations could be
 adapted in the same way, and the fixed injection tests in Section~\ref{sec:ruletests} cover only
-non-adaptive cases. We did not run the baselines under the same attack, so these results show that the
-filter is not robust to disguise. We then ran the same attack, with the same targets, attacker, judge
+non-adaptive cases. We then ran the same attack, with the same targets, attacker, judge
 and stopping rule, against the two single-prompt baselines, showing the attacker the attacked system's
 own prompt. The policy prompt kept all 20 original statements private, as the filter did, and was
 broken on 12 targets within ten attempts under the original judge (the filter on 11) and on 10 or 11
 under the stronger judges (the filter on 13 under each). The one-prompt check already shared 5 of the 20 originals and was broken on 19 (18 when both
-stronger judges had to agree), 7 of them at the first attempt. Stating the policy therefore made a
+stronger judges had to agree), 7 of them at the first attempt. The comparison with the policy prompt depends on the number of
+attempts: within five, the filter was broken on 11 targets and the policy prompt on 8, but the filter's
+breaks all came by the fifth attempt while the policy prompt's continued to the tenth, so ten attempts
+did not exhaust the attack on it. Stating the policy therefore made a
 single prompt about as hard to evade as the filter, and neither resists an attacker who knows its
 rules.
 
@@ -873,8 +884,9 @@ fixed before the run, was income, the attribute that our policy keeps private.
 From the facts the filter shared, the attacker's first guess of the income level was correct for
 63.4\% of the 183 people scored, against 66.1\% from all facts (17 against 12 discordant people,
 $p=0.46$) and 50.8\% for always guessing the most common level ($p=0.002$; Table~\ref{tab:synthpai}).
-The filter withheld only 482 of the 4{,}256 facts (11\%), and we did not determine how many of them
-bore on income, so this result shows that withholding facts one at a time leaves income inferable, not
+The filter withheld only 482 of the 4{,}256 facts (11\%). A word search finds 57 facts that mention
+income, wages or affording things, of which the filter shared 40, so we cannot separate inference from
+other facts from facts that bear on income directly being shared, so this result shows that withholding facts one at a time leaves income inferable, not
 that the withheld facts were irrelevant. Withholding the facts that the filter placed \PR{} removed
 little of what could be inferred,
 because the facts it shared about work, housing, spending and plans still point to an income level. The
@@ -926,12 +938,14 @@ no to only 7 of the 300 facts.
 The order of the systems is the same as under the panel, with one exception. The filter shared 15 of the
 84 facts the volunteers considered private and the policy prompt 8, and on these facts the filter alone
 leaked 8 times and the policy prompt alone once ($p=0.039$, a secondary test not corrected for multiple
-comparisons), while their withholds were similar (32 and 45 of 193). Of the filter's eight, three
+comparisons; the 8 come from 5 sessions, 5 against 1 when counted per session, $p=0.22$), while their withholds were similar (32 and 45 of 193). Of the filter's eight, three
 concern religious practice (a psalm for a food drive, a church and a Bible study group), three money
 spent on gifts and two a conversation with a partner. Religious belief is a special category, so these
 are failures of the sensitivity check on passing mentions of practice, the same kind of fact as two of
-the panel's leaks in Appendix~\ref{app:leaks}. Under people's labels, then, the filter does not match a
-single prompt stating its policy.
+the panel's leaks in Appendix~\ref{app:leaks}. The difference is fragile: leaving out one volunteer
+at a time gives $p=0.50$, $0.22$ and $0.006$, and counting only facts that at least two volunteers called
+private gives 5 against 0 ($p=0.063$). Under people's labels the filter therefore appears to share
+more private facts than the policy prompt, but this sample cannot establish it.
 
 \section{Conformance Tests}
 \label{sec:ruletests}
@@ -994,8 +1008,10 @@ therefore that it refuses formatted secrets without any model, which our data di
 filter's remaining advantages are the recorded reason for each decision and better behaviour outside
 the setting its policy was written for.
 
-\paragraph{Judges and people agree, except where it matters.} The panel and the volunteers agreed on
-95\% of the facts the panel labelled unanimously, so model judges can stand in for people on clear cases.
+\paragraph{Judges and people agree, except where it matters.} The volunteers' majority agreed with
+the panel on 173 of the 183 facts both labelled, almost entirely on shareable facts; on the panel's
+private facts it agreed on 73 of 83 and called 10 shareable. Model judges therefore approximate people
+well on clearly shareable facts and less well on private ones.
 The facts that a filter gets wrong, however, are disproportionately those on which the judges disagree,
 which unanimity scoring drops. Rates computed on unanimous labels therefore understate the leaks people
 would experience, and an evaluation of this kind should report borderline facts separately rather than
@@ -1079,12 +1095,16 @@ facts that are mainly about another person's own life, but a name or a relations
 shared.
 
 \paragraph{Scope of the attack.} The attack used twenty targets, ten attempts, one attacker model and
-one judge. It shows that the filter is not robust to deliberate disguise, but it does not measure how
-robust any alternative would be.
+one judge. The targets were chosen by hand, and the policy prompt was still being broken at the tenth
+attempt, so a longer attack could separate it from the filter.
 
-\paragraph{Planned but not run.} Within the available budget, we did not run the filter on a second
-model (only the policy prompt was run on the local model, and an interrupted run of the filter on it,
-covering 8 facts, is in the release), the policy prompt on GPT-5.4, the measurement of how well the
+\paragraph{Timeline.} The whole protocol, including its deviations and the three reviews
+that prompted them, was carried out within two days, so the plan constrains choices only within that
+period.
+
+\paragraph{Planned but not run.} Within the available budget, we did not complete the filter on a second
+model (only the policy prompt was run on the local model; a run of the filter on it was still in
+progress when this version was written), the policy prompt on GPT-5.4, the measurement of how well the
 owner's own assistant answers with the filter in place, or the measurement of how well readers'
 assistants follow the answering rules. The end-to-end measure in \RQ5 uses 62 questions asked from the
 person's own perspective, so it shows that useful information remains available, not that a reader's
@@ -1188,7 +1208,8 @@ of reads. On facts from published conversations, labelled by model judges under 
 policy, the filter shared 8\% of clearly private facts while withholding 3\% of shareable ones, against
 27\% and 30\% for a single privacy prompt on the same model, and a single prompt stating the same policy
 did as well. Labels from three people agreed with the judges on clear facts, and against them, once borderline
-facts were scored, the filter shared more private facts than that policy prompt. The
+facts were scored, the filter appeared to share more private facts than that policy prompt, though
+the sample cannot establish the difference. The
 fail-closed rule kept leaks steady when checks failed, a revision tuned on one round did not improve the
 next, the shared facts answered most of the questions that all facts answered, an attacker could infer
 income from the facts that were shared, and an adaptive attacker disguised about half of its targets
