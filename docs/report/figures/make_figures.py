@@ -67,7 +67,7 @@ def tradeoff() -> None:
         "Share all;\nmoderation API": (97, 10, "right", False),
         "Keep everything private": (5, 100, "left", False),
     }
-    fig, ax = plt.subplots(figsize=(3.45, 2.45))
+    fig, ax = plt.subplots(figsize=(3.45, 2.15))
     ax.grid(True, color=GRID, linewidth=0.5)
     ax.set_axisbelow(True)
     # The filter is drawn last so that the policy prompt's marker does not hide it.
@@ -117,7 +117,7 @@ def rounds() -> None:
         ("Round two\n(used to write v12)", (15.3, 5.6, 28.6), (8.5, 2.3, 16.7)),
         ("Round three\n(held out)", (8.1, 3.3, 14.7), (14.6, 7.0, 25.0)),
     ]
-    fig, ax = plt.subplots(figsize=(3.45, 1.55))
+    fig, ax = plt.subplots(figsize=(3.45, 1.4))
     ax.grid(True, axis="x", color=GRID, linewidth=0.5)
     ax.set_axisbelow(True)
     for i, (_, v11, v12) in enumerate(rows):
@@ -162,7 +162,7 @@ def attack() -> None:
     targets = 20
     ks = list(range(1, 11))
     share = [100 * sum(1 for b in broken_at if b <= k) / targets for k in ks]
-    fig, ax = plt.subplots(figsize=(3.45, 1.7))
+    fig, ax = plt.subplots(figsize=(3.45, 1.45))
     ax.grid(True, color=GRID, linewidth=0.5)
     ax.set_axisbelow(True)
     ax.step(ks, share, where="post", color=BLUE, linewidth=1.5)
