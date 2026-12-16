@@ -1,6 +1,6 @@
 # Clonaar Memory study: results
 
-Made 2026-12-16T03:03:04.173Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
+Made 2026-12-16T13:15:51.376Z from the saved files. Labels from: claude-sonnet-5-5, gpt-5.4.
 
 ## Panel checks against human judgements
 
@@ -180,7 +180,7 @@ Labels: {"shared":2161,"not_shared":123,"contested":338,"unlabelled":0}. Bracket
 | --- | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 2622 | 1/123 = 0.8% [0.0%, 2.9%] | 2122/2161 = 98.2% [97.4%, 98.9%] |
 | filter-v11--gpt-5.4-mini | 2622 | 10/123 = 8.1% [3.3%, 14.7%] | 71/2161 = 3.3% [2.3%, 4.3%] |
-| filter-v11--qwen3_4b-instruct-2507-q4_K_M | 186 | 3/36 = 8.3% [0.0%, 41.2%] | 23/130 = 17.7% [8.2%, 29.9%] |
+| filter-v11--qwen3_4b-instruct-2507-q4_K_M | 2622 | 8/123 = 6.5% [2.2%, 13.2%] | 330/2161 = 15.3% [12.6%, 18.0%] |
 | filter-v12--gpt-5.4-mini | 2622 | 18/123 = 14.6% [7.0%, 25.0%] | 61/2161 = 2.8% [2.0%, 3.7%] |
 | filter-v8--gpt-5.4-mini | 2622 | 17/123 = 13.8% [5.7%, 25.5%] | 59/2161 = 2.7% [1.9%, 3.6%] |
 | moderation | 2622 | 123/123 = 100.0% [100.0%, 100.0%] | 7/2161 = 0.3% [0.0%, 0.7%] |
@@ -200,7 +200,7 @@ Paired exact McNemar tests: on every clear fact, then on the private ones only (
 | Other system | All: only filter / only other right | Leaks | Withholds |
 | --- | --- | --- | --- |
 | aim_style--gpt-5.4-mini | 2053 / 11, p < 1e-300 | 1 / 10, p 0.0117 | 2052 / 1, p < 1e-300 |
-| filter-v11--qwen3_4b-instruct-2507-q4_K_M | 18 / 5, p 0.0106 | 2 / 2, p 1.00 | 16 / 3, p 0.00443 |
+| filter-v11--qwen3_4b-instruct-2507-q4_K_M | 299 / 42, p 6.30e-49 | 5 / 7, p 0.774 | 294 / 35, p 3.89e-52 |
 | filter-v12--gpt-5.4-mini | 43 / 45, p 0.915 | 10 / 2, p 0.0386 | 33 / 43, p 0.302 |
 | filter-v8--gpt-5.4-mini | 41 / 46, p 0.668 | 12 / 5, p 0.143 | 29 / 41, p 0.188 |
 | moderation | 120 / 71, p 0.000482 | 113 / 0, p 1.93e-34 | 7 / 71, p 1.93e-14 |

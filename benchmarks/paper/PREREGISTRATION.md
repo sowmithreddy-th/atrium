@@ -674,3 +674,12 @@ facts 2.16, all facts 4.41, filter-shared 4.25, policy-shared 4.27. Filter-share
 60 of 60 people (sign test p = 1.7e-18); all facts vs filter-shared: 33 vs 18 people, p = 0.049; filter vs
 policy: 21 vs 29, p = 0.32. Results in `data/results/friend.md`. Spend for 14e: OpenAI $0.56, Anthropic
 $0.66; totals OpenAI $24.75, Anthropic $7.89 ($32.64).
+
+**14b, result (recorded after the run, 2026-12-16).** The filter (v11) on Qwen3 4B finished round
+three: 2,622 facts placed, none failed. It was stopped twice by the laptop running out of memory and
+resumed from its saved rows each time; nothing else changed. Two-judge labels: shared 8 of 123 private
+facts (6.5% [2.2, 13.2]) and withheld 330 of 2,161 shareable ones (15.3% [12.6, 18.0]), against the
+policy prompt on the same model at 70 (56.9%) and 246 (11.4%). Paired exact McNemar, filter vs policy
+prompt on Qwen: leaks 64 vs 2, p = 6e-17; withholds 203 vs 287, p = 1.7e-4 (the filter withholds more);
+all clear facts 267 vs 289, p = 0.37. GPT-5.4 alone: 17/157 vs 99/157 shared; three judges: 3/51 vs
+14/51. Reports regenerated (`report*.md`).
