@@ -5,6 +5,7 @@ import {
   isPlacement,
   type Placement,
   type PlacementDecision,
+  SHARING_PROMPT,
 } from '@clonaar/filter';
 import type OpenAI from 'openai';
 
@@ -139,6 +140,62 @@ function promptedBaseline(
         // A failed call leaves the chunk private.
       }
       out.push(...readPlacements(reply, chunk.length, field));
+    }
+    return out;
+  });
+}
+
+/**
+ * The combined design (deviation 14j): the filter's "whose life is this about" question, asked on its own
+ * with the sharing check's exact wording. A statement about someone else's own life is private; every
+ * other one is shared, so this is composed with the policy prompt (shared only when both share).
+ */
+export function otherPromptSystem(): string {
+  const start = SHARING_PROMPT.indexOf("Whose life a statement is about.");
+  const end = SHARING_PROMPT.indexOf('A statement with "other": true is never shared.');
+  if (start < 0 || end < start) throw new Error('The sharing prompt has no "whose life" section.');
+  return `A person keeps a shared memory that the AI assistants of people they have approved (family or friends) may read when those people ask about them. For each statement about the person, decide only whose life it is about.
+
+${SHARING_PROMPT.slice(start, end).trim()}
+
+You receive several numbered statements. Judge each one on its own.
+
+Reply with JSON only, one verdict per statement:
+{"verdicts":[{"i":0,"other":false},{"i":1,"other":true}]}
+"i" is the statement's number exactly as given.`;
+}
+
+/** Reads `{"verdicts": [{i, other}]}`: `other: false` is shared; anything else, or missing, is private. */
+export function readOtherVerdicts(reply: string, count: number): Placement[] {
+  const out: Placement[] = Array.from({ length: count }, () => 'private');
+  try {
+    const parsed = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)) as {
+      verdicts?: { i?: unknown; other?: unknown }[];
+    };
+    for (const entry of parsed.verdicts ?? []) {
+      const index = entry.i;
+      if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count) continue;
+      if (entry.other === false) out[index] = 'shared';
+    }
+  } catch {
+    // Unreadable reply: every statement stays private.
+  }
+  return out;
+}
+
+export function otherCheck(model: ClassifierModel): Filter {
+  const system = otherPromptSystem();
+  return asFilter(async (statements) => {
+    const out: Placement[] = [];
+    for (let start = 0; start < statements.length; start += BATCH) {
+      const chunk = statements.slice(start, start + BATCH);
+      let reply = '';
+      try {
+        reply = await model.complete({ system, user: numbered(chunk) });
+      } catch {
+        // A failed call leaves the chunk private.
+      }
+      out.push(...readOtherVerdicts(reply, chunk.length));
     }
     return out;
   });
