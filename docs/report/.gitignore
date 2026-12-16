@@ -7,3 +7,6 @@
 *.log
 *.out
 *.pdf
+
+# The figures are kept, so the report builds from a fresh copy (and as arXiv builds it).
+!figures/*.pdf

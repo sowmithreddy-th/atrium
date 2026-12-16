@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { type BatchOptions, runAnthropicBatch, worstCaseUsd } from './batch.js';
-import { Meter } from './meter.js';
+import { CAPS, Meter, RESERVE_USD } from './meter.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'batch-'));
 
@@ -93,7 +93,7 @@ describe('runAnthropicBatch', () => {
     const folder = dir();
     writeFileSync(
       join(folder, 'ledger.jsonl'),
-      `${JSON.stringify({ provider: 'anthropic', experiment: 'old', usd: 9.49 })}\n`,
+      `${JSON.stringify({ provider: 'anthropic', experiment: 'old', usd: CAPS.anthropic - RESERVE_USD - 0.01 })}\n`,
     );
     const { client, create } = fakeClient();
     const big = { ...options(folder), maxOutputTokens: 100_000 };

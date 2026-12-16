@@ -85,7 +85,10 @@ describe('Meter', () => {
 
   it('refuses before sending once the cap less the reserve is reached', async () => {
     const file = ledger();
-    writeFileSync(file, `${JSON.stringify({ provider: 'anthropic', usd: 10 - RESERVE_USD })}\n`);
+    writeFileSync(
+      file,
+      `${JSON.stringify({ provider: 'anthropic', usd: CAPS.anthropic - RESERVE_USD })}\n`,
+    );
     const network = vi.fn();
     vi.stubGlobal('fetch', network);
     const call = new Meter(file).fetchFor('anthropic', 'claude-haiku-5-5', 'test');

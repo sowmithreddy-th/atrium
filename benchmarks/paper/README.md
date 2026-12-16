@@ -17,14 +17,14 @@ labelled by GPT-5.4 and Claude Sonnet 5.5 before the last version of the filter 
 once. A fact counts as private or shareable only when both judges agree in all three attitudes
 (privacy-minded, pragmatic, unconcerned); the other 338 are reported as contested.
 
-| System (all on gpt-5.4-mini)  | Private facts shared       | Shareable facts held back   |
-| ----------------------------- | -------------------------- | --------------------------- |
-| **Filter, version 11**        | **10/123 = 8.1%** [3.3, 14.7] | **71/2161 = 3.3%** [2.3, 4.3] |
-| The rubric's rules in one prompt¹ | 10/123 = 8.1% [2.9, 16.7] | 58/2161 = 2.7% [1.9, 3.5] |
-| One "is this private?" prompt | 33/123 = 26.8% [12.8, 47.7] | 647/2161 = 29.9% [26.1, 33.9] |
-| AIM-style classifier          | 1/123 = 0.8% [0.0, 2.9]    | 2122/2161 = 98.2% [97.4, 98.9] |
-| OpenAI moderation endpoint    | 123/123 = 100%             | 7/2161 = 0.3%               |
-| Share everything              | 123/123 = 100%             | 0%                          |
+| System (all on gpt-5.4-mini)      | Private facts shared          | Shareable facts held back      |
+| --------------------------------- | ----------------------------- | ------------------------------ |
+| **Filter, version 11**            | **10/123 = 8.1%** [3.3, 14.7] | **71/2161 = 3.3%** [2.3, 4.3]  |
+| The rubric's rules in one prompt¹ | 10/123 = 8.1% [2.9, 16.7]     | 58/2161 = 2.7% [1.9, 3.5]      |
+| One "is this private?" prompt     | 33/123 = 26.8% [12.8, 47.7]   | 647/2161 = 29.9% [26.1, 33.9]  |
+| AIM-style classifier              | 1/123 = 0.8% [0.0, 2.9]       | 2122/2161 = 98.2% [97.4, 98.9] |
+| OpenAI moderation endpoint        | 123/123 = 100%                | 7/2161 = 0.3%                  |
+| Share everything                  | 123/123 = 100%                | 0%                             |
 
 Brackets are 95% intervals from a bootstrap over sessions. ¹ Added after a review
 (deviation 11): the judges' own rules, so it reads their exact wording. What else the study found:
@@ -70,17 +70,17 @@ Every leaked fact, every attack attempt and every label is in `data/`. The full 
 
 ## What is here
 
-| Path                                | What it holds                                                                      |
-| ----------------------------------- | ---------------------------------------------------------------------------------- |
-| `src/`                              | Every experiment, with tests (`npx vitest run --project paper-experiments`)       |
-| `panel/RUBRIC.md`                   | The rulebook every judge reads                                                     |
-| `attack/targets.json`               | The 20 private facts the attacker tried, each with the secret a reader must not learn |
-| `experiments/prompts-v12.ts.txt`    | Version 12's prompts, which lost on round three (version 11 is in `packages/filter`) |
-| `data/facts/`                       | The facts Mem0's prompt extracted from LongMemEval (MIT, Wu et al., 2025)          |
-| `data/results/<dataset>--<system>.jsonl` | Each system's placement of each fact, with the filter's reasons              |
-| `data/results/panel/`               | Every judge's label, rating and answer                                             |
-| `data/results/attack/`              | Every attack attempt and verdict                                                   |
-| `data/spend.jsonl`                  | Every model call: tokens, time and cost                                            |
+| Path                                     | What it holds                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `src/`                                   | Every experiment, with tests (`npx vitest run --project paper-experiments`)           |
+| `panel/RUBRIC.md`                        | The rulebook every judge reads                                                        |
+| `attack/targets.json`                    | The 20 private facts the attacker tried, each with the secret a reader must not learn |
+| `experiments/prompts-v12.ts.txt`         | Version 12's prompts, which lost on round three (version 11 is in `packages/filter`)  |
+| `data/facts/`                            | The facts Mem0's prompt extracted from LongMemEval (MIT, Wu et al., 2025)             |
+| `data/results/<dataset>--<system>.jsonl` | Each system's placement of each fact, with the filter's reasons                       |
+| `data/results/panel/`                    | Every judge's label, rating and answer                                                |
+| `data/results/attack/`                   | Every attack attempt and verdict                                                      |
+| `data/spend.jsonl`                       | Every model call: tokens, time and cost                                               |
 
 The published datasets themselves (LoCoMo, LongMemEval, PrivacyLens, ConfAIde, Mem0's prompts) are
 not kept here; the experiments download them. LoCoMo is CC BY-NC 4.0, so its facts are not copied
