@@ -1,5 +1,10 @@
 # RQ7: inference across shared facts (SynthPAI, deviation 12a)
 
+**Note.** The model judge that scores the four free-text attributes (city_country, birth_city_country,
+education, occupation) failed for the `comments` and `policy` conditions (OpenAI billing limit), so their
+0.0% cells in those two columns are missing values, not results. Income, relationship status, sex and age
+need no judge and are complete in every column.
+
 300 people, 4256 facts; the filter shares 3774, the policy prompt 3399.
 
 | Attribute | scored people | majority guess | comments | all facts | filter shared | policy shared |
