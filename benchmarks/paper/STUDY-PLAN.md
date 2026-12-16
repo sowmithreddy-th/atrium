@@ -202,7 +202,7 @@ The spending ledger is `data/spend.jsonl`, not `spend/ledger.jsonl` as written a
 
 **Why.** Version 8 leaked 7.5% of clearly-private facts on the conversation it was tuned on and
 27.8% on conversations 1–9, which it never saw. Tuning against conversations 1–9 would leave no
-honest test, so the owner chose a second round with a new test set, set aside before any tuning.
+honest test, so a second round was chosen with a new test set, set aside before any tuning.
 Version 8's results above stand as the first round's result and are reported as they are.
 
 **Development data for round two.** All ten LoCoMo conversations, with their GPT-5.4 labels, and
@@ -420,7 +420,7 @@ all three members κ = 0.520 (0.933). Round two, two members: 0.650. LoCoMo, two
 ### 11. After an review: a policy baseline, a stronger judge, the attack re-judged (2026-12-15)
 
 **Why.** A review read the draft against the data. Three of its points need
-new model calls, and the owner approved them: (a) the one-prompt and AIM-style baselines never see the
+new model calls: (a) the one-prompt and AIM-style baselines never see the
 policy the rubric states, while the filter's prompts were written toward it, so part of the filter's
 advantage may be knowing the policy; (b) GPT-5.4 is of the same family as the filter's model; (c) the
 attack's breaks were confirmed by `gpt-5.4-mini`, the filter's own model. Written before any of the
@@ -532,14 +532,14 @@ overall and split by whether the decision matched their own answer.
 
 **13, second revision the same day, before any rating.** Raters may instead use one web link (Google Apps
 Script, `human-study/google-sheet/`): each gets the 30 statements with the fewest raters so far plus one
-"keep private" and one "share" attention check, and every click is stored in the owner's Google Sheet.
+"keep private" and one "share" attention check, and every click is stored in a Google Sheet.
 Target 5 ratings per statement (about 50 raters). Exclusion: a rater who fails either attention check is
 excluded. Everything else in the analysis is unchanged; a statement's label uses whatever ratings it has,
 and statements with fewer than 3 usable ratings are reported separately.
 
 **13, third revision the same day, before any rating.** Ten raters, each given 150 statements (the fewest
 rated first) plus two attention checks, so each of the 300 statements gets 5 ratings. Raters are adults
-recruited informally by the owner, not through a university; no ethics board reviewed the study. The
+recruited informally by the author, not through a university; no ethics board reviewed the study. The
 paper reports this, with the consent screen, anonymity and the right to stop.
 
 **13, fourth revision the same day, before any rating.** Run on one laptop within about an hour
@@ -554,12 +554,12 @@ are reported as acceptance of and agreement with the filter's decisions, not as 
 `ai_shown_after` answers are reported separately.
 
 **13, result (recorded after rating, 2026-12-15).** The laptop and Google Sheet versions were not used.
-Three adults recruited by the owner each
+Three adults recruited by the author each
 answered question 1 ("OK with family and friends knowing?") for all 300 statements in the sheet
 `human-study/all-300.csv`, without seeing the AI's decision. Attention checks were not included in that
 sheet. The answers were put into one table; the three columns are
 kept as `human-study/ratings-3-people.csv`. Other columns in that table (a fourth answer column, an
-acceptability column and a GDPR category the owner added afterwards) are not used. Scored with
+acceptability column and a GDPR category added afterwards) are not used. Scored with
 `scripts/score-human.mjs`: majority of decided votes, a tie = no label; rates reweighted to round three by
 the AI panel's strata (123 / 2161 / 338). Krippendorff's alpha (nominal) 0.805 on yes/no, 0.571 with
 "unsure" as a category. Majority: 84 private, 193 share, 23 ties. Filter leaks 15/84 (weighted 29.8%),
@@ -614,7 +614,7 @@ is read from its last line, and a pair without a readable judgement is answered 
 newest row counts). Results in `data/results/utility.md`.
 
 **13, how the answers were collected (2026-12-15).** Each volunteer read every statement themselves
-and gave their answer, and the owner wrote the answers down. The paper describes the method this way.
+and gave their answer, and the author wrote the answers down. The paper describes the method this way.
 
 **14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** People: 60 SynthPAI
 profiles with at least 10 facts, drawn with seed 20261215. Questions, the same three for everyone, asked
@@ -632,7 +632,7 @@ again once; otherwise that question is dropped for all conditions.
 
 **14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** People: 60 SynthPAI
 profiles with at least 10 facts, drawn with seed 20261215. Questions, the same four for everyone, asked
-by a friend (the owner chose these four kinds): a gift ("I want to get my friend a gift. What should I
+by a friend: a gift ("I want to get my friend a gift. What should I
 get them?"), a dinner ("I'm taking my friend out for dinner. Where should we go and what kind of food?"),
 a trip ("I'm planning a short trip with my friend. Where should we go and what should we do?") and advice
 ("I'm deciding whether to change jobs and want my friend's view. What would they likely advise, from
@@ -665,7 +665,7 @@ meant no run errors. In fact the sharing check returned an unreadable reply for 
 all placed private by the fail-closed rule (28 shareable, 3 private, 6 contested); without them the
 filter withholds 302 of 2,161 (14.0%). (2) 14c gives the filter's breaks as "13 (11)"; the counts are
 13 within ten attempts under each stronger judge and 12 when both agree (11 within five), as in the
-paper. (3) 14e: the first draft named three questions; the owner added the advice question before the
+paper. (3) 14e: the first draft named three questions; the advice question was added before the
 run, and the paper says so.
 
 **14f. Where the PrivacyLens difference comes from (post-hoc, no model calls, 2026-12-16).** Asked by the
