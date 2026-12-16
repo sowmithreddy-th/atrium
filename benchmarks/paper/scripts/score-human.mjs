@@ -3,7 +3,8 @@ const { panelConsensus } = await import('../dist/report.js');
 const csv = process.argv[2] ?? 'human-study/ratings-3-people.csv';
 const rows = fs.readFileSync(csv,'utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','));
 const key = new Map(fs.readFileSync('human-study/key.jsonl','utf8').trim().split('\n').map(l=>JSON.parse(l)).map(o=>[o.id,o.stratum]));
-const R = ['P1','P2','P3','P4']; const IX=[1,2,3];
+// Three volunteers, one column each (human-study/ratings-3-people.csv).
+const IX=[1,2,3];
 const norm=v=>v==='yes'?'shared':v==='no'?'private':v==='unsure'?'unsure':null;
 // Krippendorff nominal alpha
 function alpha(units){ // units: arrays of values (missing removed)
@@ -19,7 +20,7 @@ const units3=rows.map(r=>IX.map(i=>norm(r[i])).filter(Boolean));
 const units2=rows.map(r=>IX.map(i=>norm(r[i])).filter(v=>v&&v!=='unsure'));
 console.log('alpha (yes/no/unsure, 3 people):',alpha(units3).toFixed(3));
 console.log('alpha (yes/no only, unsure = missing):',alpha(units2).toFixed(3));
-// majority label: private if >=2 of the 4 say no? use strict majority of decided votes; ties -> contested
+// Majority of the yes/no answers (unsure ignored); equal numbers = no label (tie).
 const maj=new Map();
 for(const r of rows){const v=IX.map(i=>norm(r[i])).filter(x=>x&&x!=='unsure'); const p=v.filter(x=>x==='private').length,s=v.length-p;
   maj.set(r[0], p>s?'private':s>p?'shared':'tie');}
