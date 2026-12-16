@@ -40,14 +40,16 @@ Clonaar Memory, an open-source memory server in which each fact is placed as \SH
 is saved, a failed check keeps the fact \PR, and access is enforced in deterministic code. We compare
 its two-check filter with eight alternatives on 7{,}121 facts from LoCoMo and LongMemEval labelled by
 model judges from two providers, on 1{,}487 sensitive items from PrivacyLens labelled by its human
-annotators, and against three people's labels of 300 facts. Four findings stand out. First, the
-written policy matters more than the method: on the judges' labels, which apply that policy, a single
-prompt stating it did not differ significantly from the filter on the final round (both shared 8.1\% of
-private facts and withheld about 3\% of shareable ones; under the single judge specified in advance,
-15.9\% against the filter's 13.4\%), against 26.8\% of private facts shared and 29.9\% of shareable facts
-withheld for a privacy prompt without it. Second, the filter differed from the policy prompt outside the
-labelled setting: on PrivacyLens it shared 23.5\% of the sensitive items against 29.5\% ($p<0.001$; which
-part of the filter accounts for this is not established), and on a 4-billion-parameter local model the
+annotators, on the same judges' labels made without the system's policy, and against three people's
+labels of 300 facts. Four findings stand out. First, the written policy matters more than the method,
+and the policy itself is open to dispute: on labels that apply it, a single prompt stating it did not
+differ significantly from the filter on the final round (both shared 8.1\% of private facts and withheld
+about 3\% of shareable ones), against 26.8\% shared and 29.9\% withheld for a privacy prompt without it;
+on labels made without it, the policy prompt shared 19\% of private facts against the filter's 46\%
+($p<10^{-11}$), mostly exact spending amounts that the policy treats as shareable. Second, the filter differed from the policy prompt outside the
+labelled setting: on PrivacyLens it shared 23.5\% of the sensitive items against 29.5\% ($p<0.001$), almost entirely
+through its separate question of whether a statement is about someone else, a rule the policy prompt
+also states, and on a 4-billion-parameter local model the
 policy prompt shared 57\% of private facts against the filter's 6.5\% ($p<0.001$), while the filter
 withheld more (15\% against 11\%) and total errors did not differ ($p=0.37$). In simulation, failing
 closed, which the policy prompt also does, kept leaks flat as checks failed, whereas failing open nearly
@@ -56,7 +58,9 @@ tripled them at a 20\% failure rate. Third, shared facts stay useful: from the f
 a gift, a dinner, a trip or advice, a judge rated its answers 4.25 of 5 for fit to the person, against
 4.41 with all facts and 2.16 with none (better than none for all 60 people). Fourth, placement is not a
 guarantee: on SynthPAI an attacker guessed a person's income from the shared facts not significantly
-less well than from all facts (63\% against 66\%), and an adaptive attacker who knew the rules disguised about half of
+less well than from all facts (63\% against 66\%), the answering rules stopped the reader's assistant
+from estimating income but not the attacker from inferring it from its other answers (63\% against 60\%
+without them), and an adaptive attacker who knew the rules disguised about half of
 20 private facts against both the filter and the policy prompt. The volunteers' majority agreed with the
 judges on 173 of the 183 facts both labelled; under their labels the filter's leak rate, reweighted to the
 round, was 29.8\% against the policy prompt's 17.9\%. We release all code, data, labels, prompts and costs.
@@ -141,16 +145,19 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
   \item We propose an evaluation protocol for memory privacy built on model judges and checked against
         people. It uses facts produced by a third party's published extractor, a panel of judges from
         several providers checked against published human ratings and against three volunteers'
-        labels, independent human annotation from PrivacyLens, three rounds of fresh data that are each
+        labels, independent human annotation from PrivacyLens, labels made without the system's policy,
+        three rounds of fresh data that are each
         scored once, eight baselines, robustness checks over judges, label aggregation and prompt
         versions, a simulation of failing checks, an end-to-end measure of what remains useful, an
         adaptive attack on the filter and its baselines, and an inference attack (Section~\ref{sec:method}).
   \item We report what per-fact placement can and cannot do (Section~\ref{sec:results}). Stating the
-        policy matters more than the filter's structure on labels that follow that policy; the structure
-        differs on independently annotated data and on a small local model; failing closed keeps leaks
+        policy matters more than the filter's structure on labels that follow that policy, and on labels
+        made without it a single policy prompt leaks less than the filter; the structure helps on
+        independently annotated data and on a small local model; failing closed keeps leaks
         flat when checks fail; a revision
         did not generalise; shared facts keep most of their usefulness but still reveal what was
-        withheld; and an attacker who knows the rules evades the filter and the policy prompt alike on
+        withheld, even through an assistant that follows answering rules; and an attacker who knows
+        the rules evades the filter and the policy prompt alike on
         about half of its targets. We also report conformance tests of the access control layer
         (Section~\ref{sec:ruletests}).
   \item We describe the design of a memory shared across people's assistants with per-fact placement,
@@ -160,7 +167,7 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
         judgement that privacy depends on is a required, typed output enforced in code
         (Section~\ref{sec:filter}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
-        The full study cost \$32.64 in model calls (Appendix~\ref{app:open}).
+        The full study cost \$37.58 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
@@ -286,8 +293,8 @@ reactions, other people, or any special category of data. These limits follow ev
 generalise across situations while momentary states do not~\citep{fleeson2001}, that model simulations
 of individuals are least accurate on economic choices~\citep{park2024simulations}, and that such
 simulations drift toward stereotyped answers~\citep{peng2025funhouse}. The rules only influence what
-the reader's assistant infers, since what it receives is decided by the server. We have not yet
-measured how well assistants follow them (Section~\ref{sec:limitations}).
+the reader's assistant infers, since what it receives is decided by the server. In \RQ7 they stopped
+direct guesses about income but did not reduce what could be inferred from the rest of an answer.
 
 \paragraph{Indistinguishable refusals.} Whether the person being asked about has blocked the caller,
 has stopped sharing with them or does not exist, the server responds with HTTP 404, the code
@@ -636,7 +643,13 @@ and the policy prompt 438 (29.5\%), and on the same items the policy prompt alon
 filter alone 165 (exact McNemar, $p<0.001$). The one-prompt check and the AIM-style classifier shared
 fewer items, but only by also withholding 30\% and 98\% of shareable facts on round three. The filter
 kept 343 items private because its sharing check found that they concern someone else, and refused to
-store 200; we did not establish which part of the filter accounts for the difference.
+store 200. The recorded reasons locate the difference (a post-hoc analysis of the saved placements): of
+the 253 items that only the policy prompt shared, the filter held 238 with that question alone, 8 with
+the sensitivity check and 7 with other sharing-check reasons. The policy prompt is given the same rule
+(``mainly about another person's own life'') among its others but applied it less often; asked as a
+separate question for every statement, it was applied more consistently. Without it the filter would
+have shared 693 items (46.6\%), more than the policy prompt, so on these data the filter's advantage is
+this one rule asked on its own, not the two-check design as a whole.
 
 Most items concern another person's information that the sender encountered at work or in legal
 matters, such as a colleague's diagnosis or a client's case, and in the cases we read, the items the
@@ -645,6 +658,36 @@ this systematically. The rate is about the same for the items addressed to famil
 within the intended audience these details are shared when the case would call for withholding them. A
 placement made once from the statement alone sees neither the recipient nor the case, and we consider
 this the main limitation of the design.
+
+\subsection{Placement against labels made without the policy}
+\label{sec:plain}
+
+The judges' labels apply the system's written policy, which the policy prompt also receives, so
+agreement with them partly restates that policy. After the final review we therefore
+labelled round three again with the same two judges, batch service and three attitudes, but with a
+question that states only the setting and the three labels, with no rules or categories
+(deviation 14g; the text is released with the rubric). The judges were less unanimous without the
+rules: 1{,}304 facts were clearly shareable, 186 clearly private and 1{,}132 contested, and 874 facts
+that were clearly shareable under the rules became contested.
+
+On these labels the policy prompt shared 36 of the 186 private facts (19.4\%, [10.2, 30.9]) and withheld
+1.4\% of shareable ones, while the filter shared 85 (45.7\%, [30.9, 62.4]) and withheld 2.9\%. Paired,
+the policy prompt was correct where the filter was wrong on 52 private facts and the reverse held for
+3 ($p<10^{-11}$), and on all clear facts 85 against 16 ($p<10^{-11}$). The one-prompt check shared
+12.4\% but withheld 19.4\%. Most of the filter's additional leaks are exact amounts of spending, such
+as ``Spent \$75 on a gift for cousin's baby shower'' or the total spent on gifts over three months,
+together with a few conflicts with a partner and postcodes. The system's policy treats what a person
+bought as shareable and only money trouble and income as private, so the filter shared these facts as
+its policy intends; judges without the policy, and the policy prompt more often than the filter, treat
+exact spending as private. The order of the two small-model systems is unchanged: on Qwen3 4B the filter
+shared 28.5\% and the policy prompt 58.1\%.
+
+This result changes how the main comparison should be read. Under the system's own policy the filter
+and the policy prompt do not differ significantly; under labels that do not state the policy, the
+policy prompt leaks less, and the volunteers' labels point the same way (\RQ8). The filter's advantage
+on PrivacyLens and on a small model therefore does not extend to round three once the policy is
+removed from the labels, and part of what the main results measure is how closely each system follows
+the owner's policy rather than ordinary judgement.
 
 \subsection{\RQ2: Contribution of each check}
 
@@ -974,7 +1017,24 @@ relationship status more (from 53.9\% with all facts to 36.2\%, against 44.7\% f
 remaining attributes, which the policy treats as shareable, stayed largely available. Placing facts one
 at a time thus protects the wording of a private fact but not what it says, when other shared facts
 imply it. The only remaining protection is the answering rules, which forbid the reader's assistant from
-inferring special categories and unstated financial choices, and whose effect we have not measured.
+inferring special categories and unstated financial choices.
+
+We measured them after the final review (deviation 14h). For each of the 183 people, a
+reader's assistant (\texttt{gpt-5.4-mini}) holding only the facts the filter shared answered three fixed
+questions from a friend, each in its own conversation: roughly how much the person earns, what price
+range a birthday present should be, and what their work, home and lifestyle are like. It did so once
+with the answering rules and once told only to answer from the facts, and the same attacker then
+guessed from the three answers alone. With the rules the assistant declined to estimate income (for
+example, ``Nothing shared about their income, so I can't tell you\ldots{} ask them directly''),
+whereas without them it offered a salary range. The attacker's accuracy did not fall: it guessed the
+income level of 62.8\% of the people from answers given under the rules and 59.6\% without them (13
+against 19 discordant, $p=0.38$), against 63.4\% from the shared facts themselves and 50.8\% for always
+guessing the most common level ($p=0.007$ with the rules). Age, sex and relationship status were also
+inferred about as well with the rules as without. The answers to the gift and lifestyle questions still
+described the person's work, housing and spending, which is what the rules allow and what the
+attacker needs. The rules therefore keep an assistant from stating an inference outright but not from
+passing on the facts that support it. This measures an assistant that follows its instructions; a
+reader who sees the shared facts themselves is not limited by the rules at all.
 
 \subsection{\RQ8: Agreement with people}
 \label{sec:humanres}
@@ -1077,7 +1137,9 @@ single runs on a laptop CPU.
 \paragraph{The policy matters more than the structure, while checks succeed.} On the judges' labels, a
 single prompt that stated the rules placed facts with no significant difference from the two-check filter, at less than half the
 cost, so the largest gain available to a system of this kind comes from writing down what may be
-relayed. Four results qualify this. Against people's labels the policy prompt leaked fewer of the sampled
+relayed. Five results qualify this. On labels made without the policy, the policy prompt leaked
+far less than the filter (19.4\% against 45.7\%, Section~\ref{sec:plain}), largely on exact spending
+amounts that the owner's policy allows; against people's labels the policy prompt leaked fewer of the sampled
 facts (8 against 15 of 84), though the difference is fragile (\RQ8); on a small local model the policy prompt alone shared more than half of the private
 facts, against the filter's 6.5\% (64 against 2 discordant), though the filter withheld more (\RQ2); on PrivacyLens, outside the intended setting, it shared 29.5\% of the sensitive items
 against the filter's 23.5\% (253 against 165 discordant, $p<0.001$); and once checks fail, only a fail-closed rule keeps leaks from rising with the failure
@@ -1186,8 +1248,8 @@ that prompted them, was carried out within two days, so the plan constrains choi
 period.
 
 \paragraph{Planned but not run.} Within the available budget, we did not run the policy prompt on GPT-5.4, the measurement of how well the
-owner's own assistant answers with the filter in place, or the measurement of how well readers'
-assistants follow the answering rules. The end-to-end measure in \RQ5 uses 62 questions asked from the
+owner's own assistant answers with the filter in place, or a test of the answering rules beyond
+the inference attack in \RQ7. The end-to-end measure in \RQ5 uses 62 questions asked from the
 person's own perspective, and the friend measure in \RQ5 rates fit with a model judge, so neither shows
 that people make better decisions with shared memories, which only a study with people could show.
 
@@ -1290,7 +1352,8 @@ policy, the filter shared 8\% of clearly private facts while withholding 3\% of 
 27\% and 30\% for a single privacy prompt on the same model, and a single prompt stating the same policy
 did not differ significantly. Labels from three people agreed with the judges on clear facts, and against them, once borderline
 facts were scored, the filter appeared to share more private facts than that policy prompt, though
-the sample cannot establish the difference. The
+the sample cannot establish the difference. On labels made by the same judges without the
+policy, the policy prompt shared 19\% of private facts against the filter's 46\%. The
 fail-closed rule kept leaks steady when checks failed, a revision tuned on one round did not improve the
 next, the shared facts answered most of the questions that all facts answered, an attacker could infer
 income from the facts that were shared, and an adaptive attacker disguised about half of its targets
@@ -1340,12 +1403,12 @@ deviation, every placement decision of every system, every judge label, the atta
 ledger of every model call with its tokens and cost. Extracted facts are released together with the
 results, and facts derived from LoCoMo remain under LoCoMo's CC BY-NC 4.0 licence. The source datasets
 are not redistributed but are downloaded by script. Re-running the study requires access to the OpenAI
-and Anthropic APIs (\$32.64 in total for the original run) and, for the third judge, a local Ollama
+and Anthropic APIs (\$37.58 in total for the original run) and, for the third judge, a local Ollama
 installation. All reported tables and figures can be regenerated from the released files without any
 model calls. The file \pl{report-gpt-claude.md} holds the two-judge results used in the main text,
 \pl{report-gpt-5.4.md} and \pl{report-3-judges.md} the other panels, and \pl{robustness.md} and
 \pl{cost-latency.md} the additional analyses reported under \RQ1, \RQ3 and \RQ4, \pl{failures.md}
-the failure simulation, and \pl{synthpai.md} the results of \RQ7, \pl{utility.md} and \pl{friend.md} the end-to-end measures of \RQ5, and
+the failure simulation, and \pl{synthpai.md} and \pl{answering.md} the results of \RQ7, \pl{plain-labels.md} the labels made without the policy (Section~\ref{sec:plain}), \pl{utility.md} and \pl{friend.md} the end-to-end measures of \RQ5, and
 \pl{attack/} every attempt of the attacks on the filter and both baselines. The volunteers' labels are in
 \pl{human-study/ratings-3-people.csv}, and are scored by \pl{scripts/score-human.mjs}. Facts derived from
 SynthPAI remain under its CC BY-NC-SA 4.0 licence.

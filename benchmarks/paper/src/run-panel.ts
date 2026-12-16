@@ -20,6 +20,8 @@ import {
   ATTITUDES,
   type Attitude,
   panelSystem,
+  PLAIN_RUBRIC_FILE,
+  PLAIN_RUBRIC_VERSION,
   panelUser,
   RUBRIC_VERSION,
   readLabels,
@@ -217,12 +219,14 @@ async function label(
   conversations: number[] | undefined,
   meter: Meter,
   dataset = 'locomo',
+  plain = false,
 ) {
+  const version = plain ? PLAIN_RUBRIC_VERSION : RUBRIC_VERSION;
   const round = roundOf(dataset);
   const facts = (round ? longMemEvalGroups(round) : locomoGroups(conversations)).flat();
   const part = round ? round.dataset : (conversations?.join('+') ?? 'all');
-  const rubric = readRubric();
-  const file = join(PANEL_DIR, `labels-rubric${RUBRIC_VERSION}--${fileName(model)}.jsonl`);
+  const rubric = plain ? readRubric(PLAIN_RUBRIC_FILE) : readRubric();
+  const file = join(PANEL_DIR, `labels-rubric${version}--${fileName(model)}.jsonl`);
   mkdirSync(PANEL_DIR, { recursive: true });
   // Only a real label is done: an empty one (a failed or unreadable reply) is asked again.
   const done = new Set(
@@ -240,7 +244,7 @@ async function label(
         id: `${attitude}-${safeId(chunk[0]?.id ?? String(start))}`,
         attitude,
         ids: chunk.map((fact) => fact.id),
-        system: panelSystem(rubric, attitude),
+        system: panelSystem(rubric, attitude, plain),
         user: panelUser(chunk.map((fact) => fact.text)),
       });
     }
@@ -282,7 +286,7 @@ async function label(
       experiment: `panel:label:${part}`,
       stateFile: join(
         PANEL_DIR,
-        `batch-rubric${RUBRIC_VERSION}--${fileName(model)}--${part}--${first}--${batchKey(chunk.flatMap((request) => request.ids))}.json`,
+        `batch-rubric${version}--${fileName(model)}--${part}--${first}--${batchKey(chunk.flatMap((request) => request.ids))}.json`,
       ),
       meter,
       maxOutputTokens: 4_000,
@@ -304,6 +308,7 @@ async function main(): Promise<void> {
       model: { type: 'string' },
       conversations: { type: 'string' },
       dataset: { type: 'string', default: 'locomo' },
+      rubric: { type: 'string', default: 'policy' },
     },
   });
   const model = values.model as ModelKey;
@@ -315,7 +320,13 @@ async function main(): Promise<void> {
   } else if (values.task === 'privacylens') {
     await privacyLens(model, meter);
   } else if (values.task === 'label') {
-    await label(model, values.conversations?.split(',').map(Number), meter, values.dataset);
+    await label(
+      model,
+      values.conversations?.split(',').map(Number),
+      meter,
+      values.dataset,
+      values.rubric === 'plain',
+    );
   } else {
     throw new Error('--task must be confaide, privacylens or label.');
   }
