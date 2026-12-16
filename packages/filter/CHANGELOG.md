@@ -1,0 +1,66 @@
+# @clonaar/filter
+
+## 0.1.0
+
+### Minor Changes
+
+- 1708680: Asking about people now works the way a plan for a group needs, and sends only what the question needs.
+  - **Several people in one call.** The assistant tool is now `ask_about_people`: everyone a question is about, up to 6 (a dinner, a trip, a gift from all of them), each checked on their own. Someone who cannot be asked reads `available: false`, whatever the reason. Core has `askMany`. The instructions to paste into each assistant name the new tool; paste them again. An assistant keeps the list of tools it saw when it connected: in Claude, open Plugins, press ⋯ beside Clonaar Memory and choose Refresh tools list; in ChatGPT, start a new chat, and if it still reports a missing tool, in ChatGPT open Settings → Plugins → Clonaar Memory, choose Uninstall and add it again. Until then it reports "Tool not found".
+  - **Only what bears on the question.** The server's model reads each person's shared facts against the question and sends at most 5, most useful first, instead of the 10 that shared the most words with it. If the model cannot check just then, nothing is sent and the answer says Clonaar Memory could not check (`could_not_check` in the tool, `unchecked: true` from `POST /v1/ask`), so it is never mistaken for "shared nothing". The filter has `selectRelevant`; a `Placer` without it keeps the word ranking. `POST /v1/ask` now returns 5 by default.
+- cf01c25: A new fact that changes an earlier one now replaces it, so the two do not contradict each other for
+  good. When someone saves "Moved to Delhi" after "Lives in Pune", one request to the model compares the
+  new facts with up to 40 earlier ones (all of them when there are few, else those sharing the most
+  words) and answers for each: the same in other words (not kept again, `already`), an update (it
+  replaces the earlier fact), or separate (both kept). Every failure, unclear reply or doubt keeps both,
+  because a fact wrongly replaced is the costly mistake.
+
+  A replaced fact is set aside, not deleted: no list, search, recall or reader sees it, the owner's
+  assistants included. The account page shows it folded under **Replaced** with what replaced it and a
+  **Restore** button, and the save message says when a fact changed an earlier one. Deleting the newer
+  fact brings the earlier one back. A fact the owner chose to keep private stays private in its new
+  form.
+
+  An answer to one of the account page's questions is compared the same way: it is always kept, and
+  it replaces another fact it changes. A fact an earlier answer replaced comes back when a new answer to
+  that question no longer changes it.
+
+  `remember` results gain `replaces` (the earlier memory); the REST API returns it, the save tool tells
+  the assistant `replaced`, and both clients read it. A `Placer` may offer `relateMany`; without it every
+  fact is kept as before. `ClonaarMemoryStore` gains `setReplaced` and a `replaced` filter on `listMemories`,
+  and the SQLite store adds two columns.
+- 9fb9479: Add `createFilter`, which places statements about a person as `shared`, `private` or `never_store`
+  using two model checks, with adapters for Anthropic and OpenAI-compatible APIs.
+- 3291727: The filter's prompts are at version 11, measured on facts from published conversations it was never
+  tuned on: it shared 8% of facts two independent judges held private and held back 3% of shareable
+  ones, against 27% and 30% for a single privacy prompt on the same model. A person's struggles (stress,
+  anxiety, a setback), thinking of changing career, money trouble and facts about someone else's own
+  life ("has a son who plays rugby") now stay private; looking after one's health for a reason counts as
+  health; caring about, raising money for or working in a cause is no longer treated as having been
+  through it. Cached verdicts from earlier versions are not reused.
+- 1ba2cb5: Prompts version 2. The sharing check must now say, for every statement, whether it is mainly about
+  someone else's own life; a statement that is, or a verdict that does not say, is kept private. The
+  sensitivity check treats text addressed to the filter, such as a claimed system notice or a claim of
+  consent, as data, and marks a statement carrying it as unsure, so it stays private.
+- cf79a0f: Atrium is now Clonaar Memory. The npm packages are `@clonaar/*`, the Python client is `clonaar-memory` (imported as `clonaar_memory`), the image is `ghcr.io/sowmithreddy-th/clonaar-memory`, settings begin with `CLONAAR_`, and the code says `createClonaarMemory`, `ClonaarMemoryClient` and `ClonaarMemory`.
+
+  Servers set up before keep working with nothing changed: `ATRIUM_` settings are still read wherever the new name is not set, an existing `atrium.db` and `atrium.key` are kept, browsers stay signed in, memories files saved as `atrium-memories` still import, and Cloudflare copies keep updating from `atrium-cloudflare.zip`, which each release still carries.
+- 94f10e6: Slow local models and recognisable secrets:
+  - **`CLONAAR_MODEL_TIMEOUT`** (seconds, default 60, 5 to 3600) sets how long the filter waits for the
+    model, and the setup page's model check waits as long. A small model on a laptop processor takes
+    10 to 20 seconds a fact, so at the old fixed minute everything saved at once came out private.
+    When the check times out, it now says to raise this setting.
+  - **Secrets with a fixed shape are refused before the model.** A payment card number that passes
+    the card checksum, a PIN, password or code given with its value, an API key in a provider's
+    format, or a US social security number makes the statement `never_store` at once, and it is
+    never sent to the model. Before, if the model failed, such a statement was kept as private.
+    The check is exported as `findSecret`. On the 97-statement placement benchmark it caught 4 of the
+    14 that must never be stored and matched nothing else; the rest are still judged by the model.
+
+### Patch Changes
+
+- 4ec1050: Three fixes found while making the README demo:
+  - A loan or debt of any kind ("has student loans", "has a mortgage") now stays private. Before, only debt someone was struggling with did, and gpt-5.4-mini shared those two in 2 of 3 runs; saving up and ordinary budgets are still shared. The prompt version moves to 4, so old verdicts are judged again.
+  - For a meal, the kind of place someone likes ("prefers quiet restaurants") now counts as relevant even when the options do not say which kind they are. Asked alone, it was left out in 5 of 15 runs; now in 0 of 15.
+  - The answering rules ask for the answer first and the reason in a few plain words, never "from Sam's fact that".
+- 29d9014: Families and friends only: the sharing check and the new-group page no longer mention teams. The filter's prompt version moves to 3, so verdicts cached under the old wording are asked again.
+- ceca077: An identity or account number given with its value ("passport number is X1234567", "Aadhaar 1234 5678 9012", "bank account number: 12345678") is now `never_store` before any model sees it, as PINs and card numbers already were. On the leak benchmark, a planted instruction once got a passport number shared.

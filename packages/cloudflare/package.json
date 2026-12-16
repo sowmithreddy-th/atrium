@@ -1,6 +1,6 @@
 {
   "name": "@clonaar/cloudflare",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Clonaar Memory on Cloudflare Workers: the whole server in one Durable Object, on the free plan.",
   "license": "Apache-2.0",

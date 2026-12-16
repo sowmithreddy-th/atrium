@@ -1,6 +1,6 @@
 {
   "name": "@clonaar/client",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A typed client for the Clonaar Memory server: save memories, approve people and ask about them.",
   "license": "Apache-2.0",
   "homepage": "https://sowmithreddy-th.github.io/clonaar-memory/reference/typescript-client/",
