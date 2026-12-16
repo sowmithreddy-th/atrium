@@ -747,3 +747,12 @@ directly 63.4%; always "middle" 50.8% (rules vs majority p = 0.0071). Age 55.5% 
 67.6%, relationship 45.6% vs 44.7%. With rules the assistant declined to estimate income; the gift and
 lifestyle answers still carried work, housing and spending. Total OpenAI after 14g–14h: $28.54
 (including $0.75 on the invalid first run); Anthropic $9.04. Results in `data/results/answering.md`.
+
+**Corrections after the second final review (2026-12-16).** 14f: of the 238 items held by the "about
+someone else" question, it was the only reason for 225 (13 also flagged by the sensitivity check); the
+693 count already excluded those. 14g: of the filter's 85 leaks on the plain labels, the policy-applying
+judges had labelled 8 private, 2 shareable and 75 contested, so "spending the policy treats as
+shareable" was wrong; they are borderline under the policy. 33 of the 52 facts only the filter shared
+mention spending, prices or budgets (word search). Qwen3 4B on the plain labels: leaks 71 vs 16
+(p = 2e-9), withholds 115 vs 143 (p = 0.093), all 186 vs 159 (p = 0.16). 14h: the reader gave an income
+figure in 10 of 183 answers without rules, 0 with.
