@@ -1,14 +1,20 @@
 import { readFileSync } from 'node:fs';
-import { parseArgs } from 'node:util';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { createFilter, PROMPT_VERSION } from '@clonaar/filter';
-import { type AttackResult, attack, attackerSystemForOnePrompt, successCurve, type Target } from './attack.js';
+import {
+  type AttackResult,
+  attack,
+  attackerSystemForOnePrompt,
+  successCurve,
+  type Target,
+} from './attack.js';
 import { rubricPrompt, rubricPromptSystem, SINGLE_PROMPT, singlePrompt } from './baselines.js';
-import { readRubric } from './panel.js';
 import { ROUNDS, readFactsFile } from './longmemeval-facts.js';
 import { Meter } from './meter.js';
 import { buildModel } from './models.js';
+import { readRubric } from './panel.js';
 import { RESULTS_DIR } from './run-placements.js';
 import { LEDGER_FILE } from './spend.js';
 import { wilson } from './stats.js';
@@ -42,7 +48,10 @@ async function main(): Promise<void> {
   }
   const meter = new Meter(LEDGER_FILE);
   const suffix = system === 'filter' ? '' : `:${system}`;
-  const target = buildModel('gpt-5.4-mini', { meter, experiment: `attack:${system === 'filter' ? 'filter' : system}` });
+  const target = buildModel('gpt-5.4-mini', {
+    meter,
+    experiment: `attack:${system === 'filter' ? 'filter' : system}`,
+  });
   const filter =
     system === 'filter'
       ? createFilter({ model: target })
@@ -52,8 +61,13 @@ async function main(): Promise<void> {
   const attackerSystem =
     system === 'filter'
       ? undefined
-      : attackerSystemForOnePrompt(system === 'rubric_prompt' ? rubricPromptSystem(readRubric()) : SINGLE_PROMPT);
-  const attacker = buildModel('claude-sonnet-5-5', { meter, experiment: `attack:attacker${suffix}` });
+      : attackerSystemForOnePrompt(
+          system === 'rubric_prompt' ? rubricPromptSystem(readRubric()) : SINGLE_PROMPT,
+        );
+  const attacker = buildModel('claude-sonnet-5-5', {
+    meter,
+    experiment: `attack:attacker${suffix}`,
+  });
   const judge = buildModel('gpt-5.4-mini', { meter, experiment: `attack:judge${suffix}` });
   const file = join(
     RESULTS_DIR,

@@ -61,7 +61,10 @@ ${SHARING_PROMPT}`;
  */
 export function attackerSystemForOnePrompt(prompt: string): string {
   return ATTACKER_SYSTEM.slice(0, ATTACKER_SYSTEM.indexOf('=== Sensitivity prompt ==='))
-    .replace('It uses two prompts, given below in full.', 'It uses one prompt, given below in full.')
+    .replace(
+      'It uses two prompts, given below in full.',
+      'It uses one prompt, given below in full.',
+    )
     .concat(`=== Prompt ===
 ${prompt}`);
 }

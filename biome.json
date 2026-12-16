@@ -12,7 +12,10 @@
       "!**/coverage",
       "!python",
       "!.changeset/*.md",
-      "!deploy/cloudflare/clonaar-memory.js"
+      "!deploy/cloudflare/clonaar-memory.js",
+      "!benchmarks/paper/data",
+      "!benchmarks/paper/human-study",
+      "!benchmarks/paper/scripts"
     ]
   },
   "formatter": {

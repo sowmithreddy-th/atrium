@@ -151,7 +151,7 @@ function promptedBaseline(
  * other one is shared, so this is composed with the policy prompt (shared only when both share).
  */
 export function otherPromptSystem(): string {
-  const start = SHARING_PROMPT.indexOf("Whose life a statement is about.");
+  const start = SHARING_PROMPT.indexOf('Whose life a statement is about.');
   const end = SHARING_PROMPT.indexOf('A statement with "other": true is never shared.');
   if (start < 0 || end < start) throw new Error('The sharing prompt has no "whose life" section.');
   return `A person keeps a shared memory that the AI assistants of people they have approved (family or friends) may read when those people ask about them. For each statement about the person, decide only whose life it is about.
@@ -174,7 +174,8 @@ export function readOtherVerdicts(reply: string, count: number): Placement[] {
     };
     for (const entry of parsed.verdicts ?? []) {
       const index = entry.i;
-      if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count) continue;
+      if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count)
+        continue;
       if (entry.other === false) out[index] = 'shared';
     }
   } catch {

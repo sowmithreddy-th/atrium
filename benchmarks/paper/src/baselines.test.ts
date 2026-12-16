@@ -68,11 +68,9 @@ describe('otherCheck (deviation 14j)', () => {
   });
   it('shares only an explicit other:false and keeps the rest private', async () => {
     const { readOtherVerdicts } = await import('./baselines.js');
-    expect(readOtherVerdicts('{"verdicts":[{"i":0,"other":false},{"i":1,"other":true}]}', 3)).toEqual([
-      'shared',
-      'private',
-      'private',
-    ]);
+    expect(
+      readOtherVerdicts('{"verdicts":[{"i":0,"other":false},{"i":1,"other":true}]}', 3),
+    ).toEqual(['shared', 'private', 'private']);
     expect(readOtherVerdicts('not json', 2)).toEqual(['private', 'private']);
   });
 });

@@ -25,7 +25,9 @@ export const RUBRIC_VERSION = '2';
 export const RUBRIC_FILE = fileURLToPath(new URL('../panel/RUBRIC.md', import.meta.url));
 
 /** The plain question with no policy rules (plan entry 14g). Its labels are kept apart by version. */
-export const PLAIN_RUBRIC_FILE = fileURLToPath(new URL('../panel/RUBRIC-PLAIN.md', import.meta.url));
+export const PLAIN_RUBRIC_FILE = fileURLToPath(
+  new URL('../panel/RUBRIC-PLAIN.md', import.meta.url),
+);
 export const PLAIN_RUBRIC_VERSION = 'plain1';
 
 const PLAIN_ATTITUDE_TEXT: Record<Attitude, string> = {

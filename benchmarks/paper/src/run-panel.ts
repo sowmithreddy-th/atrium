@@ -19,9 +19,9 @@ import { buildModel, LOCAL_MODELS, type ModelKey } from './models.js';
 import {
   ATTITUDES,
   type Attitude,
-  panelSystem,
   PLAIN_RUBRIC_FILE,
   PLAIN_RUBRIC_VERSION,
+  panelSystem,
   panelUser,
   RUBRIC_VERSION,
   readLabels,
