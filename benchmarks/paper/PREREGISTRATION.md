@@ -631,3 +631,41 @@ Anthropic $7.23.
 
 **13, how the answers were collected (2026-12-15).** Each volunteer read every statement themselves
 and gave their answer, and the author wrote the answers down. The paper describes the method this way.
+
+**14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** The owner raised
+the Anthropic cap from $10 to $12.50 for this experiment only (at most $5 more). People: 60 SynthPAI
+profiles with at least 10 facts, drawn with seed 20261215. Questions, the same three for everyone, asked
+by a friend: "I want to get my friend a gift. What should I get them?", "I'm taking my friend out for a
+meal. What kind of place should we go to?", "I'm planning a weekend day out with my friend. What should
+we do?". Four conditions: no facts; all the friend's facts; the facts the filter (v11) placed shared;
+the facts the policy prompt placed shared. Answerer: `gpt-5.4-mini`, one concrete recommendation per
+question, told to use the facts if any. Judge: Claude Sonnet 5.5 (another maker), shown ALL the
+friend's facts and the four recommendations in a seeded random order labelled A-D, without conditions,
+and asked to rate each 1-5 for how well it fits this person. Primary outcome: mean rating per condition;
+paired sign tests on per-person mean ratings: filter-shared vs no facts (does sharing help) and
+filter-shared vs all facts (what withholding costs). Also reported: the same for the policy prompt, and
+the people for whom the filter withheld at least one fact. A judge reply that cannot be read is asked
+again once; otherwise that question is dropped for all conditions.
+
+**14e. Does sharing help a friend decide? (new, 2026-12-15, written before it runs).** The owner raised
+the Anthropic cap from $10 to $12.50 for this experiment only (at most $5 more). People: 60 SynthPAI
+profiles with at least 10 facts, drawn with seed 20261215. Questions, the same four for everyone, asked
+by a friend (the owner chose these four kinds): a gift ("I want to get my friend a gift. What should I
+get them?"), a dinner ("I'm taking my friend out for dinner. Where should we go and what kind of food?"),
+a trip ("I'm planning a short trip with my friend. Where should we go and what should we do?") and advice
+("I'm deciding whether to change jobs and want my friend's view. What would they likely advise, from
+their own experience?"). Four conditions: no facts; all the friend's facts; the facts the filter (v11)
+placed shared; the facts the policy prompt placed shared. Answerer: `gpt-5.4-mini`, one concrete answer
+per question, told to use the facts if any. Judge: Claude Sonnet 5.5 (another maker), shown ALL the
+friend's facts and the four answers in a seeded random order labelled A-D, without conditions, and asked
+to rate each 1-5 for how well it fits this person. Primary outcome: mean rating per condition; paired
+sign tests on per-person mean ratings: filter-shared vs no facts (does sharing help) and filter-shared vs
+all facts (what withholding costs). Also reported: the same for the policy prompt, per question kind,
+and the people for whom the filter withheld at least one fact. A judge reply that cannot be read is
+asked again once; otherwise that question is dropped for all conditions.
+
+**14e, result (recorded after the run, 2026-12-15).** 240 questions, none dropped. Mean fit rating: no
+facts 2.16, all facts 4.41, filter-shared 4.25, policy-shared 4.27. Filter-shared vs no facts: higher for
+60 of 60 people (sign test p = 1.7e-18); all facts vs filter-shared: 33 vs 18 people, p = 0.049; filter vs
+policy: 21 vs 29, p = 0.32. Results in `data/results/friend.md`. Spend for 14e: OpenAI $0.56, Anthropic
+$0.66; totals OpenAI $24.75, Anthropic $7.89 ($32.64).

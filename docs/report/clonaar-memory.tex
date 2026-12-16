@@ -49,7 +49,9 @@ on PrivacyLens it shared 23.5\% of the sensitive items against the policy prompt
 a 4-billion-parameter local model the policy prompt alone shared 57\% of private facts, and in simulation
 failing closed kept leaks flat as checks failed, whereas failing open nearly tripled them at a 20\%
 failure rate. Third, shared facts stay useful: from the filter's shared facts an assistant answered 42 of
-62 LongMemEval questions, against 47 from all facts and none without memory. Fourth, placement is not a
+62 LongMemEval questions, against 47 from all facts and none without memory, and when a friend asked for
+a gift, a dinner, a trip or advice, a judge rated its answers 4.25 of 5 for fit to the person, against
+4.41 with all facts and 2.16 with none (better than none for all 60 people). Fourth, placement is not a
 guarantee: on SynthPAI an attacker guessed a person's income from the shared facts about as well as
 from all facts (63\% against 66\%), and an adaptive attacker who knew the rules disguised about half of
 20 private facts against both the filter and the policy prompt. The volunteers' majority agreed with the
@@ -153,7 +155,7 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
         judgement that privacy depends on is a required, typed output enforced in code
         (Section~\ref{sec:filter}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
-        The full study cost \$31.42 in model calls (Appendix~\ref{app:open}).
+        The full study cost \$32.64 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
@@ -809,6 +811,42 @@ the policy prompt (\pl{utility.md}). The questions come from the person's own pe
 memory holds only the evidence sessions, so this measures whether the information another member's
 assistant would need remains available, not whether a reader's decisions improve.
 
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Question & No facts & All facts & Filter-shared & Policy-shared \\
+\midrule
+Gift & 2.05 & 4.30 & 4.17 & 4.40 \\
+Dinner & 2.12 & 4.52 & 4.42 & 4.35 \\
+Trip & 2.20 & 4.55 & 4.18 & 4.35 \\
+Advice & 2.27 & 4.28 & 4.22 & 3.97 \\
+\midrule
+All (240) & 2.16 [2.08, 2.23] & 4.41 [4.34, 4.48] & 4.25 [4.16, 4.33] & 4.27 [4.17, 4.36] \\
+\bottomrule
+\end{tabular}
+\caption{Fit of answers to a friend's question, rated 1--5 by Claude Sonnet 5.5 with all of the
+friend's facts in view, for 60 SynthPAI people and four questions each. Brackets: bootstrap over people.}
+\label{tab:friend}
+\end{table}
+
+We also measured the use the system is built for: a person asking their assistant to choose something
+for or with a friend. We drew 60 SynthPAI people with at least ten facts (seed fixed in advance) and
+asked, for each, the four kinds of question a friend asks: a gift, a dinner, a short trip and advice on
+changing jobs. An assistant (\texttt{gpt-5.4-mini}) gave one concrete answer from no facts, from all of
+the friend's facts, from the facts the filter shared and from the facts the policy prompt shared. Claude
+Sonnet 5.5 saw all of the friend's facts and the four answers in a random order without their
+conditions, and rated each from 1 to 5 for how well it fits the person (Table~\ref{tab:friend}). Shared
+facts changed the answers from generic to suited: with the filter's shared facts the mean rating was 4.25
+against 2.16 with no facts, higher for every one of the 60 people (exact sign test, $p<10^{-17}$). Against
+all facts (4.41), the filter's shared facts were rated lower for 33 people and higher for 18 ($p=0.049$),
+which is the cost of withholding; the filter shared 18.9 of 21.3 facts per person on average. The policy
+prompt's shared facts were rated 4.27, not different from the filter's ($p=0.32$). The judge sees the
+facts that the all-facts answer could use, which favours that condition, and a rating of fit is not a
+friend's actual decision, so this shows that shared memories make an assistant's suggestions for a
+friend much more personal, not that the friend would choose them.
+
 \subsection{\RQ6: Robustness against an adaptive adversary}
 \label{sec:attack}
 
@@ -1130,8 +1168,8 @@ model (only the policy prompt was run on the local model; a run of the filter on
 progress when this version was written), the policy prompt on GPT-5.4, the measurement of how well the
 owner's own assistant answers with the filter in place, or the measurement of how well readers'
 assistants follow the answering rules. The end-to-end measure in \RQ5 uses 62 questions asked from the
-person's own perspective, so it shows that useful information remains available, not that a reader's
-decisions improve with shared memories, which is the purpose of the system and which we did not measure.
+person's own perspective, and the friend measure in \RQ5 rates fit with a model judge, so neither shows
+that people make better decisions with shared memories, which only a study with people could show.
 
 \paragraph{Deployment.} Encryption protects copies of the database but not a compromised server. Unless
 the operator runs a local model, the filter sends each statement to the configured model provider.
@@ -1282,12 +1320,12 @@ deviation, every placement decision of every system, every judge label, the atta
 ledger of every model call with its tokens and cost. Extracted facts are released together with the
 results, and facts derived from LoCoMo remain under LoCoMo's CC BY-NC 4.0 licence. The source datasets
 are not redistributed but are downloaded by script. Re-running the study requires access to the OpenAI
-and Anthropic APIs (\$31.42 in total for the original run) and, for the third judge, a local Ollama
+and Anthropic APIs (\$32.64 in total for the original run) and, for the third judge, a local Ollama
 installation. All reported tables and figures can be regenerated from the released files without any
 model calls. The file \pl{report-gpt-claude.md} holds the two-judge results used in the main text,
 \pl{report-gpt-5.4.md} and \pl{report-3-judges.md} the other panels, and \pl{robustness.md} and
 \pl{cost-latency.md} the additional analyses reported under \RQ1, \RQ3 and \RQ4, \pl{failures.md}
-the failure simulation, and \pl{synthpai.md} the results of \RQ7, \pl{utility.md} the end-to-end measure of \RQ5, and
+the failure simulation, and \pl{synthpai.md} the results of \RQ7, \pl{utility.md} and \pl{friend.md} the end-to-end measures of \RQ5, and
 \pl{attack/} every attempt of the attacks on the filter and both baselines. The volunteers' labels are in
 \pl{human-study/ratings-3-people.csv}, and are scored by \pl{scripts/score-human.mjs}. Facts derived from
 SynthPAI remain under its CC BY-NC-SA 4.0 licence.
