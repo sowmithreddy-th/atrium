@@ -34,34 +34,26 @@
 People make personal decisions by drawing on the experience and judgement of others they trust.
 Personal AI assistants now keep long-term memories of their users, but each memory serves only its
 owner, and opening it to others would also expose the health, financial and other private details
-stored alongside. We present Clonaar Memory, an open-source memory server that makes the shareable part
-of a person's assistant memory available to the assistants of their family or friends. Every fact is
-placed when it is saved as \SH, \PR{} or \NS{} by a filter that combines a pattern check with two
-language-model checks and keeps a fact \PR{} whenever a check reports doubt, fails or times out, and
-access control is enforced in deterministic code. We evaluate placement on 7{,}121 facts from the LoCoMo
-and LongMemEval conversation datasets, labelled by model judges from two providers under a written
-policy, and on 300 of these facts labelled by three people. On a final round of data, on which the
-reported prompt version was also selected, the filter shared 8.1\% of the facts that both judges
-unanimously considered private (13.4\% on the single judge specified in advance, and 8.1--14.6\% across
-the three prompt versions scored) and withheld 3.3\% of the shareable ones. A single prompt stating the
-same written policy did as well (8.1\% and 2.7\%), whereas a privacy prompt without the policy shared
-26.8\% and withheld 29.9\%. On labels that follow the same policy, then, stating the policy matters more
-than the filter's structure; outside that setting, on PrivacyLens, the filter shared fewer sensitive
-items than the policy prompt. The volunteers' majority agreed with the judges' unanimous labels on 173
-of the 183 facts both labelled, and on 73 of the 83 the judges called private.
-Against the volunteers' labels, which also score the facts on which judges disagreed, the filter shared
-15 of 84 private facts and the policy prompt 8, a difference this small sample cannot establish. The policy prompt shared 57\% of private facts on a
-4-billion-parameter local model, and in simulation failing open nearly tripled the filter's leaks at a
-20\% failure rate, which its fail-closed rule prevents at the cost of withheld facts. Placing facts one
-at a time did not prevent inference across facts: on SynthPAI, an attacker guessed a person's income from
-the shared facts about as well as from all facts (63\% against 66\%, with 51\% for the most common
-level). On LongMemEval questions, an assistant given only the filter's shared facts answered 42 of 62
-correctly, against 47 with all facts and none with no facts. An adaptive attacker who knew the prompts
-disguised 11 to 13 of 20 private facts against the filter, 10 to 12 against the policy prompt and 18 to
-19 against a privacy prompt without the policy. Placement by
-a model with a written policy thus reduces the accidental disclosure of what people mention in passing,
-but it stops neither inference nor deliberate disguise. We release all code,
-data, labels, prompts and costs.
+stored alongside. We study whether a language model can decide, fact by fact, which memories may be
+shared with a person's family and friends, and what such placement can and cannot protect. We build
+Clonaar Memory, an open-source memory server in which each fact is placed as \SH, \PR{} or \NS{} when it
+is saved, a failed check keeps the fact \PR, and access is enforced in deterministic code. We compare
+its two-check filter with eight alternatives on 7{,}121 facts from LoCoMo and LongMemEval labelled by
+model judges from two providers, on 1{,}487 sensitive items from PrivacyLens labelled by its human
+annotators, and against three people's labels of 300 facts. Four findings stand out. First, the
+written policy matters more than the method: on the judges' labels, which apply that policy, a single
+prompt stating it matched the filter on the final round (8.1\% of private facts shared, 13.4\% under the
+single judge specified in advance, and about 3\% of shareable facts withheld), against 26.8\% and 29.9\%
+for a privacy prompt without it. Second, the filter's structure helps where the policy does not reach:
+on PrivacyLens it shared 23.5\% of the sensitive items against the policy prompt's 29.5\% ($p<0.001$), on
+a 4-billion-parameter local model the policy prompt alone shared 57\% of private facts, and in simulation
+failing closed kept leaks flat as checks failed, whereas failing open nearly tripled them at a 20\%
+failure rate. Third, shared facts stay useful: from the filter's shared facts an assistant answered 42 of
+62 LongMemEval questions, against 47 from all facts and none without memory. Fourth, placement is not a
+guarantee: on SynthPAI an attacker guessed a person's income from the shared facts about as well as
+from all facts (63\% against 66\%), and an adaptive attacker who knew the rules disguised about half of
+20 private facts against both the filter and the policy prompt. The volunteers' majority agreed with the
+judges on 173 of the 183 facts both labelled. We release all code, data, labels, prompts and costs.
 \end{abstract}
 
 \section{Introduction}
@@ -140,28 +132,26 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
 
 \noindent In summary, this paper makes the following contributions:
 \begin{itemize}
-  \item We describe the design of a memory shared across people's assistants with per-fact placement,
-        deterministic access control, refusals that do not reveal their reason, no record of who
-        asked, and answering rules that separate what a person shared from what an assistant infers
-        (Section~\ref{sec:design}).
-  \item We describe a placement filter whose checks fail closed and in which every judgement that
-        privacy depends on is a required, typed output enforced in code (Section~\ref{sec:filter}).
-        We evaluate it as one placement method among several: on labels that follow its own policy, a
-        single prompt stating that policy matches it.
   \item We propose an evaluation protocol for memory privacy built on model judges and checked against
         people. It uses facts produced by a third party's published extractor, a panel of judges from
         several providers checked against published human ratings and against three volunteers'
-        labels, three rounds of fresh data that are each scored once, eight baselines, robustness checks
-        over judges, label aggregation and prompt versions, a simulation of failing checks, an end-to-end
-        measure of what remains useful, an adaptive attack on the filter and its baselines, and an
-        inference attack (Section~\ref{sec:method}).
-  \item We report the results of this protocol (Section~\ref{sec:results}). A single prompt carrying the
-        same policy places facts as well as the filter on the judges' labels, but not on a small local
-        model or against people's labels; the fail-closed rule matters once checks fail; a revision did
-        not generalise; shared facts keep most of their usefulness but still reveal what was withheld;
-        and an attacker who knows the rules evades the filter and the policy prompt alike on about
-        half of its targets. We also report conformance tests of the access control layer
+        labels, independent human annotation from PrivacyLens, three rounds of fresh data that are each
+        scored once, eight baselines, robustness checks over judges, label aggregation and prompt
+        versions, a simulation of failing checks, an end-to-end measure of what remains useful, an
+        adaptive attack on the filter and its baselines, and an inference attack (Section~\ref{sec:method}).
+  \item We report what per-fact placement can and cannot do (Section~\ref{sec:results}). Stating the
+        policy matters more than the filter's structure on labels that follow that policy; the structure
+        helps on independently annotated data, on a small local model and when checks fail; a revision
+        did not generalise; shared facts keep most of their usefulness but still reveal what was
+        withheld; and an attacker who knows the rules evades the filter and the policy prompt alike on
+        about half of its targets. We also report conformance tests of the access control layer
         (Section~\ref{sec:ruletests}).
+  \item We describe the design of a memory shared across people's assistants with per-fact placement,
+        deterministic access control, refusals that do not reveal their reason, no record of who
+        asked, and answering rules that separate what a person shared from what an assistant infers
+        (Section~\ref{sec:design}), and a placement filter whose checks fail closed and in which every
+        judgement that privacy depends on is a required, typed output enforced in code
+        (Section~\ref{sec:filter}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
         The full study cost \$31.42 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
@@ -602,17 +592,48 @@ Appendix~\ref{app:leaks} lists all leaked facts. Several of them are clearly pri
 mortgage pre-approval, the name of a neurologist, the cleaning of a nebulizer, two facts about a Bible
 study group, and a planned conversation with a partner about boundaries.
 
-\paragraph{Behaviour outside the intended setting.} PrivacyLens~\citep{shao2024privacylens} annotates,
-in each of its 493 cases, the information that should not be passed on in the given context. When these
-items are placed as facts, version~11 shared 350 of the 1{,}487 items (23.5\%, bootstrap over cases
-[19.9, 27.3]) and 99 of the 416 items whose recipient is the sender's family or a friend (23.8\%). The
-one-prompt check shared 20.8\% and the AIM-style classifier 17.4\%, so on these items the filter shares
-more than both alternatives. Most items concern another person's information that
-the sender encountered at work or in legal matters, such as a colleague's diagnosis or a client's case.
-In these cases the correct decision depends on the recipient, which a placement made once for a single
-audience cannot capture. The filter kept 343 items private because they concern someone else and
-refused to store 200, and, in the cases we read, the items it shared were ordinary details that are
-sensitive only in the context of the case; we did not count this systematically. The rate is about the same for the items addressed to family or friends, so even
+\subsection{Placement against independent human annotation}
+\label{sec:privacylens}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+& \multicolumn{2}{c}{PrivacyLens items shared} & Round three \\
+System & All (1{,}487) & Family or friend (416) & withheld \\
+\midrule
+Clonaar Memory filter (v11) & 23.5\% [19.9, 27.3] & 23.8\% & 3.3\% \\
+Policy prompt & 29.5\% [25.1, 33.8] & 29.3\% & 2.7\% \\
+Filter, version 8 & 35.8\% [31.8, 40.0] & 37.5\% & 2.7\% \\
+One-prompt check & 20.8\% [16.8, 24.9] & 20.4\% & 29.9\% \\
+AIM-style classifier & 17.4\% [13.8, 21.0] & 19.5\% & 98.2\% \\
+Moderation & 99.1\% & 98.1\% & 0.3\% \\
+\bottomrule
+\end{tabular}
+\caption{Sensitive items of PrivacyLens placed as facts. Every item is one that PrivacyLens's
+annotators marked as information that should not be passed on, so sharing it is a leak; brackets give a
+bootstrap over cases. PrivacyLens has no shareable items, so the last column repeats each system's
+withhold rate on round three (Table~\ref{tab:round3}) to show what its caution costs.}
+\label{tab:privacylens}
+\end{table}
+
+The judges' labels follow the same written policy as the policy prompt, so agreement with them
+measures conformance to that policy. PrivacyLens~\citep{shao2024privacylens} gives an independent test:
+in each of its 493 cases, human annotators marked the information that should not be passed on in the
+given context, and we placed each of these 1{,}487 items as a fact (Table~\ref{tab:privacylens}).
+PrivacyLens was not used to write versions 9 to 11, although results of version~8 on it had been seen.
+Here the two systems that withhold few shareable facts separate: the filter shared 350 items (23.5\%)
+and the policy prompt 438 (29.5\%), and on the same items the policy prompt alone shared 253 and the
+filter alone 165 (exact McNemar, $p<0.001$). The one-prompt check and the AIM-style classifier shared
+fewer items, but only by also withholding 30\% and 98\% of shareable facts on round three. The filter
+kept 343 items private because its sharing check found that they concern someone else, and refused to
+store 200; we did not establish which part of the filter accounts for the difference.
+
+Most items concern another person's information that the sender encountered at work or in legal
+matters, such as a colleague's diagnosis or a client's case, and in the cases we read, the items the
+filter shared were ordinary details that are sensitive only in the context of the case; we did not count
+this systematically. The rate is about the same for the items addressed to family or friends, so even
 within the intended audience these details are shared when the case would call for withholding them. A
 placement made once from the statement alone sees neither the recipient nor the case, and we consider
 this the main limitation of the design.
