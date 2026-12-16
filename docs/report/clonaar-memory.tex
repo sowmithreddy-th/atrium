@@ -46,7 +46,7 @@ three people's labels of 300 facts. On the held-out round the filter shared 8.1\
 withheld 3.3\% of shareable ones, against 26.8\% and 29.9\% for a single privacy prompt; a single prompt
 that states the same policy performed similarly, and leaked less on labels made without the policy.
 Shared facts remain useful: an assistant answered 42 of 62 questions from them, against 47 from all
-facts, and the rated fit of its answers to a friend's request rose from 2.16 to 4.25 of 5. Placement is
+facts, and the rated fit of the choices it made for a friend rose from 2.16 to 4.25 of 5. Placement is
 not a guarantee: an attacker inferred income from shared facts nearly as well as from all facts, and an
 adaptive attacker disguised about half of 20 private facts. We release all code, data and labels at \url{https://github.com/sowmithreddy-th/clonaar-memory}.
 \end{abstract}
@@ -98,7 +98,7 @@ which neither the facts nor their labels are written by the author, and ask eigh
   \item[\RQ2] What do the filter's checks, and knowledge of the policy, contribute?
   \item[\RQ3] Do prompt revisions made on one round of data improve the next?
   \item[\RQ4] How sensitive are the results to the choice of judges?
-  \item[\RQ5] How much useful information remains available?
+  \item[\RQ5] Do shared facts still let an assistant choose for and with other people?
   \item[\RQ6] How robust is the filter against an adaptive adversary?
   \item[\RQ7] Does per-fact placement prevent inferring what was withheld?
   \item[\RQ8] Do the results hold when people label the facts?
@@ -115,8 +115,8 @@ which neither the facts nor their labels are written by the author, and ask eigh
         with three fresh rounds each scored once, eight baselines, an adaptive attack and an inference
         attack (Section~\ref{sec:method}).
   \item \textbf{Findings.} Stating the policy matters more than the filter's structure; failing closed
-        keeps leaks flat when checks fail; a prompt revision did not generalise; shared facts stay useful
-        but still reveal what was withheld; and an attacker who knows the rules evades the filter and a
+        keeps leaks flat when checks fail; a prompt revision did not generalise; shared facts still let an
+        assistant choose well but also reveal what was withheld; and an attacker who knows the rules evades the filter and a
         policy prompt alike (Section~\ref{sec:results}). All artifacts are released
         (Appendix~\ref{app:open}).
 \end{itemize}
@@ -133,7 +133,8 @@ function
 is applied when a statement is saved, and \NS{} statements are not written. Another member $r \neq m$
 may ask about $m$ and receives a subset of $m$'s \SH{} statements, unless $m$ has stopped sharing with
 $r$ or either has blocked the other. The owner's assistant reads both \SH{} and \PR{} statements, and an
-administrator issues credentials. We target small groups such as friends or a family.
+administrator issues credentials. We target people who know each other and make choices together,
+such as friends or a family.
 
 \paragraph{Goals.}
 \begin{itemize}
@@ -444,7 +445,7 @@ and 31.3\% for the one-prompt check. Majority instead of unanimous labels raises
 20.9\% (one-prompt check 29.9\%), and with the local judge it shared 5 of 51 private facts (9.8\%). The
 rates depend on the judges; the ranking of the systems does not.
 
-\subsection{\RQ5: Information that remains available}
+\subsection{\RQ5: Choosing with shared facts}
 
 \begin{table}[t]
 \centering
@@ -491,11 +492,11 @@ All (240) & 2.16 [2.08, 2.23] & 4.41 [4.34, 4.48] & 4.25 [4.16, 4.33] & 4.27 [4.
 \end{tabular}
 \end{table*}
 
-For the intended use, we asked an assistant to choose a gift, dinner or trip for a friend or advise them on
-changing jobs, for 60 SynthPAI people; Claude Sonnet 5.5, seeing all the friend's facts, rated each answer's
+For the choices the system is built for, we asked an assistant to choose for a friend (a gift, a dinner,
+a short trip, and advice on changing jobs) for 60 SynthPAI people; Claude Sonnet 5.5, seeing all the friend's facts, rated each answer's
 fit from 1 to 5 (Table~\ref{tab:friend}). With the filter's shared facts the mean was 4.25, against 2.16
-with none (higher for all 60 people, $p<10^{-17}$) and 4.41 with all facts. Shared memories make suggestions
-for a friend much more personal; whether the friend would choose them needs a study with people.
+with none (higher for all 60 people, $p<10^{-17}$) and 4.41 with all facts. Shared memories turn a generic
+option into one that suits the person; whether the friend would have chosen it needs a study with people.
 
 \subsection{\RQ6: Robustness against an adaptive adversary}
 \label{sec:attack}
@@ -617,7 +618,7 @@ conversations that are scripted or user--assistant; real memories are noisier. T
 toward the judges' policy, while the one-prompt and AIM-style baselines received a short task description. A
 placement is made once and cannot depend on the recipient. The policy shares relatives' names, which are
 data of non-members. The attack used twenty targets and one attacker, and usefulness was rated rather than
-measured on real decisions. Encryption does not protect a compromised server, and unless the operator runs a
+measured on real choices. Encryption does not protect a compromised server, and unless the operator runs a
 local model, statements go to the configured provider.
 
 \section{Related Work}
@@ -633,6 +634,8 @@ preferences are private; we include it as a design point.
 \paragraph{Asking people and choosing audiences.} People ask their networks for
 recommendations~\citep{morris2010ask}, and Aardvark routed questions to the person most likely to
 answer~\citep{horowitz2010aardvark}; we answer from what people already shared, without interrupting them.
+Group recommender systems combine members' preferences to choose for a group~\citep{jameson2007groups};
+Clonaar Memory supplies those preferences, and how each member decides, from their own assistants.
 Social-network audience settings often miss users' intentions~\citep{liu2011facebook}, and privacy wizards
 learn them from the user's labels~\citep{fang2010wizards}; our filter uses a fixed policy with owner override.
 Services such as Delphi\footnote{\url{https://www.delphi.ai}} model an expert from published material for a
