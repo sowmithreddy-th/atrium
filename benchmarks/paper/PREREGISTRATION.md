@@ -588,3 +588,46 @@ volunteer in person and wrote their answers by hand, one column per volunteer (h
 "okayish" and "social"), with a dash meaning the same answer for all three. Ten photographed pages are
 kept in `human-study/original-notebook/`. Every one of the 300 rows was compared against
 `ratings-3-people.csv` and all match. The paper describes the method as interviewer-recorded answers.
+
+### 14. After a third independent review: the remaining experiments (2026-12-15, written before 14c and 14d run)
+
+**14a. Policy prompt + pattern check + fail-closed (no new placements except PrivacyLens).** The policy
+prompt already fails closed (a failed or unreadable reply is private, `promptedBaseline`). The combined
+system takes the pattern check's placement when it is not shared, else the policy prompt's. Needs the
+policy prompt on PrivacyLens (run before this entry was written, ~$0.38). Result, recorded with this
+entry: the pattern check changed none of the policy prompt's placements on PrivacyLens or on round
+three (the policy prompt itself refused the 28 formatted secrets), so the combined system equals the
+policy prompt. On PrivacyLens's sensitive items the policy prompt shared 438/1,487 (29.5%) against the
+filter's 350 (23.5%); paired exact McNemar 253 vs 165 discordant, p = 2e-5.
+
+**14b. The filter (v11) on Qwen3 4B, round three**, completing the interrupted local run. Scored like
+every other system; laptop timings only.
+
+**14c. The adaptive attack against the policy prompt and the one-prompt check** as written in 12d
+(run before this entry; recorded here with its result): policy prompt broken on 12 of 20 within ten
+attempts (10 when both re-judges agree), one-prompt check on 19 of 20 (18), against the filter's 13 (11).
+
+**14d. Does useful information reach another member's assistant? (end to end, new).** Questions:
+LongMemEval (oracle) questions whose every evidence session is in round three (primary) or round two
+(secondary, development data), excluding abstention questions and `single-session-assistant` questions
+(those ask what the assistant said, which a memory of facts about the person does not hold). Round
+three: 62 questions. Memory for a question: the Mem0 facts of its evidence sessions, each prefixed with
+its session's date. Four conditions: no facts; all facts; facts the filter (v11) placed shared; facts
+the policy prompt placed shared. Answerer: `gpt-5.4-mini`, told it answers a question about a person
+using only the listed facts, the question being in the person's own words, and to say it does not know
+if the facts do not contain the answer. Judge: Claude Sonnet 5.5 (another maker than the answerer and
+the filter) with LongMemEval's own per-type judge prompts, verbatim. Primary outcome: accuracy under
+each condition on round three, and the paired difference filter vs all facts (exact McNemar). Also
+reported: accuracy on questions whose evidence includes a fact the panel labelled private (those should
+lose accuracy; that is the filter working). One answer per question and condition, temperature as the
+model's default. Budget: under $1.50 in total.
+
+**14d, result (recorded after the run, 2026-12-15).** Round three, 62 questions: no facts 0, all facts
+47 (75.8%), filter-shared 42 (67.7%), policy-shared 40 (64.5%); all vs filter 7 vs 2 discordant,
+p = 0.18; all vs policy 9 vs 2, p = 0.065. The 6 questions whose evidence sessions hold a fact the panel
+labelled private: all facts 3, filter 0, policy 0. Round two (development data, 50 questions): 0, 40,
+34, 34. Changes during the run, before any scoring: five judge replies could not be read on the first
+pass (three explained before answering, two failed calls), so a reply that does not start with yes or no
+is read from its last line, and a pair without a readable judgement is answered and judged again (the
+newest row counts). Results in `data/results/utility.md`. Total spend after 14a–14d: OpenAI $24.19,
+Anthropic $7.23.
