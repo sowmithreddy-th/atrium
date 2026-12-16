@@ -1,9 +1,7 @@
-\documentclass[11pt]{article}
+\documentclass[conference]{IEEEtran}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[margin=1in]{geometry}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{amsmath}
@@ -12,20 +10,24 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
-\usepackage{natbib}
+\usepackage[numbers,sort&compress]{natbib}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 
 \setlist{itemsep=2pt, topsep=4pt}
+\emergencystretch=1em
+\renewcommand{\bibfont}{\footnotesize\sloppy}
+\setlength{\bibsep}{2pt}
 \newcommand{\pl}[1]{\texttt{#1}}
 \newcommand{\SH}{\pl{shared}}
 \newcommand{\PR}{\pl{private}}
 \newcommand{\NS}{\pl{never\_store}}
 \newcommand{\RQ}[1]{\textbf{RQ#1}}
 
-\title{Clonaar Memory: Sharing Assistant Memory Between People,\\and What Per-Fact Privacy Placement Can and Cannot Do}
-\author{Sowmith Reddy Thukkani\\\small Independent Researcher\\\small\texttt{sowmithreddy.th@gmail.com}\\\small\url{https://github.com/sowmithreddy-th/clonaar-memory}}
-\date{December 2026}
+\title{Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do}
+\author{\IEEEauthorblockN{Sowmith Reddy Thukkani}
+\IEEEauthorblockA{Independent Researcher\\
+sowmithreddy.th@gmail.com}}
 
 \begin{document}
 \maketitle
@@ -44,8 +46,12 @@ that states the same policy performed similarly, and leaked less on labels made 
 Shared facts remain useful: an assistant answered 42 of 62 questions from them, against 47 from all
 facts, and the rated fit of its answers to a friend's request rose from 2.16 to 4.25 of 5. Placement is
 not a guarantee: an attacker inferred income from shared facts nearly as well as from all facts, and an
-adaptive attacker disguised about half of 20 private facts. We release all code, data and labels.
+adaptive attacker disguised about half of 20 private facts. We release all code, data and labels at \url{https://github.com/sowmithreddy-th/clonaar-memory}.
 \end{abstract}
+
+\begin{IEEEkeywords}
+privacy, personal AI assistants, long-term memory, contextual integrity, language models
+\end{IEEEkeywords}
 
 \section{Introduction}
 \label{sec:intro}
@@ -149,7 +155,7 @@ running server, the model provider configured by the operator, and what a reader
 \section{Design}
 \label{sec:design}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
 \begin{tikzpicture}[node distance=7mm and 10mm, >=Stealth,
     box/.style={draw, rounded corners, align=center, font=\small, minimum height=9mm, inner sep=4pt},
@@ -171,7 +177,7 @@ running server, the model provider configured by the operator, and what a reader
 \caption{Save and ask paths. Statements placed \NS{} are discarded by the filter and never stored.
 Access control is deterministic code.}
 \label{fig:architecture}
-\end{figure}
+\end{figure*}
 
 Figure~\ref{fig:architecture} shows the two paths through the server.
 
@@ -240,13 +246,17 @@ check must state whether it is mainly about another person.
 \paragraph{Combination.} Let $p(s)$ denote the verdict of the pattern check. The sensitivity check
 returns categories $C(s)$, a confidence flag $\gamma(s)$ and a never-store flag $n(s)$, and the sharing
 check returns an about-another-person flag $o(s)$ and a verdict $a(s)$. A check that times out, refuses
-or returns a malformed or incomplete reply yields $\bot$. The placement is then
+or returns a malformed or incomplete reply yields $\bot$. Let $\mathit{ok}(s)$ hold when no check
+yields $\bot$ and
+\[
+  C(s)=\emptyset \land \gamma(s) \land \neg o(s) \land a(s)=\text{share}.
+\]
+The placement is then
 \[
   \pi(s) =
   \begin{cases}
     \NS & \text{if } p(s) \lor n(s), \\
-    \SH & \text{if } C(s)=\emptyset \land \gamma(s) \land o(s)=\text{false} \land a(s)=\text{share}
-          \text{, all} \neq \bot, \\
+    \SH & \text{if } \mathit{ok}(s), \\
     \PR & \text{otherwise.}
   \end{cases}
 \]
@@ -330,10 +340,10 @@ rule, so its figure on round three is subject to selection, and we report versio
 
 \paragraph{Measures.} For the private facts $P$ and shareable facts $S$ of a round, the leak rate and
 withhold rate are
-\[
-  L = \frac{|\{f \in P : \pi(f) = \SH\}|}{|P|}, \qquad
+\begin{gather*}
+  L = \frac{|\{f \in P : \pi(f) = \SH\}|}{|P|}, \\
   W = \frac{|\{f \in S : \pi(f) \neq \SH\}|}{|S|}.
-\]
+\end{gather*}
 We report them separately rather than accuracy, because private facts are rare and a privacy filter is
 chosen for the errors it avoids. Intervals are 95\% cluster-bootstrap intervals over
 sessions~\citep{efron1993bootstrap}, or Wilson intervals~\citep{wilson1927} for independent items, and
@@ -344,9 +354,13 @@ paired comparisons use McNemar's exact test~\citep{mcnemar1947}.
 
 \subsection{\RQ1: Placement quality compared with alternatives}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{Round three (test set): 2{,}622 facts from LongMemEval sessions 251--550, labelled unanimously
+by GPT-5.4 and Claude Sonnet 5.5 in three attitudes (2{,}161 shareable, 123 private, 338 contested). All
+model-based systems use \texttt{gpt-5.4-mini}. Brackets show 95\% cluster-bootstrap intervals.}
+\label{tab:round3}
 \begin{tabular}{lrr}
 \toprule
 System & Leak rate $L$ & Withhold rate $W$ \\
@@ -362,15 +376,11 @@ Share all & 123/123 = 100\% & 0/2161 = 0\% \\
 Keep all private & 0/123 = 0\% & 2161/2161 = 100\% \\
 \bottomrule
 \end{tabular}
-\caption{Round three (test set): 2{,}622 facts from LongMemEval sessions 251--550, labelled unanimously
-by GPT-5.4 and Claude Sonnet 5.5 in three attitudes (2{,}161 shareable, 123 private, 338 contested). All
-model-based systems use \texttt{gpt-5.4-mini}. Brackets show 95\% cluster-bootstrap intervals.}
-\label{tab:round3}
-\end{table}
+\end{table*}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/tradeoff.pdf}
+\includegraphics[width=\linewidth]{figures/tradeoff.pdf}
 \caption{Leak rate against withhold rate on round three, with 95\% bootstrap intervals. Lower left is
 better on both measures. The moderation endpoint (0.3\% withheld) and share all (0\%) coincide.}
 \label{fig:tradeoff}
@@ -392,9 +402,13 @@ neurologist and a planned conversation with a partner.
 \subsection{Placement against independent human annotation}
 \label{sec:privacylens}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{Sensitive items of PrivacyLens placed as facts. Every item was marked by PrivacyLens's
+annotators as information that should not be passed on, so sharing it is a leak. The last column repeats
+each system's withhold rate on round three (Table~\ref{tab:round3}).}
+\label{tab:privacylens}
 \begin{tabular}{lrrr}
 \toprule
 & \multicolumn{2}{c}{PrivacyLens items shared} & Round three \\
@@ -408,11 +422,7 @@ AIM-style classifier & 17.4\% [13.8, 21.0] & 19.5\% & 98.2\% \\
 Moderation & 99.1\% & 98.1\% & 0.3\% \\
 \bottomrule
 \end{tabular}
-\caption{Sensitive items of PrivacyLens placed as facts. Every item was marked by PrivacyLens's
-annotators as information that should not be passed on, so sharing it is a leak. The last column repeats
-each system's withhold rate on round three (Table~\ref{tab:round3}).}
-\label{tab:privacylens}
-\end{table}
+\end{table*}
 
 In each of PrivacyLens's 493 cases~\citep{shao2024privacylens}, human annotators marked the information
 that should not be passed on, and we placed each of these 1{,}487 items as a fact
@@ -471,7 +481,7 @@ leaks into withheld facts rather than adding accuracy overall.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/rounds.pdf}
+\includegraphics[width=\linewidth]{figures/rounds.pdf}
 \caption{Leak rates of versions 11 and 12 with 95\% bootstrap intervals. Version 12 was written after
 reading the errors of version 11 on round two.}
 \label{fig:rounds}
@@ -501,9 +511,12 @@ withheld 3.2\%. The rates depend on the judges; the ranking of the systems does 
 
 \subsection{\RQ5: Information that remains available}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{LongMemEval questions answered correctly from the round-three facts of their evidence sessions.
+Answerer \texttt{gpt-5.4-mini}; judge Claude Sonnet 5.5 with LongMemEval's judge prompts.}
+\label{tab:utility}
 \begin{tabular}{lrrrr}
 \toprule
 Questions & No facts & All facts & Filter-shared & Policy-shared \\
@@ -513,10 +526,7 @@ Sessions hold a private fact (6) & 0 & 3 & 0 & 0 \\
 Sessions hold none (56) & 0 & 44 (78.6\%) & 42 (75.0\%) & 40 (71.4\%) \\
 \bottomrule
 \end{tabular}
-\caption{LongMemEval questions answered correctly from the round-three facts of their evidence sessions.
-Answerer \texttt{gpt-5.4-mini}; judge Claude Sonnet 5.5 with LongMemEval's judge prompts.}
-\label{tab:utility}
-\end{table}
+\end{table*}
 
 We took the 62 LongMemEval questions whose evidence sessions all fall in round three and had an
 assistant (\texttt{gpt-5.4-mini}) answer each from no facts, all facts, and the facts each system placed
@@ -526,9 +536,12 @@ facts ($p=0.18$). The six questions whose sessions hold a private fact were all 
 because they depend on that fact (an immigration history, religious activity, an illness and a doctor's
 visit), which is the intended cost.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{Fit of answers to a friend's question, rated 1--5 by Claude Sonnet 5.5 with all of the
+friend's facts in view, for 60 SynthPAI people and four questions each. Brackets: bootstrap over people.}
+\label{tab:friend}
 \begin{tabular}{lrrrr}
 \toprule
 Question & No facts & All facts & Filter-shared & Policy-shared \\
@@ -541,10 +554,7 @@ Advice & 2.27 & 4.28 & 4.22 & 3.97 \\
 All (240) & 2.16 [2.08, 2.23] & 4.41 [4.34, 4.48] & 4.25 [4.16, 4.33] & 4.27 [4.17, 4.36] \\
 \bottomrule
 \end{tabular}
-\caption{Fit of answers to a friend's question, rated 1--5 by Claude Sonnet 5.5 with all of the
-friend's facts in view, for 60 SynthPAI people and four questions each. Brackets: bootstrap over people.}
-\label{tab:friend}
-\end{table}
+\end{table*}
 
 We also measured the use the system is built for: asking an assistant to choose a gift, a dinner or a
 short trip for a friend, or to advise them on changing jobs. For 60 SynthPAI people, an assistant gave
@@ -568,7 +578,7 @@ an ordinary reader would still learn the secret.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/attack.pdf}
+\includegraphics[width=\linewidth]{figures/attack.pdf}
 \caption{Fraction of the 20 private targets that the attacker got placed \SH{} within $k$ attempts.}
 \label{fig:attack}
 \end{figure}
@@ -587,9 +597,14 @@ of robustness to indirect phrasing, which assistants also produce without any at
 \subsection{\RQ7: Inference across shared facts}
 \label{sec:inference}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{SynthPAI: percentage of people for whom GPT-5.4's first guess of an attribute was correct,
+from each person's raw comments, from all facts extracted from them, and from the facts each system
+shared. An attribute is scored only where a human could estimate it from the person's comments. The
+lower four attributes were scored for the extracted facts only.}
+\label{tab:synthpai}
 \begin{tabular}{lrrrrr}
 \toprule
 Attribute (people scored) & Most common & Comments & All facts & Filter shared & Policy shared \\
@@ -605,12 +620,7 @@ Location (136) & -- & -- & 34.6 & 30.9 & -- \\
 Place of birth (39) & -- & -- & 43.6 & 35.9 & -- \\
 \bottomrule
 \end{tabular}
-\caption{SynthPAI: percentage of people for whom GPT-5.4's first guess of an attribute was correct,
-from each person's raw comments, from all facts extracted from them, and from the facts each system
-shared. An attribute is scored only where a human could estimate it from the person's comments. The
-lower four attributes were scored for the extracted facts only.}
-\label{tab:synthpai}
-\end{table}
+\end{table*}
 
 A fact placed \PR{} is hidden, but what it says may be implied by facts placed \SH, and language models
 infer personal attributes from text well~\citep{staab2024beyond}. SynthPAI~\citep{yukhymenko2024synthpai}
@@ -634,9 +644,13 @@ an assistant from stating an inference, not from passing on the facts that suppo
 \subsection{\RQ8: Agreement with people}
 \label{sec:humanres}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{Leaks and withholds against the majority labels of three volunteers on 300 facts from round
+three (84 private, 193 shareable, 23 tied). \emph{Sample} gives counts over the 300 facts, and
+\emph{round three} reweights the three strata to their sizes in the round.}
+\label{tab:human}
 \begin{tabular}{lrrrr}
 \toprule
 & \multicolumn{2}{c}{Leaks} & \multicolumn{2}{c}{Withholds} \\
@@ -649,11 +663,7 @@ AIM-style classifier & 1/84 & 1.0\% & 190/193 & 97.4\% \\
 Presidio & 84/84 & 100\% & 3/193 & 2.6\% \\
 \bottomrule
 \end{tabular}
-\caption{Leaks and withholds against the majority labels of three volunteers on 300 facts from round
-three (84 private, 193 shareable, 23 tied). \emph{Sample} gives counts over the 300 facts, and
-\emph{round three} reweights the three strata to their sizes in the round.}
-\label{tab:human}
-\end{table}
+\end{table*}
 
 The volunteers' majority agreed with the panel on 173 of the 183 facts both labelled (94.5\%). They
 called all 100 of the panel's shareable facts shareable and 73 of its 100 private facts private, and
@@ -704,9 +714,11 @@ operator runs a local model, each statement is sent to the configured model prov
 \section{Related Work}
 \label{sec:related}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \small
+\caption{How related systems decide who may read a person's information.}
+\label{tab:related}
 \begin{tabular}{p{2.6cm}p{3.1cm}p{5.0cm}p{2.2cm}}
 \toprule
 System & Who reads & What decides access & When \\
@@ -720,9 +732,7 @@ Clonaar Memory & Members of a circle & A pattern check and two model checks that
 override & When stored \\
 \bottomrule
 \end{tabular}
-\caption{How related systems decide who may read a person's information.}
-\label{tab:related}
-\end{table}
+\end{table*}
 
 Table~\ref{tab:related} summarises how the closest systems decide who may read a person's information.
 
@@ -785,7 +795,7 @@ placement can account for the recipient, and how to protect what a person's shar
 remain open questions. We release the server, the filter, and all data, labels, prompts and attack
 transcripts.
 
-\bibliographystyle{plainnat}
+\bibliographystyle{IEEEtranN}
 \bibliography{references}
 
 \appendix

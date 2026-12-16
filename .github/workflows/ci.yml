@@ -171,7 +171,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/work" -w /work \
             texlive/texlive:latest-small@sha256:f559c052f05c9cff234f90637071197f3b8007b2c30b79ca3d2cbac5ec46361f \
-            latexmk -pdf -interaction=nonstopmode -halt-on-error clonaar-memory.tex
+            sh -c "tlmgr install times courier helvetic psnfss symbol && latexmk -pdf -interaction=nonstopmode -halt-on-error clonaar-memory.tex"
           if grep -E "Overfull|undefined" clonaar-memory.log; then exit 1; fi
 
   website:
