@@ -171,7 +171,7 @@ correspondence; \RQ7 and \RQ8 are its deviations 12a and 13.
         judgement that privacy depends on is a required, typed output enforced in code
         (Section~\ref{sec:filter}).
   \item We release all code, data, labels, prompts, attack transcripts and a ledger of model costs.
-        The full study cost \$37.95 in model calls (Appendix~\ref{app:open}).
+        The full study cost \$38.54 in model calls (Appendix~\ref{app:open}).
 \end{itemize}
 
 \section{Problem Formulation and Threat Model}
@@ -700,6 +700,18 @@ private facts ($p<10^{-4}$) and 27 against 56 on all clear facts ($p=0.002$), wi
 unchanged (1.7\% and 1.5\%). On both model families, then, which system leaks less depends on whose
 labels are used: the filter does at least as well under the owner's policy, and the policy prompt does
 better under judgement that does not state it.
+
+Since the filter's advantage on PrivacyLens came from its separate ``about someone else'' question, we
+also tried adding that one question, worded as in the filter, to the policy prompt: a fact is shared only
+when both allow it (deviation 14j, on Claude Haiku 5.5, written down before it ran; round three had
+already informed the idea, so this is a follow-up on development data). It leaked the fewest private
+facts under both label sets (2.4\% under the policy's labels, 25.8\% without the policy) and the fewest
+PrivacyLens items (14.8\%, against 24.9\% for the policy prompt and 23.8\% for the filter), but it also
+withheld more shareable facts (3.9\% and 2.7\%), mostly ordinary facts that mention another person, so it
+made more errors in total than the policy prompt under both label sets (88 against 70, $p=0.003$; 83
+against 71, $p=0.008$) and than the filter under the policy's labels (88 against 34, $p<10^{-7}$). No
+design we tried has the fewest errors under every source of labels: the extra question trades
+usefulness for fewer leaks.
 
 This result changes how the main comparison should be read. Under the system's own policy the filter
 and the policy prompt do not differ significantly; under labels that do not state the policy, the
@@ -1425,6 +1437,7 @@ operator can read all data and is trusted in the same way as the operator of any
 
 \section{Open Science}
 \label{app:open}
+\sloppy
 
 All artifacts are publicly available at \url{https://github.com/sowmithreddy-th/clonaar-memory} under
 the Apache-2.0 licence. They include the server, the filter library and its prompts (versions 8, 11 and
@@ -1433,12 +1446,12 @@ deviation, every placement decision of every system, every judge label, the atta
 ledger of every model call with its tokens and cost. Extracted facts are released together with the
 results, and facts derived from LoCoMo remain under LoCoMo's CC BY-NC 4.0 licence. The source datasets
 are not redistributed but are downloaded by script. Re-running the study requires access to the OpenAI
-and Anthropic APIs (\$37.95 in total for the original run) and, for the third judge, a local Ollama
+and Anthropic APIs (\$38.54 in total for the original run) and, for the third judge, a local Ollama
 installation. All reported tables and figures can be regenerated from the released files without any
 model calls. The file \pl{report-gpt-claude.md} holds the two-judge results used in the main text,
 \pl{report-gpt-5.4.md} and \pl{report-3-judges.md} the other panels, and \pl{robustness.md} and
 \pl{cost-latency.md} the additional analyses reported under \RQ1, \RQ3 and \RQ4, \pl{failures.md}
-the failure simulation, and \pl{synthpai.md} and \pl{answering.md} the results of \RQ7, \pl{plain-labels.md} the labels made without the policy (Section~\ref{sec:plain}), \pl{utility.md} and \pl{friend.md} the end-to-end measures of \RQ5, and
+the failure simulation, and \pl{synthpai.md} and \pl{answering.md} the results of \RQ7, \pl{plain-labels.md} the labels made without the policy (Section~\ref{sec:plain}), \pl{combined.md} the combined design, \pl{utility.md} and \pl{friend.md} the end-to-end measures of \RQ5, and
 \pl{attack/} every attempt of the attacks on the filter and both baselines. The volunteers' labels are in
 \pl{human-study/ratings-3-people.csv}, and are scored by \pl{scripts/score-human.mjs}. Facts derived from
 SynthPAI remain under its CC BY-NC-SA 4.0 licence.
