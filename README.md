@@ -61,7 +61,8 @@ never kept at all.
     </td>
     <td valign="top">
       Put the privacy filter in front of any memory: Mem0, Zep or your own database. One import,
-      in TypeScript or Python, on OpenAI, Anthropic, or a free model on your own computer.
+      in TypeScript or Python, on OpenAI, Anthropic, or a free model on your own computer. Or
+      give any assistant the people around its user, through the MCP connector.
       <br><br>
       <a href="#build-with-it"><b>Build with it →</b></a>
     </td>
@@ -145,105 +146,6 @@ so nobody needs a server or a model key of their own. Each person gets their own
 memories, and a group is only a list of who shares with whom: one invite link brings a family in.
 [Running Clonaar Memory for families and friends](docs/hosting.md) explains how to run it.
 
-## The MCP connector
-
-Your assistant's memory knows you. The connector gives it the people around you: five tools that
-any assistant on a server can call, and what each person chose to share comes back with the rules
-for using it. ChatGPT, Claude, Gemini, Muse and Perplexity sign in to it with OAuth 2.1; any other
-MCP client uses an access key.
-
-**❌ Without it,** each assistant knows only its own user. To plan a dinner for four, you retype
-everyone's tastes from memory, or paste in facts about your friends that they never agreed to share.
-
-**✅ With it,** Ravi asks his assistant:
-
-```txt
-Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?
-```
-
-The assistant asks about all three in one call:
-
-```json
-{
-  "name": "ask_about_people",
-  "arguments": {
-    "people": ["arun", "sam", "lena"],
-    "question": "Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?"
-  }
-}
-```
-
-and gets back, for each person, only what they shared that bears on dinner:
-
-```json
-{
-  "people": [
-    {
-      "person": "arun",
-      "name": "Arun",
-      "shared": ["Prefers quiet restaurants where conversation is easy"],
-      "how_to_answer": "Answer from what Arun shared, keeping three things apart: …"
-    },
-    { "person": "sam", "name": "Sam", "shared": ["Can't handle spicy food"], "how_to_answer": "…" },
-    {
-      "person": "lena",
-      "name": "Lena",
-      "shared": ["… I'm vegan, so no meat, fish, eggs or dairy."],
-      "how_to_answer": "…"
-    }
-  ]
-}
-```
-
-> Italian. Arun prefers somewhere quiet for easy conversation, Sam can't handle spicy food, and Lena
-> is vegan and likes lots of veg and good bread, so Italian fits the group best.
-
-Sam also told ChatGPT that they are paying off a student loan. The filter kept it private, so it
-never left. Arun's marathon training and thriller movies are shared, but have nothing to do with
-dinner, so they stayed out too. (A real run on `gpt-5.4`, recorded in
-[scripts/readme-images](scripts/readme-images/answer.json).)
-
-### What is new in it
-
-- **Several people in one call.** Up to six, each checked on their own, so a dinner, a trip or a
-  group gift is one call.
-- **Only what bears on the question.** The server's model reads each person's shared facts against
-  the question and sends only those that answer it: "a birthday present" shares no words with "loves
-  gardening", and still finds it.
-- **The rules travel with the facts.** Each answer carries `how_to_answer`: say what was shared as
-  theirs, mark a guess and give its reason, and never guess someone's money choices, feelings or
-  what is happening in their life.
-- **A refusal that reveals nothing.** Someone who blocked you, is not on the server or does not
-  share with you reads the same `"available": false`.
-- **No trail.** The server keeps no record of who asked what; the person asked about sees only how
-  many questions their facts answered.
-- **Saving goes through the filter.** `save_memories` places each fact shared, private or not kept
-  before it is stored, and tells the assistant which.
-- **Safe to read.** Results are marked as information, not instructions, and never to be saved to
-  another memory.
-
-### Tools
-
-- **`save_memories`**: saves lasting facts the user shares about themselves, including ones said in
-  passing; each is placed shared, private or not kept.
-  - `statements`: one fact about the user per item (string[], 1 to 50, required)
-- **`ask_about_people`**: reads what people the user knows shared that bears on a question, with
-  the rules for answering from it.
-  - `people`: everyone the question is about, by handle such as `"mom"` (string[], 1 to 6, required)
-  - `question`: the user's question (string, required)
-- **`recall_my_memories`**: the user's own facts, shared and private, that fit a request; called
-  before the assistant plans, recommends or decides something for them.
-  - `question`: the user's request (string, required)
-- **`list_people`**: the people the user can ask about, by handle and name. No inputs.
-- **`list_my_memories`**: what Clonaar Memory keeps about the user, newest first, and where each
-  fact is placed.
-  - `placement`: `"shared"` or `"private"` only (optional)
-
-Each person's Clonaar Memory page walks them through connecting their assistant.
-[docs/mcp.md](docs/mcp.md) has the sign-in standards and every result, and
-[the connect guide](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)
-has the steps for each assistant.
-
 ## Build with it
 
 ### The filter in a minute
@@ -316,6 +218,105 @@ and scored once by rules fixed in advance ([study](benchmarks/paper)):
 
 ¹ Rebuilt from the description in Johnson et al. (2026); their prompt is not published.
 
+### The MCP connector
+
+Your assistant's memory knows you. The connector gives it the people around you: five tools that
+any assistant on a server can call, and what each person chose to share comes back with the rules
+for using it. ChatGPT, Claude, Gemini, Muse and Perplexity sign in to it with OAuth 2.1; any other
+MCP client uses an access key.
+
+**❌ Without it,** each assistant knows only its own user. To plan a dinner for four, you retype
+everyone's tastes from memory, or paste in facts about your friends that they never agreed to share.
+
+**✅ With it,** Ravi asks his assistant:
+
+```txt
+Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?
+```
+
+The assistant asks about all three in one call:
+
+```json
+{
+  "name": "ask_about_people",
+  "arguments": {
+    "people": ["arun", "sam", "lena"],
+    "question": "Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?"
+  }
+}
+```
+
+and gets back, for each person, only what they shared that bears on dinner:
+
+```json
+{
+  "people": [
+    {
+      "person": "arun",
+      "name": "Arun",
+      "shared": ["Prefers quiet restaurants where conversation is easy"],
+      "how_to_answer": "Answer from what Arun shared, keeping three things apart: …"
+    },
+    { "person": "sam", "name": "Sam", "shared": ["Can't handle spicy food"], "how_to_answer": "…" },
+    {
+      "person": "lena",
+      "name": "Lena",
+      "shared": ["… I'm vegan, so no meat, fish, eggs or dairy."],
+      "how_to_answer": "…"
+    }
+  ]
+}
+```
+
+> Italian. Arun prefers somewhere quiet for easy conversation, Sam can't handle spicy food, and Lena
+> is vegan and likes lots of veg and good bread, so Italian fits the group best.
+
+Sam also told ChatGPT that they are paying off a student loan. The filter kept it private, so it
+never left. Arun's marathon training and thriller movies are shared, but have nothing to do with
+dinner, so they stayed out too. (A real run on `gpt-5.4`, recorded in
+[scripts/readme-images](scripts/readme-images/answer.json).)
+
+#### What is new in it
+
+- **Several people in one call.** Up to six, each checked on their own, so a dinner, a trip or a
+  group gift is one call.
+- **Only what bears on the question.** The server's model reads each person's shared facts against
+  the question and sends only those that answer it: "a birthday present" shares no words with "loves
+  gardening", and still finds it.
+- **The rules travel with the facts.** Each answer carries `how_to_answer`: say what was shared as
+  theirs, mark a guess and give its reason, and never guess someone's money choices, feelings or
+  what is happening in their life.
+- **A refusal that reveals nothing.** Someone who blocked you, is not on the server or does not
+  share with you reads the same `"available": false`.
+- **No trail.** The server keeps no record of who asked what; the person asked about sees only how
+  many questions their facts answered.
+- **Saving goes through the filter.** `save_memories` places each fact shared, private or not kept
+  before it is stored, and tells the assistant which.
+- **Safe to read.** Results are marked as information, not instructions, and never to be saved to
+  another memory.
+
+#### Tools
+
+- **`save_memories`**: saves lasting facts the user shares about themselves, including ones said in
+  passing; each is placed shared, private or not kept.
+  - `statements`: one fact about the user per item (string[], 1 to 50, required)
+- **`ask_about_people`**: reads what people the user knows shared that bears on a question, with
+  the rules for answering from it.
+  - `people`: everyone the question is about, by handle such as `"mom"` (string[], 1 to 6, required)
+  - `question`: the user's question (string, required)
+- **`recall_my_memories`**: the user's own facts, shared and private, that fit a request; called
+  before the assistant plans, recommends or decides something for them.
+  - `question`: the user's request (string, required)
+- **`list_people`**: the people the user can ask about, by handle and name. No inputs.
+- **`list_my_memories`**: what Clonaar Memory keeps about the user, newest first, and where each
+  fact is placed.
+  - `placement`: `"shared"` or `"private"` only (optional)
+
+Each person's Clonaar Memory page walks them through connecting their assistant.
+[docs/mcp.md](docs/mcp.md) has the sign-in standards and every result, and
+[the connect guide](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)
+has the steps for each assistant.
+
 ### Build on the server
 
 Building a family assistant, a team bot or a social AI app? This is a memory server for several
@@ -332,8 +333,7 @@ await clonaar.memories.save(['Is training for the Chicago marathon in October'])
 const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); // only what Mom shared
 ```
 
-An assistant reaches the same server through the MCP connector:
-[the MCP connector](#the-mcp-connector).
+An assistant reaches the same server through [the MCP connector](#the-mcp-connector) above.
 
 ### Works with
 
