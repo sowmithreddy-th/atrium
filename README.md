@@ -22,7 +22,7 @@ thing yourself.
 [![CI](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Paper:** [Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do](docs/clonaar-memory-paper.pdf) (PDF, 10 pages). The study behind it is in [benchmarks/paper](benchmarks/paper).
+**Paper:** [Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do](docs/clonaar-memory-paper.pdf) (PDF, 11 pages). The study behind it is in [benchmarks/paper](benchmarks/paper).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
