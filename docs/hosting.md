@@ -36,8 +36,10 @@ groups are only lists of who shares with whom.
   only a mark stays, so the username is never reused and an old link or connected assistant can never
   reach someone else's memories.
 - The service pays for the model (`HOSTED_MODEL`, default `gpt-5.4-mini`) with a fair-use limit of
-  `HOSTED_MONTHLY_FACTS` facts a person a month (default 200). Past it, saving is refused with a
-  sentence saying when it starts again; reading goes on, matching by words.
+  `HOSTED_MONTHLY_FACTS` facts a person a month (default 200); past it, saving is refused with a
+  sentence saying when it starts again. Questions are counted on their own,
+  `HOSTED_MONTHLY_QUESTIONS` a person a month (default 1,000), and never use up saving; past it,
+  asking goes on with the facts that share the most words with the question.
 - One internet address may make `HOSTED_SIGNUPS_PER_DAY` accounts a day (default 3). Only a hash of
   the address is kept.
 

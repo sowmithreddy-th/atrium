@@ -17,17 +17,32 @@ export function nextMonthStart(date: Date): string {
   return start.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
+/** Questions a person's home answers with the model each month, unless the service sets it. */
+export const DEFAULT_MONTHLY_QUESTIONS = 1_000;
+
 /**
- * The model the service pays for, with a fair-use limit per person: at most `limit` facts sorted a
- * month. Past it, a save is refused with a sentence saying when saving starts again (the assistant
- * shows it); reading goes on, matching by words instead of asking the model, and a changed fact is
- * kept beside the old one instead of replacing it.
+ * The model the service pays for, with fair-use limits per person, each counted on its own:
+ * - at most `limit` facts sorted a month. Past it, a save is refused with a sentence saying when
+ *   saving starts again (the assistant shows it), and a changed fact is kept beside the old one
+ *   instead of replacing it;
+ * - at most `questions` questions read with the model a month. Past it, asking goes on, with the
+ *   facts that share the most words with the question instead.
+ * A question never uses up saving, so asking about people cannot stop someone saving their own facts.
  */
 export function meteredPlacer(
   placer: Placer,
-  options: { tally: Tally; limit: number; service: string; now?: () => Date },
+  options: {
+    tally: Tally;
+    limit: number;
+    questions?: number | undefined;
+    service: string;
+    now?: () => Date;
+  },
 ): Placer {
   const { tally, limit, service, now = () => new Date() } = options;
+  const questionLimit = options.questions ?? DEFAULT_MONTHLY_QUESTIONS;
+  const questionKey = () => `questions:${monthOf(now())}`;
+  const questionsAsked = () => Number(tally.get(questionKey())) || 0;
   const key = () => `usage:${monthOf(now())}`;
   const used = () => Number(tally.get(key())) || 0;
   const over = () => used() >= limit;
@@ -54,10 +69,11 @@ export function meteredPlacer(
   const select = placer.selectRelevant?.bind(placer);
   if (select) {
     metered.selectRelevant = async (question, facts, max) => {
-      if (over()) {
-        return undefined;
+      if (questionsAsked() >= questionLimit) {
+        // The facts come ranked by the words they share with the question: the best of them.
+        return facts.slice(0, max).map((_, index) => index);
       }
-      tally.put(key(), used() + 1);
+      tally.put(questionKey(), questionsAsked() + 1);
       return select(question, facts, max);
     };
   }

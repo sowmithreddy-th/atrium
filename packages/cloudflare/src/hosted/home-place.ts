@@ -175,6 +175,7 @@ export class HomePlace {
         meteredPlacer(deps.createPlacer(model), {
           tally: deps.kv,
           limit: deps.service.monthlyFacts,
+          questions: deps.service.monthlyQuestions,
           service: deps.service.name,
         }),
       checkModel: deps.checkModel,

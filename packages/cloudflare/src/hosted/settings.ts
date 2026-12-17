@@ -1,3 +1,4 @@
+import { DEFAULT_MONTHLY_QUESTIONS } from './meter.js';
 import type { Clients, Group, PersonHome, SignupLimit } from './objects.js';
 import type { Service } from './pages.js';
 
@@ -22,6 +23,8 @@ export interface HostedEnv {
   readonly OPENAI_API_KEY?: string;
   /** Facts each person may save a month. */
   readonly HOSTED_MONTHLY_FACTS?: string;
+  /** Questions each person's home answers with the model a month; past it, by matching words. */
+  readonly HOSTED_MONTHLY_QUESTIONS?: string;
   /** New accounts one internet address may make a day. */
   readonly HOSTED_SIGNUPS_PER_DAY?: string;
   /**
@@ -48,6 +51,7 @@ export function serviceOf(env: HostedEnv): Service {
     privacyUrl: env.HOSTED_PRIVACY_URL || undefined,
     termsUrl: env.HOSTED_TERMS_URL || undefined,
     monthlyFacts: count(env.HOSTED_MONTHLY_FACTS, DEFAULT_MONTHLY_FACTS),
+    monthlyQuestions: count(env.HOSTED_MONTHLY_QUESTIONS, DEFAULT_MONTHLY_QUESTIONS),
   };
 }
 

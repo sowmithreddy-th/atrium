@@ -14,6 +14,8 @@ export interface Service {
   readonly termsUrl?: string | undefined;
   /** Facts each person may save a month (the fair-use limit). */
   readonly monthlyFacts: number;
+  /** Questions a person's home answers with the model each month (meter.ts). */
+  readonly monthlyQuestions?: number;
 }
 
 /**

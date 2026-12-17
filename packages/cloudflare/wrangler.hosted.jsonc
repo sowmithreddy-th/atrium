@@ -24,6 +24,7 @@
     "HOSTED_NAME": "Clonaar Memory",
     "HOSTED_MODEL": "gpt-5.4-mini",
     "HOSTED_MONTHLY_FACTS": "200",
+    "HOSTED_MONTHLY_QUESTIONS": "1000",
     "HOSTED_SIGNUPS_PER_DAY": "3"
     // Photos stay off until uploads are checked for known abuse images: see docs/hosting.md.
     // "HOSTED_PHOTOS": "on",
