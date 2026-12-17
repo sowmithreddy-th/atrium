@@ -22,11 +22,20 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
 </p>
 
-Your AI knows you. Clonaar Memory lets it know your people. Your family and friends connect the
-assistants they already use (ChatGPT, Claude, Gemini, Muse or Perplexity), and yours can draw on what
-each of them chose to share: what they like, what they avoid, how they decide. Every fact is sorted
-the moment it is saved. Health, money and anything awkward stay private, and a password is never
-kept at all.
+**Your AI knows you. Clonaar Memory lets it know your people.**
+
+The internet solved access: every product, place and answer is one search away. What it hasn't
+solved is **choosing**, and most choices aren't yours alone. A meal everyone at the table will love.
+A gift that feels made for them. A trip that fits everyone. A big decision,
+weighed the way the people you trust would weigh it. Your AI can list a hundred options,
+but it doesn't know the people you're choosing with, so the hard part is still yours.
+
+Clonaar Memory lets the people in your life lend your AI what they know about themselves: what they
+like, what they avoid, and how they decide. Each person connects the assistant they already use
+(ChatGPT, Claude, Gemini, Muse or Perplexity), and yours draws on what each of them chose to share.
+That turns a hundred options into the one that suits everyone, with the reasons why. Every fact is
+sorted the moment it is saved: health, money and anything awkward stay private, and a password is
+never kept at all.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
@@ -73,9 +82,11 @@ kept at all.
   weigh?" Arun shared that he always trades space for time, so it says he would probably pick the
   closer one, and tells you that is why.
 
-Your assistant says what each person shared and what it is guessing from that. It never guesses
-their money choices, their feelings or what is going on in their life; for those, it suggests you
-ask them.
+Most useful of all is how someone decides. Besides what their assistant saves, each person can answer
+short questions on their Clonaar Memory page: a recent choice and what tipped it, or a rule of thumb they go
+by. When your assistant draws on one, it says what the person shared and what it is guessing from
+that. It never guesses their money choices, their feelings or what is going on in their life; for
+those, it suggests you ask them.
 
 ## Memory with two sides
 
