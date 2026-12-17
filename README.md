@@ -215,6 +215,28 @@ await clonaar.memories.save(['Is training for the Chicago marathon in October'])
 const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); // only what Mom shared
 ```
 
+**Connect an assistant.** In ChatGPT, Claude, Gemini, Muse or Perplexity, add
+`https://your-server/mcp` as a connector and sign in with your Clonaar Memory account
+([step by step](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)).
+
+<details>
+<summary>Another app that reads an <code>mcpServers</code> file</summary>
+
+Make a key on your Clonaar Memory page, under **Using another app?**, then:
+
+```json
+{
+  "mcpServers": {
+    "clonaar-memory": {
+      "url": "https://your-server/mcp",
+      "headers": { "Authorization": "Bearer atr_…" }
+    }
+  }
+}
+```
+
+</details>
+
 ### Works with
 
 |                |                                                                            |
