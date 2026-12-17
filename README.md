@@ -365,28 +365,6 @@ An assistant reaches the same server through the MCP connector:
 | [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async, plus the filter                           | Apache-2.0 |
 | [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md))                   | Apache-2.0 |
 
-## How it is different
-
-|                                            | Remembers one person | Shares between people | Decides privacy per fact |
-| ------------------------------------------ | -------------------- | --------------------- | ------------------------ |
-| ChatGPT, Claude, Gemini memory             | Yes                  | No                    | No                       |
-| Mem0 / OpenMemory, Supermemory, Zep, Letta | Yes                  | If you build it       | No                       |
-| A shared note or group chat                | By hand              | Yes                   | By hand                  |
-| **Clonaar Memory**                         | Yes                  | Yes                   | Yes, automatically       |
-
-Memory layers such as Mem0 and Zep remember for an app, and some can share a memory across users,
-but deciding which facts one person's memory may tell another is left to you. That is the part Clonaar Memory adds, and it works
-alongside them: keep Mem0 or Zep for what your app remembers, and put `@clonaar/filter` in front of
-anything that one person's memory may tell another.
-
-- **Your assistant's own memory** (ChatGPT, Claude, Gemini) knows only you. Clonaar Memory is the
-  memory of the people around you, across whichever assistants they use.
-- **Memory that follows you between apps** (OpenMemory, Supermemory, Zep, Letta) carries one
-  person's memory from one tool to another. Clonaar Memory connects people, not tools.
-- **Digital minds of experts and creators** (Delphi) let one well-known person answer a large
-  audience. Clonaar Memory is for the friends and family whose tastes and judgement shape your
-  choices, shared only with the people they know.
-
 ## How it works
 
 Three steps: **save, sort, ask.**
