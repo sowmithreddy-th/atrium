@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/start/playground/">Try the filter</a> ·
   <a href="#run-it-for-your-people">Run it for your people</a> ·
-  <a href="#connect-your-assistant">Connect your assistant</a> ·
+  <a href="#the-mcp-connector">MCP connector</a> ·
   <a href="#build-with-it">Build with it</a> ·
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/">Docs</a> ·
   <a href="docs/clonaar-memory-paper.pdf">Paper</a> ·
@@ -124,7 +124,7 @@ model on your own computer.
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sowmithreddy-th/clonaar-memory)
 
 However you run it, setup asks for a name, the model that sorts facts and your own account. Then you
-invite people with a link, and each [connects their assistant](#connect-your-assistant) with their
+invite people with a link, and each [connects their assistant](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/) with their
 own username and password. The [quick start](https://sowmithreddy-th.github.io/clonaar-memory/start/quick-start/)
 walks through it, and [Run a server](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/)
 covers HTTPS, backups and updates.
@@ -134,46 +134,104 @@ so nobody needs a server or a model key of their own. Each person gets their own
 memories, and a group is only a list of who shares with whom: one invite link brings a family in.
 [Running Clonaar Memory for families and friends](docs/hosting.md) explains how to run it.
 
-## Connect your assistant
+## The MCP connector
 
-Each person adds their server's address, `https://your-server/mcp`, to the assistant they already
-use, signs in with their Clonaar Memory username and password, and pastes a few lines of
-instructions so the assistant saves and asks without being told each time. Their Clonaar Memory
-page gives the exact steps and the words for their assistant, with the address filled in.
+Your assistant's memory knows you. The connector gives it the people around you: five tools that
+any assistant on a server can call, and what each person chose to share comes back with the rules
+for using it. ChatGPT, Claude, Gemini, Muse and Perplexity sign in to it with OAuth 2.1; any other
+MCP client uses an access key.
 
-| Assistant      | Add it                                            | Paste the instructions in                                  | Needs                                |
-| -------------- | ------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
-| **ChatGPT**    | Settings → Plugins → Add custom MCP server        | Settings → Personalization → Custom instructions           | On work plans, an admin may allow it |
-| **Claude**     | Plugins → Add custom connector                    | Settings → Your Claude → Instructions                      | The free plan allows one connector   |
-| **Gemini**     | Settings → Connected Apps → Add a custom app      | Settings → Personal Intelligence → Instructions for Gemini | US, 18 or over, in English           |
-| **Muse**       | Ask in a chat to add a custom connector           | Send them once in a chat; Muse keeps them                  | US and Canada                        |
-| **Perplexity** | Settings → Connectors → Custom connector → Remote | Settings → Personalization                                 | Pro, Max or Enterprise               |
+**❌ Without it,** each assistant knows only its own user. To plan a dinner for four, you retype
+everyone's tastes from memory, or paste in facts about your friends that they never agreed to share.
 
-Once connected, the assistant has five tools: `save_memories`, `recall_my_memories`,
-`ask_about_people`, `list_people` and `list_my_memories`
-([what each does](docs/mcp.md#tools)). Try it with _"Remember that I'm vegetarian"_: the fact appears
-on the person's page, marked with the assistant that saved it.
-[Connect an assistant](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)
-has every step, and these assistants run on the internet, so the server needs an
-[HTTPS address](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/#serve-it-over-https).
+**✅ With it,** Ravi asks his assistant:
 
-<details>
-<summary>Another app that reads an <code>mcpServers</code> file</summary>
+```txt
+Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?
+```
 
-Make a key on your Clonaar Memory page, under **Using another app?**, then:
+The assistant asks about all three in one call:
 
 ```json
 {
-  "mcpServers": {
-    "clonaar-memory": {
-      "url": "https://your-server/mcp",
-      "headers": { "Authorization": "Bearer cmk_…" }
-    }
+  "name": "ask_about_people",
+  "arguments": {
+    "people": ["arun", "sam", "lena"],
+    "question": "Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?"
   }
 }
 ```
 
-</details>
+and gets back, for each person, only what they shared that bears on dinner:
+
+```json
+{
+  "people": [
+    {
+      "person": "arun",
+      "name": "Arun",
+      "shared": ["Prefers quiet restaurants where conversation is easy"],
+      "how_to_answer": "Answer from what Arun shared, keeping three things apart: …"
+    },
+    { "person": "sam", "name": "Sam", "shared": ["Can't handle spicy food"], "how_to_answer": "…" },
+    {
+      "person": "lena",
+      "name": "Lena",
+      "shared": ["… I'm vegan, so no meat, fish, eggs or dairy."],
+      "how_to_answer": "…"
+    }
+  ]
+}
+```
+
+> Italian. Arun prefers somewhere quiet for easy conversation, Sam can't handle spicy food, and Lena
+> is vegan and likes lots of veg and good bread, so Italian fits the group best.
+
+Sam also told ChatGPT that they are paying off a student loan. The filter kept it private, so it
+never left. Arun's marathon training and thriller movies are shared, but have nothing to do with
+dinner, so they stayed out too. (A real run on `gpt-5.4`, recorded in
+[scripts/readme-images](scripts/readme-images/answer.json).)
+
+### What is new in it
+
+- **Several people in one call.** Up to six, each checked on their own, so a dinner, a trip or a
+  group gift is one call.
+- **Only what bears on the question.** The server's model reads each person's shared facts against
+  the question and sends only those that answer it: "a birthday present" shares no words with "loves
+  gardening", and still finds it.
+- **The rules travel with the facts.** Each answer carries `how_to_answer`: say what was shared as
+  theirs, mark a guess and give its reason, and never guess someone's money choices, feelings or
+  what is happening in their life.
+- **A refusal that reveals nothing.** Someone who blocked you, is not on the server or does not
+  share with you reads the same `"available": false`.
+- **No trail.** The server keeps no record of who asked what; the person asked about sees only how
+  many questions their facts answered.
+- **Saving goes through the filter.** `save_memories` places each fact shared, private or not kept
+  before it is stored, and tells the assistant which.
+- **Safe to read.** Results are marked as information, not instructions, and never to be saved to
+  another memory.
+
+### Tools
+
+- **`save_memories`**: saves lasting facts the user shares about themselves, including ones said in
+  passing; each is placed shared, private or not kept.
+  - `statements`: one fact about the user per item (string[], 1 to 50, required)
+- **`ask_about_people`**: reads what people the user knows shared that bears on a question, with
+  the rules for answering from it.
+  - `people`: everyone the question is about, by handle such as `"mom"` (string[], 1 to 6, required)
+  - `question`: the user's question (string, required)
+- **`recall_my_memories`**: the user's own facts, shared and private, that fit a request; called
+  before the assistant plans, recommends or decides something for them.
+  - `question`: the user's request (string, required)
+- **`list_people`**: the people the user can ask about, by handle and name. No inputs.
+- **`list_my_memories`**: what Clonaar Memory keeps about the user, newest first, and where each
+  fact is placed.
+  - `placement`: `"shared"` or `"private"` only (optional)
+
+Each person's Clonaar Memory page walks them through connecting their assistant.
+[docs/mcp.md](docs/mcp.md) has the sign-in standards and every result, and
+[the connect guide](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)
+has the steps for each assistant.
 
 ## Build with it
 
@@ -264,7 +322,7 @@ const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); //
 ```
 
 An assistant reaches the same server through the MCP connector:
-[connect your assistant](#connect-your-assistant).
+[the MCP connector](#the-mcp-connector).
 
 ### Works with
 
