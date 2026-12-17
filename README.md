@@ -22,6 +22,8 @@ thing yourself.
 [![CI](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
+**Paper:** [Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do](docs/clonaar-memory-paper.pdf) (PDF, 10 pages). The study behind it is in [benchmarks/paper](benchmarks/paper).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
   <img alt="Clonaar Memory in 30 seconds. Arun (Ravi's dad) and Sam tell their own assistants about themselves, and Lena answers a few questions on her Clonaar Memory page; Clonaar Memory shares the quiet restaurants, the marathon training, the spice, the thriller movies, the vegan diet, the early runs and the Thursday yoga, and keeps Sam's student loan private. Ravi asks his assistant where the four of them should eat, and it picks the Italian place for everyone with the reasons; then he asks how to fit exercise into his week, and it tells him what worked for Sam and Lena." src="docs/images/demo-light.gif" width="720">
