@@ -132,6 +132,24 @@ describe('ClonaarMemoryClient', () => {
     expect(await apiError(offline.me())).toMatchObject({ code: 'network', status: 0 });
   });
 
+  it('says when the server did not answer in time, not that it could not be reached', async () => {
+    const slow = new ClonaarMemoryClient({
+      baseUrl: BASE,
+      token: 'cmk_x',
+      timeoutMs: 10,
+      fetch: ((_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        })) as typeof fetch,
+    });
+
+    expect(await apiError(slow.me())).toMatchObject({
+      code: 'network',
+      status: 0,
+      message: 'The Clonaar Memory server did not answer in time.',
+    });
+  });
+
   it('lists no connections for a member who connected no assistant', async () => {
     const mom = await memberClient('mom');
 

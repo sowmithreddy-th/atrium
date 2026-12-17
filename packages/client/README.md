@@ -58,8 +58,9 @@ try {
 }
 ```
 
-`network` means the server could not be reached or did not answer as Clonaar Memory does. Requests are
-abandoned after `timeoutMs` (30 seconds by default).
+`network` means the server could not be reached, did not answer in time, or did not answer as Clonaar
+Memory does. Requests are abandoned after `timeoutMs` (30 seconds by default). Saving waits for the
+server's model to place each fact, so with a small model on a laptop, raise it (`timeoutMs: 600_000`).
 
 ## Administration
 

@@ -45,7 +45,8 @@ lands on their page at `/account`.
 The image runs as an unprivileged user, keeps the database in the `/data` volume and reports its
 health at `/healthz`. Compose publishes the port on `127.0.0.1` only; put a TLS proxy such as Caddy
 in front of it, and set its address on the administration page, before members connect from
-elsewhere. A published image arrives with the first release.
+elsewhere. The image is `ghcr.io/sowmithreddy-th/clonaar-memory`, tagged `latest`, `0.1` and each
+version such as `0.1.0`.
 
 ## Settings
 

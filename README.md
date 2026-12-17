@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/start/playground/">Try the filter</a> ·
   <a href="#run-it-for-your-people">Run it for your people</a> ·
+  <a href="#connect-your-assistant">Connect your assistant</a> ·
   <a href="#build-with-it">Build with it</a> ·
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/">Docs</a> ·
   <a href="docs/clonaar-memory-paper.pdf">Paper</a> ·
@@ -123,8 +124,8 @@ model on your own computer.
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sowmithreddy-th/clonaar-memory)
 
 However you run it, setup asks for a name, the model that sorts facts and your own account. Then you
-invite people with a link, and each connects ChatGPT, Claude, Gemini, Muse or Perplexity with their own
-username and password. The [quick start](https://sowmithreddy-th.github.io/clonaar-memory/start/quick-start/)
+invite people with a link, and each [connects their assistant](#connect-your-assistant) with their
+own username and password. The [quick start](https://sowmithreddy-th.github.io/clonaar-memory/start/quick-start/)
 walks through it, and [Run a server](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/)
 covers HTTPS, backups and updates.
 
@@ -132,6 +133,47 @@ covers HTTPS, backups and updates.
 so nobody needs a server or a model key of their own. Each person gets their own home for their
 memories, and a group is only a list of who shares with whom: one invite link brings a family in.
 [Running Clonaar Memory for families and friends](docs/hosting.md) explains how to run it.
+
+## Connect your assistant
+
+Each person adds their server's address, `https://your-server/mcp`, to the assistant they already
+use, signs in with their Clonaar Memory username and password, and pastes a few lines of
+instructions so the assistant saves and asks without being told each time. Their Clonaar Memory
+page gives the exact steps and the words for their assistant, with the address filled in.
+
+| Assistant      | Add it                                            | Paste the instructions in                                  | Needs                                |
+| -------------- | ------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
+| **ChatGPT**    | Settings → Plugins → Add custom MCP server        | Settings → Personalization → Custom instructions           | On work plans, an admin may allow it |
+| **Claude**     | Plugins → Add custom connector                    | Settings → Your Claude → Instructions                      | The free plan allows one connector   |
+| **Gemini**     | Settings → Connected Apps → Add a custom app      | Settings → Personal Intelligence → Instructions for Gemini | US, 18 or over, in English           |
+| **Muse**       | Ask in a chat to add a custom connector           | Send them once in a chat; Muse keeps them                  | US and Canada                        |
+| **Perplexity** | Settings → Connectors → Custom connector → Remote | Settings → Personalization                                 | Pro, Max or Enterprise               |
+
+Once connected, the assistant has five tools: `save_memories`, `recall_my_memories`,
+`ask_about_people`, `list_people` and `list_my_memories`
+([what each does](docs/mcp.md#tools)). Try it with _"Remember that I'm vegetarian"_: the fact appears
+on the person's page, marked with the assistant that saved it.
+[Connect an assistant](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)
+has every step, and these assistants run on the internet, so the server needs an
+[HTTPS address](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/#serve-it-over-https).
+
+<details>
+<summary>Another app that reads an <code>mcpServers</code> file</summary>
+
+Make a key on your Clonaar Memory page, under **Using another app?**, then:
+
+```json
+{
+  "mcpServers": {
+    "clonaar-memory": {
+      "url": "https://your-server/mcp",
+      "headers": { "Authorization": "Bearer cmk_…" }
+    }
+  }
+}
+```
+
+</details>
 
 ## Build with it
 
@@ -221,27 +263,8 @@ await clonaar.memories.save(['Is training for the Chicago marathon in October'])
 const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); // only what Mom shared
 ```
 
-**Connect an assistant.** In ChatGPT, Claude, Gemini, Muse or Perplexity, add
-`https://your-server/mcp` as a connector and sign in with your Clonaar Memory account
-([step by step](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)).
-
-<details>
-<summary>Another app that reads an <code>mcpServers</code> file</summary>
-
-Make a key on your Clonaar Memory page, under **Using another app?**, then:
-
-```json
-{
-  "mcpServers": {
-    "clonaar-memory": {
-      "url": "https://your-server/mcp",
-      "headers": { "Authorization": "Bearer cmk_…" }
-    }
-  }
-}
-```
-
-</details>
+An assistant reaches the same server through the MCP connector:
+[connect your assistant](#connect-your-assistant).
 
 ### Works with
 
@@ -359,6 +382,10 @@ pnpm lint
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+Building with an AI coding assistant? Give it the docs as plain text:
+[llms.txt](https://sowmithreddy-th.github.io/clonaar-memory/llms.txt) lists every page, and
+[llms-full.txt](https://sowmithreddy-th.github.io/clonaar-memory/llms-full.txt) holds them all.
 
 ## License
 

@@ -23,9 +23,11 @@ with ClonaarMemoryAdmin(base_url=base_url) as admin:
     mom_key = admin.issue_token("mom")
     ravi_key = admin.issue_token("ravi")
 
+# Saving waits for the server's model to place each fact: seconds on a hosted model, minutes on a
+# small one on a laptop, so allow ten.
 with (
-    ClonaarMemory(base_url=base_url, token=mom_key) as mom,
-    ClonaarMemory(base_url=base_url, token=ravi_key) as ravi,
+    ClonaarMemory(base_url=base_url, token=mom_key, timeout=600) as mom,
+    ClonaarMemory(base_url=base_url, token=ravi_key, timeout=600) as ravi,
 ):
     # 2. Mom saves facts about herself. The server places each: shared, private, or never stored.
     results = mom.memories.save(

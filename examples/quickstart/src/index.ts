@@ -21,8 +21,11 @@ for (const [handle, displayName] of [
     await admin.addMember({ handle, displayName });
   }
 }
-const mom = new ClonaarMemoryClient({ baseUrl, token: await admin.issueToken('mom') });
-const ravi = new ClonaarMemoryClient({ baseUrl, token: await admin.issueToken('ravi') });
+// Saving waits for the server's model to place each fact: seconds on a hosted model, minutes on a
+// small one on a laptop, so allow ten.
+const timeoutMs = 10 * 60_000;
+const mom = new ClonaarMemoryClient({ baseUrl, token: await admin.issueToken('mom'), timeoutMs });
+const ravi = new ClonaarMemoryClient({ baseUrl, token: await admin.issueToken('ravi'), timeoutMs });
 
 // 2. Mom saves facts about herself. Clonaar Memory places each one: shared, private, or never stored.
 const results = await mom.memories.save([

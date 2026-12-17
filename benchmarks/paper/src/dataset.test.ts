@@ -46,5 +46,6 @@ describe('the published dataset', () => {
         .map((line) => line.split('|').map((cell) => cell.trim()))
         .filter((row) => row.length === 7);
     expect(cells(dataset('README.md'))).toEqual(cells(scorer.leaderboard()));
-  });
+    // 10 systems × 10,000 resamples: about 3 s alone, slower beside the other test files.
+  }, 60_000);
 });

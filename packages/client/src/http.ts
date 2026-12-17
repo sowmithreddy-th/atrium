@@ -83,13 +83,14 @@ export class Transport {
         signal: AbortSignal.timeout(this.#timeoutMs),
       });
     } catch (error) {
+      const timedOut = error instanceof Error && error.name === 'TimeoutError';
       throw new ClonaarMemoryApiError(
         'network',
-        'The Clonaar Memory server could not be reached.',
+        timedOut
+          ? 'The Clonaar Memory server did not answer in time.'
+          : 'The Clonaar Memory server could not be reached.',
         0,
-        {
-          cause: error,
-        },
+        { cause: error },
       );
     }
     if (response.status === 204) {

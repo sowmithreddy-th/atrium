@@ -1,0 +1,21 @@
+name: Question, idea or something you built
+description: Ask how something works, share an idea, or show what you made with Clonaar Memory.
+labels: [question]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - A question
+        - An idea
+        - Something I built
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: For a question, say what you tried and where you looked. Use invented people only.
+    validations:
+      required: true

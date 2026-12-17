@@ -63,7 +63,8 @@ except ClonaarMemoryApiError as error:
 ```
 
 `network` means the server could not be reached or did not answer as Clonaar Memory does; its `status` is 0
-when no answer came. Requests are abandoned after `timeout` seconds (30 by default). To set proxies,
+when no answer came. Requests are abandoned after `timeout` seconds (30 by default); saving waits for the server's model
+to place each fact, so with a small model on a laptop, raise it (`timeout=600`). To set proxies,
 retries or other connection options, pass your own `httpx.Client` (or `httpx.AsyncClient`) as
 `http_client`.
 

@@ -15,25 +15,43 @@ To connect ChatGPT, Claude or another assistant directly instead, see the [MCP c
 
 ## Starting a server
 
-From the repository root:
+One command, with Docker. Make up an admin token, at least 32 characters, and keep it for the
+examples:
+
+```sh
+export CLONAAR_ADMIN_TOKEN=$(openssl rand -hex 32)
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e CLONAAR_SERVER_NAME=family.example -e CLONAAR_ADMIN_TOKEN \
+  -e CLONAAR_MODEL_PROVIDER=openai -e CLONAAR_MODEL=gpt-5.4-mini -e OPENAI_API_KEY \
+  ghcr.io/sowmithreddy-th/clonaar-memory
+```
+
+No OpenAI key? With [Ollama](https://ollama.com) running on your computer, use
+`-e CLONAAR_MODEL=qwen3:4b-instruct-2507-q4_K_M -e CLONAAR_MODEL_BASE_URL=http://host.docker.internal:11434/v1`
+in place of the key (on Linux, also `--add-host=host.docker.internal:host-gateway`). A small model on a
+laptop takes seconds to minutes a fact, so the examples allow ten minutes a request.
+
+Then, in another terminal with the same `CLONAAR_ADMIN_TOKEN`, set
+`CLONAAR_BASE_URL=http://127.0.0.1:8080` and run an example. The server keeps nothing after it stops.
+
+To run the server from this repository instead, for example with your own changes:
 
 ```sh
 pnpm install
 pnpm build
-
-export CLONAAR_SERVER_NAME=family.example
 export CLONAAR_ADMIN_TOKEN=$(openssl rand -hex 32)
-export CLONAAR_MODEL_PROVIDER=openai
-export CLONAAR_MODEL=gpt-5.4-mini
-export OPENAI_API_KEY=...
-node packages/server/dist/main.js
+CLONAAR_SERVER_NAME=family.example CLONAAR_MODEL_PROVIDER=openai CLONAAR_MODEL=gpt-5.4-mini \
+  node packages/server/dist/main.js
 ```
-
-Then, in another terminal with the same `CLONAAR_ADMIN_TOKEN`, set
-`CLONAAR_BASE_URL=http://127.0.0.1:8080` and run an example.
 
 The filter calls the model you configured to place each fact. If it cannot reach the model, it keeps
 every fact private, so the examples still run, but nothing is shared.
+
+## Using an example in your own project
+
+Inside this repository the examples use the packages next to them (`workspace:*` in
+`package.json`). In a project of your own, install them from npm instead, for example
+`npm install @clonaar/client`, and copy the `src` folder.
 
 Every example is licensed under the [Apache License 2.0](quickstart/LICENSE), so you can copy it
 into your own project.
