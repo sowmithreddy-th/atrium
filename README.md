@@ -10,7 +10,8 @@
   <a href="#run-it-for-your-people">Run it for your people</a> ·
   <a href="#build-with-it">Build with it</a> ·
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/">Docs</a> ·
-  <a href="docs/clonaar-memory-paper.pdf">Paper</a>
+  <a href="docs/clonaar-memory-paper.pdf">Paper</a> ·
+  <a href="dataset">Dataset</a>
 </p>
 
 <p align="center">
@@ -206,7 +207,9 @@ and scored once by rules fixed in advance ([study](benchmarks/paper)):
 
 ### Build on the server
 
-Your app or agent can save to a Clonaar Memory server and ask it about people, through the
+Building a family assistant, a team bot or a social AI app? This is a memory server for several
+people, where each person's facts are shared or kept private one at a time. Your app or agent can
+save to it and ask it about people, through the
 [TypeScript](packages/client) or [Python](python) client, the [HTTP API](docs/api.md) or the
 [MCP connector](docs/mcp.md).
 
@@ -321,6 +324,10 @@ conversations (LoCoMo, LongMemEval, PrivacyLens) against eight other ways of dec
 [placement benchmark](benchmarks/placement) tests its rules on invented people (in three runs of 127
 statements, none of the 210 judgements of a private or never-store statement shared it), and the
 [leak benchmark](benchmarks/leak) tries tricky wording and planted instructions.
+
+**Dataset:** the study's [Memory Sharing Benchmark](dataset): 2,622 memory facts labelled shareable or
+private by two AI judges under three privacy attitudes, a 300-fact subset answered by three people,
+10 systems on a leaderboard, and a scorer you run with `node score.mjs your-placements.jsonl`.
 
 ## Community
 

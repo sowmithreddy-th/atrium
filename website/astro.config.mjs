@@ -68,6 +68,7 @@ export default defineConfig({
           label: 'Research',
           items: [
             { label: 'Paper', slug: 'research/technical-report' },
+            { label: 'Dataset and leaderboard', slug: 'research/dataset' },
             { label: 'Security model', slug: 'research/security-model' },
             { label: 'Placement benchmark', slug: 'research/placement-benchmark' },
             { label: 'Leak benchmark', slug: 'research/leak-benchmark' },

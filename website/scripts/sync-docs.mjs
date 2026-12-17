@@ -60,6 +60,13 @@ export const SOURCES = [
     description: 'How well a model places invented statements as shared, private or never stored.',
   },
   {
+    from: 'dataset/README.md',
+    to: 'research/dataset',
+    title: 'Memory Sharing Benchmark',
+    description:
+      '2,622 memory facts labelled shareable or private, a human-checked subset, a leaderboard and a scorer.',
+  },
+  {
     from: 'benchmarks/leak/README.md',
     to: 'research/leak-benchmark',
     title: 'Leak benchmark',
@@ -122,7 +129,11 @@ function rewrite(target, sourceFile, fromRoute) {
 }
 
 function convert(source) {
-  const lines = readFileSync(path.join(root, source.from), 'utf8').split('\n');
+  let lines = readFileSync(path.join(root, source.from), 'utf8').split('\n');
+  // A dataset card opens with Hugging Face's metadata block; the site has its own front matter.
+  if (lines[0] === '---') {
+    lines = lines.slice(lines.indexOf('---', 1) + 1);
+  }
   const out = [];
   let inFence = false;
   let started = false;
