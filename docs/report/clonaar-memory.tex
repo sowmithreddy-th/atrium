@@ -407,7 +407,10 @@ stating only the setting. Without the rules, 1{,}304 facts were shareable, 186 p
 contested.
 
 On these labels the ranking flips. The policy prompt shared 19.4\% of private facts and the filter
-45.7\% (52 against 3 discordant, $p<10^{-11}$), while withholding 1.4\% and 2.9\%. Most of the gap is
+45.7\% (52 against 3 discordant, $p<10^{-11}$), while withholding 1.4\% and 2.9\%. The one-prompt
+check, which is given no policy, leaked least of the three here (12.4\%), but it withheld 19.4\% of
+shareable facts and made the most errors overall (276, against 54 for the policy prompt and 123 for
+the filter). Most of the gap is
 spending: 33 of the 52 facts only the filter shared mention it, such as ``Spent \$75 on a gift for
 cousin's baby shower''. Most of it is also borderline. Of the 85 private facts the filter shared, the
 judges applying the policy had disagreed on 75. The reversal repeats with Claude Haiku 5.5 as the
@@ -489,7 +492,7 @@ Version~12 targeted version~11's errors on round two, where it shared 5 of 59 pr
 round three it shared 18 of 123 against 10 (Fig.~\ref{fig:rounds}), and version~8 shared 17 (13.8\%). In the primary comparison, fixed in
 advance on GPT-5.4's labels, the only ones then available, it shared 33 of 157 against 21 (4 against 16 discordant, $p=0.012$), so version~11 was
 kept. Counting all errors, the versions do not differ ($p=0.92$), and neither do their leaks under the
-third judge. So the revision did not help, but the evidence does not show, that it hurt. Version~11, written from
+third judge. So the revision did not help, though the evidence does not show that it hurt. Version~11, written from
 LoCoMo's errors, likewise leaked no less than version~8 on round two (15.3\% against 11.9\%). Gains
 measured on data that informed a change can vanish on new data~\citep{dwork2015reusable}. Version differences are a few
 facts per hundred, an order of magnitude below those between systems, so 8.1--14.6\%, the range of the
@@ -733,7 +736,8 @@ filter places private any statement that addresses it.
 Clonaar Memory lets a person's assistant choose with the knowledge of the people around them. It places
 each fact when it is learned, fails toward privacy and records neither who asked nor what. A prompt that states the sharing policy placed facts as well as the two-check filter, which
 shared 8\% of private facts under the policy's labels and withheld 3\% of shareable ones, against 27\% and 30\% for a prompt
-without the policy; most of the gain comes from writing the policy down. Shared facts stayed useful, but
+without the policy, though on labels made without the policy the policy prompt leaked less than the
+filter (19\% against 46\%). Most of the gain comes from writing the policy down. Shared facts stayed useful, but
 withheld attributes remained inferable and an adaptive attacker disguised 11 to 13 of 20 targets.
 Placement reduces accidental disclosure but does not guarantee privacy; whether shared memories improve
 real choices, and how placement can account for the recipient and for what facts imply together, remain
