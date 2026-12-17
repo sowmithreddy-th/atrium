@@ -6,10 +6,10 @@
 <p align="center"><b>Shared memory for AI assistants across the people you trust.</b><br>Every fact is sorted shared, private or never stored as it's saved.</p>
 
 <p align="center">
-  <a href="https://sowmithreddy-th.github.io/clonaar-memory/start/playground/">Try the filter</a> ·
+  <a href="https://sowmithreddy-th.github.io/clonaar-memory/start/playground/"><b>Try it in your browser</b></a> ·
   <a href="#run-it-for-your-people">Run it for your people</a> ·
-  <a href="#the-mcp-connector">MCP connector</a> ·
   <a href="#build-with-it">Build with it</a> ·
+  <a href="#the-mcp-connector">MCP connector</a> ·
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/">Docs</a> ·
   <a href="docs/clonaar-memory-paper.pdf">Paper</a> ·
   <a href="dataset">Dataset</a>
@@ -32,10 +32,14 @@ but it doesn't know the people you're choosing with, so the hard part is still y
 
 Clonaar Memory lets the people in your life lend your AI what they know about themselves: what they
 like, what they avoid, and how they decide. Each person connects the assistant they already use
-(ChatGPT, Claude, Gemini, Muse or Perplexity), and yours draws on what each of them chose to share.
-That turns a hundred options into the one that suits everyone, with the reasons why. Every fact is
-sorted the moment it is saved: health, money and anything awkward stay private, and a password is
-never kept at all.
+(ChatGPT, Claude, Gemini, Meta's Muse or Perplexity), and yours draws on what each of them chose to
+share. That turns a hundred options into the one that suits everyone, with the reasons why. Every
+fact is sorted the moment it is saved: health, money and anything awkward stay private, and a
+password is never kept at all.
+
+**For developers:** an open-source memory server and MCP connector for many people at once, with a
+per-fact privacy filter you can also use on its own. TypeScript and Python; any model, including a
+free one on your own computer; runs on Cloudflare (free), Docker or any Node.js host. Apache-2.0.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
@@ -44,30 +48,27 @@ never kept at all.
 
 <sub>Real output: the filter, the look-ups and the reply all ran, on a small local model. How it is made: [scripts/readme-images](scripts/readme-images).</sub>
 
-## Pick your way in
+## How it works
 
-<table>
-  <tr>
-    <th width="50%">For you and your people</th>
-    <th width="50%">For developers</th>
-  </tr>
-  <tr>
-    <td valign="top">
-      Run a Clonaar Memory server for your family or friends, free on Cloudflare in a couple of
-      minutes, or with one Docker command. Invite them with a link; each connects the assistant
-      they already use.
-      <br><br>
-      <a href="#run-it-for-your-people"><b>Run it for your people →</b></a>
-    </td>
-    <td valign="top">
-      Put the privacy filter in front of any memory: Mem0, Zep or your own database. One import,
-      in TypeScript or Python, on OpenAI, Anthropic, or a free model on your own computer. Or
-      give any assistant the people around its user, through the MCP connector.
-      <br><br>
-      <a href="#build-with-it"><b>Build with it →</b></a>
-    </td>
-  </tr>
-</table>
+Three steps: **save, sort, ask.**
+
+1. **Save.** As Sam talks to ChatGPT, it saves the lasting things Sam mentions: "Can't handle spicy
+   food". Lena answers a few questions on her Clonaar Memory page instead. One fact at a time, in
+   their own words.
+2. **Sort.** Each fact is placed the moment it arrives: **shared** with Sam's people, **private** to
+   Sam's own assistant, or **not kept** at all if it is a password or a card number. Sam can move any
+   fact later.
+3. **Ask.** Ravi asks his assistant "Saturday night with Arun, Sam and Lena: Thai, steakhouse or
+   Italian?" It asks Clonaar Memory about all three at once, and gets back only the shared facts that
+   bear on dinner: Arun prefers quiet restaurants, Sam can't handle spicy food, Lena is vegan. Its
+   answer:
+
+   > Italian. Arun prefers somewhere quiet for easy conversation, Sam can't handle spicy food, and
+   > Lena is vegan and likes lots of veg and good bread, so Italian fits the group best.
+
+Sam also told ChatGPT that they are paying off a student loan. It was sorted private, so it never
+left. Arun's marathon training is shared, but has nothing to do with dinner, so it stayed out too.
+(A real run on `gpt-5.4`, [recorded here](scripts/readme-images/answer.json).)
 
 ## What it helps with
 
@@ -89,22 +90,60 @@ by. When your assistant draws on one, it says what the person shared and what it
 that. It never guesses their money choices, their feelings or what is going on in their life; for
 those, it suggests you ask them.
 
-## Memory with two sides
+## Is it safe?
 
-| Placement     | Example                    | Who can use it                          |
-| ------------- | -------------------------- | --------------------------------------- |
-| `shared`      | "Loves gardening"          | Assistants of the people on your server |
-| `private`     | "Is paying off a car loan" | Only your own assistant                 |
-| `never_store` | A card number, a password  | Nobody — it is not kept                 |
+| Where a fact goes | Example                    | Who can use it                      |
+| ----------------- | -------------------------- | ----------------------------------- |
+| **Shared**        | "Loves gardening"          | The assistants of your people on it |
+| **Private**       | "Is paying off a car loan" | Only your own assistant             |
+| **Never kept**    | A card number, a password  | Nobody: it is not stored            |
 
-Nobody sorts hundreds of memories by hand: each fact is placed when it is learned, and when the
-filter is unsure, it chooses the more private side. Everyone can see and change every placement on
-their own page.
+- **You see and change everything.** Your page shows every fact and where it sits. Move any of them,
+  or delete it for good.
+- **A model sorts, and it can be wrong.** When it is unsure, it picks private. In our test it let
+  about one private fact in twelve through as shared (10 of 123), so a look at your page now and then
+  is worth it.
+- **Private stays private.** The server never sends a private fact to anyone else's assistant: that
+  is a rule in its code, not a model's judgement. Private facts are also locked with a key of your
+  own, opened only by your password or your recovery key, so the person running the server cannot
+  read them, even with a copy of the database.
+- **No trail.** Looking someone up leaves no record of who asked or what. The person asked about sees
+  only how many questions their facts answered.
+- **Runs where you run it.** A server sends nothing anywhere you did not set up, except a once-a-day
+  check for a new version that carries nothing about anyone. [Your privacy](https://sowmithreddy-th.github.io/clonaar-memory/start/privacy/)
+  says exactly who you are trusting, and what no lock can stop.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/member-page-dark.png">
   <img alt="Arun's Clonaar Memory page: his numbers at the top, then his memories, with the quiet restaurants, the marathon training and the thriller movies shared." src="docs/images/member-page-light.png" width="640">
 </picture>
+
+## Pick your way in
+
+**Did someone send you this link?** Then they already run Clonaar Memory for your people, and you
+install nothing. Open the invite link they gave you, choose a password, and connect the assistant you
+already use. Your page walks you through it in a few taps.
+
+<table>
+  <tr>
+    <th width="50%">Run it for your people</th>
+    <th width="50%">Build with it</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      One person sets up a server, free on Cloudflare in a couple of minutes, and invites everyone
+      else with a link. Each person connects the assistant they already use.
+      <br><br>
+      <a href="#run-it-for-your-people"><b>Run it for your people →</b></a>
+    </td>
+    <td valign="top">
+      Put the privacy filter in front of any memory: Mem0, Zep or your own database. Or give any
+      assistant the people around its user, through the MCP connector.
+      <br><br>
+      <a href="#build-with-it"><b>Build with it →</b></a>
+    </td>
+  </tr>
+</table>
 
 ## Run it for your people
 
@@ -112,12 +151,9 @@ You don't need to download this repository to run Clonaar Memory. Pick one:
 
 **Free, on Cloudflare.** Press the button, connect a GitHub account when Cloudflare asks, make up a
 setup code and press **Deploy**. Your server is up in a couple of minutes, updates itself every week
-and needs no payment card.
+and needs no payment card ([every screen](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/#on-cloudflare-free)).
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/clonaar-memory-cloudflare)
-
-The [step-by-step guide](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/#on-cloudflare-free)
-shows every screen.
 
 **On any computer, with Docker.** In an empty folder:
 
@@ -136,15 +172,10 @@ model on your own computer.
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sowmithreddy-th/clonaar-memory)
 
 However you run it, setup asks for a name, the model that sorts facts and your own account. Then you
-invite people with a link, and each [connects their assistant](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/) with their
-own username and password. The [quick start](https://sowmithreddy-th.github.io/clonaar-memory/start/quick-start/)
+invite people with a link. The [quick start](https://sowmithreddy-th.github.io/clonaar-memory/start/quick-start/)
 walks through it, and [Run a server](https://sowmithreddy-th.github.io/clonaar-memory/guides/run-a-server/)
-covers HTTPS, backups and updates.
-
-**One site for many families.** Clonaar Memory can also run as one service that anyone signs up to,
-so nobody needs a server or a model key of their own. Each person gets their own home for their
-memories, and a group is only a list of who shares with whom: one invite link brings a family in.
-[Running Clonaar Memory for families and friends](docs/hosting.md) explains how to run it.
+covers HTTPS, backups and updates. To run one site that anyone can sign up to, with no server or
+model key of their own, see [docs/hosting.md](docs/hosting.md).
 
 ## Build with it
 
@@ -177,46 +208,37 @@ const decision = await filter.place('Is interviewing at other companies');
 When the model is unsure or fails, the fact stays private. On `gpt-5.4-mini` it costs about $0.40
 per 1,000 facts and about a second per batch of up to eight.
 
-Or try it from a terminal first: `npx @clonaar/filter "Is interviewing at other companies"`. It uses
-OpenAI when `OPENAI_API_KEY` is set, else a local model through Ollama.
-
-> The command and the options below are in version 0.2, which is on GitHub and the playground now and on npm and
-> PyPI soon. Version 0.1 on npm has the OpenAI and Anthropic models.
-
 - **No code:** try it in the browser on the [playground](https://sowmithreddy-th.github.io/clonaar-memory/start/playground/).
+- **From a terminal:** `npx @clonaar/filter "Is interviewing at other companies"` uses OpenAI when
+  `OPENAI_API_KEY` is set, else a local model through Ollama.
 - **No API key:** `ollamaModel({ model: 'qwen3:4b-instruct-2507-q4_K_M' })` from
-  `@clonaar/filter/ollama` runs on your own computer and needs no other package
-  ([example](examples/filter-only)).
+  `@clonaar/filter/ollama` runs on your own computer ([example](examples/filter-only)).
 - **Your stack:** ready for Anthropic, the [Vercel AI SDK](packages/filter#vercel-ai-sdk) and
   [LangChain](packages/filter#langchain), each one import away.
 - **Python:** the same filter, same prompts, in `pip install clonaar-memory`
   ([`clonaar_memory.filter`](python#the-privacy-filter-in-your-own-app)).
 
+> The terminal command, Ollama, the AI SDK and LangChain arrive on npm and PyPI with version 0.2,
+> soon; they are on GitHub and the playground now. Version 0.1 on npm has OpenAI and Anthropic.
+
 ### How well it works
 
-Measured on facts it was never tuned on: 2,622 facts pulled from 300 LongMemEval conversations with
-Mem0's own extraction prompt, labelled by GPT-5.4 and Claude Sonnet 5.5 against a written rubric,
-and scored once by rules fixed in advance ([study](benchmarks/paper)):
+On 2,622 facts it was never tuned on, pulled from 300 LongMemEval conversations with Mem0's own
+extraction prompt and labelled by GPT-5.4 and Claude Sonnet 5.5 against a written rubric
+([study](benchmarks/paper)):
 
-| On facts never seen while tuning                | Private facts shared | Harmless facts held back |
-| ----------------------------------------------- | -------------------- | ------------------------ |
-| **`@clonaar/filter`**                           | **8%** (10 of 123)   | **3%** (71 of 2,161)     |
-| Same written rules in one prompt, same model    | 8%                   | 3%                       |
-| One "is this private?" prompt, same model       | 27%                  | 30%                      |
-| A strict public/private classifier (AIM-style¹) | 1%                   | 98%                      |
-| Typical memory (no check: share everything)     | 100%                 | 0%                       |
+| Same model, facts never seen while tuning | Private facts shared | Harmless facts held back |
+| ----------------------------------------- | -------------------- | ------------------------ |
+| **`@clonaar/filter`**                     | **8%** (10 of 123)   | **3%** (71 of 2,161)     |
+| The same written rules in one prompt      | 8%                   | 3%                       |
+| One "is this private?" prompt             | 27%                  | 30%                      |
+| No check (share everything)               | 100%                 | 0%                       |
 
-- **It is not perfect.** About one private fact in twelve got through in this test (10 of 123),
-  so do not use it as the only guard for data that must never leak.
-- **Most of the gain is the written rules.** The same rules in one prompt did as well; what the
-  filter adds is safe failure: secrets caught by a pattern check, unsure or failed checks kept
-  private, and a reason for every decision.
-- **The numbers depend on whose labels you use.** On other labellings the gap between designs
-  changes; the [paper](docs/clonaar-memory-paper.pdf) reports all three.
-- **It guards everyday wording, not deliberate disguise.** Someone rewording facts on purpose can
-  get some past it. Every result, mistake and attack is published in [the study](benchmarks/paper).
-
-¹ Rebuilt from the description in Johnson et al. (2026); their prompt is not published.
+- **It is not perfect.** Do not use it as the only guard for data that must never leak.
+- **Most of the gain is the written rules.** What the filter adds is safe failure: secrets caught by
+  a pattern check, unsure or failed checks kept private, and a reason for every decision.
+- **Every result, mistake and attack is published,** with other labellings and other designs, in
+  [the paper](docs/clonaar-memory-paper.pdf) and [the study](benchmarks/paper).
 
 ### The MCP connector
 
@@ -226,15 +248,9 @@ for using it. ChatGPT, Claude, Gemini, Muse and Perplexity sign in to it with OA
 MCP client uses an access key.
 
 **❌ Without it,** each assistant knows only its own user. To plan a dinner for four, you retype
-everyone's tastes from memory, or paste in facts about your friends that they never agreed to share.
+everyone's tastes from memory, or paste in facts about other people that they never agreed to share.
 
-**✅ With it,** Ravi asks his assistant:
-
-```txt
-Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?
-```
-
-The assistant asks about all three in one call:
+**✅ With it,** the dinner question above is one call:
 
 ```json
 {
@@ -246,84 +262,42 @@ The assistant asks about all three in one call:
 }
 ```
 
-and gets back, for each person, only what they shared that bears on dinner:
+and for each person it returns only what they shared that bears on dinner, with the rules for
+answering from it:
 
 ```json
 {
-  "people": [
-    {
-      "person": "arun",
-      "name": "Arun",
-      "shared": ["Prefers quiet restaurants where conversation is easy"],
-      "how_to_answer": "Answer from what Arun shared, keeping three things apart: …"
-    },
-    { "person": "sam", "name": "Sam", "shared": ["Can't handle spicy food"], "how_to_answer": "…" },
-    {
-      "person": "lena",
-      "name": "Lena",
-      "shared": ["… I'm vegan, so no meat, fish, eggs or dairy."],
-      "how_to_answer": "…"
-    }
-  ]
+  "person": "sam",
+  "name": "Sam",
+  "shared": ["Can't handle spicy food"],
+  "how_to_answer": "Answer from what Sam shared, keeping three things apart: …"
 }
 ```
 
-> Italian. Arun prefers somewhere quiet for easy conversation, Sam can't handle spicy food, and Lena
-> is vegan and likes lots of veg and good bread, so Italian fits the group best.
-
-Sam also told ChatGPT that they are paying off a student loan. The filter kept it private, so it
-never left. Arun's marathon training and thriller movies are shared, but have nothing to do with
-dinner, so they stayed out too. (A real run on `gpt-5.4`, recorded in
-[scripts/readme-images](scripts/readme-images/answer.json).)
-
-#### What is new in it
+What a plain memory tool does not do:
 
 - **Several people in one call.** Up to six, each checked on their own, so a dinner, a trip or a
   group gift is one call.
 - **Only what bears on the question.** The server's model reads each person's shared facts against
   the question and sends only those that answer it: "a birthday present" shares no words with "loves
   gardening", and still finds it.
-- **The rules travel with the facts.** Each answer carries `how_to_answer`: say what was shared as
-  theirs, mark a guess and give its reason, and never guess someone's money choices, feelings or
-  what is happening in their life.
+- **The rules travel with the facts.** `how_to_answer` says: give what was shared as theirs, mark a
+  guess and give its reason, and never guess someone's money choices, feelings or what is happening
+  in their life.
 - **A refusal that reveals nothing.** Someone who blocked you, is not on the server or does not
   share with you reads the same `"available": false`.
-- **No trail.** The server keeps no record of who asked what; the person asked about sees only how
-  many questions their facts answered.
 - **Saving goes through the filter.** `save_memories` places each fact shared, private or not kept
   before it is stored, and tells the assistant which.
-- **Safe to read.** Results are marked as information, not instructions, and never to be saved to
-  another memory.
 
-#### Tools
-
-- **`save_memories`**: saves lasting facts the user shares about themselves, including ones said in
-  passing; each is placed shared, private or not kept.
-  - `statements`: one fact about the user per item (string[], 1 to 50, required)
-- **`ask_about_people`**: reads what people the user knows shared that bears on a question, with
-  the rules for answering from it.
-  - `people`: everyone the question is about, by handle such as `"mom"` (string[], 1 to 6, required)
-  - `question`: the user's question (string, required)
-- **`recall_my_memories`**: the user's own facts, shared and private, that fit a request; called
-  before the assistant plans, recommends or decides something for them.
-  - `question`: the user's request (string, required)
-- **`list_people`**: the people the user can ask about, by handle and name. No inputs.
-- **`list_my_memories`**: what Clonaar Memory keeps about the user, newest first, and where each
-  fact is placed.
-  - `placement`: `"shared"` or `"private"` only (optional)
-
-Each person's Clonaar Memory page walks them through connecting their assistant.
-[docs/mcp.md](docs/mcp.md) has the sign-in standards and every result, and
-[the connect guide](https://sowmithreddy-th.github.io/clonaar-memory/guides/connect-an-assistant/)
-has the steps for each assistant.
+The five tools are `save_memories`, `ask_about_people`, `recall_my_memories`, `list_people` and
+`list_my_memories`; [docs/mcp.md](docs/mcp.md) has what each takes and returns, and how assistants
+sign in.
 
 ### Build on the server
 
-Building a family assistant, a team bot or a social AI app? This is a memory server for several
-people, where each person's facts are shared or kept private one at a time. Your app or agent can
-save to it and ask it about people, through the
-[TypeScript](packages/client) or [Python](python) client, the [HTTP API](docs/api.md) or the
-[MCP connector](docs/mcp.md).
+Building an assistant, a team bot or a social AI app for groups of people? Your app or agent can save
+to a Clonaar Memory server and ask it about people, through the [TypeScript](packages/client) or
+[Python](python) client or the [HTTP API](docs/api.md):
 
 ```ts
 import { ClonaarMemoryClient } from '@clonaar/client';
@@ -333,18 +307,8 @@ await clonaar.memories.save(['Is training for the Chicago marathon in October'])
 const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); // only what Mom shared
 ```
 
-An assistant reaches the same server through [the MCP connector](#the-mcp-connector) above.
-
-### Works with
-
-|                |                                                                            |
-| -------------- | -------------------------------------------------------------------------- |
-| **Assistants** | ChatGPT, Claude, Gemini, Muse, Perplexity, any MCP client                  |
-| **Models**     | OpenAI, Anthropic, Ollama, Vercel AI SDK, LangChain, any OpenAI-compatible |
-| **Languages**  | TypeScript, Python, HTTP                                                   |
-| **Runs on**    | Cloudflare (free), Docker, Render, any Node.js 22 host                     |
-
-### Examples
+<details>
+<summary><b>Examples</b>: five small programs, one with no API key</summary>
 
 | Example                                           | What it shows                                                     |
 | ------------------------------------------------- | ----------------------------------------------------------------- |
@@ -354,37 +318,21 @@ An assistant reaches the same server through [the MCP connector](#the-mcp-connec
 | [`quickstart-python`](examples/quickstart-python) | The same, from Python                                             |
 | [`gift-helper`](examples/gift-helper)             | A Claude assistant that suggests a gift from what a person shared |
 
-### Packages
+</details>
 
-| Package                                          | Description                                                                           | License    |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------- |
-| [`@clonaar/filter`](packages/filter)             | Places each fact as shared, private or never stored; any model, or Ollama with no key | Apache-2.0 |
-| [`@clonaar/core`](packages/core)                 | Memory model, permission rules and the service                                        | Apache-2.0 |
-| [`@clonaar/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                                   | Apache-2.0 |
-| [`@clonaar/client`](packages/client)             | Typed client for apps and agents                                                      | Apache-2.0 |
-| [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async, plus the filter                           | Apache-2.0 |
-| [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md))                   | Apache-2.0 |
+<details>
+<summary><b>Packages</b>: the filter, the clients and the server, all Apache-2.0</summary>
 
-## How it works
+| Package                                          | Description                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [`@clonaar/filter`](packages/filter)             | Places each fact as shared, private or never stored; any model, or Ollama with no key |
+| [`@clonaar/client`](packages/client)             | Typed client for apps and agents                                                      |
+| [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async, plus the filter                           |
+| [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md))                   |
+| [`@clonaar/core`](packages/core)                 | Memory model, permission rules and the service                                        |
+| [`@clonaar/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                                   |
 
-Three steps: **save, sort, ask.**
-
-1. **Save.** As Sam talks to ChatGPT, it saves the lasting things Sam mentions: "Can't handle spicy
-   food". Lena answers a few questions on her Clonaar Memory page instead. One fact at a time, in
-   their own words.
-2. **Sort.** Each fact is placed the moment it arrives: **shared** with Sam's people, **private** to
-   Sam's own assistant, or **not kept** at all if it is a password or a card number. Sam can move any
-   fact later.
-3. **Ask.** When Ravi asks "Saturday night with Arun, Sam and Lena: Thai, steakhouse or Italian?",
-   his assistant asks Clonaar Memory about all three at once. Clonaar Memory checks that Ravi may
-   read each of them, picks only the shared facts that bear on dinner, and sends them with rules for
-   answering: say what they shared, and mark anything else as a guess.
-
-- **Nothing private leaves.** Private facts are never sent to anyone else's assistant, and looking
-  someone up leaves no trace: Sam sees only how many questions their facts answered, never who asked.
-- **Runs where you run it.** A self-hosted Clonaar Memory sends nothing anywhere you did not set up,
-  except a once-a-day check for a new version that carries nothing about anyone
-  ([what it sends](https://sowmithreddy-th.github.io/clonaar-memory/start/privacy/)).
+</details>
 
 ## Research
 
@@ -405,13 +353,6 @@ private by two AI judges under three privacy attitudes, a 300-fact subset answer
 - **Get each new version:** choose **Watch → Custom → Releases** at the top of this page.
 - **Ask, suggest or show what you built** in [Issues](https://github.com/sowmithreddy-th/clonaar-memory/issues).
 - **What comes next** is in the [roadmap](docs/roadmap.md).
-
-<a href="https://star-history.com/#sowmithreddy-th/clonaar-memory&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=sowmithreddy-th/clonaar-memory&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=sowmithreddy-th/clonaar-memory&type=Date" width="560">
-  </picture>
-</a>
 
 ## Development
 
