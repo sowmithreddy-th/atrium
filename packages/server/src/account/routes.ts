@@ -1023,7 +1023,7 @@ function importProblem(file: unknown): Problem | undefined {
 }
 
 /** Reads the result of the last action from the address. Only known values are used. */
-function readStatus(query: Record<string, string>): {
+function readStatus(query: Record<string, string | undefined>): {
   notice?: Notice;
   problem?: Problem;
   saved?: SaveSummary;

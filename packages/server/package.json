@@ -36,7 +36,7 @@
     "@clonaar/store-sqlite": "workspace:*",
     "@hono/node-server": "2.1.11",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "hono": "4.13.23",
+    "hono": "5.0.1",
     "openai": "7.73.0",
     "zod": "4.6.7"
   }
