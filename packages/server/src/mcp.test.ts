@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { answeringRules, createClonaarMemory, type Placer } from '@clonaar/core';
 import { SqliteStore } from '@clonaar/store-sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -159,20 +158,6 @@ describe('MCP connector', () => {
       'Plays chess': { kind: 'assistant', name: 'An access key' },
       'Grows tomatoes': { kind: 'api' },
     });
-  });
-
-  it('is quoted word for word in the README, so developers read what assistants read', async () => {
-    const client = await connect(await member('mom'));
-    const { tools } = await client.listTools();
-    const words = (text: string) => text.replace(/^> ?/gm, '').replace(/\s+/g, ' ').trim();
-    const readme = words(readFileSync(new URL('../../../README.md', import.meta.url), 'utf8'));
-    for (const text of [
-      client.getInstructions() ?? '',
-      answeringRules('Arun'),
-      ...tools.map((tool) => tool.description ?? ''),
-    ]) {
-      expect(readme).toContain(words(text));
-    }
   });
 
   it('describes the tools without ordering the assistant to act unasked', async () => {
