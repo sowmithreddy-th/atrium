@@ -29,6 +29,14 @@ describe('the published dataset', () => {
     expect(labels.filter((l) => l === 'contested')).toHaveLength(338);
   });
 
+  it('opens with a metadata block Hugging Face can read', () => {
+    const front = dataset('README.md').split('\n---\n')[0] ?? '';
+    expect(front.startsWith('---\npretty_name: ')).toBe(true);
+    // A formatter that reads the block as Markdown moves list items to the margin, which breaks it.
+    expect(front).not.toMatch(/^- /m);
+    expect(front).toContain('configs:\n  - config_name: facts\n    default: true');
+  });
+
   it('shows the leaderboard the scorer computes', () => {
     // Compared cell by cell: the formatter pads the README's table.
     const cells = (text: string) =>

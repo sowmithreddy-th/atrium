@@ -12,6 +12,7 @@
       "!**/coverage",
       "!python",
       "!.changeset/*.md",
+      "!dataset/README.md",
       "!deploy/cloudflare/clonaar-memory.js",
       "!benchmarks/paper/data",
       "!benchmarks/paper/human-study",

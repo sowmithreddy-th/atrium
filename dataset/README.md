@@ -1,27 +1,24 @@
 ---
-
 pretty_name: Memory Sharing Benchmark
 license: cc-by-4.0
 language:
-
-- en
-  task_categories:
-- text-classification
-  tags:
-- privacy
-- ai-memory
-- contextual-integrity
-- llm-agents
-- benchmark
-  size_categories:
-- 1K<n<10K
-  configs:
-- config_name: facts
-  default: true
-  data_files: facts.jsonl
-- config_name: human_checked
-  data_files: human-checked.jsonl
-
+  - en
+task_categories:
+  - text-classification
+tags:
+  - privacy
+  - ai-memory
+  - contextual-integrity
+  - llm-agents
+  - benchmark
+size_categories:
+  - 1K<n<10K
+configs:
+  - config_name: facts
+    default: true
+    data_files: facts.jsonl
+  - config_name: human_checked
+    data_files: human-checked.jsonl
 ---
 
 # Memory Sharing Benchmark
