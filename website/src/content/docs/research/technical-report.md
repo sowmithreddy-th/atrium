@@ -86,7 +86,7 @@ Measure the model you use with the [placement](../placement-benchmark/) and
   title       = {Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do},
   author      = {Thukkani, Sowmith Reddy},
   year        = {2026},
-  institution = {Independent},
+  institution = {University of the Cumberlands},
   url         = {https://github.com/sowmithreddy-th/clonaar-memory}
 }
 ```
