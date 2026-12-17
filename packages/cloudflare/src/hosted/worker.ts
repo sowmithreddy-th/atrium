@@ -25,12 +25,22 @@ export default {
     if (host !== service.domain) {
       return new Response('Not found\n', { status: 404 });
     }
+    // Off the developer's own computer, sign-ups need the robot check and the address secret: without
+    // them nobody is let in, rather than everyone (docs/hosting.md, Before launching).
+    const local = isLocal(service.domain);
     return route(request, {
       service,
       home: (username) => ({ fetch: (forwarded) => openHome(env, username, forwarded) }),
       front: { fetch: (forwarded) => openHome(env, FRONT, forwarded) },
       async allow(address) {
-        const limits = env.SIGNUPS.get(env.SIGNUPS.idFromName(`account:${await hashOf(address)}`));
+        const secret = env.HOSTED_ADDRESS_SECRET || (local ? 'local' : undefined);
+        if (!secret) {
+          console.error('Sign-up refused: set the HOSTED_ADDRESS_SECRET secret (docs/hosting.md).');
+          return false;
+        }
+        const limits = env.SIGNUPS.get(
+          env.SIGNUPS.idFromName(`account:${await keyedHash(secret, address)}`),
+        );
         const perDay = count(env.HOSTED_SIGNUPS_PER_DAY, DEFAULT_SIGNUPS_PER_DAY);
         return limits.take(perDay, new Date().toISOString().slice(0, 10));
       },
@@ -38,10 +48,15 @@ export default {
         const found = await groupDoor(env, group).invitation(secret, '');
         return found && !found.member ? { title: found.title, people: found.people } : undefined;
       },
-      human: (token, address) =>
-        service.robotCheck && env.TURNSTILE_SECRET
-          ? passedRobotCheck(env.TURNSTILE_SECRET, token, address)
-          : Promise.resolve(true),
+      human(token, address) {
+        if (service.robotCheck && env.TURNSTILE_SECRET) {
+          return passedRobotCheck(env.TURNSTILE_SECRET, token, address);
+        }
+        if (!local) {
+          console.error('Sign-up refused: set up Turnstile for the domain (docs/hosting.md).');
+        }
+        return Promise.resolve(local);
+      },
     });
   },
 } satisfies ExportedHandler<HostedEnv>;
@@ -63,8 +78,25 @@ async function passedRobotCheck(secret: string, token: string, address: string):
   }
 }
 
-/** The address's hash: the limit's Durable Object never holds the address itself. */
-async function hashOf(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+/**
+ * The address, keyed with the service's own secret: the limit's Durable Object never holds the
+ * address, and its name cannot be turned back into one by hashing every address there is, as a
+ * plain hash of the few billion IPv4 addresses can.
+ */
+async function keyedHash(secret: string, text: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const digest = await crypto.subtle.sign('HMAC', key, encoder.encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** The developer's own computer, where `pnpm hosted:dev` runs without these secrets. */
+function isLocal(domain: string): boolean {
+  return domain === 'localhost' || domain === '127.0.0.1' || domain.endsWith('.localhost');
 }

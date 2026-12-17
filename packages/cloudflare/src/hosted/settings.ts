@@ -31,6 +31,8 @@ export interface HostedEnv {
   readonly HOSTED_PHOTOS?: string;
   readonly TURNSTILE_SITE_KEY?: string;
   readonly TURNSTILE_SECRET?: string;
+  /** A long random secret that keys the sign-up limit's address hashes (a Worker secret). */
+  readonly HOSTED_ADDRESS_SECRET?: string;
   readonly HOSTED_PRIVACY_URL?: string;
   readonly HOSTED_TERMS_URL?: string;
 }

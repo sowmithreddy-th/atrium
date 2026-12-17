@@ -200,6 +200,45 @@ describe('signing in', { timeout: 30_000 }, () => {
     expect(await attempt(PASSWORD)).toBe(MOM);
   });
 
+  it('locks the address that guessed wrong, never the owner signing in from elsewhere', async () => {
+    await clonaar.accounts.setPassword(MOM, PASSWORD);
+    const from = (address: string, password: string) =>
+      clonaar.accounts.signIn({ username: 'mom', password }, address);
+    for (let i = 0; i < 5; i += 1) {
+      await failure(from('203.0.113.9', 'wrong password here'));
+    }
+    expect((await failure(from('203.0.113.9', PASSWORD))).code).toBe('rate_limited');
+    expect(await from('198.51.100.4', PASSWORD)).toBe(MOM);
+  });
+
+  it('bounds guesses at one member from many addresses, and made-up names cannot reset it', {
+    timeout: 120_000,
+  }, async () => {
+    await clonaar.accounts.setPassword(MOM, PASSWORD);
+    for (let i = 0; i < 100; i += 1) {
+      await failure(
+        clonaar.accounts.signIn(
+          { username: 'mom', password: 'wrong password here' },
+          `10.0.${i}.1`,
+        ),
+      );
+    }
+    // Made-up names are counted per address only, so none of them can push Mom's count out.
+    for (let i = 0; i < 20; i += 1) {
+      await failure(
+        clonaar.accounts.signIn({ username: `nobody${i}`, password: 'x' }, `10.9.${i}.9`),
+      );
+    }
+    expect(
+      (await failure(clonaar.accounts.signIn({ username: 'mom', password: PASSWORD }, '10.1.1.1')))
+        .code,
+    ).toBe('rate_limited');
+    clock += 15 * 60_000;
+    expect(await clonaar.accounts.signIn({ username: 'mom', password: PASSWORD }, '10.1.1.1')).toBe(
+      MOM,
+    );
+  });
+
   it('locks unknown usernames the same way, without affecting real ones', async () => {
     await clonaar.accounts.setPassword(MOM, PASSWORD);
     for (let i = 0; i < 5; i += 1) {

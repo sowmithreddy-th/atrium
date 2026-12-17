@@ -7,6 +7,7 @@
   // Before deploying: set HOSTED_DOMAIN, add the routes below for it, and set the secrets
   //   wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc
   //   wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc
+  //   wrangler secret put HOSTED_ADDRESS_SECRET -c wrangler.hosted.jsonc
   // Locally: `pnpm hosted:dev`, then open http://localhost:8788.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "clonaar-memory-hosted",

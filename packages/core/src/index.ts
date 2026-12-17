@@ -20,6 +20,7 @@ export {
   type TokenSet,
 } from './connections.js';
 export { ClonaarMemoryError, type ClonaarMemoryErrorCode } from './errors.js';
+export { speaksToAnAssistant } from './instructions.js';
 export type {
   AccountEvent,
   Block,

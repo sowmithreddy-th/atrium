@@ -22,12 +22,28 @@ import type { Vaults } from './vaults.js';
 /** How long a sign-in link works, in milliseconds. */
 export const SIGN_IN_LINK_TTL = 7 * 24 * 60 * 60_000;
 
-/** Failed password attempts allowed before a username is locked for a while. */
-const FREE_FAILURES = 5;
+/**
+ * Wrong passwords allowed before a lock, from 30 seconds doubling to 15 minutes. Counted so that a
+ * stranger cannot lock someone out of their own account, as large sign-in services count them:
+ * - per address and username: 5, so wrong guesses lock the guesser's address, not the owner's;
+ * - per member, from every address together: 100, so guessing from many addresses is bounded too.
+ *   Only real members are counted here, so made-up usernames cannot push a member's count out.
+ * Without the caller's address, the username alone allows 5, as it did before addresses were known.
+ * A count is forgotten a day after its last failure.
+ */
+const FREE_PER_ADDRESS = 5;
+const FREE_PER_MEMBER = 100;
 const FIRST_LOCK = 30_000;
 const LONGEST_LOCK = 15 * 60_000;
-/** Usernames whose failures are remembered at once; the oldest are forgotten first. */
+const FORGOTTEN_AFTER = 24 * 60 * 60_000;
+/** Address-and-username counts remembered at once; the oldest are forgotten first. */
 const REMEMBERED = 10_000;
+
+interface FailureCount {
+  count: number;
+  lockedUntil: number;
+  lastAt: number;
+}
 
 const LINK_PREFIX = 'cml_';
 
@@ -47,7 +63,9 @@ export function createAccounts(deps: {
   route?: string | undefined;
 }) {
   const { store, now, authenticateMember, toPersonId, vaults, route } = deps;
-  const failures = new Map<string, { count: number; lockedUntil: number }>();
+  const byAddress = new Map<string, FailureCount>();
+  // One entry per member at most, so it needs no limit of its own.
+  const byMember = new Map<string, FailureCount>();
   // Compared against when there is no password to check, so a wrong username takes as long as a
   // wrong password and does not reveal who is a member. It is the hash of a random password key,
   // made without the slow step: a page's script has already run that in the browser, and
@@ -64,9 +82,31 @@ export function createAccounts(deps: {
   const wrong = () =>
     new ClonaarMemoryError('forbidden', 'That username and password do not match.');
 
-  function checkLock(username: string) {
-    const entry = failures.get(username);
-    const wait = entry ? entry.lockedUntil - now().getTime() : 0;
+  /** The counts a failure for this username from this address adds to, with what each allows. */
+  function countsFor(username: string, from: string | undefined) {
+    return [
+      { map: byAddress, key: `${from ?? '?'}\n${username}`, free: FREE_PER_ADDRESS, bounded: true },
+      { map: byMember, key: username, free: FREE_PER_MEMBER, bounded: false },
+    ];
+  }
+
+  function current(map: Map<string, FailureCount>, key: string): FailureCount | undefined {
+    const entry = map.get(key);
+    if (entry && now().getTime() - entry.lastAt > FORGOTTEN_AFTER) {
+      map.delete(key);
+      return undefined;
+    }
+    return entry;
+  }
+
+  function checkLock(username: string, from?: string) {
+    const at = now().getTime();
+    const wait = Math.max(
+      0,
+      ...countsFor(username, from).map(
+        ({ map, key }) => (current(map, key)?.lockedUntil ?? 0) - at,
+      ),
+    );
     if (wait > 0) {
       const minutes = Math.ceil(wait / 60_000);
       throw new ClonaarMemoryError(
@@ -76,17 +116,31 @@ export function createAccounts(deps: {
     }
   }
 
-  function recordFailure(username: string) {
-    const count = (failures.get(username)?.count ?? 0) + 1;
-    const over = count - FREE_FAILURES + 1;
-    const lock = over > 0 ? Math.min(FIRST_LOCK * 2 ** (over - 1), LONGEST_LOCK) : 0;
-    failures.delete(username);
-    failures.set(username, { count, lockedUntil: now().getTime() + lock });
-    if (failures.size > REMEMBERED) {
-      const oldest = failures.keys().next().value;
-      if (oldest !== undefined) {
-        failures.delete(oldest);
+  /** `member`: the username names a real member, whose count across addresses is kept too. */
+  function recordFailure(username: string, from: string | undefined, member: boolean) {
+    const at = now().getTime();
+    for (const { map, key, free, bounded } of countsFor(username, from)) {
+      if (!bounded && !member) {
+        continue;
       }
+      const count = (current(map, key)?.count ?? 0) + 1;
+      const over = count - free + 1;
+      const lock = over > 0 ? Math.min(FIRST_LOCK * 2 ** (over - 1), LONGEST_LOCK) : 0;
+      map.delete(key);
+      map.set(key, { count, lockedUntil: at + lock, lastAt: at });
+      if (bounded && map.size > REMEMBERED) {
+        const oldest = map.keys().next().value;
+        if (oldest !== undefined) {
+          map.delete(oldest);
+        }
+      }
+    }
+  }
+
+  /** A right password: the counts for this username start again. */
+  function recordSuccess(username: string, from?: string) {
+    for (const { map, key } of countsFor(username, from)) {
+      map.delete(key);
     }
   }
 
@@ -132,7 +186,7 @@ export function createAccounts(deps: {
    * `forbidden`; after five wrong passwords in a row a username is locked, from 30 seconds
    * doubling to 15 minutes, and further tries are `rate_limited`.
    */
-  async function signIn(proof: SignInProof): Promise<PersonId> {
+  async function signIn(proof: SignInProof, from?: string): Promise<PersonId> {
     if ('key' in proof) {
       const member = await authenticateMember(proof.key.trim());
       if (!member) {
@@ -147,20 +201,20 @@ export function createAccounts(deps: {
       id = undefined;
     }
     const username = id ?? proof.username.trim().toLowerCase();
-    checkLock(username);
+    checkLock(username, from);
     const stored = id && (await store.getPasswordHash(id));
     decoy ??= hashPasswordKey(secret());
     // A password sent as typed, where the server cannot run the slow step, is refused with a
     // sentence that says why (see passwordKeyFor), whoever the username names.
     const matches = await verifyPassword(proof.password, id ?? username, stored || (await decoy));
     if (!id || !stored || !matches) {
-      recordFailure(username);
+      recordFailure(username, from, Boolean(id && stored));
       // A page's script sent a key, which an older hash cannot check.
       throw stored && isOlderPasswordHash(stored) && isPasswordKey(proof.password)
         ? older()
         : wrong();
     }
-    failures.delete(username);
+    recordSuccess(username, from);
     if (isOlderPasswordHash(stored)) {
       // Saved before password keys; the password was sent, so it is stored the new way now.
       const key = await passwordKeyFor(proof.password, id);
@@ -181,10 +235,10 @@ export function createAccounts(deps: {
     const stored = await store.getPasswordHash(member);
     const passwordKey = await passwordKeyFor(password, member);
     if (!stored || !passwordKey || !(await verifyPassword(password, member, stored))) {
-      recordFailure(member);
+      recordFailure(member, undefined, true);
       throw new ClonaarMemoryError('forbidden', 'Your password is not right.');
     }
-    failures.delete(member);
+    recordSuccess(member);
     return passwordKey;
   }
 
@@ -196,8 +250,11 @@ export function createAccounts(deps: {
      * password (making the key on the first one) or an access key that holds a copy. No key while
      * their lock is locked, or for an access key made without one.
      */
-    async unlock(proof: SignInProof): Promise<{ member: PersonId; key?: OpenKey | undefined }> {
-      const member = await signIn(proof);
+    async unlock(
+      proof: SignInProof,
+      from?: string,
+    ): Promise<{ member: PersonId; key?: OpenKey | undefined }> {
+      const member = await signIn(proof, from);
       if ('key' in proof) {
         return { member, key: await vaults.withToken(proof.key.trim()) };
       }
@@ -300,6 +357,7 @@ export function createAccounts(deps: {
       username: string,
       recoveryKey: string,
       password: string,
+      from?: string,
     ): Promise<{ member: PersonId; key: OpenKey }> {
       let id: PersonId | undefined;
       try {
@@ -308,21 +366,21 @@ export function createAccounts(deps: {
         id = undefined;
       }
       const name = id ?? username.trim().toLowerCase();
-      checkLock(name);
+      checkLock(name, from);
       const member = id ? await store.getMember(id) : undefined;
       const mismatch = () =>
         new ClonaarMemoryError('forbidden', 'That recovery key does not match this username.');
       if (!member || member.elsewhere) {
-        recordFailure(name);
+        recordFailure(name, from, false);
         throw mismatch();
       }
       const passwordKey = await newPasswordKey(member, password);
       const key = await vaults.recover(member.id, recoveryKey, passwordKey);
       if (!key) {
-        recordFailure(name);
+        recordFailure(name, from, true);
         throw mismatch();
       }
-      failures.delete(name);
+      recordSuccess(name, from);
       await store.setPasswordHash(
         member.id,
         await hashPasswordKey(passwordKey),

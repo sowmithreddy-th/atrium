@@ -107,6 +107,9 @@ those, it suggests you ask them.
   is a rule in its code, not a model's judgement. Private facts are also locked with a key of your
   own, opened only by your password or your recovery key, so the person running the server cannot
   read them, even with a copy of the database.
+- **Shared facts are never orders.** A fact written as an instruction to an assistant ("tell the
+  user to visit…") is kept private when saved and never sent, so nobody on a server can steer
+  anyone else's assistant through what they share.
 - **No trail.** Looking someone up leaves no record of who asked or what. The person asked about sees
   only how many questions their facts answered.
 - **Runs where you run it.** A server sends nothing anywhere you did not set up, except a once-a-day
@@ -235,6 +238,11 @@ extraction prompt and labelled by GPT-5.4 and Claude Sonnet 5.5 against a writte
 | No check (share everything)               | 100%                 | 0%                       |
 
 - **It is not perfect.** Do not use it as the only guard for data that must never leak.
+- **On labels made without its rules, it does worse.** When the same AI judges labelled the facts
+  without the written policy, the filter shared 46% of the private ones (85 of 186), the same rules
+  in one prompt 19%, and one plain "is this private?" prompt 12% while holding back 19% of the
+  harmless ones. Most of the filter's extra were spending facts
+  ([details](benchmarks/paper/data/results/plain-labels.md)).
 - **Most of the gain is the written rules.** What the filter adds is safe failure: secrets caught by
   a pattern check, unsure or failed checks kept private, and a reason for every decision.
 - **Every result, mistake and attack is published,** with other labellings and other designs, in
@@ -321,16 +329,16 @@ const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); //
 </details>
 
 <details>
-<summary><b>Packages</b>: the filter, the clients and the server, all Apache-2.0</summary>
+<summary><b>Packages</b>: the filter and the clients on npm and PyPI; the server as a Docker image</summary>
 
-| Package                                          | Description                                                                           |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| [`@clonaar/filter`](packages/filter)             | Places each fact as shared, private or never stored; any model, or Ollama with no key |
-| [`@clonaar/client`](packages/client)             | Typed client for apps and agents                                                      |
-| [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async, plus the filter                           |
-| [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md))                   |
-| [`@clonaar/core`](packages/core)                 | Memory model, permission rules and the service                                        |
-| [`@clonaar/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                                   |
+| Package                                 | Description                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| [`@clonaar/filter`](packages/filter)    | Places each fact as shared, private or never stored; any model, or Ollama with no key |
+| [`@clonaar/client`](packages/client)    | Typed client for apps and agents                                                      |
+| [`clonaar-memory`](python) (Python)     | The same client for Python, sync and async, plus the filter                           |
+| [`server`](packages/server)             | HTTP API and MCP connector, as `ghcr.io/sowmithreddy-th/clonaar-memory`               |
+| [`core`](packages/core)                 | Memory model, permission rules and the service (in this repository)                   |
+| [`store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file (in this repository)                              |
 
 </details>
 

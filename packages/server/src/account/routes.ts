@@ -14,6 +14,7 @@ import { type Context, Hono } from 'hono';
 import type { HomeHosting } from '../home.js';
 import { readForm } from '../problems.js';
 import type { Announcement } from '../updates.js';
+import { clientAddress } from '../web/client-address.js';
 import {
   formFields,
   noStore,
@@ -102,6 +103,7 @@ export function createAccountRoutes(options: {
     try {
       const { member, key } = await clonaar.accounts.unlock(
         form.key !== undefined ? { key: form.key } : { username, password: form.password ?? '' },
+        clientAddress(c),
       );
       await sessions.start(c, member, key);
       return c.redirect(next, 303);
@@ -368,6 +370,7 @@ export function createAccountRoutes(options: {
           username,
           form.recovery ?? '',
           form.password ?? '',
+          clientAddress(c),
         );
         await sessions.start(c, member, key);
         return c.redirect('/account', 303);
@@ -401,10 +404,10 @@ export function createAccountRoutes(options: {
       return back(c, 'error=expired', 'delete-account');
     }
     try {
-      await clonaar.accounts.unlock({
-        username: home ? home.username : c.var.member.id,
-        password: form.password ?? '',
-      });
+      await clonaar.accounts.unlock(
+        { username: home ? home.username : c.var.member.id, password: form.password ?? '' },
+        clientAddress(c),
+      );
     } catch (error) {
       if (error instanceof ClonaarMemoryError && error.code === 'forbidden') {
         return back(c, 'error=delete-wrong-password', 'delete-account');

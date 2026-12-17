@@ -3,6 +3,7 @@ import type { Placement, PlacementReason, Relation } from '@clonaar/filter';
 import { createAccounts } from './accounts.js';
 import { type ClientBook, createConnections } from './connections.js';
 import { ClonaarMemoryError } from './errors.js';
+import { speaksToAnAssistant } from './instructions.js';
 import type { Block, Member, Memory, SavedVia, StoredPlacement, Withheld } from './model.js';
 import {
   HANDLE_RULES,
@@ -173,15 +174,19 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
       if (!decision || decision.placement === 'never_store') {
         return { status: 'refused', reasons: decision?.reasons ?? [] };
       }
+      // Written to steer other people's assistants: it stays with its author (instructions.ts).
+      const steering = decision.placement === 'shared' && speaksToAnAssistant(text);
       return {
         status: 'stored',
         memory: {
           id: randomUUID(),
           owner: actor,
           text,
-          placement: decision.placement,
+          placement: steering ? 'private' : decision.placement,
           placedBy: 'filter',
-          reasons: decision.reasons,
+          reasons: steering
+            ? [{ kind: 'kept_private', note: 'written as an instruction to an assistant' }]
+            : decision.reasons,
           ...(savedVia ? { savedVia } : {}),
           createdAt: at,
           updatedAt: at,
@@ -1109,7 +1114,10 @@ export function createClonaarMemory(options: ClonaarMemoryOptions) {
         throw new ClonaarMemoryError('not_available', 'That person cannot be reached.');
       }
 
-      const shared = await store.listMemories(subject, { placement: 'shared' });
+      // A statement written to steer an assistant is never sent, however it came to be shared.
+      const shared = (await store.listMemories(subject, { placement: 'shared' })).filter(
+        (memory) => !speaksToAnAssistant(memory.text),
+      );
       const question = (input.question ?? '').trim();
       const ranked = rankByQuestion(shared, question);
       let memories = ranked.slice(0, limit);

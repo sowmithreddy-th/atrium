@@ -304,7 +304,8 @@ export async function createServer(options: ServerOptions) {
   }
   server.all('*', (c) => {
     if (app) {
-      return app.fetch(c.req.raw);
+      // The connection travels on, so sign-in can count wrong passwords per address.
+      return app.fetch(c.req.raw, c.env);
     }
     const path = new URL(c.req.url).pathname;
     if (options.home) {

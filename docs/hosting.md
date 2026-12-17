@@ -59,7 +59,10 @@ model: set `OPENAI_API_KEY` in `.dev.vars`, or `HOSTED_MODEL_BASE_URL` to a mode
 3. A model key with a monthly spending limit, only for this service:
    `wrangler secret put OPENAI_API_KEY -c wrangler.hosted.jsonc`.
 4. A Turnstile widget for the domain: `TURNSTILE_SITE_KEY` in the vars, and
-   `wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc`.
+   `wrangler secret put TURNSTILE_SECRET -c wrangler.hosted.jsonc`; and a long random secret that
+   keys the sign-up limit, so it never keeps anything an address can be read back from:
+   `wrangler secret put HOSTED_ADDRESS_SECRET -c wrangler.hosted.jsonc` (for example the output of
+   `openssl rand -base64 32`). On any domain but `localhost`, nobody can sign up until both are set.
 5. **Photos stay off** until uploaded pictures are checked against known child-abuse images, which
    the service is responsible for once it keeps them. Cloudflare's free CSAM Scanning Tool checks
    only images as they enter Cloudflare's cache, and members' photos are private and never cached,
