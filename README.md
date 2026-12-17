@@ -3,7 +3,7 @@
   <img alt="Clonaar Memory: your AI knows you. Clonaar Memory lets it know your people." src="docs/images/banner-light.png" width="100%">
 </picture>
 
-<p align="center"><b>Shared memory for AI assistants, with a privacy filter on every fact.</b></p>
+<p align="center"><b>Shared memory for AI assistants across the people you trust.</b><br>Every fact is sorted shared, private or never stored as it's saved.</p>
 
 <p align="center">
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/start/playground/">Try the filter</a> ·
