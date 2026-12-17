@@ -243,6 +243,12 @@ importers:
         specifier: 7.73.0
         version: 7.73.0(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
 
+  examples/filter-only:
+    dependencies:
+      '@clonaar/filter':
+        specifier: workspace:*
+        version: link:../../packages/filter
+
   examples/gift-helper:
     dependencies:
       '@anthropic-ai/sdk':
@@ -341,7 +347,7 @@ importers:
         version: 2.1.11(hono@5.0.1)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
-        version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
+        version: 1.32.2(@cfworker/json-schema@4.1.8)(supports-color@7.2.0)(zod@4.6.7)
       hono:
         specifier: 5.0.1
         version: 5.0.1
@@ -4838,7 +4844,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7)':
+  '@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.23)
       ajv: 8.20.0
@@ -4857,6 +4863,8 @@ snapshots:
       raw-body: 3.0.2
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
+    optionalDependencies:
+      '@cfworker/json-schema': 4.1.8
     transitivePeerDependencies:
       - supports-color
 

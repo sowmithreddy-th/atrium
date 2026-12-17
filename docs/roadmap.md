@@ -9,3 +9,14 @@ Clonaar Memory is built in milestones. Each one ends with its checks passing and
 | M2 — Core and server        | Memories, sharing, blocking, asking about a person, storage                                    | Done   |
 | M3 — Connectors             | MCP server, TypeScript and Python clients, members' web page, Docker setup, examples           | Done   |
 | M4 — Evaluation and release | Cross-person leak evaluation, technical report, documentation site, first release              | Done   |
+
+## Next
+
+| Milestone              | Scope                                                                                                               | Status        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------- |
+| M5 — Filter anywhere   | Ollama, Vercel AI SDK and LangChain models; the filter in Python and in the browser; a playground; a no-key example | Built, in 0.2 |
+| M6 — Try it in seconds | A command line tool (`npx @clonaar/filter "…"`), and a filter-only example with a local model                       | Next          |
+| M7 — Integrations      | Ready-made ways to put the filter in front of Mem0 and LangGraph memory                                             | Next          |
+| M8 — Stronger floor    | More fixed-shape secrets (recovery phrases, bank account numbers, more countries' ID numbers) and your own rules    | Next          |
+
+Have a need that is not here? Open an issue or a discussion.

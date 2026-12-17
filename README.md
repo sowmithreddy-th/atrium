@@ -15,7 +15,8 @@ stay private on their own, and passwords are never kept.
 ## Try the filter in a minute
 
 Any app that remembers things about people has to decide what that memory may tell someone else.
-`@clonaar/filter` decides it one fact at a time:
+`@clonaar/filter` decides it one fact at a time, and says why. Put it in front of the memory you
+already keep (Mem0, Zep, your own database) and only facts it marks `shared` reach anyone else.
 
 ```sh
 npm install @clonaar/filter openai
@@ -31,11 +32,17 @@ const filter = createFilter({
 });
 
 (await filter.place('Loves thriller movies')).placement; // 'shared'
-(await filter.place('Is paying off a car loan')).placement; // 'private'
 (await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
+
+const decision = await filter.place('Is interviewing at other companies');
+// { placement: 'private', reasons: [{ kind: 'kept_private', note: 'job search' }] }
 ```
 
-Every verdict comes with its reasons, and when the model is unsure or fails, the fact stays private.
+When the model is unsure or fails, the fact stays private. On `gpt-5.4-mini` it costs about $0.40
+per 1,000 facts and about a second per batch of up to eight.
+
+> The options below are in version 0.2, which is on GitHub and the playground now and on npm and
+> PyPI soon. Version 0.1 on npm has the OpenAI and Anthropic models.
 
 - **No code:** try it in the browser on the [playground](https://sowmithreddy-th.github.io/clonaar-memory/start/playground/).
 - **No API key:** `ollamaModel({ model: 'qwen3:4b-instruct-2507-q4_K_M' })` from
@@ -127,7 +134,9 @@ it is used, never who asked.
 | A shared note or group chat                | By hand              | Yes                   | By hand                  |
 | **Clonaar Memory**                         | Yes                  | Yes                   | Yes, automatically       |
 
-It is not a replacement for a memory layer, and it works alongside one: keep Mem0 or Zep for
+Memory layers such as Mem0 and Zep are built to remember for one app or one person, so deciding
+what may be told to someone else is left to you. That is the part Clonaar Memory adds. It is not a
+replacement for a memory layer, and it works alongside one: keep Mem0 or Zep for
 what your app remembers, and put `@clonaar/filter` in front of anything that one person's memory
 may tell another.
 
@@ -233,7 +242,8 @@ Two ways in.
 **Use the privacy filter in your own app.** The [example above](#try-the-filter-in-a-minute) is the
 whole setup. Fixed-shape secrets (card numbers, PINs, API keys) are refused before any model sees
 them, and when the model is unsure, the fact stays private. The
-[package README](packages/filter) covers batching, caching and the full decision table.
+[package README](packages/filter) covers batching, caching, cost and speed, and the full
+decision table.
 
 It is measured on facts it was never tuned on: 2,622 facts pulled from 300 LongMemEval
 conversations with Mem0's own extraction prompt, labelled by GPT-5.4 and Claude Sonnet 5.5
@@ -247,6 +257,8 @@ against a written rubric, and scored once by rules fixed in advance ([study](ben
 | A strict public/private classifier (AIM-style¹) | 1%                   | 98%                      |
 | Typical memory (no check: share everything)     | 100%                 | 0%                       |
 
+- **It is not perfect.** About one private fact in twelve got through in this test (10 of 123),
+  so do not use it as the only guard for data that must never leak.
 - **Most of the gain is the written rules.** The same rules in one prompt did as well; what the
   filter adds is safe failure: secrets caught by a pattern check, unsure or failed checks kept
   private, and a reason for every decision.

@@ -47,7 +47,7 @@ import { createFilter, MemoryVerdictCache } from '@clonaar/filter';
 import { anthropicModel } from '@clonaar/filter/anthropic';
 
 const filter = createFilter({
-  model: anthropicModel({ client: new Anthropic(), model: 'claude-opus-5-5' }),
+  model: anthropicModel({ client: new Anthropic(), model: 'claude-haiku-5-5' }),
   cache: new MemoryVerdictCache(),
 });
 
@@ -57,7 +57,18 @@ const decision = await filter.place('Is interviewing at other companies');
 
 `placeMany` places a list of statements about one person in fewer requests.
 
+### Cost and speed
+
+Each batch of up to eight statements takes two model calls, run at the same time: about 1,300
+tokens in and 90 out each. On `gpt-5.4-mini` that came to about $0.40 per 1,000 facts and about one
+second per call in the [study](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/benchmarks/paper)
+(10,590 calls; 90% within 1.3 seconds). A cache skips statements it has already placed, and
+secrets caught by the pattern check cost nothing. A small local model is free but slow: 10 to 20
+seconds a fact on a laptop processor.
+
 ### Models
+
+The Ollama, Vercel AI SDK and LangChain entry points are new in version 0.2.
 
 Each model comes from its own entry point, and needs only the package it names:
 

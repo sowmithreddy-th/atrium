@@ -50,13 +50,13 @@ handle (`mom`) or address (`mom@clonaar.example`).
 
 ## Errors
 
-Every failure is an `ClonaarMemoryApiError` with a `code` and the HTTP `status`:
+Every failure is a `ClonaarMemoryApiError` with a `code` and the HTTP `status`:
 
 ```python
 from clonaar_memory import ClonaarMemoryApiError
 
 try:
-    clonaar - memory.ask("uncle")
+    clonaar.ask("uncle")
 except ClonaarMemoryApiError as error:
     if error.code == "not_available":
         ...  # Not allowed, blocked or not a member: the server never says which.

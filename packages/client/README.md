@@ -44,7 +44,7 @@ Dates are `Date` objects. People are named by handle (`mom`) or address (`mom@cl
 
 ## Errors
 
-Every failure is an `ClonaarMemoryApiError` with a `code` and the HTTP `status`:
+Every failure is a `ClonaarMemoryApiError` with a `code` and the HTTP `status`:
 
 ```ts
 import { ClonaarMemoryApiError } from '@clonaar/client';

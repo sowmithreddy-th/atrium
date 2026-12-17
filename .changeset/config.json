@@ -10,6 +10,7 @@
   "ignore": [
     "@clonaar/benchmark-leak",
     "@clonaar/benchmark-placement",
+    "@clonaar/example-filter-only",
     "@clonaar/example-gift-helper",
     "@clonaar/example-quickstart",
     "@clonaar/website"

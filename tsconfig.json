@@ -32,6 +32,9 @@
       "path": "examples/quickstart"
     },
     {
+      "path": "examples/filter-only"
+    },
+    {
       "path": "examples/gift-helper"
     }
   ]

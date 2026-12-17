@@ -1,0 +1,14 @@
+{
+  "name": "@clonaar/example-filter-only",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The privacy filter alone, on a model on your own computer: no API key, no server.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@clonaar/filter": "workspace:*"
+  }
+}
