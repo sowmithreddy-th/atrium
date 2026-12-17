@@ -128,4 +128,4 @@ the generated `_client.py` and `_async_client.py`.
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/python/LICENSE).
