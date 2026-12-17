@@ -1,10 +1,15 @@
 # clonaar-memory
 
 A typed Python client for the [Clonaar Memory](https://github.com/sowmithreddy-th/clonaar-memory) server, for apps and
-agents. It has one dependency, [httpx](https://www.python-httpx.org), and comes in a normal and an
-async version with the same methods. Requires Python 3.11 or later.
+agents, and the same [privacy filter](#the-privacy-filter-in-your-own-app) the server runs. It has
+one dependency, [httpx](https://www.python-httpx.org), and comes in a normal and an async version
+with the same methods. Requires Python 3.11 or later.
 
-> Under development.
+```sh
+pip install clonaar-memory
+```
+
+> Version 0.1: the API may still change before 1.0.
 
 ## Acting for a member
 
@@ -72,6 +77,38 @@ with ClonaarMemoryAdmin() as admin:
     admin.add_member("mom", "Mom")
     key = admin.issue_token("mom")  # shown once: give it to Mom
 ```
+
+## The privacy filter, in your own app
+
+New in version 0.2.
+
+`clonaar_memory.filter` is the filter the server runs, in Python, with no server needed. It places
+each statement about a person as `shared`, `private` or `never_store`, with the reasons. The prompts
+are the npm package [`@clonaar/filter`](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/packages/filter)'s,
+word for word, and a test keeps them that way.
+
+```python
+from clonaar_memory.filter import Filter, OpenAICompatibleModel
+
+privacy = Filter(OpenAICompatibleModel("gpt-5.4-mini"))  # reads OPENAI_API_KEY
+facts = ["Loves thriller movies", "Is paying off a car loan", "Bank PIN is 4821"]
+for decision in privacy.place_many(facts):
+    print(decision.placement, decision.reasons)
+# shared ()
+# private ({'kind': 'kept_private', 'note': 'debt'},)
+# never_store ({'kind': 'never_store'},)
+```
+
+- **No API key:** `OpenAICompatibleModel.ollama("qwen3:4b-instruct-2507-q4_K_M")` uses a model on your
+  own computer through [Ollama](https://ollama.com). Any other OpenAI-compatible server (vLLM, LM
+  Studio, LiteLLM) works with `base_url=`.
+- **Async:** `AsyncFilter` with `AsyncOpenAICompatibleModel`, plus a `timeout` for the whole call.
+- **Any other model:** pass any object with a `name` and a `complete(system, user) -> str` method,
+  for example one that calls the Anthropic SDK or a LangChain chat model.
+- **Fails safe:** an error, a refusal or an answer it cannot read keeps the statement private, and
+  card numbers, PINs and API keys are refused before any model sees them.
+- **Cache:** `cache=MemoryVerdictCache()`, or your own `get`/`set` store. Keys and stored verdicts
+  are the same as the TypeScript filter's, so the two can share one store.
 
 ## Development
 

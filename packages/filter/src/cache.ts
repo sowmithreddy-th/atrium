@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 /**
  * Storage for verdicts, so the same statement is not sent to the model twice. Implement it over
  * Redis or a database to share verdicts between processes; `MemoryVerdictCache` keeps them in
@@ -53,13 +51,21 @@ export class MemoryVerdictCache implements VerdictCache {
  * The cache key for a statement. Case, repeated whitespace and trailing punctuation are ignored;
  * nothing that could change the meaning is.
  */
-export function verdictKey(check: string, version: string, statement: string): string {
+export async function verdictKey(
+  check: string,
+  version: string,
+  statement: string,
+): Promise<string> {
   const normalized = statement
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/[.!?,;:]+$/, '');
-  const digest = createHash('sha256').update(normalized).digest('hex').slice(0, 40);
+  // Web Crypto, so the filter also runs in a browser. The same SHA-256 as before: keys are unchanged.
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+  const digest = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 40);
   // 'atrium' is from Clonaar Memory's old name: verdicts already cached under it stay usable.
   return `atrium:filter:${check}:v${version}:${digest}`;
 }

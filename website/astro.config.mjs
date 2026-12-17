@@ -37,6 +37,7 @@ export default defineConfig({
           items: [
             { label: 'Introduction', slug: 'start/introduction' },
             { label: 'Quick start', slug: 'start/quick-start' },
+            { label: 'Try the filter', slug: 'start/playground' },
             { label: 'How it works', slug: 'start/how-it-works' },
             { label: 'Your privacy', slug: 'start/privacy' },
           ],
@@ -58,6 +59,7 @@ export default defineConfig({
             { label: 'HTTP API', slug: 'reference/http-api' },
             { label: 'MCP connector', slug: 'reference/mcp' },
             { label: 'Memories file', slug: 'reference/memories-file' },
+            { label: 'Privacy filter', slug: 'reference/filter' },
             { label: 'TypeScript client', slug: 'reference/typescript-client' },
             { label: 'Python client', slug: 'reference/python-client' },
           ],

@@ -1,0 +1,21 @@
+import { SENSITIVE_CATEGORIES } from './categories.js';
+import { PROMPT_VERSION, SENSITIVITY_PROMPT, SHARING_PROMPT } from './prompts.js';
+
+/**
+ * The prompts as the Python filter reads them (`python/src/clonaar_memory/filter/prompts.json`).
+ * Not part of the public API.
+ */
+export function pythonPrompts(): string {
+  return `${JSON.stringify(
+    {
+      $comment:
+        'Written by packages/filter/scripts/write-python-prompts.mjs from the TypeScript filter. Do not edit.',
+      prompt_version: PROMPT_VERSION,
+      sensitivity_prompt: SENSITIVITY_PROMPT,
+      sharing_prompt: SHARING_PROMPT,
+      sensitive_categories: SENSITIVE_CATEGORIES.map((category) => category.key),
+    },
+    null,
+    2,
+  )}\n`;
+}

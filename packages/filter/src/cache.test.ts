@@ -21,17 +21,26 @@ describe('MemoryVerdictCache', () => {
 });
 
 describe('verdictKey', () => {
-  it('ignores case, spacing and trailing punctuation', () => {
-    expect(verdictKey('sharing', '1', 'Likes  Jazz.')).toBe(
-      verdictKey('sharing', '1', 'likes jazz'),
+  it('ignores case, spacing and trailing punctuation', async () => {
+    expect(await verdictKey('sharing', '1', 'Likes  Jazz.')).toBe(
+      await verdictKey('sharing', '1', 'likes jazz'),
     );
   });
 
-  it('separates checks, prompt versions and wording', () => {
-    const key = verdictKey('sharing', '1', 'Likes jazz');
+  it('is the same SHA-256 key it has always been, so cached verdicts stay usable', async () => {
+    const { createHash } = await import('node:crypto');
+    const digest = createHash('sha256').update('likes jazz').digest('hex').slice(0, 40);
 
-    expect(verdictKey('sensitivity', '1', 'Likes jazz')).not.toBe(key);
-    expect(verdictKey('sharing', '2', 'Likes jazz')).not.toBe(key);
-    expect(verdictKey('sharing', '1', 'Dislikes jazz')).not.toBe(key);
+    expect(await verdictKey('sharing', '11', 'Likes jazz!')).toBe(
+      `atrium:filter:sharing:v11:${digest}`,
+    );
+  });
+
+  it('separates checks, prompt versions and wording', async () => {
+    const key = await verdictKey('sharing', '1', 'Likes jazz');
+
+    expect(await verdictKey('sensitivity', '1', 'Likes jazz')).not.toBe(key);
+    expect(await verdictKey('sharing', '2', 'Likes jazz')).not.toBe(key);
+    expect(await verdictKey('sharing', '1', 'Dislikes jazz')).not.toBe(key);
   });
 });

@@ -53,7 +53,7 @@ export async function runCheck<V extends { readonly status: string }>(
 
   for (const [index, raw] of statements.entries()) {
     const statement = raw.trim();
-    const key = verdictKey(definition.name, PROMPT_VERSION, statement);
+    const key = await verdictKey(definition.name, PROMPT_VERSION, statement);
     const queued = pending.get(key);
     if (queued) {
       queued.indexes.push(index);

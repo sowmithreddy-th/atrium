@@ -1,0 +1,57 @@
+"""The Clonaar Memory privacy filter, in Python.
+
+Places each statement about a person as ``shared`` (their family or friends may be told it),
+``private`` (only their own assistant may use it) or ``never_store`` (it must not be kept).
+
+It is the same filter as the npm package ``@clonaar/filter``: the same prompts, word for word, and
+the same rules for combining its two checks. Every failure or doubt keeps a statement private.
+
+>>> from clonaar_memory.filter import Filter, OpenAICompatibleModel
+>>> privacy = Filter(OpenAICompatibleModel.ollama("llama3.1"))  # free, on your own computer
+>>> [d.placement for d in privacy.place_many(["Loves thriller movies", "Bank PIN is 4821"])]
+['shared', 'never_store']
+"""
+
+from ._filter import (
+    AsyncFilter,
+    Filter,
+    FilterPlacement,
+    MemoryVerdictCache,
+    PlacementDecision,
+    PlacementReason,
+    VerdictCache,
+    decide,
+    verdict_key,
+)
+from ._models import (
+    AsyncClassifierModel,
+    AsyncOpenAICompatibleModel,
+    ClassifierModel,
+    ModelRefusalError,
+    OpenAICompatibleModel,
+)
+from ._prompts import PROMPT_VERSION, SENSITIVE_CATEGORIES, SENSITIVITY_PROMPT, SHARING_PROMPT
+from ._secrets import SecretKind, find_secret
+
+__all__ = [
+    "PROMPT_VERSION",
+    "SENSITIVE_CATEGORIES",
+    "SENSITIVITY_PROMPT",
+    "SHARING_PROMPT",
+    "AsyncClassifierModel",
+    "AsyncFilter",
+    "AsyncOpenAICompatibleModel",
+    "ClassifierModel",
+    "Filter",
+    "FilterPlacement",
+    "MemoryVerdictCache",
+    "ModelRefusalError",
+    "OpenAICompatibleModel",
+    "PlacementDecision",
+    "PlacementReason",
+    "SecretKind",
+    "VerdictCache",
+    "decide",
+    "find_secret",
+    "verdict_key",
+]

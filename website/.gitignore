@@ -6,6 +6,7 @@ dist/
 src/content/docs/reference/http-api.md
 src/content/docs/reference/mcp.md
 src/content/docs/reference/memories-file.md
+src/content/docs/reference/filter.md
 src/content/docs/reference/typescript-client.md
 src/content/docs/reference/python-client.md
 src/content/docs/research/placement-benchmark.md

@@ -26,7 +26,10 @@ const filter = createFilter({
 (await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
 ```
 
-No API key? Use a local model through Ollama; see [Other providers](#other-providers).
+No API key? Use a model on your own computer; see [Ollama](#ollama-no-api-key). To try it without
+writing code, use the [playground](https://sowmithreddy-th.github.io/clonaar-memory/start/playground/).
+The same filter is also in Python: `pip install clonaar-memory`, then `from clonaar_memory.filter
+import Filter` ([Python guide](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/python#the-privacy-filter-in-your-own-app)).
 
 ## Placements
 
@@ -54,24 +57,73 @@ const decision = await filter.place('Is interviewing at other companies');
 
 `placeMany` places a list of statements about one person in fewer requests.
 
-### Other providers
+### Models
 
-`@clonaar/filter/openai` works with OpenAI and with any OpenAI-compatible server, including local
-models:
+Each model comes from its own entry point, and needs only the package it names:
+
+| Import                      | Use it with                                            | Install alongside   |
+| --------------------------- | ------------------------------------------------------ | ------------------- |
+| `@clonaar/filter/openai`    | OpenAI, or any OpenAI-compatible server                | `openai`            |
+| `@clonaar/filter/anthropic` | Claude                                                 | `@anthropic-ai/sdk` |
+| `@clonaar/filter/ollama`    | A model on your own computer, no API key               | nothing             |
+| `@clonaar/filter/ai-sdk`    | Any provider of the Vercel AI SDK (Google, Mistral, …) | `ai`                |
+| `@clonaar/filter/langchain` | Any LangChain chat model                               | `@langchain/core`   |
+
+For anything else, implement the `ClassifierModel` interface: one method that sends instructions and
+statements and returns the reply text.
+
+#### Ollama (no API key)
 
 ```ts
-import OpenAI from 'openai';
-import { openAIModel } from '@clonaar/filter/openai';
+import { createFilter } from '@clonaar/filter';
+import { ollamaModel } from '@clonaar/filter/ollama';
 
-const local = openAIModel({
-  client: new OpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' }),
-  model: 'llama3.1',
+const filter = createFilter({
+  model: ollamaModel({ model: 'qwen3:4b-instruct-2507-q4_K_M' }),
+  timeoutMs: 600_000, // a small model on a laptop processor is slow
 });
 ```
 
-Install the SDK you use (`@anthropic-ai/sdk` or `openai`) alongside this package. For any other
-provider, implement the `ClassifierModel` interface: one method that sends instructions and
-statements and returns the reply text.
+It calls Ollama's own API with `fetch`, so it needs no other package and also works in a browser once
+Ollama allows the page (`OLLAMA_ORIGINS`). Small local models are careful: they keep more ordinary
+facts private than a hosted model does. [Choose a model](https://sowmithreddy-th.github.io/clonaar-memory/guides/choose-a-model/)
+has the measurements.
+
+#### Vercel AI SDK
+
+```ts
+import { google } from '@ai-sdk/google';
+import { createFilter } from '@clonaar/filter';
+import { aiSdkModel } from '@clonaar/filter/ai-sdk';
+
+const filter = createFilter({ model: aiSdkModel({ model: google('gemini-2.5-flash') }) });
+```
+
+#### LangChain
+
+```ts
+import { ChatOpenAI } from '@langchain/openai';
+import { createFilter } from '@clonaar/filter';
+import { langChainModel } from '@clonaar/filter/langchain';
+
+const filter = createFilter({
+  model: langChainModel({ model: new ChatOpenAI({ model: 'gpt-5.4-mini' }) }),
+});
+```
+
+#### Before saving to your own memory
+
+The filter does not store anything; it decides. Put it in front of whatever memory you already keep
+(Mem0, Zep, a database) and save each fact with its placement:
+
+```ts
+const [decision] = await filter.placeMany([fact]);
+if (decision.placement !== 'never_store') {
+  await memory.add(fact, { userId, metadata: { shareable: decision.placement === 'shared' } });
+}
+```
+
+Then only facts marked shareable go to anyone but their owner.
 
 ## How a statement is placed
 

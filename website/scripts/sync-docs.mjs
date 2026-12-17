@@ -41,6 +41,13 @@ export const SOURCES = [
     description: 'The typed TypeScript client for apps and agents.',
   },
   {
+    from: 'packages/filter/README.md',
+    to: 'reference/filter',
+    title: 'Privacy filter',
+    description:
+      'Use @clonaar/filter in your own app: placements, models, options and how a fact is placed.',
+  },
+  {
     from: 'python/README.md',
     to: 'reference/python-client',
     title: 'Python client',

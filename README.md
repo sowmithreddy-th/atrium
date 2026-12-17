@@ -35,14 +35,19 @@ const filter = createFilter({
 (await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
 ```
 
-No API key? Point the same code at a local model with Ollama:
-`new OpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' })` and `model: 'llama3.1'`.
-Anthropic works too (`@clonaar/filter/anthropic`). Every verdict comes with its reasons, and when the
-model is unsure or fails, the fact stays private.
+Every verdict comes with its reasons, and when the model is unsure or fails, the fact stays private.
 
-**Want the whole server?** `docker compose up` gets one running in a minute (see [Run it](#run-it)),
-and the [TypeScript](packages/client) and [Python](python) clients (`pip install clonaar-memory`)
-talk to it.
+- **No code:** try it in the browser on the [playground](https://sowmithreddy-th.github.io/clonaar-memory/start/playground/).
+- **No API key:** `ollamaModel({ model: 'qwen3:4b-instruct-2507-q4_K_M' })` from
+  `@clonaar/filter/ollama` runs on your own computer and needs no other package.
+- **Your stack:** ready for Anthropic, the [Vercel AI SDK](packages/filter#vercel-ai-sdk) and
+  [LangChain](packages/filter#langchain), each one import away.
+- **Python:** the same filter, same prompts, in `pip install clonaar-memory`
+  ([`clonaar_memory.filter`](python#the-privacy-filter-in-your-own-app)).
+
+**Want the whole server, with no API key?** [examples/try-it](examples/try-it) starts one with a
+model on your own computer and walks two people through saving and asking, in three commands. For a
+real server, see [Run it](#run-it).
 
 ## Why it exists
 
@@ -261,14 +266,14 @@ invented statements, none of the 210 judgements of a private or never-store stat
 
 ### Packages
 
-| Package                                          | Description                                                         | License    |
-| ------------------------------------------------ | ------------------------------------------------------------------- | ---------- |
-| [`@clonaar/filter`](packages/filter)             | Places each fact as shared, private or never stored                 | Apache-2.0 |
-| [`@clonaar/core`](packages/core)                 | Memory model, permission rules and the service                      | Apache-2.0 |
-| [`@clonaar/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                 | Apache-2.0 |
-| [`@clonaar/client`](packages/client)             | Typed client for apps and agents                                    | Apache-2.0 |
-| [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async                          | Apache-2.0 |
-| [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | Apache-2.0 |
+| Package                                          | Description                                                                           | License    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------- |
+| [`@clonaar/filter`](packages/filter)             | Places each fact as shared, private or never stored; any model, or Ollama with no key | Apache-2.0 |
+| [`@clonaar/core`](packages/core)                 | Memory model, permission rules and the service                                        | Apache-2.0 |
+| [`@clonaar/store-sqlite`](packages/store-sqlite) | Keeps everything in one SQLite file                                                   | Apache-2.0 |
+| [`@clonaar/client`](packages/client)             | Typed client for apps and agents                                                      | Apache-2.0 |
+| [`clonaar-memory`](python) (Python)              | The same client for Python, sync and async, plus the filter                           | Apache-2.0 |
+| [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md))                   | Apache-2.0 |
 
 The [study](benchmarks/paper) measures the filter on published conversations (LoCoMo, LongMemEval,
 PrivacyLens) against eight other ways of deciding, the [placement benchmark](benchmarks/placement)

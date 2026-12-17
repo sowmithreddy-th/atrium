@@ -10,6 +10,7 @@ on:
       - website/**
       - docs/**
       - packages/*/README.md
+      - packages/filter/src/**
       - python/README.md
       - benchmarks/*/README.md
       - pnpm-lock.yaml

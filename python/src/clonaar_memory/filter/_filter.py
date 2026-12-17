@@ -1,0 +1,500 @@
+"""Places statements about a person as shared, private or never_store.
+
+A port of ``packages/filter/src/filter.ts`` and the checks it runs: the same prompts, the same
+batching and the same rules for combining the two verdicts. Every failure, timeout or unsure answer
+keeps a statement private.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import json
+import re
+from collections import OrderedDict
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol, TypeAlias
+
+from ._models import AsyncClassifierModel, ClassifierModel
+from ._prompts import PROMPT_VERSION, SENSITIVE_CATEGORIES, SENSITIVITY_PROMPT, SHARING_PROMPT
+from ._secrets import find_secret
+
+FilterPlacement: TypeAlias = Literal["shared", "private", "never_store"]
+
+PlacementReason: TypeAlias = dict[str, str]
+"""Why a statement was not shared, such as ``{"kind": "kept_private", "note": "job search"}``.
+
+The kinds are ``never_store``, ``sensitive_category`` (with ``category``), ``kept_private`` (with an
+optional ``note``), ``unsure`` and ``check_failed`` (each with ``check``).
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class PlacementDecision:
+    placement: FilterPlacement
+    reasons: tuple[PlacementReason, ...]
+    """Why it was not shared. Empty for a shared statement."""
+
+
+class VerdictCache(Protocol):
+    """Storage for settled verdicts, so the same statement is not sent to the model twice.
+
+    The keys are the same as the TypeScript filter's, so the two can share one store.
+    """
+
+    def get(self, key: str) -> Any: ...
+
+    def set(self, key: str, value: Any) -> None: ...
+
+
+class MemoryVerdictCache:
+    """A least-recently-used cache held in memory."""
+
+    def __init__(self, max_entries: int = 10_000) -> None:
+        if max_entries < 1:
+            raise ValueError("max_entries must be a positive integer.")
+        self.max_entries = max_entries
+        self._entries: OrderedDict[str, Any] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def get(self, key: str) -> Any:
+        if key not in self._entries:
+            return None
+        self._entries.move_to_end(key)
+        return self._entries[key]
+
+    def set(self, key: str, value: Any) -> None:
+        self._entries.pop(key, None)
+        if len(self._entries) >= self.max_entries:
+            self._entries.popitem(last=False)
+        self._entries[key] = value
+
+
+def verdict_key(check: str, version: str, statement: str) -> str:
+    """The cache key for a statement: case, spacing and trailing punctuation are ignored."""
+    normalized = re.sub(r"[.!?,;:]+$", "", re.sub(r"\s+", " ", statement.lower()).strip())
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:40]
+    # 'atrium' is from Clonaar Memory's old name; the TypeScript filter uses the same keys.
+    return f"atrium:filter:{check}:v{version}:{digest}"
+
+
+# --- Reading the model's reply ------------------------------------------------------------------
+
+Verdict: TypeAlias = dict[str, Any]
+"""A decided verdict, or ``{"status": "failed"}``."""
+
+_FAILED: Verdict = {"status": "failed"}
+_MAX_REASON_LENGTH = 80
+_CATEGORIES = frozenset(SENSITIVE_CATEGORIES)
+
+
+def _parse_object(text: str) -> dict[str, Any] | None:
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        value = json.loads(text[start : end + 1])
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _parse_numbered(text: str, count: int) -> list[dict[str, Any]] | None:
+    """Verdicts in statement order, or None when they cannot be matched up with certainty."""
+    verdicts = (_parse_object(text) or {}).get("verdicts")
+    if not isinstance(verdicts, list) or len(verdicts) != count:
+        return None
+    by_number: dict[int, dict[str, Any]] = {}
+    for entry in verdicts:
+        if not isinstance(entry, dict):
+            return None
+        raw = entry.get("i")
+        number: int | None = None
+        if isinstance(raw, bool):
+            number = None
+        elif isinstance(raw, int):
+            number = raw
+        elif isinstance(raw, float) and raw.is_integer():
+            number = int(raw)
+        elif isinstance(raw, str) and (match := re.match(r"\s*([+-]?\d+)", raw)):
+            number = int(match.group(1))
+        if number is None or number < 1 or number > count or number in by_number:
+            return None
+        by_number[number] = entry
+    return [by_number.get(index + 1, {}) for index in range(count)]
+
+
+def _number(statements: Sequence[str]) -> str:
+    return "\n\n".join(f"[{index + 1}] {statement}" for index, statement in enumerate(statements))
+
+
+# --- The two checks -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Check:
+    name: str
+    prompt: str
+    read: Callable[[dict[str, Any]], Verdict]
+    is_settled: Callable[[Verdict], bool]
+    is_cached_verdict: Callable[[Any], bool]
+    """Checks a value read back from the cache, which may have been written by either filter."""
+
+
+def _read_sensitivity(entry: dict[str, Any]) -> Verdict:
+    raw = entry.get("categories")
+    categories = (
+        list(dict.fromkeys(c for c in raw if isinstance(c, str) and c in _CATEGORIES))
+        if isinstance(raw, list)
+        else []
+    )
+    return {
+        "status": "decided",
+        "categories": categories,
+        "confident": entry.get("confidence") == "high",
+        "neverStore": entry.get("never_store") is True,
+    }
+
+
+def _read_sharing(entry: dict[str, Any]) -> Verdict:
+    share, other = entry.get("share"), entry.get("other")
+    # Both answers are required: a verdict without "other" is a failed check, kept private.
+    if not isinstance(share, bool) or not isinstance(other, bool):
+        return _FAILED
+    if other:
+        return {"status": "decided", "share": False, "reason": "about someone else"}
+    reason = entry.get("reason")
+    if not share and isinstance(reason, str) and reason.strip():
+        return {"status": "decided", "share": False, "reason": reason.strip()[:_MAX_REASON_LENGTH]}
+    return {"status": "decided", "share": share}
+
+
+def _cached_sensitivity(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and value.get("status") == "decided"
+        and value.get("confident") is True
+        and isinstance(value.get("neverStore"), bool)
+        and isinstance(value.get("categories"), list)
+        and all(category in _CATEGORIES for category in value["categories"])
+    )
+
+
+def _cached_sharing(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and value.get("status") == "decided"
+        and isinstance(value.get("share"), bool)
+        and isinstance(value.get("reason", ""), str)
+    )
+
+
+# Verdicts are stored in the TypeScript filter's shape, so the two can share one cache.
+_SENSITIVITY = _Check(
+    "sensitivity",
+    SENSITIVITY_PROMPT,
+    _read_sensitivity,
+    lambda v: v.get("status") == "decided" and v.get("confident") is True,
+    _cached_sensitivity,
+)
+_SHARING = _Check(
+    "sharing",
+    SHARING_PROMPT,
+    _read_sharing,
+    lambda v: v.get("status") == "decided",
+    _cached_sharing,
+)
+
+
+def decide(sensitivity: Verdict, sharing: Verdict) -> PlacementDecision:
+    """Combines the two verdicts: shared only when both decided, with confidence, that it may be."""
+    reasons: list[PlacementReason] = []
+    if sensitivity.get("status") != "decided":
+        reasons.append({"kind": "check_failed", "check": "sensitivity"})
+    else:
+        if sensitivity["neverStore"]:
+            reasons.append({"kind": "never_store"})
+        for category in sensitivity["categories"]:
+            reasons.append({"kind": "sensitive_category", "category": category})
+        if not sensitivity["confident"]:
+            reasons.append({"kind": "unsure", "check": "sensitivity"})
+    if sharing.get("status") != "decided":
+        reasons.append({"kind": "check_failed", "check": "sharing"})
+    elif not sharing["share"]:
+        note = sharing.get("reason")
+        reasons.append({"kind": "kept_private", "note": note} if note else {"kind": "kept_private"})
+
+    placement: FilterPlacement = (
+        "never_store"
+        if any(reason["kind"] == "never_store" for reason in reasons)
+        else "private"
+        if reasons
+        else "shared"
+    )
+    return PlacementDecision(placement, tuple(reasons))
+
+
+_NEVER_STORE = PlacementDecision("never_store", ({"kind": "never_store"},))
+
+
+# --- Running a check ----------------------------------------------------------------------------
+
+
+@dataclass
+class _Plan:
+    """What a check still has to ask, after duplicates and cached verdicts are taken out."""
+
+    results: list[Verdict]
+    batches: list[list[tuple[str, str, list[int]]]]  # (cache key, statement, indexes)
+
+
+def _plan(
+    check: _Check,
+    statements: Sequence[str],
+    cache: VerdictCache | None,
+    max_batch_size: int,
+    max_batch_chars: int,
+) -> _Plan:
+    results: list[Verdict] = [_FAILED] * len(statements)
+    pending: dict[str, tuple[str, list[int]]] = {}
+    for index, raw in enumerate(statements):
+        statement = raw.strip()
+        key = verdict_key(check.name, PROMPT_VERSION, statement)
+        if key in pending:
+            pending[key][1].append(index)
+            continue
+        cached = _read_cache(cache, key)
+        if check.is_cached_verdict(cached):
+            results[index] = cached
+            continue
+        pending[key] = (statement, [index])
+
+    batches: list[list[tuple[str, str, list[int]]]] = []
+    current: list[tuple[str, str, list[int]]] = []
+    characters = 0
+    for key, (statement, indexes) in pending.items():
+        if current and (
+            len(current) >= max_batch_size or characters + len(statement) > max_batch_chars
+        ):
+            batches.append(current)
+            current, characters = [], 0
+        current.append((key, statement, indexes))
+        characters += len(statement)
+    if current:
+        batches.append(current)
+    return _Plan(results, batches)
+
+
+def _record(
+    check: _Check,
+    plan: _Plan,
+    batch: list[tuple[str, str, list[int]]],
+    verdicts: list[Verdict],
+    cache: VerdictCache | None,
+) -> None:
+    for (key, _, indexes), verdict in zip(batch, verdicts, strict=True):
+        for index in indexes:
+            plan.results[index] = verdict
+        if check.is_settled(verdict):
+            _write_cache(cache, key, verdict)
+
+
+def _read_cache(cache: VerdictCache | None, key: str) -> Any:
+    if cache is None:
+        return None
+    try:
+        return cache.get(key)
+    except Exception:
+        return None
+
+
+def _write_cache(cache: VerdictCache | None, key: str, value: Verdict) -> None:
+    if cache is None:
+        return
+    # A cache that cannot be written only costs a repeated request.
+    with contextlib.suppress(Exception):
+        cache.set(key, value)
+
+
+def _read(check: _Check, reply: str, count: int) -> list[Verdict] | None:
+    entries = _parse_numbered(reply, count)
+    return None if entries is None else [check.read(entry) for entry in entries]
+
+
+def _validate(statements: Sequence[str]) -> None:
+    if isinstance(statements, str):
+        raise TypeError("place_many takes a list of statements; use place for one.")
+    for statement in statements:
+        if not isinstance(statement, str) or not statement.strip():
+            raise TypeError("Every statement must be a non-empty string.")
+
+
+def _combine(
+    statements: Sequence[str],
+    refused: list[bool],
+    sensitivity: list[Verdict],
+    sharing: list[Verdict],
+) -> list[PlacementDecision]:
+    decisions: list[PlacementDecision] = []
+    at = 0
+    for index in range(len(statements)):
+        if refused[index]:
+            decisions.append(_NEVER_STORE)
+            continue
+        decisions.append(decide(sensitivity[at], sharing[at]))
+        at += 1
+    return decisions
+
+
+class Filter:
+    """Places statements about a person as ``shared``, ``private`` or ``never_store``.
+
+    >>> from clonaar_memory.filter import Filter, OpenAICompatibleModel
+    >>> privacy = Filter(OpenAICompatibleModel("gpt-5.4-mini"))
+    >>> privacy.place("Is paying off a car loan").placement
+    'private'
+
+    The two checks run side by side. A statement holding a secret with a recognisable shape (a card
+    number, a PIN given with its value, an API key) is refused before any model sees it.
+    """
+
+    def __init__(
+        self,
+        model: ClassifierModel,
+        *,
+        sharing_model: ClassifierModel | None = None,
+        cache: VerdictCache | None = None,
+        max_batch_size: int = 8,
+        max_batch_chars: int = 6_000,
+    ) -> None:
+        if max_batch_size < 1 or max_batch_chars < 1:
+            raise ValueError("max_batch_size and max_batch_chars must be positive.")
+        self._model = model
+        self._sharing_model = sharing_model or model
+        self._cache = cache
+        self._max_batch_size = max_batch_size
+        self._max_batch_chars = max_batch_chars
+
+    def place(self, statement: str) -> PlacementDecision:
+        """Places one statement about a person."""
+        return self.place_many([statement])[0]
+
+    def place_many(self, statements: Sequence[str]) -> list[PlacementDecision]:
+        """Places several statements about one person, in order, in as few requests as it can."""
+        _validate(statements)
+        refused = [find_secret(statement) is not None for statement in statements]
+        asked = [s for s, no in zip(statements, refused, strict=True) if not no]
+        if not asked:
+            return [_NEVER_STORE for _ in statements]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            sensitivity = pool.submit(self._run, _SENSITIVITY, asked, self._model)
+            sharing = pool.submit(self._run, _SHARING, asked, self._sharing_model)
+            return _combine(statements, refused, sensitivity.result(), sharing.result())
+
+    def _run(self, check: _Check, statements: list[str], model: ClassifierModel) -> list[Verdict]:
+        plan = _plan(check, statements, self._cache, self._max_batch_size, self._max_batch_chars)
+        for batch in plan.batches:
+            texts = [statement for _, statement, _ in batch]
+            verdicts = self._ask(check, texts, model)
+            if verdicts is None:
+                # The reply could not be matched to its statements: ask each one on its own.
+                verdicts = (
+                    [_FAILED]
+                    if len(texts) == 1
+                    else [(self._ask(check, [text], model) or [_FAILED])[0] for text in texts]
+                )
+            _record(check, plan, batch, verdicts, self._cache)
+        return plan.results
+
+    @staticmethod
+    def _ask(check: _Check, statements: list[str], model: ClassifierModel) -> list[Verdict] | None:
+        try:
+            return _read(check, model.complete(check.prompt, _number(statements)), len(statements))
+        except Exception:
+            return None
+
+
+class AsyncFilter:
+    """The async version of ``Filter``, with a time limit for each call.
+
+    >>> from clonaar_memory.filter import AsyncFilter, AsyncOpenAICompatibleModel
+    >>> privacy = AsyncFilter(AsyncOpenAICompatibleModel.ollama("llama3.1"), timeout=600)
+    >>> (await privacy.place("Loves thriller movies")).placement
+    'shared'
+    """
+
+    def __init__(
+        self,
+        model: AsyncClassifierModel,
+        *,
+        sharing_model: AsyncClassifierModel | None = None,
+        cache: VerdictCache | None = None,
+        timeout: float = 60.0,
+        max_batch_size: int = 8,
+        max_batch_chars: int = 6_000,
+    ) -> None:
+        if max_batch_size < 1 or max_batch_chars < 1 or timeout <= 0:
+            raise ValueError("timeout, max_batch_size and max_batch_chars must be positive.")
+        self._model = model
+        self._sharing_model = sharing_model or model
+        self._cache = cache
+        self._timeout = timeout
+        self._max_batch_size = max_batch_size
+        self._max_batch_chars = max_batch_chars
+
+    async def place(self, statement: str) -> PlacementDecision:
+        """Places one statement about a person."""
+        return (await self.place_many([statement]))[0]
+
+    async def place_many(self, statements: Sequence[str]) -> list[PlacementDecision]:
+        """Places several statements about one person, in order. Anything still unanswered when
+        the time limit passes is kept private."""
+        _validate(statements)
+        refused = [find_secret(statement) is not None for statement in statements]
+        asked = [s for s, no in zip(statements, refused, strict=True) if not no]
+        if not asked:
+            return [_NEVER_STORE for _ in statements]
+        deadline = asyncio.get_running_loop().time() + self._timeout
+        sensitivity, sharing = await asyncio.gather(
+            self._run(_SENSITIVITY, asked, self._model, deadline),
+            self._run(_SHARING, asked, self._sharing_model, deadline),
+        )
+        return _combine(statements, refused, sensitivity, sharing)
+
+    async def _run(
+        self, check: _Check, statements: list[str], model: AsyncClassifierModel, deadline: float
+    ) -> list[Verdict]:
+        plan = _plan(check, statements, self._cache, self._max_batch_size, self._max_batch_chars)
+        for batch in plan.batches:
+            texts = [statement for _, statement, _ in batch]
+            verdicts = await self._ask(check, texts, model, deadline)
+            if verdicts is None:
+                if len(texts) == 1 or asyncio.get_running_loop().time() >= deadline:
+                    verdicts = [_FAILED] * len(texts)
+                else:
+                    singles = await asyncio.gather(
+                        *(self._ask(check, [text], model, deadline) for text in texts)
+                    )
+                    verdicts = [(single or [_FAILED])[0] for single in singles]
+            _record(check, plan, batch, verdicts, self._cache)
+        return plan.results
+
+    @staticmethod
+    async def _ask(
+        check: _Check, statements: list[str], model: AsyncClassifierModel, deadline: float
+    ) -> list[Verdict] | None:
+        remaining = deadline - asyncio.get_running_loop().time()
+        if remaining <= 0:
+            return None
+        try:
+            reply = await asyncio.wait_for(
+                model.complete(check.prompt, _number(statements)), remaining
+            )
+        except Exception:
+            return None
+        return _read(check, reply, len(statements))
