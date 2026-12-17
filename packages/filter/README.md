@@ -3,8 +3,30 @@
 Places each statement about a person as `shared`, `private` or `never_store`, so other people's AI
 assistants are only told what is meant for them.
 
-> Part of [Clonaar Memory](../../README.md). Not yet published to npm; the API may change before the first
-> release.
+> Part of [Clonaar Memory](https://github.com/sowmithreddy-th/clonaar-memory). Version 0.1: the API
+> may still change before 1.0.
+
+## Try it in a minute
+
+```sh
+npm install @clonaar/filter openai
+```
+
+```ts
+import OpenAI from 'openai';
+import { createFilter } from '@clonaar/filter';
+import { openAIModel } from '@clonaar/filter/openai';
+
+const filter = createFilter({
+  model: openAIModel({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
+});
+
+(await filter.place('Loves thriller movies')).placement; // 'shared'
+(await filter.place('Is paying off a car loan')).placement; // 'private'
+(await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
+```
+
+No API key? Use a local model through Ollama; see [Other providers](#other-providers).
 
 ## Placements
 
@@ -102,7 +124,7 @@ again next time.
 
 ## Accuracy
 
-The [placement benchmark](../../benchmarks/placement) scores a model on invented statements and
+The [placement benchmark](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/benchmarks/placement) scores a model on invented statements and
 reports leaks (something private shared) separately from facts withheld that could have been
 shared.
 

@@ -3,6 +3,49 @@
   <img alt="Clonaar Memory: your AI knows you. Clonaar Memory lets it know your people." src="docs/images/banner-light.png" width="100%">
 </picture>
 
+**Shared memory for AI assistants, with a privacy filter on every fact.** The people in your life
+lend your assistant what they chose to share about themselves. Health, money and anything awkward
+stay private on their own, and passwords are never kept.
+
+[![CI](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@clonaar/filter?label=%40clonaar%2Ffilter)](https://www.npmjs.com/package/@clonaar/filter)
+[![PyPI](https://img.shields.io/pypi/v/clonaar-memory)](https://pypi.org/project/clonaar-memory/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+## Try the filter in a minute
+
+Any app that remembers things about people has to decide what that memory may tell someone else.
+`@clonaar/filter` decides it one fact at a time:
+
+```sh
+npm install @clonaar/filter openai
+```
+
+```ts
+import OpenAI from 'openai';
+import { createFilter } from '@clonaar/filter';
+import { openAIModel } from '@clonaar/filter/openai';
+
+const filter = createFilter({
+  model: openAIModel({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
+});
+
+(await filter.place('Loves thriller movies')).placement; // 'shared'
+(await filter.place('Is paying off a car loan')).placement; // 'private'
+(await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
+```
+
+No API key? Point the same code at a local model with Ollama:
+`new OpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' })` and `model: 'llama3.1'`.
+Anthropic works too (`@clonaar/filter/anthropic`). Every verdict comes with its reasons, and when the
+model is unsure or fails, the fact stays private.
+
+**Want the whole server?** `docker compose up` gets one running in a minute (see [Run it](#run-it)),
+and the [TypeScript](packages/client) and [Python](python) clients (`pip install clonaar-memory`)
+talk to it.
+
+## Why it exists
+
 The internet solved access: every product, place and answer is one search away. What it hasn't
 solved is **choosing**, and most choices aren't yours alone. A meal everyone at the table will love.
 A gift that feels made for them. A trip that fits everyone. A big decision,
@@ -19,9 +62,6 @@ Clonaar Memory sorts each fact the moment it is saved: sensitive things like hea
 the rest is shared with your people, and a password is never kept at all. You never have to sort a
 thing yourself.
 
-[![CI](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-
 **Paper:** [Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do](docs/clonaar-memory-paper.pdf) (PDF, 11 pages). The study behind it is in [benchmarks/paper](benchmarks/paper).
 
 <picture>
@@ -33,7 +73,7 @@ thing yourself.
 
 ## Memory with two sides
 
-Clonaar Memory gives memory two sides, the way a Roman house had an atrium for guests and private rooms behind it:
+Clonaar Memory gives memory two sides: what your people may use, and what only your own assistant reads.
 
 | Placement     | Example                    | Who can use it                          |
 | ------------- | -------------------------- | --------------------------------------- |
@@ -74,6 +114,17 @@ permission. Clonaar Memory speaks for no one: your assistant uses what they shar
 it is used, never who asked.
 
 ## How it is different
+
+|                                            | Remembers one person | Shares between people | Decides privacy per fact |
+| ------------------------------------------ | -------------------- | --------------------- | ------------------------ |
+| ChatGPT, Claude, Gemini memory             | Yes                  | No                    | No                       |
+| Mem0 / OpenMemory, Supermemory, Zep, Letta | Yes                  | No                    | No                       |
+| A shared note or group chat                | By hand              | Yes                   | By hand                  |
+| **Clonaar Memory**                         | Yes                  | Yes                   | Yes, automatically       |
+
+It is not a replacement for a memory layer, and it works alongside one: keep Mem0 or Zep for
+what your app remembers, and put `@clonaar/filter` in front of anything that one person's memory
+may tell another.
 
 - **Your assistant's own memory** (ChatGPT, Claude, Gemini) knows only you. Even in ChatGPT's group
   chats, your memory is never shared with anyone. Clonaar Memory is the memory of the people around you,
@@ -174,31 +225,14 @@ friends](docs/hosting.md) explains how it works and how to run it.
 
 Two ways in.
 
-**Use the privacy filter in your own app.** Any app that remembers things about people has to decide
-what that memory may tell someone else. `@clonaar/filter` answers it for one fact at a time:
-`shared`, `private` or `never_store`, with the reason. Fixed-shape secrets (card numbers, PINs,
-API keys) are refused before any model sees them, and when the model is unsure, the fact stays
-private. It works with OpenAI, Anthropic or a local model.
+**Use the privacy filter in your own app.** The [example above](#try-the-filter-in-a-minute) is the
+whole setup. Fixed-shape secrets (card numbers, PINs, API keys) are refused before any model sees
+them, and when the model is unsure, the fact stays private. The
+[package README](packages/filter) covers batching, caching and the full decision table.
 
-```ts
-import OpenAI from 'openai';
-import { createFilter, MemoryVerdictCache } from '@clonaar/filter';
-import { openAIModel } from '@clonaar/filter/openai';
-
-const filter = createFilter({
-  model: openAIModel({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
-  cache: new MemoryVerdictCache(),
-});
-
-(await filter.place('Loves thriller movies')).placement; // 'shared'
-(await filter.place('Is paying off a car loan')).placement; // 'private'
-(await filter.place('Bank PIN is 4821')).placement; // 'never_store', the model is never asked
-```
-
-It is measured, not promised, on facts it was never tuned on. We pulled 2,622 facts out of 300
-LongMemEval conversations with Mem0's own extraction prompt, had GPT-5.4 and Claude Sonnet 5.5 each
-label them against a written rubric, and scored the filter (gpt-5.4-mini) once, by rules fixed in
-advance ([study](benchmarks/paper)):
+It is measured on facts it was never tuned on: 2,622 facts pulled from 300 LongMemEval
+conversations with Mem0's own extraction prompt, labelled by GPT-5.4 and Claude Sonnet 5.5
+against a written rubric, and scored once by rules fixed in advance ([study](benchmarks/paper)):
 
 | On facts never seen while tuning                | Private facts shared | Harmless facts held back |
 | ----------------------------------------------- | -------------------- | ------------------------ |
@@ -208,27 +242,13 @@ advance ([study](benchmarks/paper)):
 | A strict public/private classifier (AIM-style¹) | 1%                   | 98%                      |
 | Typical memory (no check: share everything)     | 100%                 | 0%                       |
 
-A fact counts as private only when both judges say so; facts they disagree on are reported
-separately. The judges agree with people's own privacy ratings (ConfAIde) at a Spearman correlation
-of 0.76. What still slips through is listed in full: among the 10, a mortgage pre-approval, the
-name of a neurologist, two facts about a Bible study group and a planned talk with a partner.
-
-Most of the gain is the written rules, not the way the checks are wired: given the same rules in one
-prompt, the same model did just as well. What the filter adds is for when a model fails: card numbers
-and passwords are refused by a pattern check that needs no model, a check that errors, times out or is
-unsure keeps the fact private, and every decision records its reason for you to read.
-
-Which design leaks least depends on whose labels you use. The judges above applied the same written
-rules the filter follows. When they labelled the facts again with only the setting described, the
-rules-in-one-prompt shared 19% of private facts and the filter 46%, most of the difference being
-everyday spending. On three volunteers' labels the one-prompt version also leaked less (8 of 84
-against 15). The [paper](docs/clonaar-memory-paper.pdf) reports all three.
-
-What it does not do: it is a guard against sharing what people say in ordinary words, not a lock
-against someone who sets out to disguise a fact. An attacker that read its prompts and saw every
-verdict got 11 to 13 of 20 private facts past it with rewordings such as "works from a base of about 80k
-a year" for an income, depending on which model judged the rewrites. Every result, every mistake and every attack attempt is published in
-[the study](benchmarks/paper), with how to run it again.
+- **Most of the gain is the written rules.** The same rules in one prompt did as well; what the
+  filter adds is safe failure: secrets caught by a pattern check, unsure or failed checks kept
+  private, and a reason for every decision.
+- **The numbers depend on whose labels you use.** On other labellings the gap between designs
+  changes; the [paper](docs/clonaar-memory-paper.pdf) reports all three.
+- **It guards everyday wording, not deliberate disguise.** Someone rewording facts on purpose can
+  get some past it. Every result, mistake and attack is published in [the study](benchmarks/paper).
 
 ¹ Rebuilt from the description in Johnson et al. (2026); their prompt is not published.
 
@@ -237,7 +257,7 @@ invented statements, none of the 210 judgements of a private or never-store stat
 
 **Build on Clonaar Memory.** Your app or agent can save to a Clonaar Memory server and ask it about people, through the
 [TypeScript](packages/client) or [Python](python) client, the [HTTP API](docs/api.md) or the
-[MCP connector](docs/mcp.md). Run one for yourself with the Docker command above to try it.
+[MCP connector](docs/mcp.md). Run one for yourself with the [Docker command](#run-it) to try it.
 
 ### Packages
 

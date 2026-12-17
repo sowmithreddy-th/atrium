@@ -1,10 +1,15 @@
 # @clonaar/client
 
-A typed client for the [Clonaar Memory](../../README.md) server, for apps and agents written in TypeScript or
+A typed client for the [Clonaar Memory](https://github.com/sowmithreddy-th/clonaar-memory) server, for apps and agents written in TypeScript or
 JavaScript. It has no dependencies and runs wherever `fetch` does: Node.js 22 or later, browsers,
 Deno and Bun.
 
-> Under development.
+```sh
+npm install @clonaar/client
+```
+
+> Version 0.1: the API may still change before 1.0. Changes are listed in the
+> [changelog](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/packages/client/CHANGELOG.md).
 
 ## Acting for a member
 
@@ -13,7 +18,7 @@ import { ClonaarMemoryClient } from '@clonaar/client';
 
 const clonaar = new ClonaarMemoryClient({
   baseUrl: 'https://clonaar.example',
-  token: process.env.CLONAAR_TOKEN, // the member's access key, atr_…
+  token: process.env.CLONAAR_TOKEN, // the member's access key (it starts with atr_)
 });
 
 // Save what the member said about themselves. The server places each fact.
