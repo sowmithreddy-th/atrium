@@ -149,26 +149,11 @@ export interface Config {
 }
 
 /**
- * Clonaar Memory was called Atrium, and its settings began with `ATRIUM_`. A server set up then keeps
- * working: each old setting counts wherever its new name is not set.
- */
-export function withOldNames(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const named: NodeJS.ProcessEnv = { ...env };
-  for (const [name, value] of Object.entries(env)) {
-    if (name.startsWith('ATRIUM_')) {
-      const current = `CLONAAR_${name.slice('ATRIUM_'.length)}`;
-      if (named[current] === undefined) named[current] = value;
-    }
-  }
-  return named;
-}
-
-/**
  * Reads the configuration from environment variables, or throws listing every problem. Nothing is
  * required: a server started with no settings asks for them on its setup page.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const result = withModel.safeParse(withOldNames(env));
+  const result = withModel.safeParse(env);
   if (!result.success) {
     const problems = result.error.issues.map(
       (issue) => `  ${issue.path.join('.')} ${issue.message}`,

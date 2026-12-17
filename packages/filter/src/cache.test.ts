@@ -32,7 +32,7 @@ describe('verdictKey', () => {
     const digest = createHash('sha256').update('likes jazz').digest('hex').slice(0, 40);
 
     expect(await verdictKey('sharing', '11', 'Likes jazz!')).toBe(
-      `atrium:filter:sharing:v11:${digest}`,
+      `clonaar:filter:sharing:v11:${digest}`,
     );
   });
 

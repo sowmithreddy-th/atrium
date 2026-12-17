@@ -15,7 +15,7 @@ import { groupGonePage, groupPage, groupsPage, joinGroupPage } from './pages.js'
 export const GROUP_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /** An invitation link's secret. */
-const INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
+const INVITE = /^cmg_[A-Za-z0-9_-]{20,100}$/;
 
 /**
  * An address made from a group's name, for people who did not choose one: "The Sharmas" is

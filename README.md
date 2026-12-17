@@ -213,7 +213,7 @@ Your app or agent can save to a Clonaar Memory server and ask it about people, t
 ```ts
 import { ClonaarMemoryClient } from '@clonaar/client';
 
-const clonaar = new ClonaarMemoryClient({ baseUrl: 'https://clonaar.example', token: 'atr_...' });
+const clonaar = new ClonaarMemoryClient({ baseUrl: 'https://clonaar.example', token: 'cmk_...' });
 await clonaar.memories.save(['Is training for the Chicago marathon in October']);
 const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); // only what Mom shared
 ```
@@ -232,7 +232,7 @@ Make a key on your Clonaar Memory page, under **Using another app?**, then:
   "mcpServers": {
     "clonaar-memory": {
       "url": "https://your-server/mcp",
-      "headers": { "Authorization": "Bearer atr_…" }
+      "headers": { "Authorization": "Bearer cmk_…" }
     }
   }
 }

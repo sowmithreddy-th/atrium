@@ -60,7 +60,7 @@ describe('passwords', { timeout: 30_000 }, () => {
   });
 
   it('match the standard PBKDF2-SHA256 result, which any browser computes the same', async () => {
-    const expected = pbkdf2Sync(PASSWORD, `atrium-password:${MOM}`, 600_000, 32, 'sha256');
+    const expected = pbkdf2Sync(PASSWORD, `clonaar-password:${MOM}`, 600_000, 32, 'sha256');
     expect(await derivePasswordKey(PASSWORD, MOM)).toBe(
       `pk1:${expected.toString('base64url')}:${MOM}`,
     );
@@ -173,7 +173,7 @@ describe('signing in', { timeout: 30_000 }, () => {
   it('accepts an access key instead', async () => {
     const key = await clonaar.issueToken(RAVI);
     expect(await clonaar.accounts.signIn({ key })).toBe(RAVI);
-    expect((await failure(clonaar.accounts.signIn({ key: 'atr_wrong' }))).code).toBe('forbidden');
+    expect((await failure(clonaar.accounts.signIn({ key: 'cmk_wrong' }))).code).toBe('forbidden');
   });
 
   it('locks a username after five wrong passwords, for longer each time', async () => {
@@ -246,7 +246,7 @@ describe('changing a password', { timeout: 30_000 }, () => {
 describe('sign-in links', { timeout: 30_000 }, () => {
   it('let a member choose a password once, and are stored only as a hash', async () => {
     const { token, expiresAt } = await clonaar.accounts.createLink(RAVI);
-    expect(token).toMatch(/^atl_[\w-]{43}$/);
+    expect(token).toMatch(/^cml_[\w-]{43}$/);
     expect(expiresAt.getTime()).toBe(clock + SIGN_IN_LINK_TTL);
     expect([...store.links.keys()]).not.toContain(token);
 
@@ -372,7 +372,7 @@ describe('sign-in links', { timeout: 30_000 }, () => {
   });
 
   it('do not work with anything that is not a link', async () => {
-    expect(await clonaar.accounts.peekLink('atr_something')).toBeUndefined();
+    expect(await clonaar.accounts.peekLink('cmk_something')).toBeUndefined();
     expect(await clonaar.accounts.peekLink('')).toBeUndefined();
   });
 });

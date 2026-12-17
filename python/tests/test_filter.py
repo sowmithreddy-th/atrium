@@ -55,7 +55,7 @@ def test_uses_the_same_cache_keys_as_the_typescript_filter() -> None:
     # Computed by the TypeScript filter's verdictKey('sharing', '11', '  Likes   JAZZ!! ').
     assert (
         verdict_key("sharing", "11", "  Likes   JAZZ!! ")
-        == "atrium:filter:sharing:v11:8d325763a4e879e2861a2eb11c4c0783f32c8577"
+        == "clonaar:filter:sharing:v11:8d325763a4e879e2861a2eb11c4c0783f32c8577"
     )
 
 

@@ -16,8 +16,8 @@ pip install clonaar-memory
 ```python
 from clonaar_memory import ClonaarMemory
 
-# Reads CLONAAR_BASE_URL and CLONAAR_TOKEN (the member's access key, atr_…) when not passed.
-with ClonaarMemory(base_url="https://clonaar.example", token="atr_...") as clonaar:
+# Reads CLONAAR_BASE_URL and CLONAAR_TOKEN (the member's access key, cmk_…) when not passed.
+with ClonaarMemory(base_url="https://clonaar.example", token="cmk_...") as clonaar:
     # Save what the member said about themselves. The server places each fact.
     clonaar.memories.save(["Is training for the Chicago marathon in October"])
 

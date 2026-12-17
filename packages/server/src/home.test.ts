@@ -167,7 +167,7 @@ function fakeGroups(
       const found = mine(name);
       if (!found) return 'gone';
       if (found.group.invites.size === 0) {
-        found.group.invites.add(`atg_${randomBytes(24).toString('base64url')}`);
+        found.group.invites.add(`cmg_${randomBytes(24).toString('base64url')}`);
       }
       const [secret = ''] = found.group.invites;
       return { secret, expiresAt: new Date('2026-12-20') };
@@ -176,7 +176,7 @@ function fakeGroups(
       const found = asAdmin(name);
       if (typeof found === 'string') return found;
       found.group.invites.clear();
-      const secret = `atg_${randomBytes(24).toString('base64url')}`;
+      const secret = `cmg_${randomBytes(24).toString('base64url')}`;
       found.group.invites.add(secret);
       return { secret, expiresAt: new Date('2026-12-20') };
     },
@@ -555,7 +555,7 @@ describe('a home’s groups', () => {
     const { b, groups } = await signedUp('priya', { groups: ['family'] });
     const page = await (await b.go('/g/family')).text();
     expect(page).toMatch(
-      /value="https:\/\/clonaar\.example\/g\/family\/join\?invite=atg_[A-Za-z0-9_-]+"/,
+      /value="https:\/\/clonaar\.example\/g\/family\/join\?invite=cmg_[A-Za-z0-9_-]+"/,
     );
     expect(page).not.toContain('Reset link');
     const form = await formToken(await b.go('/g/family'));
@@ -584,7 +584,7 @@ describe('a home’s groups', () => {
 
   it('joins with the group’s link, naming who will see what was shared', async () => {
     const { server, groups } = await home('priya');
-    const token = 'atg_aaaaaaaaaaaaaaaaaaaaaaaa';
+    const token = 'cmg_aaaaaaaaaaaaaaaaaaaaaaaa';
     groups.state.set('family', {
       title: 'The Sharmas',
       createdAt: new Date(),

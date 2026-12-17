@@ -39,7 +39,7 @@ describe('web sessions', () => {
     const session = await start();
 
     expect(session.member).toBe(MOM);
-    expect(session.token).toMatch(/^ats_/);
+    expect(session.token).toMatch(/^cms_/);
     expect(session.expiresAt).toEqual(new Date(clock + SESSION_TTL.idle));
     await expect(clonaar.sessions.authenticate(session.token)).resolves.toBe(MOM);
     const [stored] = store.webSessions.values();
@@ -49,7 +49,7 @@ describe('web sessions', () => {
   it('do not start with a wrong key, a session token or anything else', async () => {
     const session = await start();
 
-    await expect(clonaar.sessions.start('atr_wrong')).resolves.toBeUndefined();
+    await expect(clonaar.sessions.start('cmk_wrong')).resolves.toBeUndefined();
     await expect(clonaar.sessions.start(session.token)).resolves.toBeUndefined();
     await expect(clonaar.sessions.start('')).resolves.toBeUndefined();
   });

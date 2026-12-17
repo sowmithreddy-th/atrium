@@ -64,7 +64,7 @@ export const INVITE_DAYS = 7;
 export const MAX_MEMBERS = 200;
 
 /** An invitation link's secret. */
-const INVITE = /^atg_[A-Za-z0-9_-]{20,100}$/;
+const INVITE = /^cmg_[A-Za-z0-9_-]{20,100}$/;
 
 const INFO = 'group';
 const MEMBERS = 'members';
@@ -102,7 +102,7 @@ export class GroupBook {
   }
   #newLink(): Link {
     const link: Link = {
-      secret: `atg_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`,
+      secret: `cmg_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`,
       expiresAt: new Date(this.#now().getTime() + INVITE_DAYS * 86_400_000).toISOString(),
     };
     this.#kv.put(LINK, link);

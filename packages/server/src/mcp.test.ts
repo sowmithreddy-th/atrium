@@ -77,7 +77,7 @@ describe('MCP connector', () => {
 
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toContain('Bearer');
-    await expect(connect('atr_nope')).rejects.toThrow();
+    await expect(connect('cmk_nope')).rejects.toThrow();
   });
 
   it('introduces itself and lists its tools', async () => {

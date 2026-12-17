@@ -124,7 +124,7 @@ describe('member routes', () => {
 
   it('refuse a missing or unknown token', async () => {
     expect((await call('GET', '/v1/me')).status).toBe(401);
-    expect((await call('GET', '/v1/me', 'atr_nope')).status).toBe(401);
+    expect((await call('GET', '/v1/me', 'cmk_nope')).status).toBe(401);
     expect((await call('GET', '/v1/me', ADMIN)).status).toBe(401);
   });
 

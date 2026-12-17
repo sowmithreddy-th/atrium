@@ -364,7 +364,7 @@ describe('administration', { timeout: 30_000 }, () => {
     // Nothing to type: the link is for whoever the administrator sends it to.
     expect(page).toContain('Send this link to the person you are inviting');
     expect(page).toContain('They open it, choose their name, username and password');
-    expect(path).toMatch(/^\/join\/atl_/);
+    expect(path).toMatch(/^\/join\/cml_/);
     // One press copies the link, and on a phone one more sends it in any app.
     expect(page).toContain('data-copy="link"');
     expect(page).toContain('data-share="link"');
@@ -894,7 +894,7 @@ describe('administration', { timeout: 30_000 }, () => {
   it('lets an administrator use their own key on the admin API', async () => {
     const { server, admin } = await setUp();
     const keyPage = await (await admin.submit('/account', '/account/keys')).text();
-    const key = /Bearer (atr_[\w-]+)/.exec(keyPage)?.[1] ?? '';
+    const key = /Bearer (cmk_[\w-]+)/.exec(keyPage)?.[1] ?? '';
     expect(keyPage).toContain('<h1>Connect another app</h1>');
     expect(keyPage).toContain('value="http://localhost/mcp"');
 
@@ -907,7 +907,7 @@ describe('administration', { timeout: 30_000 }, () => {
     const { path } = await invite(admin);
     const mom = new Browser(server);
     await mom.post(path, { password: PASSWORD, confirm: PASSWORD, name: 'Mom', username: 'mom' });
-    const momKey = /value="(atr_[^"]+)"/.exec(
+    const momKey = /value="(cmk_[^"]+)"/.exec(
       await (await mom.submit('/account', '/account/keys')).text(),
     )?.[1];
     expect((await api(momKey ?? '')).status).toBe(401);

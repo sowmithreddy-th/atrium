@@ -18,7 +18,7 @@ BASE = "https://clonaar.example"
 def client(handler: Handler) -> ClonaarMemory:
     transport = httpx.MockTransport(handler)
     return ClonaarMemory(
-        base_url=BASE, token="atr_secret", http_client=httpx.Client(transport=transport)
+        base_url=BASE, token="cmk_secret", http_client=httpx.Client(transport=transport)
     )
 
 
@@ -34,7 +34,7 @@ def test_sends_the_token_and_names_itself() -> None:
     [request] = seen
     assert request.method == "DELETE"
     assert request.url.raw_path == b"/v1/memories/a%2Fb%20c"
-    assert request.headers["authorization"] == "Bearer atr_secret"
+    assert request.headers["authorization"] == "Bearer cmk_secret"
     assert request.headers["user-agent"] == f"clonaar-memory-python/{__version__}"
 
 
@@ -90,7 +90,7 @@ def test_reports_an_unreachable_server(failure: httpx.HTTPError, message: str) -
 
 def test_reads_its_settings_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CLONAAR_BASE_URL", f"{BASE}/")
-    monkeypatch.setenv("CLONAAR_TOKEN", "atr_from_env")
+    monkeypatch.setenv("CLONAAR_TOKEN", "cmk_from_env")
     with ClonaarMemory() as clonaar:
         assert clonaar is not None
 
@@ -99,7 +99,7 @@ def test_reads_its_settings_from_the_environment(monkeypatch: pytest.MonkeyPatch
         ClonaarMemory()
     monkeypatch.delenv("CLONAAR_BASE_URL")
     with pytest.raises(ValueError, match="CLONAAR_BASE_URL"):
-        ClonaarMemory(token="atr_x")
+        ClonaarMemory(token="cmk_x")
 
 
 def test_knows_every_error_code_the_api_documents() -> None:

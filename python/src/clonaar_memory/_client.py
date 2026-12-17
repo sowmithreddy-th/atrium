@@ -97,7 +97,7 @@ class ClonaarMemory:
     """Acts for one member of a Clonaar Memory server.
 
     ```python
-    with ClonaarMemory(base_url="https://clonaar.example", token="atr_...") as clonaar:
+    with ClonaarMemory(base_url="https://clonaar.example", token="cmk_...") as clonaar:
         clonaar.memories.save(["Is training for the Chicago marathon in October"])
         answer = clonaar.ask("mom", question="birthday gift ideas")
     ```

@@ -28,16 +28,6 @@ describe('loadConfig', () => {
     );
   });
 
-  it('still reads a setting by its old ATRIUM_ name, unless the new name is set', () => {
-    const config = loadConfig({
-      ATRIUM_PORT: '9090',
-      ATRIUM_HOST: '0.0.0.0',
-      CLONAAR_HOST: '127.0.0.5',
-    });
-    expect(config.port).toBe(9090);
-    expect(config.host).toBe('127.0.0.5');
-  });
-
   it('reads every setting the environment gives', () => {
     expect(loadConfig(valid)).toEqual({
       adminToken: 'x'.repeat(32),

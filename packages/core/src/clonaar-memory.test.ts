@@ -72,7 +72,7 @@ describe('members and tokens', () => {
 
     const token = await clonaar.issueToken(MOM);
 
-    expect(token).toMatch(/^atr_[\w-]{43}$/);
+    expect(token).toMatch(/^cmk_[\w-]{43}$/);
     expect(store.tokens.has(token)).toBe(false);
     await expect(clonaar.authenticate(token)).resolves.toBe(MOM);
     await expect(clonaar.authenticate(`${token}x`)).resolves.toBeUndefined();

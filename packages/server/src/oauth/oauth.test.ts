@@ -163,7 +163,7 @@ describe('the sign-in page', () => {
   it('signs in with the member key and returns a code with state and issuer', async () => {
     const { requestId } = await openPage();
 
-    const wrong = await submit({ request: requestId, decision: 'allow', key: 'atr_wrong' });
+    const wrong = await submit({ request: requestId, decision: 'allow', key: 'cmk_wrong' });
     expect(wrong.status).toBe(401);
     expect(await wrong.text()).toContain('That access key is not valid.');
 

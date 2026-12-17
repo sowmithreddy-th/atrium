@@ -51,8 +51,8 @@ export function passwordKeyMember(value: string): string | undefined {
 
 /** The salt of a member's password key. The page's script builds the same string. */
 export function passwordKeySalt(member: string): string {
-  // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
-  return `atrium-password:${member}`;
+  // Changing it would lock out every password made with it.
+  return `clonaar-password:${member}`;
 }
 
 /** Runs the slow step on the server, exactly as the page's script does in a browser. */

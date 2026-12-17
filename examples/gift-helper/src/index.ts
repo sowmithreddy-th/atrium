@@ -4,7 +4,7 @@
  * Claude gets two tools backed by Clonaar Memory: who you may read, and what one of them shared. Ask it for
  * a gift idea and it looks up the person before answering, instead of guessing.
  *
- *   CLONAAR_BASE_URL=... CLONAAR_TOKEN=atr_... ANTHROPIC_API_KEY=... pnpm start "What should I get Mom?"
+ *   CLONAAR_BASE_URL=... CLONAAR_TOKEN=cmk_... ANTHROPIC_API_KEY=... pnpm start "What should I get Mom?"
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';

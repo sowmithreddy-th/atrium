@@ -51,7 +51,7 @@ export function consentPage(input: {
   <input id="password" name="password" type="password" autocomplete="current-password" data-hash="current"${input.username ? ' autofocus' : ''}>
   <p class="hint">The ones you use for your Clonaar Memory page. Not needed to cancel.</p>
   <details><summary>Use an access key instead</summary>
-  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" aria-label="Access key">
+  <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="cmk_…" aria-label="Access key">
   </details>`;
   return layout(
     `Connect ${input.clientName} to Clonaar Memory`,

@@ -251,7 +251,7 @@ def module(is_async: bool) -> str:
 
     member = f"{prefix}ClonaarMemory"
     example = [
-        f'{run}with {member}(base_url="https://clonaar.example", token="atr_...") as clonaar:',
+        f'{run}with {member}(base_url="https://clonaar.example", token="cmk_...") as clonaar:',
         f'    {wait}clonaar.memories.save(["Is training for the Chicago marathon in October"])',
         f'    answer = {wait}clonaar.ask("mom", question="birthday gift ideas")',
     ]

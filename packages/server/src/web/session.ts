@@ -39,7 +39,7 @@ export function returnPath(value: unknown): string {
   if (group) {
     if (!group[2]) return path;
     const invite = query === undefined ? null : new URLSearchParams(query).get('invite');
-    return invite && /^atg_[A-Za-z0-9_-]{20,100}$/.test(invite)
+    return invite && /^cmg_[A-Za-z0-9_-]{20,100}$/.test(invite)
       ? `${path}?invite=${invite}`
       : `/g/${group[1]}`;
   }
@@ -79,11 +79,9 @@ export function createWebSessions(options: {
     return target.protocol === 'https:' && url.host === target.host;
   };
   const cookieName = (c: Context) => (isSecure(c) ? '__Host-clonaar-session' : 'clonaar-session');
-  // A browser signed in while Clonaar Memory was called Atrium holds the cookie under this name.
-  const oldCookieName = (c: Context) => (isSecure(c) ? '__Host-atrium-session' : 'atrium-session');
 
   async function current(c: Context): Promise<{ token: string; member: Member } | null> {
-    const token = getCookie(c, cookieName(c)) ?? getCookie(c, oldCookieName(c));
+    const token = getCookie(c, cookieName(c));
     const id = token ? await clonaar.sessions.authenticate(token) : undefined;
     if (!token || !id) {
       return null;
@@ -107,7 +105,6 @@ export function createWebSessions(options: {
 
   function clear(c: Context) {
     deleteCookie(c, cookieName(c), { path: '/', secure: isSecure(c) });
-    deleteCookie(c, oldCookieName(c), { path: '/', secure: isSecure(c) });
   }
 
   /** Signs a member in on this browser, ending nothing else. */

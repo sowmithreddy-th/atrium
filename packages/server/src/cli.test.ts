@@ -23,10 +23,10 @@ describe('clonaar reset-password', { timeout: 30_000 }, () => {
     await clonaar.accounts.setPassword(priya.id, 'tomatoes grow in june');
 
     const output = await resetPassword(store, config, 'Priya');
-    const token = /\/join\/(atl_\S+)/.exec(output)?.[1] ?? '';
+    const token = /\/join\/(cml_\S+)/.exec(output)?.[1] ?? '';
 
     expect(output).toContain('Send this link to Priya (priya@smith-family)');
-    expect(output).toContain('http://localhost:8080/join/atl_');
+    expect(output).toContain('http://localhost:8080/join/cml_');
     await clonaar.accounts.useLink(token, 'a brand new password');
     expect(
       await clonaar.accounts.signIn({ username: 'priya', password: 'a brand new password' }),

@@ -114,7 +114,7 @@ describe('ClonaarMemoryClient', () => {
 
     const stranger = new ClonaarMemoryClient({
       baseUrl: BASE,
-      token: 'atr_nope',
+      token: 'cmk_nope',
       fetch: serverFetch,
     });
     expect(await apiError(stranger.me())).toMatchObject({ code: 'unauthorized', status: 401 });
@@ -123,7 +123,7 @@ describe('ClonaarMemoryClient', () => {
   it('reports an unreachable server as a network error', async () => {
     const offline = new ClonaarMemoryClient({
       baseUrl: BASE,
-      token: 'atr_x',
+      token: 'cmk_x',
       fetch: (async () => {
         throw new TypeError('fetch failed');
       }) as typeof fetch,
@@ -151,7 +151,7 @@ describe('ClonaarMemoryAdmin', () => {
 
   it('is refused with a member token', async () => {
     const mom = await memberClient('mom');
-    const notAdmin = new ClonaarMemoryAdmin({ baseUrl: BASE, token: 'atr_x', fetch: serverFetch });
+    const notAdmin = new ClonaarMemoryAdmin({ baseUrl: BASE, token: 'cmk_x', fetch: serverFetch });
 
     expect((await apiError(notAdmin.listMembers())).code).toBe('unauthorized');
     expect(await mom.me()).toMatchObject({ id: 'mom@home.example' });
@@ -174,7 +174,7 @@ describe('error codes', () => {
   it('reports a server that is not set up as not_set_up, not as unreachable', async () => {
     const notSetUp = new ClonaarMemoryClient({
       baseUrl: BASE,
-      token: 'atr_x',
+      token: 'cmk_x',
       fetch: async () =>
         new Response(JSON.stringify({ code: 'not_set_up', detail: 'Open /setup.' }), {
           status: 503,

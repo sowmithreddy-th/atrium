@@ -18,7 +18,7 @@ import { ClonaarMemoryClient } from '@clonaar/client';
 
 const clonaar = new ClonaarMemoryClient({
   baseUrl: 'https://clonaar.example',
-  token: process.env.CLONAAR_TOKEN!, // the member's access key (it starts with atr_)
+  token: process.env.CLONAAR_TOKEN!, // the member's access key (it starts with cmk_)
 });
 
 // Save what the member said about themselves. The server places each fact.

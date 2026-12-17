@@ -45,13 +45,7 @@ const releases = [
     // Attached so the newest of each is always at .../releases/latest/download/<name>: compose.yaml
     // for Docker, the Cloudflare version that its copies' weekly update downloads, and latest.json
     // for every Clonaar Memory's daily check.
-    assets: [
-      'compose.yaml',
-      'dist/clonaar-memory-cloudflare.zip',
-      // for copies deployed while Clonaar Memory was called Atrium
-      'dist/atrium-cloudflare.zip',
-      'dist/latest.json',
-    ],
+    assets: ['compose.yaml', 'dist/clonaar-memory-cloudflare.zip', 'dist/latest.json'],
     notes: [
       changes('packages/server', version('packages/server')),
       '### Update',

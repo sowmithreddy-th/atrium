@@ -119,10 +119,10 @@ describe('the memories file', () => {
     expect(await clonaar.listMemories(MOM)).toHaveLength(1);
   });
 
-  it('reads the first version of the file, saved while Clonaar Memory was called Atrium', () => {
+  it('reads the first version of the file', () => {
     expect(
       readMemoriesFile({
-        format: 'atrium-memories',
+        format: 'clonaar-memories',
         version: 1,
         exportedAt: '2026-11-01T00:00:00Z',
         member: { id: 'mom@home.example', name: 'Mom' },

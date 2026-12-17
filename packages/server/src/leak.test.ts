@@ -249,7 +249,7 @@ describe('the leak sweep', () => {
       await sweepWebPage(key);
     }
     await sweepApi(undefined);
-    await sweepApi('atr_not-a-real-key');
+    await sweepApi('cmk_not-a-real-key');
     await sweepApi(ADMIN);
 
     expectNoCanary();

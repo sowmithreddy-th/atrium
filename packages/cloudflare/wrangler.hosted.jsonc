@@ -41,14 +41,7 @@
   // Each home's encryption key, apart from its database.
   "kv_namespaces": [{ "binding": "KEYS" }],
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["FamilyAtrium", "SignupLimit"] },
-    { "tag": "v2", "new_sqlite_classes": ["HostedAccount"] },
-    // One server per person, not per group: the family Clonaar Memory servers and the accounts beside them go.
-    {
-      "tag": "v3",
-      "new_sqlite_classes": ["PersonHome", "Group", "Clients"],
-      "deleted_classes": ["FamilyAtrium", "HostedAccount"]
-    }
+    { "tag": "v1", "new_sqlite_classes": ["PersonHome", "Group", "Clients", "SignupLimit"] }
   ],
   "dev": { "port": 8788 }
 }

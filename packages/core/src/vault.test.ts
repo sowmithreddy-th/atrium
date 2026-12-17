@@ -50,12 +50,12 @@ describe('a member’s own key', () => {
 
   it('gives each holder its own copy', async () => {
     const { record, key } = await newVault(MOM, 'password-key', NOW);
-    const copy = await key.copyFor('session', 'ats_token');
-    const opened = await openCopy(record, 'session', copy, 'ats_token');
+    const copy = await key.copyFor('session', 'cms_token');
+    const opened = await openCopy(record, 'session', copy, 'cms_token');
     expect(await opened?.open(await key.lock('Saving for a ring', 'm'), 'm')).toBe(
       'Saving for a ring',
     );
-    expect(await openCopy(record, 'session', copy, 'ats_other')).toBeUndefined();
+    expect(await openCopy(record, 'session', copy, 'cms_other')).toBeUndefined();
   });
 
   it('lets something without the key seal a value that only the key opens', async () => {

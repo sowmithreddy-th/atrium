@@ -10,8 +10,6 @@ import type { Photo } from './photo.js';
  */
 export const MEMORIES_FORMAT = 'clonaar-memories';
 export const MEMORIES_FORMAT_VERSION = 2;
-/** The format's name in files saved while Clonaar Memory was called Atrium; they are read the same way. */
-const OLD_MEMORIES_FORMAT = 'atrium-memories';
 
 /** The most memories one file may hold. A member who keeps more imports it in parts. */
 export const MEMORIES_FILE_LIMIT = 5_000;
@@ -107,7 +105,7 @@ ${lines(kept)}
  */
 export function readMemoriesFile(input: unknown): ImportedMemory[] {
   const file = record(input);
-  if (!file || (file.format !== MEMORIES_FORMAT && file.format !== OLD_MEMORIES_FORMAT)) {
+  if (!file || file.format !== MEMORIES_FORMAT) {
     throw unreadable('This is not a memories file from Clonaar Memory.');
   }
   if (typeof file.version !== 'number' || file.version < 1) {

@@ -97,7 +97,7 @@ class AsyncClonaarMemory:
     """Acts for one member of a Clonaar Memory server.
 
     ```python
-    async with AsyncClonaarMemory(base_url="https://clonaar.example", token="atr_...") as clonaar:
+    async with AsyncClonaarMemory(base_url="https://clonaar.example", token="cmk_...") as clonaar:
         await clonaar.memories.save(["Is training for the Chicago marathon in October"])
         answer = await clonaar.ask("mom", question="birthday gift ideas")
     ```

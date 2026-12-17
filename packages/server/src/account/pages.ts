@@ -434,7 +434,7 @@ ${input.deleted ? banner({ text: 'Your account is deleted, with everything of yo
   <input type="hidden" name="next" value="${escapeHtml(input.next)}">
   <div>
     <label for="key">Access key</label>
-    <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="atr_…" required>
+    <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="cmk_…" required>
   </div>
   <button type="submit">Sign in with the key</button>
 </form>

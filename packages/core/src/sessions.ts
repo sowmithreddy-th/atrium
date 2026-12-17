@@ -18,7 +18,7 @@ export const SESSION_TTL = {
   absolute: 30 * 24 * 60 * 60_000,
 } as const;
 
-const SESSION_PREFIX = 'ats_';
+const SESSION_PREFIX = 'cms_';
 /** Extend a session's expiry at most this often, so reading a page is not always a write. */
 const TOUCH_INTERVAL = 5 * 60_000;
 
@@ -106,8 +106,8 @@ export function createSessions(deps: {
      * the member's behalf. Derived from the session token, which it does not reveal.
      */
     formToken(token: string): string {
-      // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
-      return createHash('sha256').update(`atrium-form:${token}`).digest('base64url');
+      // Changing it would lock out every session made with it.
+      return createHash('sha256').update(`clonaar-form:${token}`).digest('base64url');
     },
 
     /** True if `given` is the form token of this session. */

@@ -83,7 +83,7 @@ def test_reports_invalid_input_and_a_bad_token(server: Server, member: Member) -
         mom.memories.save("Loves gardening")
 
     with (
-        ClonaarMemory(base_url=server.base_url, token="atr_nope") as stranger,
+        ClonaarMemory(base_url=server.base_url, token="cmk_nope") as stranger,
         pytest.raises(ClonaarMemoryApiError) as unauthorized,
     ):
         stranger.me()
@@ -112,7 +112,7 @@ def test_admin_adds_members_and_signs_them_out(admin: ClonaarMemoryAdmin, member
 
 def test_admin_is_refused_with_a_member_token(server: Server) -> None:
     with (
-        ClonaarMemoryAdmin(base_url=server.base_url, token="atr_x") as not_admin,
+        ClonaarMemoryAdmin(base_url=server.base_url, token="cmk_x") as not_admin,
         pytest.raises(ClonaarMemoryApiError) as refused,
     ):
         not_admin.list_members()

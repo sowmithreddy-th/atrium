@@ -73,7 +73,7 @@ describe('durableDatabase', () => {
     const answer = await clonaar.ask(RAVI, { about: 'mom', question: 'garden gifts' });
     expect(answer.memories.map((memory) => memory.text)).toEqual(['Loves gardening']);
 
-    expect(kv.get('atrium:schema_version')).toBeGreaterThan(0);
+    expect(kv.get('clonaar:schema_version')).toBeGreaterThan(0);
     expect(db.pragma('user_version', { simple: true })).toBe(0);
     expect(isLockedDatabase(durableDatabase(storage))).toBe(true);
     const texts = db.prepare('SELECT text FROM memories').all() as { text: string }[];

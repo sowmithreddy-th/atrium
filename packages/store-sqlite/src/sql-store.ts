@@ -858,8 +858,8 @@ async function lockEverything(db: SqlDatabase, locker: Locker, keyed: boolean): 
       data: await locker.lock(row.data as string, photoData(row.version as string)),
     })),
   );
-  // 'atrium' is from Clonaar Memory's old name. Changing it would lock out everything made with it.
-  const keyCheck = check ? undefined : await locker.lock('atrium', setting(KEY_CHECK));
+  // Changing it would lock out everything made with it.
+  const keyCheck = check ? undefined : await locker.lock('clonaar', setting(KEY_CHECK));
   db.transaction(() => {
     const updateMemory = db.prepare('UPDATE memories SET text = ?, reasons = ? WHERE id = ?');
     for (const memory of lockedMemories) {

@@ -219,7 +219,7 @@ async function startGroup(b: Browser, name: string, title: string) {
   return async () => {
     const page = await b.go(`/g/${name}`);
     const link =
-      /value="https:\/\/clonaar\.example(\/g\/[a-z0-9-]+\/join\?invite=atg_[A-Za-z0-9_-]+)"/.exec(
+      /value="https:\/\/clonaar\.example(\/g\/[a-z0-9-]+\/join\?invite=cmg_[A-Za-z0-9_-]+)"/.exec(
         await page.text(),
       )?.[1];
     if (!link) throw new Error('No invitation link');
@@ -242,7 +242,7 @@ async function join(b: Browser, link: string, share = true) {
 /** An access key for the API, made on the person's page. */
 async function accessKey(b: Browser): Promise<string> {
   const page = await b.post('/account/keys', { form: await b.token('/account') });
-  const key = /\b(at[a-z]_[A-Za-z0-9_-]{20,}~[a-z0-9._]+)/.exec(await page.text())?.[1];
+  const key = /\b(cm[a-z]_[A-Za-z0-9_-]{20,}~[a-z0-9._]+)/.exec(await page.text())?.[1];
   if (!key) throw new Error('No key');
   return key;
 }
@@ -501,7 +501,7 @@ describe('the hosted service', () => {
     expect(html).not.toContain('Ravi');
     const form = await meera.token('/groups');
     const invited = await meera.post('/g/sharmas/invite', { form });
-    expect(await invited.text()).not.toMatch(/atg_[A-Za-z0-9_-]{10,}/);
+    expect(await invited.text()).not.toMatch(/cmg_[A-Za-z0-9_-]{10,}/);
     for (const [path, fields] of [
       ['/g/sharmas/remove', { person: 'ravi' }],
       ['/g/sharmas/admins', { person: 'meera' }],

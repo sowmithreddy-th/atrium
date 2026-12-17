@@ -16,7 +16,7 @@ import type { Vaults } from './vaults.js';
 
 /**
  * How people sign in: a username and a password they chose, set through a single-use link the
- * administrator sends them. Access keys (`atr_…`) remain for programs and still sign in too.
+ * administrator sends them. Access keys (`cmk_…`) remain for programs and still sign in too.
  */
 
 /** How long a sign-in link works, in milliseconds. */
@@ -29,7 +29,7 @@ const LONGEST_LOCK = 15 * 60_000;
 /** Usernames whose failures are remembered at once; the oldest are forgotten first. */
 const REMEMBERED = 10_000;
 
-const LINK_PREFIX = 'atl_';
+const LINK_PREFIX = 'cml_';
 
 /** `password` is the password itself or the password key a page's script made from it. */
 export type SignInProof =

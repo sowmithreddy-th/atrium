@@ -36,7 +36,7 @@ export interface Invited {
 
 /** A return path that opens an invitation: its group and secret. */
 const JOIN =
-  /^\/g\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/join\?invite=(atg_[A-Za-z0-9_-]{20,100})$/;
+  /^\/g\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/join\?invite=(cmg_[A-Za-z0-9_-]{20,100})$/;
 
 const COOKIES = ['__Host-clonaar-session', 'clonaar-session'];
 

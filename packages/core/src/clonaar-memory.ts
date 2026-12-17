@@ -133,7 +133,7 @@ export type AskAnswer =
   /** Not a member, not readable by the actor, or the actor: never which. */
   | { readonly person: string; readonly status: 'not_available' };
 
-const TOKEN_PREFIX = 'atr_';
+const TOKEN_PREFIX = 'cmk_';
 
 /**
  * Creates the server service: memories, sharing, blocking and asking. Every

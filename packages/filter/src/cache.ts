@@ -66,6 +66,5 @@ export async function verdictKey(
   const digest = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0'))
     .join('')
     .slice(0, 40);
-  // 'atrium' is from Clonaar Memory's old name: verdicts already cached under it stay usable.
-  return `atrium:filter:${check}:v${version}:${digest}`;
+  return `clonaar:filter:${check}:v${version}:${digest}`;
 }

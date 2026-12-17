@@ -11,14 +11,10 @@ import { openStore } from './open-store.js';
 
 export interface Env {
   readonly CLONAAR?: DurableObjectNamespace<ClonaarMemoryServer>;
-  /** The same binding in copies deployed while Clonaar Memory was called Atrium. */
-  readonly ATRIUM?: DurableObjectNamespace<ClonaarMemoryServer>;
   /** Holds the key that locks the memories, apart from the database. */
   readonly KEYS: KVNamespace;
   /** A setup code chosen when deploying; see `.dev.vars.example`. */
   readonly CLONAAR_SETUP_CODE?: string;
-  /** The setup code's name in copies deployed while Clonaar Memory was called Atrium. */
-  readonly ATRIUM_SETUP_CODE?: string;
 }
 
 /** A chosen setup code is the only thing between the internet and a new server's setup page. */
@@ -26,15 +22,15 @@ const SHORTEST_SETUP_CODE = 12;
 
 export default {
   fetch(request, env) {
-    const servers = env.CLONAAR ?? env.ATRIUM;
+    const servers = env.CLONAAR;
     if (!servers) {
       return new Response('This Worker has no Durable Object binding named CLONAAR.\n', {
         status: 500,
       });
     }
-    // 'atrium' names the one object that holds the data. It was chosen when Clonaar Memory was called
-    // Atrium and must never change: another name would open an empty server.
-    return servers.get(servers.idFromName('atrium')).fetch(request);
+    // 'clonaar' names the one object that holds the data. It must never change: another name would
+    // open an empty server.
+    return servers.get(servers.idFromName('clonaar')).fetch(request);
   },
 } satisfies ExportedHandler<Env>;
 
@@ -75,7 +71,7 @@ async function start(ctx: DurableObjectState, env: Env): Promise<Server> {
     'encryption-key',
     'cloudflare',
   );
-  const chosen = (env.CLONAAR_SETUP_CODE ?? env.ATRIUM_SETUP_CODE)?.trim();
+  const chosen = env.CLONAAR_SETUP_CODE?.trim();
   if (chosen && chosen.length < SHORTEST_SETUP_CODE) {
     console.log(
       `CLONAAR_SETUP_CODE is shorter than ${SHORTEST_SETUP_CODE} characters, so it is not used. Use the code below, or choose a longer one in the Worker's settings.`,
@@ -101,9 +97,3 @@ function settingsFrom(env: Env): Record<string, string> {
     Object.entries(env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
   );
 }
-
-/**
- * The same class under its name from when Clonaar Memory was called Atrium: copies deployed then name
- * it in their own wrangler.jsonc, and keep updating with this code.
- */
-export { ClonaarMemoryServer as AtriumServer };

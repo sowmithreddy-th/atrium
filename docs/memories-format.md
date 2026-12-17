@@ -47,7 +47,7 @@ The file is one JSON object, in UTF-8. Times are ISO 8601 strings in UTC.
 
 | Field        | Meaning                                                                                                                                                                      |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`     | Always `"clonaar-memories"`. Files saved while Clonaar Memory was called Atrium say `"atrium-memories"`, and are read the same way.                                          |
+| `format`     | Always `"clonaar-memories"`.                                                                                                                                                 |
 | `version`    | `2`. Version 1 files are still read; see below.                                                                                                                              |
 | `exportedAt` | When the file was made.                                                                                                                                                      |
 | `member`     | Whose memories these are: their `id` on the server that made the file, and their `name`.                                                                                     |

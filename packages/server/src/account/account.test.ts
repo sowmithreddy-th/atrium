@@ -128,7 +128,7 @@ describe('signing in', () => {
     await addMember('mom');
     const browser = new Browser();
 
-    const response = await browser.post('/account/sign-in', { key: 'atr_wrong' });
+    const response = await browser.post('/account/sign-in', { key: 'cmk_wrong' });
 
     expect(response.status).toBe(401);
     expect(await response.text()).toContain('That access key is not valid');
@@ -143,20 +143,10 @@ describe('signing in', () => {
 
     expect(response.headers.get('location')).toBe('/account');
     const cookie = response.headers.get('set-cookie') ?? '';
-    expect(cookie).toMatch(/^clonaar-session=ats_/);
+    expect(cookie).toMatch(/^clonaar-session=cms_/);
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(cookie).not.toContain(key);
-    expect(await browser.page()).toContain('<h1>Mom</h1>');
-  });
-
-  it('keeps a browser signed in from when Clonaar Memory was called Atrium', async () => {
-    const key = await addMember('mom');
-    const browser = new Browser();
-    await browser.post('/account/sign-in', { key });
-    browser.cookie = browser.cookie.replace(/^clonaar-session=/, 'atrium-session=');
-
-    expect(browser.cookie).toMatch(/^atrium-session=ats_/);
     expect(await browser.page()).toContain('<h1>Mom</h1>');
   });
 
@@ -172,7 +162,7 @@ describe('signing in', () => {
     const response = await browser.post('/account/sign-in', { key });
 
     const cookie = response.headers.get('set-cookie') ?? '';
-    expect(cookie).toMatch(/^__Host-clonaar-session=ats_/);
+    expect(cookie).toMatch(/^__Host-clonaar-session=cms_/);
     expect(cookie).toContain('Secure');
     expect(cookie).toContain('Path=/');
     expect(await browser.page()).toContain('<h1>Mom</h1>');
@@ -1012,7 +1002,7 @@ describe('the page', () => {
     expect(steps).toContain('<h1>Connect another app</h1>');
     expect(steps).toContain('mcpServers');
     expect(steps).toContain('id="standing-other"');
-    const key = /Bearer (atr_[\w-]+)/.exec(steps)?.[1] ?? '';
+    const key = /Bearer (cmk_[\w-]+)/.exec(steps)?.[1] ?? '';
     await expect(clonaar.authenticate(key)).resolves.toBe('mom@home.example');
   });
 

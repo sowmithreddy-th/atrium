@@ -101,7 +101,7 @@ Any client that reads an `mcpServers` file:
   "mcpServers": {
     "clonaar-memory": {
       "url": "https://clonaar.example/mcp",
-      "headers": { "Authorization": "Bearer atr_…" }
+      "headers": { "Authorization": "Bearer cmk_…" }
     }
   }
 }

@@ -5,9 +5,7 @@
 //
 //   node scripts/release/cloudflare-deploy.mjs          rebuild the folder
 //   node scripts/release/cloudflare-deploy.mjs --zip    also write the release assets the updater
-//                                                        downloads: dist/clonaar-memory-cloudflare.zip,
-//                                                        and dist/atrium-cloudflare.zip for copies
-//                                                        deployed while Clonaar Memory was called Atrium
+//                                                        downloads: dist/clonaar-memory-cloudflare.zip
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -234,17 +232,6 @@ if (process.argv.includes('--zip')) {
   mkdirSync(path.dirname(zip), { recursive: true });
   rmSync(zip, { force: true });
   execFileSync('zip', ['-qr', zip, '.', '-x', 'node_modules/*'], { cwd: target, stdio: 'inherit' });
-
-  // Copies deployed while Clonaar Memory was called Atrium download this file every week and copy
-  // in atrium.js, ATRIUM_VERSION and README.md, by those names. It holds the same release.
-  const legacy = path.join(root, 'dist/atrium-cloudflare.zip');
-  const folder = mkdtempSync(path.join(tmpdir(), 'clonaar-memory-legacy-'));
-  copyFileSync(path.join(target, 'clonaar-memory.js'), path.join(folder, 'atrium.js'));
-  copyFileSync(path.join(target, 'CLONAAR_VERSION'), path.join(folder, 'ATRIUM_VERSION'));
-  copyFileSync(path.join(target, 'README.md'), path.join(folder, 'README.md'));
-  rmSync(legacy, { force: true });
-  execFileSync('zip', ['-qr', legacy, '.'], { cwd: folder, stdio: 'inherit' });
-  rmSync(folder, { recursive: true, force: true });
 }
 
 console.log(`deploy/cloudflare holds Clonaar Memory ${version} for Cloudflare Workers.`);

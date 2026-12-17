@@ -66,7 +66,7 @@ describe('signing in', () => {
     const id = await clonaar.connections.begin(request);
 
     expect(await clonaar.connections.pending(id)).toEqual(request);
-    expect(await failure(clonaar.connections.approve(id, { key: 'atr_wrong' }))).toBe('forbidden');
+    expect(await failure(clonaar.connections.approve(id, { key: 'cmk_wrong' }))).toBe('forbidden');
     expect(await clonaar.connections.pending(id)).toEqual(request);
 
     const approved = await clonaar.connections.approve(id, { key: momToken });

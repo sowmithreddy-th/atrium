@@ -120,15 +120,15 @@ export function createVaults(deps: { store: ClonaarMemoryStore; now: () => Date 
 
     /** Opens the key held by a signed-in browser, an access key or a connected assistant. */
     async withToken(token: string): Promise<OpenKey | undefined> {
-      if (token.startsWith('ats_')) {
+      if (token.startsWith('cms_')) {
         const session = await store.findWebSession(hash(token));
         return session && copyOf(session.member, 'session', session.vault, token);
       }
-      if (token.startsWith('atr_')) {
+      if (token.startsWith('cmk_')) {
         const key = await store.findToken(hash(token));
         return key && copyOf(key.member, 'access-key', key.vault, token);
       }
-      if (token.startsWith('ata_')) {
+      if (token.startsWith('cma_')) {
         const credential = await store.findCredential(hash(token), 'access');
         const connection =
           credential?.connection && (await store.getConnection(credential.connection));

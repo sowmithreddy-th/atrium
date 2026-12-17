@@ -13,7 +13,7 @@ suggestion comes from, and never sees what the person kept private.
 # Run the quick start first, so Mom has shared something.
 # Then, from the repository root, as Ravi:
 export CLONAAR_BASE_URL=http://127.0.0.1:8080
-export CLONAAR_TOKEN=atr_...        # Ravi's key
+export CLONAAR_TOKEN=cmk_...        # Ravi's key
 export ANTHROPIC_API_KEY=...
 node examples/gift-helper/dist/index.js "What should I get Mom for her birthday?"
 ```

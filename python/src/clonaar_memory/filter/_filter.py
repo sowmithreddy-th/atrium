@@ -80,8 +80,8 @@ def verdict_key(check: str, version: str, statement: str) -> str:
     """The cache key for a statement: case, spacing and trailing punctuation are ignored."""
     normalized = re.sub(r"[.!?,;:]+$", "", re.sub(r"\s+", " ", statement.lower()).strip())
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:40]
-    # 'atrium' is from Clonaar Memory's old name; the TypeScript filter uses the same keys.
-    return f"atrium:filter:{check}:v{version}:{digest}"
+    # The TypeScript filter uses the same keys.
+    return f"clonaar:filter:{check}:v{version}:{digest}"
 
 
 # --- Reading the model's reply ------------------------------------------------------------------

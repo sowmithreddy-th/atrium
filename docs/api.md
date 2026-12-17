@@ -4,7 +4,7 @@ All routes are under `/v1` and take and return JSON. Dates are ISO 8601 strings.
 
 ## Authentication
 
-Members send their access key as `Authorization: Bearer atr_…`. A member makes one on their page,
+Members send their access key as `Authorization: Bearer cmk_…`. A member makes one on their page,
 under **Your AI assistants**, or an administrator issues one with the routes below. A key is shown
 once, when it is created; the server keeps only its hash.
 

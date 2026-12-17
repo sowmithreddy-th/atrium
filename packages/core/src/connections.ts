@@ -52,8 +52,8 @@ export interface TokenSet {
   readonly expiresIn: number;
 }
 
-const ACCESS_PREFIX = 'ata_';
-const REFRESH_PREFIX = 'atf_';
+const ACCESS_PREFIX = 'cma_';
+const REFRESH_PREFIX = 'cmf_';
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 /** Write a connection's last use at most this often. */
 const TOUCH_INTERVAL = 5 * 60_000;
