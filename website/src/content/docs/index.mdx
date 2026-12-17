@@ -14,6 +14,9 @@ hero:
     - text: Get started
       link: start/quick-start/
       icon: right-arrow
+    - text: For developers
+      link: start/playground/
+      variant: secondary
     - text: How it works
       link: start/how-it-works/
       variant: minimal
@@ -171,11 +174,35 @@ private fact, and the filter is measured against statements written to slip past
   href="research/technical-report/"
 />
 
+## For developers
+
+Any app that remembers things about people has to decide what that memory may tell someone else. The
+filter behind Clonaar Memory is a package of its own: put it in front of Mem0, Zep or your own
+database, and only facts it marks `shared` reach anyone else.
+
+```ts
+import { createFilter } from '@clonaar/filter';
+import { ollamaModel } from '@clonaar/filter/ollama';
+
+// A free model on your own computer; OpenAI, Anthropic, the Vercel AI SDK and LangChain work too.
+const filter = createFilter({ model: ollamaModel({ model: 'qwen3:4b-instruct-2507-q4_K_M' }) });
+
+await filter.place('Is interviewing at other companies');
+// { placement: 'private', reasons: [{ kind: 'kept_private', note: 'job search' }] }
+```
+
+<CardGrid>
+  <LinkCard title="Try the filter" description="Type facts and see each one placed, in your browser." href="start/playground/" />
+  <LinkCard title="Privacy filter" description="Models, batching, caching, cost and the full decision table." href="reference/filter/" />
+  <LinkCard title="Python" description="The same filter and a typed client: pip install clonaar-memory." href="reference/python-client/" />
+  <LinkCard title="HTTP API" description="Every route, for building your own app on a Clonaar Memory server." href="reference/http-api/" />
+</CardGrid>
+
 ## Start here
 
 <CardGrid>
   <LinkCard title="Quick start" description="Run a server and ask your first question in five minutes." href="start/quick-start/" />
   <LinkCard title="Connect an assistant" description="Add Clonaar Memory to ChatGPT, Claude, Gemini, Muse or Perplexity." href="guides/connect-an-assistant/" />
-  <LinkCard title="HTTP API" description="Every route, for building your own app." href="reference/http-api/" />
   <LinkCard title="How it works" description="Placements, who can read, asking and blocks." href="start/how-it-works/" />
+  <LinkCard title="Run a server" description="Free on Cloudflare, or with Docker on any computer." href="guides/run-a-server/" />
 </CardGrid>
