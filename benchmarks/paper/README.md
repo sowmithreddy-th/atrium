@@ -44,8 +44,16 @@ Brackets are 95% intervals from a bootstrap over sessions. ¹ Added after a revi
   what the filter shares (development data).
 - **PrivacyLens is harder.** It shared 23.5% of PrivacyLens's sensitive items, most of them other
   people's information met at work, where the right answer depends on who is told.
+- **Without the policy in the labels, the order flips.** Relabelled by the same judges with only the
+  setting described, the rules-in-one-prompt shared 19.4% of private facts and the filter 45.7%
+  (186 private facts; most of the filter's extra are spending, and most were borderline under the
+  policy). A plain "is this private?" prompt leaked least there (12.4%) but held back 19.4% of
+  shareable facts. Details in [`data/results/plain-labels.md`](data/results/plain-labels.md).
+- **Three volunteers agree with the judges on clear cases.** On 300 round-three facts their majority
+  matched the judges on 173 of 183 both labelled. On the facts they called private, the filter shared
+  15 of 84 and the rules-in-one-prompt 8. See [`human-study`](human-study).
 - **It can be tricked.** An attacker that read the filter's prompts and saw each verdict got 11 of 20
-  private facts past it within five rewordings, and 12 to 13 by ten when GPT-5.4 or Claude Opus 5.5
+  private facts past it within five rewordings, and 13 by ten when GPT-5.4 or Claude Opus 5.5
   re-judged the rewrites instead of the filter's own model. It guards against accidental disclosure, not
   deliberate disguise.
 

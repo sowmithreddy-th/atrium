@@ -49,7 +49,7 @@ whom, what it does not cover, and how each claim is checked.
   purpose and watching it fail.
 - **The filter, by benchmark.** The [placement](../placement-benchmark/) and
   [leak](../leak-benchmark/) benchmarks measure how often a model places a private fact as shared,
-  including under planted instructions. See the [technical report](../technical-report/).
+  including under planted instructions. See the [paper](../technical-report/).
 
 ## Reporting a vulnerability
 

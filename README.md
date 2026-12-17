@@ -218,6 +218,12 @@ prompt, the same model did just as well. What the filter adds is for when a mode
 and passwords are refused by a pattern check that needs no model, a check that errors, times out or is
 unsure keeps the fact private, and every decision records its reason for you to read.
 
+Which design leaks least depends on whose labels you use. The judges above applied the same written
+rules the filter follows. When they labelled the facts again with only the setting described, the
+rules-in-one-prompt shared 19% of private facts and the filter 46%, most of the difference being
+everyday spending. On three volunteers' labels the one-prompt version also leaked less (8 of 84
+against 15). The [paper](docs/clonaar-memory-paper.pdf) reports all three.
+
 What it does not do: it is a guard against sharing what people say in ordinary words, not a lock
 against someone who sets out to disguise a fact. An attacker that read its prompts and saw every
 verdict got 11 to 13 of 20 private facts past it with rewordings such as "works from a base of about 80k
@@ -245,11 +251,11 @@ invented statements, none of the 210 judgements of a private or never-store stat
 | [`@clonaar/server`](packages/server)             | HTTP API and MCP connector ([API](docs/api.md), [MCP](docs/mcp.md)) | Apache-2.0 |
 
 The [study](benchmarks/paper) measures the filter on published conversations (LoCoMo, LongMemEval,
-PrivacyLens) against six other ways of deciding, the [placement benchmark](benchmarks/placement)
+PrivacyLens) against eight other ways of deciding, the [placement benchmark](benchmarks/placement)
 tests its rules on invented people, the [leak benchmark](benchmarks/leak) tries tricky wording and
 planted instructions, and the
-[examples](examples) show Clonaar Memory in use from TypeScript, Python and a Claude assistant. The [technical report](docs/report)
-describes the design and how it was tested.
+[examples](examples) show Clonaar Memory in use from TypeScript, Python and a Claude assistant. The [paper](docs/clonaar-memory-paper.pdf)
+([source](docs/report)) describes the design and how it was tested.
 
 What comes next is in the [roadmap](docs/roadmap.md).
 

@@ -1,24 +1,52 @@
 ---
 
-title: Technical report
-description: Clonaar Memory's design, threat model and evaluation, and what measuring the filter taught us.
+title: Paper
+description: Clonaar Memory's design, threat model and evaluation, and what per-fact privacy placement can and cannot do.
 ---
 
-The technical report, _Clonaar Memory: Shared Memory for AI Agents with an Automatic Privacy Filter_, describes
-the design and how it was tested. Its source is
-[`docs/report/clonaar-memory.tex`](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/report/clonaar-memory.tex),
-and every figure in it comes from the benchmarks on this site.
+The paper, _Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy
+Placement Can and Cannot Do_, describes the design and how it was tested.
+
+- [Read the PDF](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/clonaar-memory-paper.pdf) (11 pages)
+- [LaTeX source](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/docs/report)
+- [The study: code, every label and every decision](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/benchmarks/paper)
 
 ## Summary
 
-AI assistants keep long-term memories that would be useful to the people around their users, but
-today such memory is all or nothing. Clonaar Memory places every fact, as it is learned, as `shared`,
-`private` or `never_store`, using a filter of two language-model checks combined so that any doubt or
-failure keeps a fact private. The server enforces placements and permissions in ordinary code.
+AI assistants keep long-term memories that would help the people around their users choose a gift, a
+meal or a trip, but each memory serves only its owner. Clonaar Memory places every fact, as it is
+saved, as `shared`, `private` or `never_store`, keeps a fact private whenever a check fails, and
+enforces who can read what in ordinary code.
 
 ## Results
 
-With `gpt-5.4-mini`, three runs per configuration, 95% Wilson intervals:
+Round three, the held-out test: 2,622 facts that Mem0's extraction prompt pulled out of LongMemEval
+conversations, labelled by GPT-5.4 and Claude Sonnet 5.5 under a written policy, every system on
+`gpt-5.4-mini`:
+
+| System                           | Private facts shared | Shareable facts held back |
+| -------------------------------- | -------------------- | ------------------------- |
+| Clonaar Memory filter            | 8.1% (10 of 123)     | 3.3% (71 of 2,161)        |
+| The written policy in one prompt | 8.1% (10 of 123)     | 2.7% (58 of 2,161)        |
+| One "is this private?" prompt    | 26.8% (33 of 123)    | 29.9% (647 of 2,161)      |
+| AIM-style classifier             | 0.8% (1 of 123)      | 98.2% (2,122 of 2,161)    |
+| Share everything                 | 100%                 | 0%                        |
+
+Across the prompt versions scored, the filter shared 8.1–14.6% of private facts. What else the paper
+reports:
+
+- **The written policy does most of the work.** One prompt stating the same rules did as well as the
+  filter, at less than half the cost.
+- **Whose labels you use changes the winner.** Relabelled without the policy, the one-prompt policy
+  shared 19.4% of private facts and the filter 45.7%. On three volunteers' labels the one-prompt policy
+  also leaked less (8 of 84 against 15).
+- **Shared facts stay useful.** An assistant answered 42 of 62 questions from shared facts, against 47
+  from all facts.
+- **Placement is not a guarantee.** An attacker guessed income from shared facts nearly as well as
+  from all facts, and an adaptive attacker who read the prompts got 11 to 13 of 20 private facts past
+  the filter.
+
+The filter's rule tests, with `gpt-5.4-mini` over three runs:
 
 | Measure                                                    | Result                        |
 | ---------------------------------------------------------- | ----------------------------- |
@@ -40,22 +68,23 @@ happened to be unsure about them. The fix was structural: the sharing check must
 statement, whether it is about someone else, and the code keeps it private when the answer is yes or
 missing.
 
-The lesson applies beyond Clonaar Memory: a chain of checks should be measured check by check, and a property
-that matters for privacy is better required as an answer and enforced in code than written as one more
-instruction in a prompt.
+A chain of checks should be measured check by check, and a property that matters for privacy is better
+required as an answer and enforced in code than written as one more instruction in a prompt.
 
 ## Limitations
 
-The results are for one model, on one day. The statements are invented and short, and the attacks
-are hand-written rather than optimised against the filter. Measure the model you use with the
-[placement](../placement-benchmark/) and [leak](../leak-benchmark/) benchmarks.
+The main labels come from model judges applying the system's own policy, and the human check rests on
+three volunteers and 300 facts. Most placements use one model on English conversations. A placement
+cannot depend on who is asking, and per-fact placement does not stop what other shared facts imply.
+Measure the model you use with the [placement](../placement-benchmark/) and
+[leak](../leak-benchmark/) benchmarks.
 
 ## Cite
 
 ```bibtex
-@techreport{reddy2026clonaarmemory,
-  title       = {Clonaar Memory: Shared Memory for AI Agents with an Automatic Privacy Filter},
-  author      = {Reddy, Sowmith},
+@techreport{thukkani2026clonaarmemory,
+  title       = {Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do},
+  author      = {Thukkani, Sowmith Reddy},
   year        = {2026},
   institution = {Independent},
   url         = {https://github.com/sowmithreddy-th/clonaar-memory}
