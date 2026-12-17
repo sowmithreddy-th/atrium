@@ -33,8 +33,7 @@ const LINK_PREFIX = 'atl_';
 
 /** `password` is the password itself or the password key a page's script made from it. */
 export type SignInProof =
-  | { readonly key: string }
-  | { readonly username: string; readonly password: string };
+  { readonly key: string } | { readonly username: string; readonly password: string };
 
 export function createAccounts(deps: {
   store: ClonaarMemoryStore;

@@ -4,11 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 /** Error codes the API returns, beyond those of the service. */
 export type ProblemCode =
-  | ClonaarMemoryErrorCode
-  | 'unauthorized'
-  | 'too_large'
-  | 'internal'
-  | 'not_set_up';
+  ClonaarMemoryErrorCode | 'unauthorized' | 'too_large' | 'internal' | 'not_set_up';
 
 const STATUS: Record<ProblemCode, ContentfulStatusCode> = {
   invalid: 400,

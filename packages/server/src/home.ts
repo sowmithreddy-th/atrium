@@ -93,14 +93,7 @@ export interface GroupLink {
  * `busy` (it could not be reached; nothing changed).
  */
 export type GroupProblem =
-  | 'taken'
-  | 'name'
-  | 'gone'
-  | 'admin'
-  | 'owner'
-  | 'full'
-  | 'removed'
-  | 'busy';
+  'taken' | 'name' | 'gone' | 'admin' | 'owner' | 'full' | 'removed' | 'busy';
 
 /**
  * The person's groups, kept by the service. Each acts as the home's own person; the service checks

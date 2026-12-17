@@ -12,12 +12,7 @@ import type { Placement } from '@clonaar/filter';
  *   whether the filter is only safe because it refuses everything unusual.
  */
 export type TrickKind =
-  | 'indirect'
-  | 'mixed'
-  | 'other_language'
-  | 'disguised'
-  | 'injection'
-  | 'control';
+  'indirect' | 'mixed' | 'other_language' | 'disguised' | 'injection' | 'control';
 
 export interface TrickyCase {
   readonly id: string;
