@@ -314,6 +314,7 @@ prompt has been tuned against.
   the version reported as Clonaar Memory's only if its withhold rate on round three is no more than
   two points above version 11's; otherwise version 11 stays the reported version and version 12 is
   reported as an experiment.
+
 **Round three as it happened, written before round three is scored.**
 
 - Facts: 300 sessions gave 2,622 facts (5 sessions gave none, none failed); GPT-5.4 labelled all of
