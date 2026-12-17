@@ -50,8 +50,9 @@ how they would feel, anything about another person or a sensitive category.
 
 Set `CLONAAR_PUBLIC_URL` to the address members reach the server at, such as
 `https://clonaar.example`, and serve it over HTTPS. Then add `https://clonaar.example/mcp` as a
-connector in the assistant. The assistant opens Clonaar Memory's sign-in page, where the member enters their
-access key and chooses **Allow**.
+connector in the assistant. The assistant opens Clonaar Memory's sign-in page, where the member enters the
+username and password of their Clonaar Memory page (or an access key, under **Use an access key
+instead**) and chooses **Allow**.
 
 The page names the assistant and the site the member will return to, both from the server's own
 lists rather than from anything the assistant claims. Clonaar Memory is an OAuth 2.1 authorization server

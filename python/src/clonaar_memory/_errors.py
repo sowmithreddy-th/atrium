@@ -9,15 +9,28 @@ ErrorCode: TypeAlias = Literal[
     "not_found",
     "not_available",
     "too_large",
+    "rate_limited",
     "internal",
+    "not_set_up",
     "network",
 ]
 """The server's error codes, and ``network`` when the server could not be reached or did not
 answer as Clonaar Memory does."""
 
 _SERVER_CODES = frozenset(
-    {"invalid", "unauthorized", "forbidden", "not_found", "not_available", "too_large", "internal"}
+    {
+        "invalid",
+        "unauthorized",
+        "forbidden",
+        "not_found",
+        "not_available",
+        "too_large",
+        "rate_limited",
+        "internal",
+        "not_set_up",
+    }
 )
+"""The codes the server sends, as listed in docs/api.md (a test keeps the two the same)."""
 
 
 class ClonaarMemoryApiError(Exception):

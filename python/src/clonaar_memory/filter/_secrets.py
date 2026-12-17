@@ -55,6 +55,11 @@ def find_secret(statement: str) -> SecretKind | None:
     for match in _NAMED.finditer(statement):
         # A full stop or bracket after a word is the sentence's, not the value's.
         value = re.sub(r"[.!?)\]]+$", "", match.group(1) or "")
+        # In India a "PIN code" is the six-digit postcode, so that shape is left to the model.
+        if re.match(r"pin\s+code\b", match.group(0), re.IGNORECASE) and re.fullmatch(
+            r"[1-9][0-9]{5}", value
+        ):
+            continue
         # Three digits are a CVV; anything else needs four characters, one a digit or a symbol.
         if re.fullmatch(r"[0-9]{3,}", value) or (
             len(value) >= 4 and re.search(r"[^A-Za-z]", value)

@@ -8,6 +8,24 @@ assistants are only told what is meant for them.
 
 ## Try it in a minute
 
+From a terminal, with nothing to install (new in version 0.2):
+
+```sh
+npx @clonaar/filter "Loves thriller movies" "Is interviewing at other companies" "Bank PIN is 4821"
+```
+
+```text
+  shared      Loves thriller movies
+  private     Is interviewing at other companies  (job search)
+  never_store Bank PIN is 4821  (must never be stored)
+```
+
+It uses OpenAI when `OPENAI_API_KEY` is set, else a model on this computer through
+[Ollama](https://ollama.com), so no key and nothing leaves the machine. Add `--json` for scripts,
+or pipe in one fact a line; `--help` lists the rest.
+
+In your code:
+
 ```sh
 npm install @clonaar/filter openai
 ```
@@ -184,6 +202,17 @@ Each decision lists its `reasons`, so an application can explain it or let the p
 
 Only settled verdicts are cached. A verdict reached because a check was unsure or failed is asked
 again next time.
+
+## Two more things the filter does
+
+The Clonaar Memory server uses these too, and they work on their own:
+
+- **`relateMany(statements, earlier)`** says how each new statement relates to ones the person
+  already has: `same` as one, `updates` one ("Moved to Delhi" after "Lives in Pune"), or
+  `separate`. Any failure or doubt is `separate`.
+- **`selectRelevant(question, facts, max)`** picks which of a person's shared facts bear on a
+  question about them, most useful first, at most `max`. It returns `undefined` when the model
+  failed, which means "could not check": send nothing.
 
 ## Accuracy
 

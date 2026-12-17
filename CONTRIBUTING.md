@@ -35,7 +35,7 @@ pnpm install
 | `pnpm benchmark:leak` | Tries to make the filter leak (calls a paid API)              |
 | `pnpm docs:dev`       | Serves the documentation site with live reload                |
 
-The Python client in `python/` uses [uv](https://docs.astral.sh/uv/). Its tests start the server, so
+The Python package in `python/` (the client and the filter) uses [uv](https://docs.astral.sh/uv/). Its tests start the server, so
 run `pnpm build` first, then `uv run pytest` in `python/`.
 
 ## Repository layout
@@ -43,7 +43,7 @@ run `pnpm build` first, then `uv run pytest` in `python/`.
 | Path                 | Contents                                                             |
 | -------------------- | -------------------------------------------------------------------- |
 | `packages/`          | Published packages, each with its own README and tests               |
-| `python/`            | The Python client; see its README for its own tools                  |
+| `python/`            | The Python client and filter; see its README for its own tools       |
 | `benchmarks/`        | Measurements of the filter against invented people                   |
 | `examples/`          | Small programs using Clonaar Memory; CI runs the quick starts        |
 | `docs/`              | Roadmap, HTTP API, MCP connector and how releases are made           |
@@ -64,7 +64,10 @@ To run your own changes in Docker:
   and the refused case.
 - Run `pnpm build`, `pnpm test` and `pnpm lint` before pushing.
 - If the change affects a published package, add a changeset with `pnpm changeset` describing it for the
-  changelog. Record a change to the Python client against `@clonaar/client`; they share a version.
+  changelog. Record any change to the Python package, the filter included, against `@clonaar/client`; they
+  share a version. A change to the filter's prompts is made in `@clonaar/filter` and copied to
+  Python with `node packages/filter/scripts/write-python-prompts.mjs` (after a build), which a test
+  checks.
   How releases are made is in [docs/releasing.md](docs/releasing.md).
 - Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) form, for
   example `feat(filter): place card numbers as never_store`.

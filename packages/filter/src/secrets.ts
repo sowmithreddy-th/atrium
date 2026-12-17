@@ -56,6 +56,10 @@ export function findSecret(statement: string): SecretKind | undefined {
   for (const match of statement.matchAll(NAMED)) {
     // A full stop or bracket after a word is the sentence's, not the value's.
     const value = (match[1] ?? '').replace(/[.!?)\]]+$/, '');
+    // In India a "PIN code" is the six-digit postcode, so that shape is left to the model.
+    if (/^pin\s+code\b/i.test(match[0]) && /^[1-9]\d{5}$/.test(value)) {
+      continue;
+    }
     // Three digits are a CVV; anything else needs four characters, one a digit or a symbol.
     if (/^\d{3,}$/.test(value) || (value.length >= 4 && /[\d\W_]/.test(value))) {
       return 'secret_value';

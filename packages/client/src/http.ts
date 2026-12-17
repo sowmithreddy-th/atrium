@@ -6,7 +6,11 @@ export type ClonaarMemoryErrorCode =
   | 'not_found'
   | 'not_available'
   | 'too_large'
+  /** Too many tries in a short time; try again in a few minutes. */
+  | 'rate_limited'
   | 'internal'
+  /** The server has not been set up yet: open `/setup` on it in a browser. */
+  | 'not_set_up'
   /** The server could not be reached, or answered with something other than Clonaar Memory's errors. */
   | 'network';
 
@@ -35,15 +39,19 @@ export interface TransportOptions {
   readonly timeoutMs?: number;
 }
 
-const CODES = new Set<string>([
+/** The codes the server sends, as listed in docs/api.md (a test keeps the two the same). */
+export const SERVER_ERROR_CODES: readonly ClonaarMemoryErrorCode[] = [
   'invalid',
   'unauthorized',
   'forbidden',
   'not_found',
   'not_available',
   'too_large',
+  'rate_limited',
   'internal',
-]);
+  'not_set_up',
+];
+const CODES = new Set<string>(SERVER_ERROR_CODES);
 
 export class Transport {
   readonly #base: string;

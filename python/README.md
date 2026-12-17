@@ -40,7 +40,7 @@ async with AsyncClonaarMemory() as clonaar:
 | ---------- | -------------------------------------------------------------------------------------- |
 | The member | `me()`                                                                                 |
 | Memories   | `memories.save`, `memories.list`, `memories.set_placement`, `memories.delete`          |
-| Sharing    | `sharing_overview()`, `stop_sharing(person)`, `share_again(person)`                    |
+| Sharing    | `sharing.overview()`, `sharing.stop(person)`, `sharing.resume(person)`                 |
 | Blocks     | `blocks.list`, `blocks.add`, `blocks.remove`                                           |
 | Asking     | `ask(person, question=..., limit=...)`                                                 |
 | Assistants | `connections.list`, `connections.remove`                                               |
@@ -102,7 +102,9 @@ for decision in privacy.place_many(facts):
 - **No API key:** `OpenAICompatibleModel.ollama("qwen3:4b-instruct-2507-q4_K_M")` uses a model on your
   own computer through [Ollama](https://ollama.com). Any other OpenAI-compatible server (vLLM, LM
   Studio, LiteLLM) works with `base_url=`.
-- **Async:** `AsyncFilter` with `AsyncOpenAICompatibleModel`, plus a `timeout` for the whole call.
+- **Time limit:** `timeout=` (60 seconds by default) bounds the whole call; anything not decided
+  by then stays private. Small local models are slow, so raise it for them (`timeout=600`).
+- **Async:** `AsyncFilter` with `AsyncOpenAICompatibleModel`, with the same `timeout`.
 - **Any other model:** pass any object with a `name` and a `complete(system, user) -> str` method,
   for example one that calls the Anthropic SDK or a LangChain chat model.
 - **Fails safe:** an error, a refusal or an answer it cannot read keeps the statement private, and

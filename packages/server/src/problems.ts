@@ -6,7 +6,8 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 export type ProblemCode =
   ClonaarMemoryErrorCode | 'unauthorized' | 'too_large' | 'internal' | 'not_set_up';
 
-const STATUS: Record<ProblemCode, ContentfulStatusCode> = {
+/** Each code's HTTP status, as listed in docs/api.md (a test keeps the two the same). */
+export const PROBLEM_STATUS: Record<ProblemCode, ContentfulStatusCode> = {
   invalid: 400,
   unauthorized: 401,
   forbidden: 403,
@@ -33,7 +34,7 @@ export async function readForm(c: Context): Promise<Record<string, string | File
 
 /** An error response in the RFC 9457 problem details format. */
 export function problem(c: Context, code: ProblemCode, detail: string) {
-  const status = STATUS[code];
+  const status = PROBLEM_STATUS[code];
   return c.json(
     { type: `urn:clonaar:error:${code}`, title: code.replaceAll('_', ' '), status, code, detail },
     status,

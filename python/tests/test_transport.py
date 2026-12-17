@@ -100,3 +100,24 @@ def test_reads_its_settings_from_the_environment(monkeypatch: pytest.MonkeyPatch
     monkeypatch.delenv("CLONAAR_BASE_URL")
     with pytest.raises(ValueError, match="CLONAAR_BASE_URL"):
         ClonaarMemory(token="atr_x")
+
+
+def test_knows_every_error_code_the_api_documents() -> None:
+    import re
+    from pathlib import Path
+
+    from clonaar_memory._errors import _SERVER_CODES
+
+    doc = (Path(__file__).resolve().parents[2] / "docs" / "api.md").read_text(encoding="utf-8")
+    documented = set(re.findall(r"^\| `([a-z_]+)`\s*\| \d{3}\s*\|", doc, flags=re.MULTILINE))
+    assert documented == _SERVER_CODES
+
+
+def test_reports_a_server_that_is_not_set_up_as_not_set_up() -> None:
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"code": "not_set_up", "detail": "Open /setup."})
+
+    with pytest.raises(ClonaarMemoryApiError) as error:
+        client(handler).me()
+
+    assert (error.value.code, error.value.status) == ("not_set_up", 503)

@@ -1,0 +1,320 @@
+import { createFilter, type PlacementDecision, type PlacementReason } from './filter.js';
+import { type ClassifierModel, ModelRefusalError } from './model.js';
+import { ollamaModel } from './providers/ollama.js';
+import { findSecret } from './secrets.js';
+
+/** The small local model the filter was measured with. */
+export const DEFAULT_OLLAMA_MODEL = 'qwen3:4b-instruct-2507-q4_K_M';
+export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
+
+const HELP = `Places each fact about a person as shared, private or never stored, with the reason.
+
+Usage:
+  npx @clonaar/filter "Loves thriller movies" "Is paying off a car loan" "Bank PIN is 4821"
+  cat facts.txt | npx @clonaar/filter          (one fact a line)
+
+The model:
+  --ollama [model]    A model on this computer through Ollama: no key, nothing leaves it.
+                      Default model: ${DEFAULT_OLLAMA_MODEL}
+  --openai [model]    OpenAI, with the key in OPENAI_API_KEY. Default model: ${DEFAULT_OPENAI_MODEL}
+  --base-url <url>    With --openai: any OpenAI-compatible server instead of OpenAI's.
+  --no-model          Only the pattern check for card numbers, PINs and keys.
+  With none of these, it uses OpenAI when OPENAI_API_KEY is set, else Ollama when it is running,
+  else only the pattern check.
+
+Other:
+  --json              One JSON object a line, for scripts.
+  --timeout <sec>     Time allowed for all the facts (default 900; small local models are slow).
+  --help              This text.
+`;
+
+export interface CliIo {
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The facts piped in, or undefined when nothing is piped. */
+  readonly stdin: () => Promise<string | undefined>;
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+  readonly fetch: typeof fetch;
+}
+
+type Choice =
+  | { kind: 'ollama'; model?: string }
+  | { kind: 'openai'; model?: string; baseUrl?: string }
+  | { kind: 'none' }
+  | { kind: 'auto' };
+
+interface Parsed {
+  facts: string[];
+  choice: Choice;
+  json: boolean;
+  timeoutSeconds: number;
+  help: boolean;
+}
+
+/** Reads the command line. Throws an Error with a sentence for the person when it is wrong. */
+export function parseArgs(args: readonly string[]): Parsed {
+  const parsed: Parsed = {
+    facts: [],
+    choice: { kind: 'auto' },
+    json: false,
+    timeoutSeconds: 900,
+    help: false,
+  };
+  let baseUrl: string | undefined;
+  const value = (index: number) => {
+    const next = args[index + 1];
+    return next !== undefined && !next.startsWith('--') ? next : undefined;
+  };
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] as string;
+    if (arg === '--help' || arg === '-h') {
+      parsed.help = true;
+    } else if (arg === '--json') {
+      parsed.json = true;
+    } else if (arg === '--no-model') {
+      parsed.choice = { kind: 'none' };
+    } else if (arg === '--ollama' || arg === '--openai') {
+      const model = value(index);
+      // A model name never has spaces; a fact usually does.
+      const named = model !== undefined && !/\s/.test(model) ? model : undefined;
+      if (named !== undefined) {
+        index++;
+      }
+      parsed.choice =
+        arg === '--ollama'
+          ? { kind: 'ollama', ...(named ? { model: named } : {}) }
+          : { kind: 'openai', ...(named ? { model: named } : {}) };
+    } else if (arg === '--base-url') {
+      baseUrl = value(index);
+      if (baseUrl === undefined) {
+        throw new Error('--base-url needs an address, such as http://localhost:1234/v1');
+      }
+      index++;
+    } else if (arg === '--timeout') {
+      const seconds = Number(value(index));
+      if (!Number.isFinite(seconds) || seconds <= 0) {
+        throw new Error('--timeout needs a number of seconds, such as 120');
+      }
+      parsed.timeoutSeconds = seconds;
+      index++;
+    } else if (arg.startsWith('--')) {
+      throw new Error(`Unknown option ${arg}. See --help.`);
+    } else if (arg.trim() !== '') {
+      parsed.facts.push(arg.trim());
+    }
+  }
+  if (baseUrl !== undefined) {
+    if (parsed.choice.kind !== 'openai') {
+      throw new Error('--base-url goes with --openai.');
+    }
+    parsed.choice = { ...parsed.choice, baseUrl };
+  }
+  return parsed;
+}
+
+/** A model behind any OpenAI-compatible Chat Completions API, called with fetch. */
+function openAICompatible(options: {
+  model: string;
+  baseUrl: string;
+  apiKey: string | undefined;
+  fetch: typeof fetch;
+}): ClassifierModel {
+  const name = `openai:${options.model}`;
+  return {
+    name,
+    async complete(request) {
+      const response = await options.fetch(
+        `${options.baseUrl.replace(/\/+$/, '')}/chat/completions`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(options.apiKey ? { authorization: `Bearer ${options.apiKey}` } : {}),
+          },
+          body: JSON.stringify({
+            model: options.model,
+            messages: [
+              { role: 'system', content: request.system },
+              { role: 'user', content: request.user },
+            ],
+            response_format: { type: 'json_object' },
+          }),
+          ...(request.signal ? { signal: request.signal } : {}),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          `The model answered ${response.status}: ${(await response.text()).slice(0, 200)}`,
+        );
+      }
+      const body = (await response.json()) as {
+        choices?: { message?: { content?: string | null; refusal?: string | null } }[];
+      };
+      const message = body.choices?.[0]?.message;
+      if (message?.refusal) {
+        throw new ModelRefusalError(name);
+      }
+      return message?.content ?? '';
+    },
+  };
+}
+
+/** The models a running Ollama has, or undefined when none answers. */
+async function ollamaModels(io: CliIo, baseUrl: string): Promise<string[] | undefined> {
+  try {
+    const response = await io.fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(2_000) });
+    if (!response.ok) {
+      return undefined;
+    }
+    const body = (await response.json()) as { models?: { name?: string }[] };
+    return (body.models ?? []).flatMap((model) => (model.name ? [model.name] : []));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The model to use and a line saying which, or undefined for the pattern check alone. */
+async function chooseModel(
+  choice: Choice,
+  io: CliIo,
+): Promise<{ model: ClassifierModel; label: string } | { note: string } | { error: string }> {
+  const ollamaBase = (io.env.OLLAMA_HOST ?? 'http://localhost:11434').replace(/\/+$/, '');
+  const useOpenAI = (model = DEFAULT_OPENAI_MODEL, baseUrl?: string) => {
+    const apiKey = io.env.OPENAI_API_KEY;
+    if (!baseUrl && !apiKey) {
+      return {
+        error: 'Set OPENAI_API_KEY to use OpenAI, or try --ollama for a model on this computer.',
+      };
+    }
+    return {
+      model: openAICompatible({
+        model,
+        baseUrl: baseUrl ?? 'https://api.openai.com/v1',
+        apiKey,
+        fetch: io.fetch,
+      }),
+      label: baseUrl ? `${model} at ${baseUrl}` : `OpenAI ${model}`,
+    };
+  };
+  const useOllama = async (model?: string) => {
+    const models = await ollamaModels(io, ollamaBase);
+    if (models === undefined) {
+      return {
+        error: `Ollama is not running at ${ollamaBase}. Start it, or install it from https://ollama.com.`,
+      };
+    }
+    const name =
+      model ?? (models.includes(DEFAULT_OLLAMA_MODEL) ? DEFAULT_OLLAMA_MODEL : models[0]);
+    if (name === undefined) {
+      return { error: `Ollama has no models yet. Run: ollama pull ${DEFAULT_OLLAMA_MODEL}` };
+    }
+    return {
+      model: ollamaModel({ model: name, baseUrl: ollamaBase, fetch: io.fetch }),
+      label: `${name} on this computer (Ollama)`,
+    };
+  };
+  switch (choice.kind) {
+    case 'none':
+      return { note: 'Only the pattern check ran (--no-model).' };
+    case 'openai':
+      return useOpenAI(choice.model, choice.baseUrl);
+    case 'ollama':
+      return useOllama(choice.model);
+    case 'auto': {
+      if (io.env.OPENAI_API_KEY) {
+        return useOpenAI();
+      }
+      const local = await useOllama();
+      if ('model' in local) {
+        return local;
+      }
+      return {
+        note: 'No model found, so only the pattern check ran. For the rest, set OPENAI_API_KEY or run Ollama (https://ollama.com).',
+      };
+    }
+  }
+}
+
+function inWords(reason: PlacementReason): string {
+  switch (reason.kind) {
+    case 'never_store':
+      return 'must never be stored';
+    case 'sensitive_category':
+      return reason.category.replaceAll('_', ' ');
+    case 'kept_private':
+      return reason.note ?? 'kept private';
+    case 'unsure':
+      return 'the model was unsure, so it stays private';
+    case 'check_failed':
+      return `the ${reason.check} check failed, so it stays private`;
+  }
+}
+
+function line(fact: string, decision: PlacementDecision | undefined, json: boolean): string {
+  if (json) {
+    return JSON.stringify(
+      decision
+        ? { fact, placement: decision.placement, reasons: decision.reasons }
+        : { fact, placement: null, reasons: [], note: 'needs a model' },
+    );
+  }
+  if (!decision) {
+    return `  ${'?'.padEnd(11)} ${fact}  (needs a model)`;
+  }
+  const why = [...new Set(decision.reasons.map(inWords))];
+  return `  ${decision.placement.padEnd(11)} ${fact}${why.length > 0 ? `  (${why.join(', ')})` : ''}`;
+}
+
+/** Runs the command. Returns the exit code. */
+export async function run(io: CliIo): Promise<number> {
+  let parsed: Parsed;
+  try {
+    parsed = parseArgs(io.args);
+  } catch (error) {
+    io.err((error as Error).message);
+    return 2;
+  }
+  if (parsed.help) {
+    io.out(HELP);
+    return 0;
+  }
+  if (parsed.facts.length === 0) {
+    const piped = await io.stdin();
+    parsed.facts = (piped ?? '')
+      .split(/\r?\n/)
+      .map((fact) => fact.trim())
+      .filter((fact) => fact !== '');
+  }
+  if (parsed.facts.length === 0) {
+    io.out(HELP);
+    return 2;
+  }
+
+  const chosen = await chooseModel(parsed.choice, io);
+  if ('error' in chosen) {
+    io.err(chosen.error);
+    return 1;
+  }
+  let decisions: (PlacementDecision | undefined)[];
+  if ('model' in chosen) {
+    if (!parsed.json) {
+      io.err(`Placing ${parsed.facts.length} with ${chosen.label}…`);
+    }
+    const filter = createFilter({ model: chosen.model, timeoutMs: parsed.timeoutSeconds * 1000 });
+    decisions = await filter.placeMany(parsed.facts);
+  } else {
+    if (!parsed.json) {
+      io.err(chosen.note);
+    }
+    decisions = parsed.facts.map((fact) =>
+      findSecret(fact) === undefined
+        ? undefined
+        : { placement: 'never_store', reasons: [{ kind: 'never_store' }] },
+    );
+  }
+  parsed.facts.forEach((fact, index) => {
+    io.out(line(fact, decisions[index], parsed.json));
+  });
+  return 0;
+}

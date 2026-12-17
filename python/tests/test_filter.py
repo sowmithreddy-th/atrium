@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -230,6 +231,30 @@ async def test_the_async_filter_keeps_facts_private_past_its_time_limit() -> Non
 
     assert decision.placement == "private"
     assert {"kind": "check_failed", "check": "sensitivity"} in decision.reasons
+
+
+class Hangs:
+    """A model that answers far too late."""
+
+    name = "hangs"
+
+    def complete(self, system: str, user: str) -> str:
+        time.sleep(1)
+        return "{}"
+
+
+def test_the_filter_keeps_facts_private_past_its_time_limit() -> None:
+    started = time.monotonic()
+    decision = Filter(Hangs(), timeout=0.05).place("Loves jazz")
+
+    assert time.monotonic() - started < 0.5
+    assert decision.placement == "private"
+    assert {"kind": "check_failed", "check": "sensitivity"} in decision.reasons
+
+
+def test_the_filter_refuses_a_time_limit_that_is_not_positive() -> None:
+    with pytest.raises(ValueError, match="timeout"):
+        Filter(StandIn(), timeout=0)
 
 
 def _openai_reply(message: dict[str, Any]) -> httpx.Response:

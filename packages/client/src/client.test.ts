@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { createClonaarMemory, type Placer } from '@clonaar/core';
 import { createApp } from '@clonaar/server';
 import { SqliteStore } from '@clonaar/store-sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ClonaarMemoryAdmin, ClonaarMemoryClient } from './client.js';
-import { ClonaarMemoryApiError } from './http.js';
+import { ClonaarMemoryApiError, SERVER_ERROR_CODES } from './http.js';
 
 const BASE = 'https://clonaar.example';
 const ADMIN = 'a'.repeat(40);
@@ -158,5 +159,28 @@ describe('ClonaarMemoryAdmin', () => {
 
   it('requires a token', () => {
     expect(() => new ClonaarMemoryAdmin({ baseUrl: BASE, token: '' })).toThrow(TypeError);
+  });
+});
+
+describe('error codes', () => {
+  it('knows every code docs/api.md lists', () => {
+    const doc = readFileSync(new URL('../../../docs/api.md', import.meta.url), 'utf8');
+    const documented = [...doc.matchAll(/^\| `([a-z_]+)`\s*\| \d{3}\s*\|/gm)].map(
+      ([, code]) => code,
+    );
+    expect([...SERVER_ERROR_CODES].sort()).toEqual(documented.sort());
+  });
+
+  it('reports a server that is not set up as not_set_up, not as unreachable', async () => {
+    const notSetUp = new ClonaarMemoryClient({
+      baseUrl: BASE,
+      token: 'atr_x',
+      fetch: async () =>
+        new Response(JSON.stringify({ code: 'not_set_up', detail: 'Open /setup.' }), {
+          status: 503,
+          headers: { 'content-type': 'application/problem+json' },
+        }),
+    });
+    expect(await apiError(notSetUp.me())).toMatchObject({ code: 'not_set_up', status: 503 });
   });
 });

@@ -21,6 +21,9 @@
     "ollama"
   ],
   "type": "module",
+  "bin": {
+    "clonaar-filter": "./dist/bin.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -51,7 +54,9 @@
     "dist",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/bin.js"
+  ],
   "engines": {
     "node": ">=22"
   },

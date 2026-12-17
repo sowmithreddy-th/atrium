@@ -163,7 +163,10 @@ const decision = await filter.place('Is interviewing at other companies');
 When the model is unsure or fails, the fact stays private. On `gpt-5.4-mini` it costs about $0.40
 per 1,000 facts and about a second per batch of up to eight.
 
-> The options below are in version 0.2, which is on GitHub and the playground now and on npm and
+Or try it from a terminal first: `npx @clonaar/filter "Is interviewing at other companies"`. It uses
+OpenAI when `OPENAI_API_KEY` is set, else a local model through Ollama.
+
+> The command and the options below are in version 0.2, which is on GitHub and the playground now and on npm and
 > PyPI soon. Version 0.1 on npm has the OpenAI and Anthropic models.
 
 - **No code:** try it in the browser on the [playground](https://sowmithreddy-th.github.io/clonaar-memory/start/playground/).
@@ -272,12 +275,12 @@ Make a key on your Clonaar Memory page, under **Using another app?**, then:
 |                                            | Remembers one person | Shares between people | Decides privacy per fact |
 | ------------------------------------------ | -------------------- | --------------------- | ------------------------ |
 | ChatGPT, Claude, Gemini memory             | Yes                  | No                    | No                       |
-| Mem0 / OpenMemory, Supermemory, Zep, Letta | Yes                  | No                    | No                       |
+| Mem0 / OpenMemory, Supermemory, Zep, Letta | Yes                  | If you build it       | No                       |
 | A shared note or group chat                | By hand              | Yes                   | By hand                  |
 | **Clonaar Memory**                         | Yes                  | Yes                   | Yes, automatically       |
 
-Memory layers such as Mem0 and Zep are built to remember for one app or one person, so deciding
-what may be told to someone else is left to you. That is the part Clonaar Memory adds, and it works
+Memory layers such as Mem0 and Zep remember for an app, and some can share a memory across users,
+but deciding which facts one person's memory may tell another is left to you. That is the part Clonaar Memory adds, and it works
 alongside them: keep Mem0 or Zep for what your app remembers, and put `@clonaar/filter` in front of
 anything that one person's memory may tell another.
 
@@ -308,7 +311,7 @@ Three steps: **save, sort, ask.**
   someone up leaves no trace: Sam sees only how many questions their facts answered, never who asked.
 - **Runs where you run it.** A self-hosted Clonaar Memory sends nothing anywhere you did not set up,
   except a once-a-day check for a new version that carries nothing about anyone
-  ([what it sends](website/src/content/docs/start/privacy.md)).
+  ([what it sends](https://sowmithreddy-th.github.io/clonaar-memory/start/privacy/)).
 
 ## Research
 

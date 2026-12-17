@@ -18,7 +18,7 @@ import { ClonaarMemoryClient } from '@clonaar/client';
 
 const clonaar = new ClonaarMemoryClient({
   baseUrl: 'https://clonaar.example',
-  token: process.env.CLONAAR_TOKEN, // the member's access key (it starts with atr_)
+  token: process.env.CLONAAR_TOKEN!, // the member's access key (it starts with atr_)
 });
 
 // Save what the member said about themselves. The server places each fact.
@@ -68,7 +68,7 @@ import { ClonaarMemoryAdmin } from '@clonaar/client';
 
 const admin = new ClonaarMemoryAdmin({
   baseUrl: 'https://clonaar.example',
-  token: process.env.CLONAAR_ADMIN_TOKEN,
+  token: process.env.CLONAAR_ADMIN_TOKEN!,
 });
 await admin.addMember({ handle: 'mom', displayName: 'Mom' });
 const key = await admin.issueToken('mom'); // shown once: give it to Mom

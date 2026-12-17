@@ -12,9 +12,10 @@ import contextlib
 import hashlib
 import json
 import re
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, TypeAlias
 
@@ -351,6 +352,14 @@ def _combine(
     return decisions
 
 
+def _by_deadline(future: Future[list[Verdict]], deadline: float, count: int) -> list[Verdict]:
+    """A check's verdicts, or every one failed (so kept private) if they are not ready in time."""
+    try:
+        return future.result(timeout=max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return [_FAILED] * count
+
+
 class Filter:
     """Places statements about a person as ``shared``, ``private`` or ``never_store``.
 
@@ -361,6 +370,10 @@ class Filter:
 
     The two checks run side by side. A statement holding a secret with a recognisable shape (a card
     number, a PIN given with its value, an API key) is refused before any model sees it.
+
+    ``timeout`` (seconds) bounds the whole call: whatever is not decided by then is kept private, so
+    a model that hangs cannot hang your app. A model call still running then finishes in the
+    background, so give the model its own timeout too.
     """
 
     def __init__(
@@ -371,9 +384,11 @@ class Filter:
         cache: VerdictCache | None = None,
         max_batch_size: int = 8,
         max_batch_chars: int = 6_000,
+        timeout: float = 60.0,
     ) -> None:
-        if max_batch_size < 1 or max_batch_chars < 1:
-            raise ValueError("max_batch_size and max_batch_chars must be positive.")
+        if max_batch_size < 1 or max_batch_chars < 1 or timeout <= 0:
+            raise ValueError("timeout, max_batch_size and max_batch_chars must be positive.")
+        self._timeout = timeout
         self._model = model
         self._sharing_model = sharing_model or model
         self._cache = cache
@@ -391,23 +406,40 @@ class Filter:
         asked = [s for s, no in zip(statements, refused, strict=True) if not no]
         if not asked:
             return [_NEVER_STORE for _ in statements]
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            sensitivity = pool.submit(self._run, _SENSITIVITY, asked, self._model)
-            sharing = pool.submit(self._run, _SHARING, asked, self._sharing_model)
-            return _combine(statements, refused, sensitivity.result(), sharing.result())
+        deadline = time.monotonic() + self._timeout
+        # Not ``with``: leaving that block waits for every thread, so a hung model would hang here.
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
+            sensitivity = pool.submit(self._run, _SENSITIVITY, asked, self._model, deadline)
+            sharing = pool.submit(self._run, _SHARING, asked, self._sharing_model, deadline)
+            return _combine(
+                statements,
+                refused,
+                _by_deadline(sensitivity, deadline, len(asked)),
+                _by_deadline(sharing, deadline, len(asked)),
+            )
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
 
-    def _run(self, check: _Check, statements: list[str], model: ClassifierModel) -> list[Verdict]:
+    def _run(
+        self, check: _Check, statements: list[str], model: ClassifierModel, deadline: float
+    ) -> list[Verdict]:
         plan = _plan(check, statements, self._cache, self._max_batch_size, self._max_batch_chars)
         for batch in plan.batches:
+            if time.monotonic() >= deadline:
+                break
             texts = [statement for _, statement, _ in batch]
             verdicts = self._ask(check, texts, model)
             if verdicts is None:
                 # The reply could not be matched to its statements: ask each one on its own.
-                verdicts = (
-                    [_FAILED]
-                    if len(texts) == 1
-                    else [(self._ask(check, [text], model) or [_FAILED])[0] for text in texts]
-                )
+                verdicts = [
+                    (
+                        (self._ask(check, [text], model) or [_FAILED])[0]
+                        if len(texts) > 1 and time.monotonic() < deadline
+                        else _FAILED
+                    )
+                    for text in texts
+                ]
             _record(check, plan, batch, verdicts, self._cache)
         return plan.results
 

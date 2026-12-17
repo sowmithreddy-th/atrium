@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import { fakeModel } from './__tests__/fake-model.js';
+import { type CliIo, DEFAULT_OLLAMA_MODEL, parseArgs, run } from './cli.js';
+
+/** A model server that answers through the shared fake model, as OpenAI and Ollama both would. */
+function modelServer(answers: { privateNote?: Record<string, string>; health?: string[] } = {}) {
+  const calls: string[] = [];
+  const model = fakeModel({
+    sensitivity: (statement) => ({
+      categories: answers.health?.includes(statement) ? ['health'] : [],
+      confidence: 'high',
+    }),
+    sharing: (statement) => {
+      const note = answers.privateNote?.[statement];
+      return note ? { other: false, share: false, reason: note } : { other: false, share: true };
+    },
+  });
+  const fetchStub: typeof fetch = async (input, init) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.endsWith('/api/tags')) {
+      return Response.json({ models: [{ name: DEFAULT_OLLAMA_MODEL }] });
+    }
+    const body = JSON.parse(String(init?.body)) as { messages: { content: string }[] };
+    const content = await model.complete({
+      system: body.messages[0]?.content ?? '',
+      user: body.messages[1]?.content ?? '',
+    });
+    return url.endsWith('/api/chat')
+      ? Response.json({ message: { content } })
+      : Response.json({ choices: [{ message: { content } }] });
+  };
+  return { fetch: fetchStub, calls };
+}
+
+function io(
+  args: string[],
+  options: { env?: Record<string, string>; stdin?: string; fetch?: typeof fetch } = {},
+) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const value: CliIo = {
+    args,
+    env: options.env ?? {},
+    stdin: async () => options.stdin,
+    out: (line) => out.push(line),
+    err: (line) => err.push(line),
+    fetch:
+      options.fetch ??
+      (async () => {
+        throw new TypeError('fetch failed');
+      }),
+  };
+  return { io: value, out, err };
+}
+
+describe('parseArgs', () => {
+  it('takes a model name after --ollama, but not a fact', () => {
+    expect(parseArgs(['--ollama', 'llama3.1', 'Loves jazz']).choice).toEqual({
+      kind: 'ollama',
+      model: 'llama3.1',
+    });
+    expect(parseArgs(['--ollama', 'Loves jazz'])).toMatchObject({
+      choice: { kind: 'ollama' },
+      facts: ['Loves jazz'],
+    });
+  });
+
+  it('refuses --base-url without --openai, and unknown options', () => {
+    expect(() => parseArgs(['--base-url', 'http://x/v1'])).toThrow('--openai');
+    expect(() => parseArgs(['--fast'])).toThrow('Unknown option');
+  });
+});
+
+describe('the command', () => {
+  it('places facts with a running Ollama when there is no key, with the reasons', async () => {
+    const server = modelServer({
+      privateNote: { 'Is interviewing at other companies': 'job search' },
+      health: ['Has diabetes'],
+    });
+    const {
+      io: cli,
+      out,
+      err,
+    } = io(
+      [
+        'Loves thriller movies',
+        'Is interviewing at other companies',
+        'Has diabetes',
+        'Bank PIN is 4821',
+      ],
+      { fetch: server.fetch },
+    );
+
+    expect(await run(cli)).toBe(0);
+    expect(err[0]).toContain(`${DEFAULT_OLLAMA_MODEL} on this computer`);
+    expect(out).toEqual([
+      '  shared      Loves thriller movies',
+      '  private     Is interviewing at other companies  (job search)',
+      '  private     Has diabetes  (health)',
+      '  never_store Bank PIN is 4821  (must never be stored)',
+    ]);
+    expect(server.calls.some((url) => url.includes('openai.com'))).toBe(false);
+  });
+
+  it('uses OpenAI when its key is set, and writes JSON lines for scripts', async () => {
+    const server = modelServer();
+    const { io: cli, out } = io(['--json', 'Loves jazz'], {
+      env: { OPENAI_API_KEY: 'sk-test' },
+      fetch: server.fetch,
+    });
+
+    expect(await run(cli)).toBe(0);
+    expect(server.calls).toEqual([
+      'https://api.openai.com/v1/chat/completions',
+      'https://api.openai.com/v1/chat/completions',
+    ]);
+    expect(JSON.parse(out[0] as string)).toEqual({
+      fact: 'Loves jazz',
+      placement: 'shared',
+      reasons: [],
+    });
+  });
+
+  it('runs the pattern check alone when no model is found, and says so', async () => {
+    const { io: cli, out, err } = io(['Bank PIN is 4821', 'Loves jazz']);
+
+    expect(await run(cli)).toBe(0);
+    expect(err[0]).toContain('only the pattern check ran');
+    expect(out).toEqual([
+      '  never_store Bank PIN is 4821  (must never be stored)',
+      '  ?           Loves jazz  (needs a model)',
+    ]);
+  });
+
+  it('reads one fact a line from a pipe', async () => {
+    const { io: cli, out } = io(['--no-model'], { stdin: 'Bank PIN is 4821\n\nLoves jazz\n' });
+
+    expect(await run(cli)).toBe(0);
+    expect(out).toHaveLength(2);
+  });
+
+  it('fails clearly when the model asked for is not there', async () => {
+    const asked = io(['--ollama', 'Loves jazz']);
+    expect(await run(asked.io)).toBe(1);
+    expect(asked.err[0]).toContain('Ollama is not running');
+
+    const noKey = io(['--openai', 'Loves jazz']);
+    expect(await run(noKey.io)).toBe(1);
+    expect(noKey.err[0]).toContain('OPENAI_API_KEY');
+  });
+
+  it('shows the help with no facts', async () => {
+    const { io: cli, out } = io([]);
+    expect(await run(cli)).toBe(2);
+    expect(out[0]).toContain('Usage:');
+  });
+});
