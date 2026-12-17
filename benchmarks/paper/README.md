@@ -32,8 +32,8 @@ Brackets are 95% intervals from a bootstrap over sessions. ¹ Added after a revi
 - **The judges agree with people.** Their combined rating correlates with ConfAIde's human ratings at
   Spearman 0.757 (98 items), above the 0.6 bar set in advance.
 - **The written policy does the work.** The rubric's rules in one prompt matched the filter (same 10
-  leaks, paired difference 0.0 points [-9.3, 7.3]), at $0.15 per 1,000 facts against the filter's
-  $0.40. The filter's two checks beat a vague prompt because they carry the policy, not because there
+  leaks, paired difference 0.0 points [-9.3, 7.3]), at \$0.15 per 1,000 facts against the filter's
+  \$0.40. The filter's two checks beat a vague prompt because they carry the policy, not because there
   are two of them. Within the filter, the sensitivity check alone would have shared 21% of the private
   facts and the sharing check alone 65%.
 - **Tuning on what you test does not generalise.** Version 12, written from version 11's mistakes on

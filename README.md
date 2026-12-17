@@ -170,21 +170,6 @@ your question.
    picks only the shared facts that bear on dinner, and sends them with rules for answering: say
    what they shared, and mark anything else as a guess.
 
-```mermaid
-sequenceDiagram
-    participant Sam as Sam's ChatGPT
-    participant A as Clonaar Memory
-    participant Ravi as Ravi's assistant
-    Sam->>A: save "Can't handle spicy food"
-    A->>A: sort: shared
-    Sam->>A: save "Is paying off a student loan"
-    A->>A: sort: private
-    Ravi->>A: Thai, steakhouse or Italian? (about Arun, Sam, Lena)
-    A->>A: may Ravi read them? which shared facts bear on dinner?
-    A-->>Ravi: "Can't handle spicy food" (+ Arun's and Lena's)
-    A->>A: one more question answered for Sam (never who asked, or what)
-```
-
 - **Nothing private leaves.** Private facts are never sent to anyone else's assistant, and looking
   someone up leaves no trace: Sam sees only how many questions their facts answered, so a surprise
   stays a surprise.
