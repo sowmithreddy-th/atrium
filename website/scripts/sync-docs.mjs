@@ -64,7 +64,7 @@ export const SOURCES = [
     to: 'research/dataset',
     title: 'Memory Sharing Benchmark',
     description:
-      '2,622 memory facts labelled shareable or private, a human-checked subset, a leaderboard and a scorer.',
+      'A privacy benchmark for AI and agent memory: 2,622 memory facts about people labelled shareable or private, a human-checked subset, a leaderboard and a scorer.',
   },
   {
     from: 'benchmarks/leak/README.md',

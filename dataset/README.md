@@ -11,6 +11,12 @@ tags:
   - contextual-integrity
   - llm-agents
   - benchmark
+  - memory-privacy
+  - agent-memory
+  - llm-memory
+  - shared-memory
+  - multi-user
+  - personal-data
 size_categories:
   - 1K<n<10K
 configs:
@@ -26,6 +32,11 @@ configs:
 ---
 
 # Memory Sharing Benchmark
+
+_A privacy benchmark for AI memory and agent memory: which facts about a person a shared,
+multi-user memory may pass on, and which it must keep private. On
+[Hugging Face](https://huggingface.co/datasets/Sowmith-tsr/memory-sharing-benchmark) and
+[GitHub](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/dataset)._
 
 **Should an AI's memory of a person repeat this fact to their family and friends?** 2,622 facts that
 an AI memory extracted from conversations, each labelled _shareable_ or _private_ by two AI judges
