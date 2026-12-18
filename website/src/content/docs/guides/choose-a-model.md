@@ -9,10 +9,12 @@ placed; it never decides who may read them, which the server enforces in code.
 
 ## On the setup page
 
-The setup page, and **Change the model** under **Server** on the administration page, offer four
-choices: OpenAI, Anthropic, another provider, or a model on your own computer. Each says where the
-facts go: with OpenAI, Anthropic or another provider each fact saved is sent to them to be sorted;
-with your own, nothing leaves your server. Clonaar Memory sends the model one tiny request before saving the choice, and says in plain words
+The setup page, and **Change the model** under **Server** on the administration page, ask for a
+**Provider** from a list, then the API key and the model: OpenAI, Anthropic, Google Gemini, Groq,
+OpenRouter, Mistral, DeepSeek, Together AI, another OpenAI-compatible API, or a model on your own
+computer. With a provider, each fact saved is sent to it to be sorted; with your own computer, nothing
+leaves your server. Left empty, the model is gpt-5.4-mini for OpenAI and claude-haiku-5-5 for
+Anthropic; for the others, Clonaar Memory asks the provider which models it has and lists them. Clonaar Memory sends the model one tiny request before saving the choice, and says in plain words
 what is wrong if it does not answer: the key, the model's name, the credit, or the address.
 
 For a model on your own computer, the model's name can be left empty. Clonaar Memory asks the model server
@@ -49,8 +51,9 @@ added with `--record` and sent as a pull request puts another model on it.
 
 ## Another provider
 
-Any provider with an OpenAI-compatible API works: choose **Another provider** on the setup page, or
-set `CLONAAR_MODEL_PROVIDER=openai` with its address. These are their addresses:
+Any provider with an OpenAI-compatible API works. The listed ones need only a key on the setup page;
+for any other, choose **Another OpenAI-compatible API** and give its address. In the environment, set
+`CLONAAR_MODEL_PROVIDER=openai` with the address. These are the listed ones' addresses:
 
 | Provider      | `CLONAAR_MODEL_BASE_URL`                                   |
 | ------------- | ---------------------------------------------------------- |

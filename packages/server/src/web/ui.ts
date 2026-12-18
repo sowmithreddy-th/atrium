@@ -66,15 +66,22 @@ export const STYLE = `
   .narrow .copy-row button.primary { width: auto; margin-top: 0; }
   .copy-under { margin-top: 8px; }
   @supports selector(:has(a)) {
-    .model-fields .for-anthropic, .model-fields .for-other, .model-fields .for-own, .model-fields .only-own { display: none; }
-    .model-fields:has(input[value="anthropic"]:checked) .for-anthropic,
-    .model-fields:has(input[value="other"]:checked) .for-other,
-    .model-fields:has(input[value="other"]:checked) .only-own,
-    .model-fields:has(input[value="own"]:checked) .for-own,
-    .model-fields:has(input[value="own"]:checked) .only-own { display: block; }
-    .model-fields:has(input[value="anthropic"]:checked) .for-openai,
-    .model-fields:has(input[value="other"]:checked) .for-openai,
-    .model-fields:has(input[value="own"]:checked) .for-openai { display: none; }
+    .model-fields .for-openai, .model-fields .for-anthropic, .model-fields .for-listed, .model-fields .for-other, .model-fields .for-own, .model-fields .only-addressed { display: none; }
+    .model-fields .not-own { display: block; }
+    .model-fields:has(#provider option[value="openai"]:checked) .for-openai,
+    .model-fields:has(#provider option[value="anthropic"]:checked) .for-anthropic,
+    .model-fields:has(#provider option[value="gemini"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="groq"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="openrouter"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="mistral"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="deepseek"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="together"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="other"]:checked) .for-listed,
+    .model-fields:has(#provider option[value="other"]:checked) .for-other,
+    .model-fields:has(#provider option[value="other"]:checked) .only-addressed,
+    .model-fields:has(#provider option[value="own"]:checked) .for-own,
+    .model-fields:has(#provider option[value="own"]:checked) .only-addressed { display: block; }
+    .model-fields:has(#provider option[value="own"]:checked) .not-own { display: none; }
   }
   fieldset.choices { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
   fieldset.choices legend { font-weight: 600; margin-bottom: 8px; padding: 0; }

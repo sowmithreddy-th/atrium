@@ -3,7 +3,7 @@ import { type ClassifierModel, createFilter, MemoryVerdictCache } from '@clonaar
 import { anthropicModel } from '@clonaar/filter/anthropic';
 import { openAIModel } from '@clonaar/filter/openai';
 import OpenAI from 'openai';
-import type { ModelSettings } from './settings.js';
+import { isLocalModel, type ModelSettings } from './settings.js';
 
 /** How long the filter waits for the model when nothing else is set: `CLONAAR_MODEL_TIMEOUT`. */
 export const DEFAULT_MODEL_TIMEOUT = 60_000;
@@ -92,7 +92,9 @@ export async function checkModel(
     }
     if (names.length > 1) {
       return {
-        problem: 'Your model server has several models. Choose one under Model.',
+        problem: isLocalModel(model.baseURL)
+          ? 'Your model server has several models. Choose one under Model.'
+          : 'This provider has several models. Choose one under Model.',
         choices: names,
       };
     }

@@ -829,7 +829,7 @@ describe('administration', { timeout: 30_000 }, () => {
     expect(page).toContain('does not know that model');
     // The problem sits beside the open form, with what was typed, but never the key.
     expect(page).toContain('<details class="more" open><summary>Change the model</summary>');
-    expect(page).toContain('value="anthropic" checked');
+    expect(page).toContain('value="anthropic" selected');
     expect(page).toContain('value="claude-x"');
     expect(page).not.toContain('sk-ant');
     expect((await store.getSettings()).model).toBe('gpt-5.4');

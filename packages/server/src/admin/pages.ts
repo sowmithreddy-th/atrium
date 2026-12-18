@@ -3,6 +3,8 @@ import { escapeHtml, type Page, renderPage } from '../html.js';
 import {
   describeModel,
   isLocalModel,
+  LISTED_PROVIDERS,
+  listedProviderAt,
   type ModelSettings,
   modelHost,
   type ServerSettings,
@@ -182,27 +184,15 @@ function peopleList(
 /** How many people the list shows before "Show more". */
 const PEOPLE_SHOWN = 20;
 
-function providerChoice(
-  model: ModelSettings | undefined,
-): 'openai' | 'anthropic' | 'other' | 'own' {
+function providerChoice(model: ModelSettings | undefined): string {
   if (!model) {
     return 'openai';
   }
   if (model.baseURL) {
-    return isLocalModel(model.baseURL) ? 'own' : 'other';
+    return listedProviderAt(model.baseURL)?.id ?? (isLocalModel(model.baseURL) ? 'own' : 'other');
   }
   return model.provider;
 }
-
-/** OpenAI-compatible addresses of other providers, offered as you type the address. */
-const OTHER_PROVIDERS: readonly (readonly [name: string, address: string])[] = [
-  ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/'],
-  ['Groq', 'https://api.groq.com/openai/v1'],
-  ['OpenRouter', 'https://openrouter.ai/api/v1'],
-  ['Mistral', 'https://api.mistral.ai/v1'],
-  ['DeepSeek', 'https://api.deepseek.com/v1'],
-  ['Together AI', 'https://api.together.xyz/v1'],
-];
 
 /** A model that did not pass its check: what was typed (never the key), why, and what to pick. */
 export interface ModelTry {
@@ -218,15 +208,16 @@ const TESTED_LOCAL_MODEL = 'qwen3:4b-instruct-2507-q4_K_M';
 const CHOOSE_A_MODEL = 'https://sowmithreddy-th.github.io/clonaar-memory/guides/choose-a-model/';
 
 /**
- * The model fields, shared by the setup page and the administration page. The four choices are
- * cards that say what each means for the facts: who sees them, what they cost, how fast they are.
- * The page's style shows each choice's own fields and hints, with no script.
+ * The model fields, shared by the setup page and the administration page: one list of providers,
+ * then the model and the key, as model settings are laid out elsewhere. Listed providers need no
+ * address; "another OpenAI-compatible API" and "your own computer" ask for one. The page's style
+ * shows each choice's own hints, with no script.
  */
 export function modelFields(input: {
   model?: ModelSettings | undefined;
   values?: Record<string, string> | undefined;
   keyOptional?: boolean;
-  /** The models a server of your own has, when it was left without one named. */
+  /** The models the provider has, when it was left without one named. */
   choices?: readonly string[] | undefined;
   /** Puts the cursor in the model field, so a page shown again opens where the problem is. */
   focus?: boolean;
@@ -237,59 +228,65 @@ export function modelFields(input: {
   const values = input.values ?? {};
   const chosen = values.provider ?? providerChoice(input.model);
   const model = values.model ?? input.model?.id ?? '';
-  const baseUrl = values.baseUrl ?? input.model?.baseURL ?? '';
-  const card = (value: string, title: string, detail: string) =>
-    `<label class="choice"><input type="radio" name="provider" value="${value}"${chosen === value ? ' checked' : ''} required><span><strong>${title}</strong><span class="meta">${detail}</span></span></label>`;
+  const savedAddress =
+    input.model?.baseURL && !listedProviderAt(input.model.baseURL) ? input.model.baseURL : '';
+  const baseUrl = values.baseUrl ?? savedAddress;
+  const option = (value: string, name: string) =>
+    `<option value="${value}"${chosen === value ? ' selected' : ''}>${name}</option>`;
   return `<div class="model-fields stack">
-  <fieldset class="choices">
-    <legend>Who runs the model</legend>
-    ${card('openai', 'OpenAI', 'Recommended: Clonaar Memory is tested with its gpt-5.4-mini. Each fact you save is sent to OpenAI to be sorted, for a small fraction of a cent.')}
-    ${card('anthropic', 'Anthropic', 'Each fact you save is sent to Anthropic to be sorted, for a small fraction of a cent.')}
-    ${card('other', 'Another provider', 'Google Gemini, Groq, OpenRouter, Mistral, DeepSeek or any service with an OpenAI-compatible API. Each fact you save is sent to it to be sorted. Clonaar Memory is tested with OpenAI, Anthropic and Ollama, not with these.')}
-    ${card('own', 'Your own computer, such as with Ollama', 'Nothing leaves your server and it costs nothing. Without a graphics card it is slow.')}
-  </fieldset>
-  <div class="only-own">
-    <label for="baseUrl">The model’s address</label>
-    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" list="provider-addresses" spellcheck="false" autocomplete="off" autocapitalize="none">
-    <datalist id="provider-addresses">${OTHER_PROVIDERS.map(([name, address]) => `<option value="${address}">${name}</option>`).join('')}<option value="http://localhost:11434/v1">Ollama</option></datalist>
+  <div>
+    <label for="provider">Provider</label>
+    <select id="provider" name="provider" required>
+      ${option('openai', 'OpenAI (recommended)')}
+      ${option('anthropic', 'Anthropic')}
+      ${LISTED_PROVIDERS.map((listed) => option(listed.id, listed.name)).join('\n      ')}
+      ${option('other', 'Another OpenAI-compatible API')}
+      ${option('own', 'Your own computer (Ollama, LM Studio)')}
+    </select>
+    <p class="hint not-own">Each fact you save is sent to this provider to be sorted, for a small fraction of a cent. Clonaar Memory is tested with OpenAI and Anthropic.</p>
+    <p class="hint for-own">Nothing leaves your server and it costs nothing. Without a graphics card it is slow.</p>
+  </div>
+  <div class="only-addressed">
+    <label for="baseUrl">Address</label>
+    <input id="baseUrl" name="baseUrl" value="${escapeHtml(baseUrl)}" spellcheck="false" autocomplete="off" autocapitalize="none">
     <p class="hint for-own">Ollama’s is http://localhost:11434/v1 on the same computer. In Docker, use http://host.docker.internal:11434/v1.</p>
-    <p class="hint for-other">The provider’s OpenAI-compatible address. ${OTHER_PROVIDERS.map(([name, address]) => `${name}: <code>${address}</code>`).join(' · ')}</p>
+    <p class="hint for-other">The provider’s OpenAI-compatible address, ending where /chat/completions would follow, such as https://api.example.com/v1.</p>
+  </div>
+  <div>
+    <label for="apiKey">API key</label>
+    <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false"${
+      input.keyOptional && input.model?.apiKey
+        ? ' placeholder="Leave empty to keep the saved key"'
+        : ''
+    }>
+    <p class="hint not-own">From the provider’s website, under API keys. Stored in Clonaar Memory’s database and used only to sort facts.</p>
+    <p class="hint for-own">Only if your model server asks for one. Ollama does not.</p>
   </div>
   ${input.problem ? `<p class="notice alert in-section" role="alert">${escapeHtml(input.problem)}</p>` : ''}
-  <div class="grid-2">
-    <div>
-      <label for="model">Model</label>
-      ${
-        input.choices?.length
-          ? `<select id="model" name="model" required${focus}>${input.choices
-              .map((name) => {
-                const tested = name === TESTED_LOCAL_MODEL ? ' — tested' : '';
-                const picked =
-                  name === (input.choices?.includes(model) ? model : TESTED_LOCAL_MODEL)
-                    ? ' selected'
-                    : '';
-                return `<option value="${escapeHtml(name)}"${picked}>${escapeHtml(name)}${tested}</option>`;
-              })
-              .join('')}</select>`
-          : `<input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="200"${focus}>`
-      }
-      <p class="hint for-openai">Left empty, Clonaar Memory uses gpt-5.4-mini.</p>
-      <p class="hint for-anthropic">The name of an Anthropic model, such as claude-haiku-5-5.</p>
-      <p class="hint for-other">The model’s name, as the provider writes it in its documentation.</p>
-      ${input.choices?.length ? '' : `<p class="hint for-own">Left empty, Clonaar Memory uses the model your server has, or lists them for you to choose. In Clonaar Memory’s tests, ${TESTED_LOCAL_MODEL} shared nothing it should not have.</p>`}
-    </div>
-    <div>
-      <label for="apiKey">API key</label>
-      <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false"${
-        input.keyOptional && input.model?.apiKey
-          ? ` placeholder="Leave empty to keep the saved ${input.model.baseURL ? 'one' : input.model.provider === 'openai' ? 'OpenAI key' : 'Anthropic key'}"`
-          : ''
-      }>
-      <p class="hint for-openai">From platform.openai.com, under API keys. Stored in Clonaar Memory’s database and used only to sort facts.</p>
-      <p class="hint for-anthropic">From console.anthropic.com, under API keys. Stored in Clonaar Memory’s database and used only to sort facts.</p>
-      <p class="hint for-other">From the provider’s website. Stored in Clonaar Memory’s database and used only to sort facts.</p>
-      <p class="hint for-own">Only if your model server asks for one. Ollama does not.</p>
-    </div>
+  <div>
+    <label for="model">Model</label>
+    ${
+      input.choices?.length
+        ? `<select id="model" name="model" required${focus}>${input.choices
+            .map((name) => {
+              const tested = name === TESTED_LOCAL_MODEL ? ' — tested' : '';
+              const picked =
+                name === (input.choices?.includes(model) ? model : TESTED_LOCAL_MODEL)
+                  ? ' selected'
+                  : '';
+              return `<option value="${escapeHtml(name)}"${picked}>${escapeHtml(name)}${tested}</option>`;
+            })
+            .join('')}</select>`
+        : `<input id="model" name="model" value="${escapeHtml(model)}" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="200"${focus}>`
+    }
+    <p class="hint for-openai">Left empty, Clonaar Memory uses gpt-5.4-mini.</p>
+    <p class="hint for-anthropic">Left empty, Clonaar Memory uses claude-haiku-5-5.</p>
+    ${
+      input.choices?.length
+        ? ''
+        : `<p class="hint for-listed">Left empty, Clonaar Memory asks the provider which models it has and lists them for you to choose.</p>
+    <p class="hint for-own">Left empty, Clonaar Memory uses the model your server has, or lists them for you to choose. In Clonaar Memory’s tests, ${TESTED_LOCAL_MODEL} shared nothing it should not have.</p>`
+    }
   </div>
   <p class="hint"><a href="${CHOOSE_A_MODEL}" rel="noreferrer" target="_blank">How to choose a model</a>, with what each one got right in Clonaar Memory’s tests.</p>
   </div>`;

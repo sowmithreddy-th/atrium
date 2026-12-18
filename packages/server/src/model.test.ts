@@ -67,11 +67,23 @@ describe('checking a model of your own', () => {
     });
   });
 
-  it('lets a server of your own be left without a model name, but not a provider', () => {
+  it('lets the model name be left empty: recommended for OpenAI and Anthropic, listed for the rest', () => {
     expect(readModelForm({ provider: 'own', baseUrl: OWN.baseURL })).toMatchObject({
       model: { id: '', baseURL: OWN.baseURL },
     });
-    expect(readModelForm({ provider: 'anthropic', apiKey: 'k' })).toHaveProperty('problem');
+    expect(readModelForm({ provider: 'anthropic', apiKey: 'k' })).toEqual({
+      model: { provider: 'anthropic', id: 'claude-haiku-5-5', apiKey: 'k' },
+    });
+  });
+
+  it('takes a listed provider from the list, with no address typed', () => {
+    expect(readModelForm({ provider: 'groq', apiKey: 'g', baseUrl: 'ignored' })).toEqual({
+      model: { provider: 'openai', id: '', baseURL: 'https://api.groq.com/openai/v1', apiKey: 'g' },
+    });
+    expect(readModelForm({ provider: 'gemini', model: 'm' })).toEqual({
+      problem: 'Paste your Google Gemini API key. Clonaar Memory uses it only to sort facts.',
+    });
+    expect(readModelForm({ provider: 'nobody', apiKey: 'k' })).toHaveProperty('problem');
   });
 
   it('takes another provider by its address, with a name and a key', () => {
@@ -81,8 +93,8 @@ describe('checking a model of your own', () => {
     ).toEqual({
       model: { provider: 'openai', id: 'gemini-model', baseURL: gemini, apiKey: 'g' },
     });
-    expect(readModelForm({ provider: 'other', baseUrl: gemini, apiKey: 'g' })).toEqual({
-      problem: 'Give the model’s name, as the provider writes it.',
+    expect(readModelForm({ provider: 'other', baseUrl: gemini, apiKey: 'g' })).toMatchObject({
+      model: { id: '', baseURL: gemini },
     });
     expect(readModelForm({ provider: 'other', baseUrl: gemini, model: 'm' })).toEqual({
       problem: 'Paste the provider’s API key. Clonaar Memory uses it only to sort facts.',
@@ -92,15 +104,20 @@ describe('checking a model of your own', () => {
 });
 
 describe('the model fields', () => {
-  it('show a saved provider elsewhere as "Another provider", and a home server as your own', async () => {
+  it('show a saved provider by its name, another address as another API, a home server as your own', async () => {
     const { modelFields } = await import('./admin/pages.js');
-    const other = modelFields({
-      model: { provider: 'openai', id: 'm', baseURL: 'https://openrouter.ai/api/v1', apiKey: 'k' },
+    const listed = modelFields({
+      model: { provider: 'openai', id: 'm', baseURL: 'https://openrouter.ai/api/v1/', apiKey: 'k' },
     });
-    expect(other).toMatch(/value="other" checked/);
+    expect(listed).toContain('<option value="openrouter" selected>OpenRouter</option>');
+    expect(listed).toContain('name="baseUrl" value=""');
+    const other = modelFields({
+      model: { provider: 'openai', id: 'm', baseURL: 'https://api.example.com/v1', apiKey: 'k' },
+    });
+    expect(other).toContain('value="other" selected');
+    expect(other).toContain('value="https://api.example.com/v1"');
     const own = modelFields({ model: { provider: 'openai', id: 'm', baseURL: OWN.baseURL } });
-    expect(own).toMatch(/value="own" checked/);
-    expect(other).toContain('https://generativelanguage.googleapis.com/v1beta/openai/');
+    expect(own).toContain('value="own" selected');
   });
 
   it('offer the server’s models as a list, the tested one picked first', async () => {
@@ -114,7 +131,7 @@ describe('the model fields', () => {
     expect(html).toContain(
       '<option value="qwen3:4b-instruct-2507-q4_K_M" selected>qwen3:4b-instruct-2507-q4_K_M — tested</option>',
     );
-    expect(html).toContain('value="own" checked');
+    expect(html).toContain('value="own" selected');
   });
 });
 
@@ -152,5 +169,12 @@ describe('where the model is, as the pages say it', () => {
     expect(
       describeModel({ provider: 'openai', id: 'llama3', baseURL: 'http://localhost:11434/v1' }),
     ).toBe('llama3 on your own server at http://localhost:11434/v1');
+    expect(
+      describeModel({
+        provider: 'openai',
+        id: 'llama-3.3-70b',
+        baseURL: 'https://api.groq.com/openai/v1',
+      }),
+    ).toBe('llama-3.3-70b from Groq');
   });
 });

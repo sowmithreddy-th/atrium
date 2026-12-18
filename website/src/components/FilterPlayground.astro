@@ -15,14 +15,22 @@ Has a dog named Biscuit
 Card number 4111 1111 1111 1111</textarea>
   </label>
 
-  <fieldset class="choice">
-    <legend>Which model judges them</legend>
-    <label><input type="radio" name="runner" value="pattern" checked /> No model: only the secret check, instant</label>
-    <label><input type="radio" name="runner" value="ollama" /> Ollama on this computer, free</label>
-    <label><input type="radio" name="runner" value="openai" /> OpenAI, with your own key</label>
-    <label><input type="radio" name="runner" value="anthropic" /> Anthropic, with your own key</label>
-    <label><input type="radio" name="runner" value="other" /> Another provider (Gemini, Groq, OpenRouter…), with your own key</label>
-  </fieldset>
+  <label class="field">
+    <span>Which model judges them</span>
+    <select name="runner">
+      <option value="pattern" selected>No model: only the secret check, instant</option>
+      <option value="ollama">Ollama on this computer, free</option>
+      <option value="openai">OpenAI</option>
+      <option value="anthropic">Anthropic</option>
+      <option value="gemini">Google Gemini</option>
+      <option value="groq">Groq</option>
+      <option value="openrouter">OpenRouter</option>
+      <option value="mistral">Mistral</option>
+      <option value="deepseek">DeepSeek</option>
+      <option value="together">Together AI</option>
+      <option value="other">Another OpenAI-compatible API</option>
+    </select>
+  </label>
 
   <div class="settings" data-for="ollama" hidden>
     <label class="field">
@@ -40,62 +48,23 @@ Card number 4111 1111 1111 1111</textarea>
     </p>
   </div>
 
-  <div class="settings" data-for="openai" hidden>
-    <label class="field">
-      <span>OpenAI API key</span>
-      <input name="openaiKey" type="password" autocomplete="off" placeholder="sk-…" />
-    </label>
-    <label class="field">
-      <span>Model</span>
-      <input name="openaiModel" value="gpt-5.4-mini" autocomplete="off" />
-    </label>
-    <p class="note">
-      Your key stays in this tab: it is sent only to api.openai.com, with the facts, and is gone when you
-      close the page. Use a key you can revoke.
-    </p>
-  </div>
-
-  <div class="settings" data-for="anthropic" hidden>
-    <label class="field">
-      <span>Anthropic API key</span>
-      <input name="anthropicKey" type="password" autocomplete="off" placeholder="sk-ant-…" />
-    </label>
-    <label class="field">
-      <span>Model</span>
-      <input name="anthropicModel" value="claude-haiku-5-5" autocomplete="off" />
-    </label>
-    <p class="note">
-      Your key stays in this tab: it is sent only to api.anthropic.com, with the facts, and is gone when
-      you close the page. Use a key you can revoke.
-    </p>
-  </div>
-
-  <div class="settings" data-for="other" hidden>
-    <label class="field">
-      <span>The provider’s OpenAI-compatible address</span>
-      <input name="otherUrl" list="other-addresses" placeholder="https://openrouter.ai/api/v1" autocomplete="off" />
-      <datalist id="other-addresses">
-        <option value="https://generativelanguage.googleapis.com/v1beta/openai/">Google Gemini</option>
-        <option value="https://api.groq.com/openai/v1">Groq</option>
-        <option value="https://openrouter.ai/api/v1">OpenRouter</option>
-        <option value="https://api.mistral.ai/v1">Mistral</option>
-        <option value="https://api.deepseek.com/v1">DeepSeek</option>
-        <option value="https://api.together.xyz/v1">Together AI</option>
-      </datalist>
+  <div class="settings" data-for="keyed" hidden>
+    <label class="field" data-only="other" hidden>
+      <span>Address</span>
+      <input name="baseUrl" placeholder="https://api.example.com/v1" autocomplete="off" />
     </label>
     <label class="field">
       <span>API key</span>
-      <input name="otherKey" type="password" autocomplete="off" />
+      <input name="apiKey" type="password" autocomplete="off" />
     </label>
     <label class="field">
-      <span>Model, as the provider writes it</span>
-      <input name="otherModel" autocomplete="off" />
+      <span>Model</span>
+      <input name="model" autocomplete="off" />
     </label>
     <p class="note">
-      Your key stays in this tab: it is sent only to the address above, with the facts. Some providers
-      do not answer web pages; if yours does not, use the
-      <a href="../../reference/filter/">command line</a> instead. Clonaar Memory is tested with OpenAI,
-      Anthropic and Ollama, not with these.
+      Your key stays in this tab: it is sent only to <span class="host">the provider</span>, with the
+      facts, and is gone when you close the page. Use a key you can revoke. Some providers do not
+      answer web pages; if yours does not, use the <a href="../../reference/filter/">command line</a>.
     </p>
   </div>
 
@@ -117,11 +86,36 @@ Card number 4111 1111 1111 1111</textarea>
     const value = (name: string) =>
       (form.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? '';
 
+    /** Providers with an OpenAI-compatible API, by their address, and the model used when none is typed. */
+    const PROVIDERS: Record<string, { address: string; model?: string }> = {
+      openai: { address: 'https://api.openai.com/v1', model: 'gpt-5.4-mini' },
+      gemini: { address: 'https://generativelanguage.googleapis.com/v1beta/openai/' },
+      groq: { address: 'https://api.groq.com/openai/v1' },
+      openrouter: { address: 'https://openrouter.ai/api/v1' },
+      mistral: { address: 'https://api.mistral.ai/v1' },
+      deepseek: { address: 'https://api.deepseek.com/v1' },
+      together: { address: 'https://api.together.xyz/v1' },
+    };
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+
+    let shown = '';
     const showSettings = () => {
-      const runner = value('runner') || form.querySelector<HTMLInputElement>('input[name=runner]:checked')?.value;
+      const runner = value('runner');
+      const keyed = runner !== 'pattern' && runner !== 'ollama';
       for (const panel of form.querySelectorAll<HTMLElement>('.settings')) {
-        panel.hidden = panel.dataset.for !== runner;
+        panel.hidden = panel.dataset.for !== (keyed ? 'keyed' : runner);
       }
+      form.querySelector<HTMLElement>('[data-only=other]')!.hidden = runner !== 'other';
+      if (runner !== shown) {
+        // A key or model typed for one provider is never sent to the next.
+        field('apiKey').value = '';
+        field('model').value = '';
+        shown = runner;
+      }
+      field('model').placeholder =
+        runner === 'anthropic' ? 'claude-haiku-5-5' : (PROVIDERS[runner]?.model ?? 'As the provider writes it');
+      const host = runner === 'anthropic' ? 'api.anthropic.com' : PROVIDERS[runner]?.address.split('/')[2];
+      form.querySelector<HTMLElement>('.host')!.textContent = host ?? 'the address above';
     };
     form.addEventListener('change', showSettings);
     showSettings();
@@ -239,7 +233,7 @@ Card number 4111 1111 1111 1111</textarea>
         status.textContent = 'Type at least one fact.';
         return;
       }
-      const runner = form.querySelector<HTMLInputElement>('input[name=runner]:checked')?.value;
+      const runner = value('runner');
 
       if (runner === 'pattern') {
         show(
@@ -255,27 +249,23 @@ Card number 4111 1111 1111 1111</textarea>
       }
 
       let model: ClassifierModel;
-      if (runner === 'openai') {
-        if (!value('openaiKey')) {
-          status.textContent = 'Paste an OpenAI API key first.';
+      if (runner !== 'ollama') {
+        const address = runner === 'other' ? value('baseUrl') : PROVIDERS[runner]?.address;
+        const name =
+          value('model') || (runner === 'anthropic' ? 'claude-haiku-5-5' : PROVIDERS[runner]?.model);
+        if ((runner === 'other' && !address) || !value('apiKey') || !name) {
+          status.textContent =
+            runner === 'other' && !address
+              ? 'Give the provider’s address first.'
+              : !value('apiKey')
+                ? 'Paste your API key first.'
+                : 'Type the model’s name, as the provider writes it.';
           return;
         }
-        model = openAIOverFetch(value('openaiKey'), value('openaiModel') || 'gpt-5.4-mini');
-      } else if (runner === 'anthropic') {
-        if (!value('anthropicKey')) {
-          status.textContent = 'Paste an Anthropic API key first.';
-          return;
-        }
-        model = anthropicOverFetch(
-          value('anthropicKey'),
-          value('anthropicModel') || 'claude-haiku-5-5',
-        );
-      } else if (runner === 'other') {
-        if (!value('otherUrl') || !value('otherKey') || !value('otherModel')) {
-          status.textContent = 'Give the provider’s address, your key and the model’s name first.';
-          return;
-        }
-        model = openAIOverFetch(value('otherKey'), value('otherModel'), value('otherUrl'));
+        model =
+          runner === 'anthropic'
+            ? anthropicOverFetch(value('apiKey'), name)
+            : openAIOverFetch(value('apiKey'), name, address);
       } else {
         model = ollamaModel({
           model: value('ollamaModel') || 'qwen3:4b-instruct-2507-q4_K_M',
@@ -314,13 +304,16 @@ Card number 4111 1111 1111 1111</textarea>
     display: grid;
     gap: 0.35rem;
   }
-  .field span,
-  .choice legend {
+  .field[hidden] {
+    display: none;
+  }
+  .field > span {
     font-weight: 600;
     color: var(--sl-color-white);
   }
   textarea,
-  input:not([type='radio']) {
+  select,
+  input {
     font: inherit;
     padding: 0.55rem 0.7rem;
     border: 1px solid var(--sl-color-gray-5);
@@ -332,18 +325,6 @@ Card number 4111 1111 1111 1111</textarea>
     font-family: var(--sl-font-mono);
     font-size: 0.9rem;
     resize: vertical;
-  }
-  .choice {
-    display: grid;
-    gap: 0.4rem;
-    border: none;
-    padding: 0;
-    margin: 0;
-  }
-  .choice label {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
   }
   .settings {
     display: grid;

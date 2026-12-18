@@ -133,9 +133,39 @@ export function publicOrigin(value: string): string | undefined {
 }
 
 /**
- * Reads the model fields of a form: `openai`, `anthropic`, `other` (another provider's
- * OpenAI-compatible API) or `own` (a server of your own). An empty model name means the
- * recommended model for OpenAI.
+ * Providers with an OpenAI-compatible API that the model form lists by name, so nobody has to
+ * know their address. Any other is "Another OpenAI-compatible API", with its address typed.
+ */
+export const LISTED_PROVIDERS: readonly { id: string; name: string; address: string }[] = [
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    address: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+  },
+  { id: 'groq', name: 'Groq', address: 'https://api.groq.com/openai/v1' },
+  { id: 'openrouter', name: 'OpenRouter', address: 'https://openrouter.ai/api/v1' },
+  { id: 'mistral', name: 'Mistral', address: 'https://api.mistral.ai/v1' },
+  { id: 'deepseek', name: 'DeepSeek', address: 'https://api.deepseek.com/v1' },
+  { id: 'together', name: 'Together AI', address: 'https://api.together.xyz/v1' },
+];
+
+const withoutSlash = (address: string) => address.replace(/\/+$/, '');
+
+/** The listed provider at an address, if it is one. */
+export function listedProviderAt(baseURL: string | undefined) {
+  return baseURL === undefined
+    ? undefined
+    : LISTED_PROVIDERS.find((listed) => withoutSlash(listed.address) === withoutSlash(baseURL));
+}
+
+/** The Anthropic model used when none is named. */
+export const RECOMMENDED_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+
+/**
+ * Reads the model fields of a form: `openai`, `anthropic`, a listed provider's id, `other`
+ * (another OpenAI-compatible API, its address typed) or `own` (a server of your own). An empty
+ * model name means the recommended model for OpenAI and Anthropic; for the rest, the check asks
+ * the provider which models it has and offers them to choose from.
  * An empty key keeps `previous`'s key when the provider and server are unchanged.
  */
 export function readModelForm(
@@ -143,12 +173,19 @@ export function readModelForm(
   previous?: ModelSettings,
 ): { model: ModelSettings } | { problem: string } {
   const choice = form.provider ?? '';
-  if (choice !== 'openai' && choice !== 'anthropic' && choice !== 'other' && choice !== 'own') {
+  const listed = LISTED_PROVIDERS.find((each) => each.id === choice);
+  if (
+    !listed &&
+    choice !== 'openai' &&
+    choice !== 'anthropic' &&
+    choice !== 'other' &&
+    choice !== 'own'
+  ) {
     return { problem: 'Choose who provides the model.' };
   }
   const provider = choice === 'anthropic' ? 'anthropic' : 'openai';
   const addressed = choice === 'own' || choice === 'other';
-  const baseURL = addressed ? (form.baseUrl ?? '').trim() : '';
+  const baseURL = listed ? listed.address : addressed ? (form.baseUrl ?? '').trim() : '';
   if (addressed) {
     try {
       const url = new URL(baseURL);
@@ -168,16 +205,12 @@ export function readModelForm(
   if (!id && choice === 'openai') {
     id = RECOMMENDED_MODEL.id;
   }
-  // A server of your own may be left without a name: the check asks it which models it has.
-  if ((!id && choice !== 'own') || id.length > 200) {
-    return {
-      problem:
-        id.length > 200
-          ? 'That model name is too long.'
-          : choice === 'anthropic'
-            ? 'Give the name of the Anthropic model, such as claude-haiku-5-5.'
-            : 'Give the model’s name, as the provider writes it.',
-    };
+  if (!id && choice === 'anthropic') {
+    id = RECOMMENDED_ANTHROPIC_MODEL;
+  }
+  // Any other may be left without a name: the check asks it which models it has.
+  if (id.length > 200) {
+    return { problem: 'That model name is too long.' };
   }
   let apiKey = (form.apiKey ?? '').trim() || undefined;
   const sameProvider =
@@ -188,8 +221,9 @@ export function readModelForm(
     apiKey = previous.apiKey;
   }
   if (!apiKey && choice !== 'own') {
-    const whose =
-      choice === 'other'
+    const whose = listed
+      ? `your ${listed.name}`
+      : choice === 'other'
         ? 'the provider’s'
         : choice === 'openai'
           ? 'your OpenAI'
@@ -239,6 +273,10 @@ export function modelHost(baseURL: string): string {
 /** What the pages say about a model. Never includes the key. */
 export function describeModel(model: ModelSettings): string {
   if (model.baseURL) {
+    const listed = listedProviderAt(model.baseURL);
+    if (listed) {
+      return `${model.id} from ${listed.name}`;
+    }
     return isLocalModel(model.baseURL)
       ? `${model.id} on your own server at ${model.baseURL}`
       : `${model.id} at ${modelHost(model.baseURL)}`;
