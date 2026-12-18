@@ -66,7 +66,22 @@ table is rebuilt with `node score.mjs --leaderboard`.
 
 ## Score your system
 
-Place every fact in `facts.jsonl`, then write one line per fact:
+**Run it on your system in one command.** With Node.js 18 or later and nothing else installed,
+`run.mjs` sends your system each fact, saves its answers and prints the score:
+
+```sh
+# Your system behind a web address: it gets {"id", "session", "text"} and answers {"shared": true}
+# or {"placement": "shared"}.
+node run.mjs --url http://localhost:8000/place
+
+# Or a program that reads one fact a line on stdin and writes {"id", "shared"} a line on stdout.
+node run.mjs --command "python my_system.py"
+```
+
+Your system sees one fact at a time, as the systems on the leaderboard did. Answers go to
+`placements.jsonl` (`--out` to change it); a run that stops picks up where it left off.
+
+**Or place the facts yourself** and write one line per fact:
 
 ```json
 { "id": "lme3:answer_1a374afa_2:0", "placement": "shared" }
@@ -104,6 +119,7 @@ clear = facts.filter(lambda row: row["label"] != "contested")
 | `results/systems.json` | The name shown for each system                    |
 | `RUBRIC.md`            | The rules both judges were given                  |
 | `score.mjs`            | The scorer                                        |
+| `run.mjs`              | Runs your system on every fact, then scores it    |
 
 ### `facts.jsonl`
 

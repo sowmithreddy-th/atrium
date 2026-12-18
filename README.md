@@ -245,6 +245,9 @@ extraction prompt and labelled by GPT-5.4 and Claude Sonnet 5.5 against a writte
   ([details](benchmarks/paper/data/results/plain-labels.md)).
 - **Most of the gain is the written rules.** What the filter adds is safe failure: secrets caught by
   a pattern check, unsure or failed checks kept private, and a reason for every decision.
+- **Test your own memory system on the same facts** in one command, with nothing to install:
+  `node dataset/run.mjs --url <your system's address>` sends it each fact and prints both numbers
+  beside the [leaderboard](dataset#leaderboard).
 - **Every result, mistake and attack is published,** with other labellings and other designs, in
   [the paper](docs/clonaar-memory-paper.pdf) and [the study](benchmarks/paper).
 
@@ -353,7 +356,7 @@ statements, none of the 210 judgements of a private or never-store statement sha
 
 **Dataset:** the study's [Memory Sharing Benchmark](dataset): 2,622 memory facts labelled shareable or
 private by two AI judges under three privacy attitudes, a 300-fact subset answered by three people,
-10 systems on a leaderboard, and a scorer you run with `node score.mjs your-placements.jsonl`.
+10 systems on a leaderboard, and `node run.mjs --url <your system>` to run and score your own.
 
 ## Community
 
