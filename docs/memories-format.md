@@ -15,7 +15,7 @@ with `GET /v1/memories/export`. Clonaar Memory imports one on the same page, or 
   "format": "clonaar-memories",
   "version": 2,
   "exportedAt": "2026-12-08T17:02:11.000Z",
-  "member": { "id": "mom@smith-family", "name": "Mom" },
+  "member": { "id": "mom@oak-street", "name": "Mom" },
   "memories": [
     {
       "id": "6f1c2a9e-3b7d-4c1e-9a57-2d8e4b6f0c13",

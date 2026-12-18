@@ -41,8 +41,8 @@ export function setupPage(
     ? `<p>The server is called <strong>${escapeHtml(input.fixedServerName)}</strong>.</p>`
     : `<div>
     <label for="serverName">Name of this server</label>
-    <input id="serverName" name="serverName" required maxlength="253" value="${value('serverName')}" placeholder="smith-family" autocapitalize="none" spellcheck="false" autocomplete="off">
-    <p class="hint">A short name for your group, such as your family name. It becomes part of everyone’s address, like mom@smith-family, and cannot change later.</p>
+    <input id="serverName" name="serverName" required maxlength="253" value="${value('serverName')}" placeholder="oak-street" autocapitalize="none" spellcheck="false" autocomplete="off">
+    <p class="hint">A short name for your group, such as oak-street. It becomes part of everyone’s address, like ravi@oak-street, and cannot change later.</p>
   </div>`;
   const address = input.fixedPublicUrl
     ? `<p>People reach it at <strong>${escapeHtml(input.fixedPublicUrl)}</strong>.</p>`

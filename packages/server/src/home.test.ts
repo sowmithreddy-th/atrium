@@ -500,8 +500,8 @@ describe('a home’s groups', () => {
     expect(first.headers.get('location')).toBe('/g/the-sharmas?done=started');
     const second = await b.post('/groups', { form, title: 'The  Sharmas!' });
     expect(second.headers.get('location')).toBe('/g/the-sharmas-2?done=started');
-    const own = await b.post('/groups', { form, title: 'Priya’s family and friends' });
-    expect(own.headers.get('location')).toBe('/g/priyas-family-and-friends?done=started');
+    const own = await b.post('/groups', { form, title: 'Priya’s people' });
+    expect(own.headers.get('location')).toBe('/g/priyas-people?done=started');
     const script = await b.post('/groups', { form, title: 'शर्मा परिवार' });
     expect(script.headers.get('location')).toBe('/g/group?done=started');
     expect(groups.state.get('the-sharmas-2')?.title).toBe('The  Sharmas!');
@@ -511,10 +511,10 @@ describe('a home’s groups', () => {
     const { b } = await signedUp('priya');
     const html = await (await b.go('/account')).text();
     const steps = html.slice(html.indexOf('Get started'));
-    expect(steps.indexOf('Invite your family or friends')).toBeLessThan(
+    expect(steps.indexOf('Invite your people')).toBeLessThan(
       steps.indexOf('Connect your assistant'),
     );
-    expect(html).toContain('name="title" value="Priya’s family and friends"');
+    expect(html).toContain('name="title" value="Priya’s people"');
   });
 
   it('shows one group only to its members, never whether others share', async () => {

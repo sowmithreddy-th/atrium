@@ -35,7 +35,7 @@ const askAboutPerson = betaZodTool({
     'Returns what a person chose to share about themselves that bears on the question. ' +
     'Use it before suggesting anything for that person. It returns nothing they kept private.',
   inputSchema: z.object({
-    person: z.string().describe('Their handle or address, such as mom or mom@family.example'),
+    person: z.string().describe('Their handle or address, such as mom or mom@oak-street.example'),
     question: z.string().describe('What you want to know, such as "birthday gift ideas"'),
   }),
   run: async ({ person, question }) => {

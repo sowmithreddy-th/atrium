@@ -84,7 +84,7 @@ function keySection(form: string, key: KeyStatus | undefined): string {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
   <p>Every memory is locked in the database with a key kept in a separate store, apart from the database. Both are kept by the service that runs this server for you.</p>
-  <p>To take your family’s memories elsewhere, each person downloads theirs from their own page; you do not need the key for that.</p>
+  <p>To take everyone’s memories elsewhere, each person downloads theirs from their own page; you do not need the key for that.</p>
   ${download}
 </section>`;
   }
@@ -92,7 +92,7 @@ function keySection(form: string, key: KeyStatus | undefined): string {
     return `<section aria-labelledby="key">
   <h2 id="key">Encryption key</h2>
   <p>Every memory, and the model’s API key, is locked in the database with a key Cloudflare keeps for you in a separate store (Workers KV), apart from the database. Cloudflare keeps both, and the database’s own backups, in your Cloudflare account.</p>
-  <p>To move your family’s memories elsewhere, use each person’s download on their own page; you do not need the key for that.</p>
+  <p>To move everyone’s memories elsewhere, use each person’s download on their own page; you do not need the key for that.</p>
   ${download}
 </section>`;
   }

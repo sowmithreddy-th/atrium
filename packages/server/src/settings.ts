@@ -110,7 +110,7 @@ export function checkServerName(input: string): { name: string } | { problem: st
   } catch {
     return {
       problem:
-        'Use lowercase letters, numbers and dashes, with dots between parts, such as smith-family or family.example.com.',
+        'Use lowercase letters, numbers and dashes, with dots between parts, such as oak-street or memory.example.com.',
     };
   }
 }

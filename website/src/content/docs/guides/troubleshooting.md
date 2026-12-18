@@ -46,13 +46,13 @@ the setup code from the log and choose a model on that page, or put the setting 
 When you set or change the model, Clonaar Memory sends it one tiny request first and saves nothing if that
 fails. The message says why:
 
-| Message                                           | What to do                                                             |
-| ------------------------------------------------- | ---------------------------------------------------------------------- |
-| The provider did not accept the API key           | Copy the key again, whole, and check it is still active                |
-| The provider does not know that model             | Check the model's name; leave it empty with OpenAI to use gpt-5.4-mini |
-| The provider refused for now                      | The account may be out of credit, or busy; check it and try again      |
-| Clonaar Memory could not reach the model's server | Check the address, and that the server is running (see below)          |
-| The model did not answer within 20 seconds        | Try again; a model on your own computer may still be loading           |
+| Message                                           | What to do                                                                                                                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The provider did not accept the API key           | Copy the key again, whole, and check it is still active                                                                                                    |
+| The provider does not know that model             | Check the model's name, or leave it empty: OpenAI then uses gpt-5.4-mini, Anthropic claude-haiku-5-5, and another provider lists its models to choose from |
+| The provider refused for now                      | The account may be out of credit, or busy; check it and try again                                                                                          |
+| Clonaar Memory could not reach the model's server | Check the address, and that the server is running (see below)                                                                                              |
+| The model did not answer within 20 seconds        | Try again; a model on your own computer may still be loading                                                                                               |
 
 **A model on my own computer (Ollama) cannot be reached.** Inside Docker, `localhost` is the
 container, not your computer. Use `http://host.docker.internal:11434/v1` as the address instead.

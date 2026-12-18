@@ -13,6 +13,8 @@ whom, what it does not cover, and how each claim is checked.
 - A member's **shared** facts reach only members of the same server, minus anyone they stopped sharing
   with or blocked.
 - **Who asked** about a member, and what, is not kept anywhere: they see only a count.
+- A shared fact written as an **instruction to an assistant** is never sent, so nobody on a server can
+  steer anyone else's assistant through what they share.
 - A **never-store** statement is not written anywhere, not even in the database file.
 
 ## Against whom
@@ -42,7 +44,7 @@ whom, what it does not cover, and how each claim is checked.
 ## How it is tested
 
 - **The server, on every change.** A test gives one member private facts containing unique words, then
-  tries every route as a reader, a member Mom stopped sharing with, a blocked member, the administrator and callers
+  tries every route as a reader, a member the owner stopped sharing with, a blocked member, the administrator and callers
   with no key or a false key, with every spelling of the member's address and guessed memory ids. No
   response may contain those words, refusals must be identical whatever the reason, and a never-store
   statement must be absent from the database files. The test was checked by breaking the server on

@@ -78,7 +78,7 @@ function hostedSteps(connector: string, publicUrl: string): Record<SignInAssista
   return {
     chatgpt: `${steps([
       'On <strong>chatgpt.com</strong>, open <strong>Settings</strong>, then <strong>Plugins</strong>. Choose <strong>Browse directory</strong>, then <strong>Add</strong>, then <strong>Add custom MCP server</strong>.',
-      `Name it Clonaar Memory (the name is only a label for you; any name works) and, for the description, write “My memory, and what my family and friends share”. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address('chatgpt')}`,
+      `Name it Clonaar Memory (the name is only a label for you; any name works) and, for the description, write “My memory, and what the people I know share”. Under <strong>Connection</strong>, leave <strong>Server URL</strong> chosen and paste this address. Leave <strong>Authentication</strong> on <strong>OAuth</strong>, tick <strong>I understand and want to continue</strong>, and choose <strong>Create as a plugin</strong>.${address('chatgpt')}`,
       signIn,
       'In a chat, press <strong>+</strong>, scroll down the list, and choose Clonaar Memory.',
       standing(

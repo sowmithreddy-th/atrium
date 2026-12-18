@@ -13,7 +13,7 @@ const memories = (n: number) => `Memories (${n.toLocaleString('en-US')})`;
 
 export const GROUP_NOTICES = {
   started:
-    'Your group is started. Send its link to everyone you want in it: one message to the family chat is enough.',
+    'Your group is started. Send its link to everyone you want in it: one message to your group chat is enough.',
   'new-link': 'Here is a new link. The old one no longer works.',
   joined: 'You are in. They can now see what you share with them, and you can see what they share.',
   'sharing-on': 'You share with this group now.',
@@ -109,7 +109,7 @@ ${status(input.notice, input.problem)}
 </section>
 <section aria-labelledby="start">
   <h2 id="start">Start a group</h2>
-  <p>For your family, your friends: one for each set of people. You can be in as many as you like.</p>
+  <p>One for each set of people you choose with: the people you live with, eat out with or travel with. You can be in as many as you like.</p>
   <form method="post" action="/groups" class="stack">
     ${formToken(input.form)}
     <div>

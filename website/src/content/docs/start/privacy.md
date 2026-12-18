@@ -15,6 +15,8 @@ This page says, in plain words, what happens to what you tell Clonaar Memory. Th
   and a few deeply personal matters are not saved at all, not even in the database file.
 - **It never lets anyone outside your server read you.** Only the people invited to your server
   can, and you can stop sharing with any one of them, or block them, at any time.
+- **It never sends more than a question needs.** Someone's assistant gets only the shared facts that
+  bear on what they asked, and a shared fact written as an instruction to an assistant is never sent.
 - **It never tells someone why they were refused.** Not allowed, blocked or no such person all get
   the same answer, so blocking someone is invisible to them.
 - **It never sends anything about you home.** No names, no memories, no usage data, and no account
@@ -37,7 +39,7 @@ Your facts are stored in one database file on the server your group runs. Two th
 - **Each fact you save goes to the model the server uses**, once, so the filter can place it. Choose a
   model on your own computer, such as Ollama, and nothing leaves at all.
 - **Shared facts go to the assistants of the people who may read you**, when they ask. What their assistant
-  does with them afterwards is up to them, as with anything you tell a friend.
+  does with them afterwards is up to them, as with anything you tell someone.
 
 Once a day, on a day it is used, Clonaar Memory also downloads one small public file from GitHub to see
 whether a newer version is out, and the administration page says so. It sends nothing about anyone:

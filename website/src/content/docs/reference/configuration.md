@@ -16,7 +16,7 @@ start, and says which setting is wrong, if one is invalid.
 
 | Variable                 | Default                                  | Meaning                                                                                    |
 | ------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `CLONAAR_SERVER_NAME`    |                                          | The host name in member addresses, such as `family.example`                                |
+| `CLONAAR_SERVER_NAME`    |                                          | The host name in member addresses, such as `oak-street.example`                            |
 | `CLONAAR_PUBLIC_URL`     |                                          | The HTTPS address members use; turns on sign-in for hosted assistants                      |
 | `CLONAAR_ADMIN_TOKEN`    |                                          | At least 32 characters; lets scripts use the admin API                                     |
 | `CLONAAR_DATABASE`       | `clonaar-memory.db`                      | Path of the SQLite file (`/data/clonaar-memory.db` in the container)                       |
@@ -86,7 +86,8 @@ See the [MCP connector reference](../mcp/) for what each list controls.
 | Statements per save            | 50                               |
 | Characters per statement       | 1,000                            |
 | Request body                   | 256 KB                           |
-| Memories returned per answer   | 25 (10 by default)               |
+| Memories returned per answer   | 25 (5 by default)                |
+| People asked about at once     | 6                                |
 | Password                       | 12 to 200 characters             |
 | Wrong passwords before a pause | 5, then 30 s, doubling to 15 min |
 | Sign-in or invitation link     | 7 days, used once                |

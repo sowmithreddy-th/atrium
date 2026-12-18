@@ -55,7 +55,7 @@ Any setting can be fixed with an environment variable instead, or in a `.env` fi
 
 | Variable                 | Default             | Meaning                                                          |
 | ------------------------ | ------------------- | ---------------------------------------------------------------- |
-| `CLONAAR_SERVER_NAME`    |                     | The host name in member addresses, such as `family.example`      |
+| `CLONAAR_SERVER_NAME`    |                     | The host name in member addresses, such as `oak-street.example`  |
 | `CLONAAR_PUBLIC_URL`     |                     | The HTTPS address members use; turns on assistant sign-in        |
 | `CLONAAR_MODEL_PROVIDER` |                     | `anthropic` or `openai`                                          |
 | `CLONAAR_MODEL`          |                     | The model the filter uses; required with the provider            |

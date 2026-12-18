@@ -11,7 +11,7 @@ once, when it is created; the server keeps only its hash.
 The administrator routes take an administrator's own access key, or the admin token set in
 `CLONAAR_ADMIN_TOKEN`, for scripts. Until the server is set up, every route answers `not_set_up`.
 
-A person is named by their handle (`mom`) or their full address (`mom@family.example`).
+A person is named by their handle (`mom`) or their full address (`mom@oak-street.example`).
 
 ## Errors
 
@@ -117,7 +117,7 @@ Without a question, the newest come first:
 
 ```json
 {
-  "about": { "id": "mom@family.example", "displayName": "Mom", "createdAt": "…" },
+  "about": { "id": "mom@oak-street.example", "displayName": "Mom", "createdAt": "…" },
   "memories": [{ "id": "…", "text": "Is getting back into gardening", "createdAt": "…" }],
   "guidance": "Answer from what Mom shared, keeping three things apart…"
 }

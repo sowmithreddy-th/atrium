@@ -21,7 +21,7 @@ examples:
 ```sh
 export CLONAAR_ADMIN_TOKEN=$(openssl rand -hex 32)
 docker run --rm -p 127.0.0.1:8080:8080 \
-  -e CLONAAR_SERVER_NAME=family.example -e CLONAAR_ADMIN_TOKEN \
+  -e CLONAAR_SERVER_NAME=oak-street.example -e CLONAAR_ADMIN_TOKEN \
   -e CLONAAR_MODEL_PROVIDER=openai -e CLONAAR_MODEL=gpt-5.4-mini -e OPENAI_API_KEY \
   ghcr.io/sowmithreddy-th/clonaar-memory
 ```
@@ -45,7 +45,7 @@ To run the server from this repository instead, for example with your own change
 pnpm install
 pnpm build
 export CLONAAR_ADMIN_TOKEN=$(openssl rand -hex 32)
-CLONAAR_SERVER_NAME=family.example CLONAAR_MODEL_PROVIDER=openai CLONAAR_MODEL=gpt-5.4-mini \
+CLONAAR_SERVER_NAME=oak-street.example CLONAAR_MODEL_PROVIDER=openai CLONAAR_MODEL=gpt-5.4-mini \
   node packages/server/dist/main.js
 ```
 

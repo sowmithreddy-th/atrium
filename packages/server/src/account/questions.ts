@@ -79,7 +79,7 @@ function answerForm(
 const GROUPS: Readonly<Record<QuestionGroup, { title: string; why: string }>> = {
   likes: {
     title: 'What you like',
-    why: 'What family and friends most often ask their assistant about you: gifts, food, places, what to recommend.',
+    why: 'What the people who know you most often ask their assistant about you: gifts, food, places, what to recommend.',
   },
   decides: {
     title: 'How you decide',
@@ -179,7 +179,7 @@ export function questionsSection(
 
   return `<section aria-labelledby="questions" data-swap="questions">
   <h2 id="questions">Questions for you</h2>
-  <p>Each answer helps your family's and friends' assistants know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
+  <p>Each answer helps the assistants of the people who know you, and is placed shared or private like any memory. Answer any you like, one at a time.</p>
   <p class="meta" data-swap="questions-progress">${done === 0 ? `${QUESTIONS.length} questions` : left === 0 ? `All ${QUESTIONS.length} answered` : `${done} of ${QUESTIONS.length} answered`}</p>
   ${now}
   <div data-swap="questions-answers">${items.length > 0 ? `<details class="more"><summary>Your answers (${items.length})</summary><ul class="items">${items.join('')}</ul></details>` : ''}</div>

@@ -1,7 +1,7 @@
 ---
 
 title: Run a server
-description: Run Clonaar Memory for your family or friends, with HTTPS, backups and updates.
+description: Run Clonaar Memory for your people, with HTTPS, backups and updates.
 ---
 
 A Clonaar Memory server is one process and one SQLite file. This guide covers running it for real: where the
@@ -15,7 +15,7 @@ yours: they can reach Clonaar Memory only at a public HTTPS address, such as `ht
 
 | Where                                                       | Assistants that can connect            | Best for                      | What to know                                                                          |
 | ----------------------------------------------------------- | -------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------- |
-| [Cloudflare, free](#on-cloudflare-free)                     | All of them                            | Most families and friends     | Free, always on, HTTPS included, nothing to install. Updates itself.                  |
+| [Cloudflare, free](#on-cloudflare-free)                     | All of them                            | Most groups                   | Free, always on, HTTPS included, nothing to install. Updates itself.                  |
 | [A hosting service](#on-a-hosting-service)                  | All of them                            | Running the Docker image      | Always on, with HTTPS included. Costs a few dollars a month.                          |
 | [A computer at home, with a tunnel](#on-a-computer-at-home) | All of them                            | Keeping the data in your home | Free. The computer must stay on and awake, or assistants cannot reach Clonaar Memory. |
 | [Your own computer only](#start-it)                         | None; you use your Clonaar Memory page | Trying it out                 | Nothing outside the computer can reach it.                                            |
@@ -75,7 +75,7 @@ also sets up your setup code, the store for the encryption key and the weekly up
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sowmithreddy-th/clonaar-memory-cloudflare)
 
 3. **Fill in the form.** Keep the name `clonaar-memory` (if your GitHub already has a repository called
-   `clonaar-memory`, choose another, such as `clonaar-memory-family`). Leave **KEYS** on **create new**. In
+   `clonaar-memory`, choose another, such as `clonaar-memory-oak-street`). Leave **KEYS** on **create new**. In
    **CLONAAR_SETUP_CODE**, make up a code of at least 12 characters, such as `blue-river-lamp-42`,
    and write it down. **Switch Preview builds off**: it is on at first, and would put up test copies
    of your server. Leave **Cloudflare Access** off: it would stop ChatGPT and Claude reaching it.
@@ -86,11 +86,11 @@ also sets up your setup code, the store for the encryption key and the weekly up
    Open it in a new browser tab, so the Cloudflare page stays open behind it.
 6. **Set it up.** Type your setup code, give your server a name, choose the model that sorts facts
    and paste its key, and create your own account. The web address is filled in for you. Then
-   invite your family from the administration page.
+   invite your people from the administration page.
 
 The whole server runs in one [Durable Object](https://developers.cloudflare.com/durable-objects/),
 with the memories in its own SQLite database, locked with a key Cloudflare keeps for you apart from
-them in Workers KV. A family uses a small part of the free plan: each request takes a few
+them in Workers KV. A group of people uses a small part of the free plan: each request takes a few
 milliseconds of processor time, and passwords are turned into keys in each person's browser, so
 signing in costs the server almost nothing.
 

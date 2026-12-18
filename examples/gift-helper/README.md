@@ -3,7 +3,7 @@
 [`src/index.ts`](src/index.ts) is a Claude assistant that knows your people, but only what they
 chose to share. It gives Claude two tools backed by Clonaar Memory:
 
-- `list_people`: who the user may read, so "Mom" can be matched to `mom@family.example`.
+- `list_people`: who the user may read, so "Mom" can be matched to `mom@oak-street.example`.
 - `ask_about_person`: what that person shared that bears on the question (its own tool, made over the HTTP API; the connector's is `ask_about_people`).
 
 Ask it for a gift idea and it looks the person up before answering, says which shared fact each

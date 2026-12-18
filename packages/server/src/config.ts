@@ -34,7 +34,7 @@ const optional = <T extends z.ZodType>(schema: T) =>
 const schema = z.object({
   CLONAAR_SERVER_NAME: optional(z.string()).refine(
     (value) => value === undefined || 'name' in checkServerName(value),
-    { error: 'must be a host name such as family.example' },
+    { error: 'must be a host name such as oak-street.example' },
   ),
   CLONAAR_ADMIN_TOKEN: optional(
     z.string().min(32, 'must be at least 32 characters (try `openssl rand -hex 32`)'),

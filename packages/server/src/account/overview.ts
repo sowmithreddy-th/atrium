@@ -57,24 +57,24 @@ function homeInvite(home: NonNullable<OverviewInput['home']>): Step {
   const withOthers = home.groups.some((group) => (group.members ?? 1) > 1);
   const first = home.groups[0];
   const detail =
-    'One link for everyone: send it to your family chat. Once they join, your assistants can ask about each other.';
+    'One link for everyone: send it to your group chat. Once they join, your assistants can ask about each other.';
   return first
     ? {
         done: withOthers,
-        title: 'Invite your family or friends',
+        title: 'Invite your people',
         detail,
         href: `/g/${encodeURIComponent(first.name)}#invite`,
         cta: 'Get the link',
       }
     : {
         done: false,
-        title: 'Invite your family or friends',
+        title: 'Invite your people',
         detail,
         href: '/groups',
         cta: 'Get the link',
         post: '/groups',
-        // The first name alone: "Asha’s family and friends", not "Asha Rao’s …".
-        fields: { title: `${home.name.trim().split(/\s+/)[0] || home.name}’s family and friends` },
+        // The first name alone: "Asha’s people", not "Asha Rao’s …".
+        fields: { title: `${home.name.trim().split(/\s+/)[0] || home.name}’s people` },
       };
 }
 
