@@ -212,12 +212,14 @@ When the model is unsure or fails, the fact stays private. On `gpt-5.4-mini` it 
 per 1,000 facts and about a second per batch of up to eight.
 
 - **No code:** try it in the browser on the [playground](https://sowmithreddy-th.github.io/clonaar-memory/start/playground/).
-- **From a terminal:** `npx @clonaar/filter "Is interviewing at other companies"` uses OpenAI when
-  `OPENAI_API_KEY` is set, else a local model through Ollama.
+- **From a terminal:** `npx @clonaar/filter "Is interviewing at other companies"` uses OpenAI or
+  Anthropic when its key is set, else a local model through Ollama. `--base-url` takes any other
+  provider with an OpenAI-compatible API, such as Google Gemini, Groq or OpenRouter.
 - **No API key:** `ollamaModel({ model: 'qwen3:4b-instruct-2507-q4_K_M' })` from
   `@clonaar/filter/ollama` runs on your own computer ([example](examples/filter-only)).
-- **Your stack:** ready for Anthropic, the [Vercel AI SDK](packages/filter#vercel-ai-sdk) and
-  [LangChain](packages/filter#langchain), each one import away.
+- **Your stack:** ready for OpenAI, Anthropic, the [Vercel AI SDK](packages/filter#vercel-ai-sdk)
+  (Google, Mistral and more) and [LangChain](packages/filter#langchain), each one import away. Any
+  OpenAI-compatible API works through `openAIModel` with a `baseURL`.
 - **Python:** the same filter, same prompts, in `pip install clonaar-memory`
   ([`clonaar_memory.filter`](python#the-privacy-filter-in-your-own-app)).
 

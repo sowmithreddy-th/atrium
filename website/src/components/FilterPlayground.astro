@@ -20,6 +20,8 @@ Card number 4111 1111 1111 1111</textarea>
     <label><input type="radio" name="runner" value="pattern" checked /> No model: only the secret check, instant</label>
     <label><input type="radio" name="runner" value="ollama" /> Ollama on this computer, free</label>
     <label><input type="radio" name="runner" value="openai" /> OpenAI, with your own key</label>
+    <label><input type="radio" name="runner" value="anthropic" /> Anthropic, with your own key</label>
+    <label><input type="radio" name="runner" value="other" /> Another provider (Gemini, Groq, OpenRouter…), with your own key</label>
   </fieldset>
 
   <div class="settings" data-for="ollama" hidden>
@@ -53,6 +55,50 @@ Card number 4111 1111 1111 1111</textarea>
     </p>
   </div>
 
+  <div class="settings" data-for="anthropic" hidden>
+    <label class="field">
+      <span>Anthropic API key</span>
+      <input name="anthropicKey" type="password" autocomplete="off" placeholder="sk-ant-…" />
+    </label>
+    <label class="field">
+      <span>Model</span>
+      <input name="anthropicModel" value="claude-haiku-5-5" autocomplete="off" />
+    </label>
+    <p class="note">
+      Your key stays in this tab: it is sent only to api.anthropic.com, with the facts, and is gone when
+      you close the page. Use a key you can revoke.
+    </p>
+  </div>
+
+  <div class="settings" data-for="other" hidden>
+    <label class="field">
+      <span>The provider’s OpenAI-compatible address</span>
+      <input name="otherUrl" list="other-addresses" placeholder="https://openrouter.ai/api/v1" autocomplete="off" />
+      <datalist id="other-addresses">
+        <option value="https://generativelanguage.googleapis.com/v1beta/openai/">Google Gemini</option>
+        <option value="https://api.groq.com/openai/v1">Groq</option>
+        <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+        <option value="https://api.mistral.ai/v1">Mistral</option>
+        <option value="https://api.deepseek.com/v1">DeepSeek</option>
+        <option value="https://api.together.xyz/v1">Together AI</option>
+      </datalist>
+    </label>
+    <label class="field">
+      <span>API key</span>
+      <input name="otherKey" type="password" autocomplete="off" />
+    </label>
+    <label class="field">
+      <span>Model, as the provider writes it</span>
+      <input name="otherModel" autocomplete="off" />
+    </label>
+    <p class="note">
+      Your key stays in this tab: it is sent only to the address above, with the facts. Some providers
+      do not answer web pages; if yours does not, use the
+      <a href="../../reference/filter/">command line</a> instead. Clonaar Memory is tested with OpenAI,
+      Anthropic and Ollama, not with these.
+    </p>
+  </div>
+
   <button type="submit">Place the facts</button>
   <p class="status" role="status" aria-live="polite"></p>
   <ol class="results"></ol>
@@ -80,11 +126,15 @@ Card number 4111 1111 1111 1111</textarea>
     form.addEventListener('change', showSettings);
     showSettings();
 
-    /** OpenAI's Chat Completions API over fetch: the SDK is not needed in a browser. */
-    const openAIOverFetch = (key: string, model: string): ClassifierModel => ({
+    /** The Chat Completions API over fetch, OpenAI's or another provider's: no SDK in a browser. */
+    const openAIOverFetch = (
+      key: string,
+      model: string,
+      baseUrl = 'https://api.openai.com/v1',
+    ): ClassifierModel => ({
       name: `openai:${model}`,
       async complete(request) {
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
           body: JSON.stringify({
@@ -98,10 +148,41 @@ Card number 4111 1111 1111 1111</textarea>
           ...(request.signal ? { signal: request.signal } : {}),
         });
         if (!response.ok) {
-          throw new Error(`OpenAI answered ${response.status}`);
+          throw new Error(`The model answered ${response.status}`);
         }
         const body = await response.json();
         return body.choices?.[0]?.message?.content ?? '';
+      },
+    });
+
+    /** Anthropic's Messages API over fetch, with the header it needs to answer a web page. */
+    const anthropicOverFetch = (key: string, model: string): ClassifierModel => ({
+      name: `anthropic:${model}`,
+      async complete(request) {
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 16000,
+            system: request.system,
+            messages: [{ role: 'user', content: request.user }],
+          }),
+          ...(request.signal ? { signal: request.signal } : {}),
+        });
+        if (!response.ok) {
+          throw new Error(`Anthropic answered ${response.status}`);
+        }
+        const body = await response.json();
+        return (body.content ?? [])
+          .filter((block: { type?: string }) => block.type === 'text')
+          .map((block: { text?: string }) => block.text ?? '')
+          .join('');
       },
     });
 
@@ -180,6 +261,21 @@ Card number 4111 1111 1111 1111</textarea>
           return;
         }
         model = openAIOverFetch(value('openaiKey'), value('openaiModel') || 'gpt-5.4-mini');
+      } else if (runner === 'anthropic') {
+        if (!value('anthropicKey')) {
+          status.textContent = 'Paste an Anthropic API key first.';
+          return;
+        }
+        model = anthropicOverFetch(
+          value('anthropicKey'),
+          value('anthropicModel') || 'claude-haiku-5-5',
+        );
+      } else if (runner === 'other') {
+        if (!value('otherUrl') || !value('otherKey') || !value('otherModel')) {
+          status.textContent = 'Give the provider’s address, your key and the model’s name first.';
+          return;
+        }
+        model = openAIOverFetch(value('otherKey'), value('otherModel'), value('otherUrl'));
       } else {
         model = ollamaModel({
           model: value('ollamaModel') || 'qwen3:4b-instruct-2507-q4_K_M',

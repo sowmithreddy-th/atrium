@@ -73,6 +73,8 @@ const schema = z.object({
   CLONAAR_OAUTH_REDIRECT_DOMAINS: namedHosts(DEFAULT_REDIRECT_DOMAINS),
   ANTHROPIC_API_KEY: optional(z.string()),
   OPENAI_API_KEY: optional(z.string()),
+  /** The model's key whatever the provider: Gemini's, Groq's or OpenRouter's as well. */
+  CLONAAR_MODEL_API_KEY: optional(z.string()),
 });
 
 /**
@@ -98,19 +100,24 @@ const withModel = schema.superRefine((values, context) => {
       message: 'is required when CLONAAR_MODEL_PROVIDER is set: the model id the filter uses',
     });
   }
-  if (provider === 'anthropic' && !values.ANTHROPIC_API_KEY) {
+  if (provider === 'anthropic' && !values.CLONAAR_MODEL_API_KEY && !values.ANTHROPIC_API_KEY) {
     context.addIssue({
       code: 'custom',
-      path: ['ANTHROPIC_API_KEY'],
-      message: 'is required when CLONAAR_MODEL_PROVIDER is anthropic',
+      path: ['CLONAAR_MODEL_API_KEY'],
+      message: 'or ANTHROPIC_API_KEY is required when CLONAAR_MODEL_PROVIDER is anthropic',
     });
   }
-  if (provider === 'openai' && !values.CLONAAR_MODEL_BASE_URL && !values.OPENAI_API_KEY) {
+  if (
+    provider === 'openai' &&
+    !values.CLONAAR_MODEL_BASE_URL &&
+    !values.CLONAAR_MODEL_API_KEY &&
+    !values.OPENAI_API_KEY
+  ) {
     context.addIssue({
       code: 'custom',
-      path: ['OPENAI_API_KEY'],
+      path: ['CLONAAR_MODEL_API_KEY'],
       message:
-        'is required when CLONAAR_MODEL_PROVIDER is openai, unless CLONAAR_MODEL_BASE_URL is set',
+        'or OPENAI_API_KEY is required when CLONAAR_MODEL_PROVIDER is openai, unless CLONAAR_MODEL_BASE_URL is set',
     });
   }
 });
@@ -164,9 +171,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   let model: ModelSettings | undefined;
   if (values.CLONAAR_MODEL_PROVIDER && values.CLONAAR_MODEL) {
     const apiKey =
-      values.CLONAAR_MODEL_PROVIDER === 'anthropic'
+      values.CLONAAR_MODEL_API_KEY ||
+      (values.CLONAAR_MODEL_PROVIDER === 'anthropic'
         ? values.ANTHROPIC_API_KEY
-        : values.OPENAI_API_KEY;
+        : values.OPENAI_API_KEY);
     model = {
       provider: values.CLONAAR_MODEL_PROVIDER,
       id: values.CLONAAR_MODEL,

@@ -9,10 +9,10 @@ placed; it never decides who may read them, which the server enforces in code.
 
 ## On the setup page
 
-The setup page, and **Change the model** under **Server** on the administration page, offer three
-choices: OpenAI, Anthropic, or a model on your own computer. Each says where the facts go: with
-OpenAI or Anthropic each fact saved is sent to them to be sorted; with your own, nothing leaves your
-server. Clonaar Memory sends the model one tiny request before saving the choice, and says in plain words
+The setup page, and **Change the model** under **Server** on the administration page, offer four
+choices: OpenAI, Anthropic, another provider, or a model on your own computer. Each says where the
+facts go: with OpenAI, Anthropic or another provider each fact saved is sent to them to be sorted;
+with your own, nothing leaves your server. Clonaar Memory sends the model one tiny request before saving the choice, and says in plain words
 what is wrong if it does not answer: the key, the model's name, the credit, or the address.
 
 For a model on your own computer, the model's name can be left empty. Clonaar Memory asks the model server
@@ -25,13 +25,14 @@ without letting them be changed.
 
 ## Settings
 
-| Variable                 | Meaning                                             |
-| ------------------------ | --------------------------------------------------- |
-| `CLONAAR_MODEL_PROVIDER` | `openai` or `anthropic`                             |
-| `CLONAAR_MODEL`          | The model's name                                    |
-| `CLONAAR_MODEL_BASE_URL` | An OpenAI-compatible server, such as a local Ollama |
-| `OPENAI_API_KEY`         | The key, for `openai`; not needed with a base URL   |
-| `ANTHROPIC_API_KEY`      | The key, for `anthropic`                            |
+| Variable                 | Meaning                                                           |
+| ------------------------ | ----------------------------------------------------------------- |
+| `CLONAAR_MODEL_PROVIDER` | `openai` or `anthropic`                                           |
+| `CLONAAR_MODEL`          | The model's name                                                  |
+| `CLONAAR_MODEL_BASE_URL` | Another OpenAI-compatible API, such as Gemini's or a local Ollama |
+| `CLONAAR_MODEL_API_KEY`  | The key, whatever the provider; not needed for a local server     |
+| `OPENAI_API_KEY`         | The key, for `openai`; not needed with a base URL                 |
+| `ANTHROPIC_API_KEY`      | The key, for `anthropic`                                          |
 
 ## Which model
 
@@ -45,6 +46,30 @@ facts.
 Any model you use should be measured the same way before people rely on it. Each benchmark's page
 has a results table of every model measured, built from the runs kept in the repository; a run
 added with `--record` and sent as a pull request puts another model on it.
+
+## Another provider
+
+Any provider with an OpenAI-compatible API works: choose **Another provider** on the setup page, or
+set `CLONAAR_MODEL_PROVIDER=openai` with its address. These are their addresses:
+
+| Provider      | `CLONAAR_MODEL_BASE_URL`                                   |
+| ------------- | ---------------------------------------------------------- |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| Groq          | `https://api.groq.com/openai/v1`                           |
+| OpenRouter    | `https://openrouter.ai/api/v1`                             |
+| Mistral       | `https://api.mistral.ai/v1`                                |
+| DeepSeek      | `https://api.deepseek.com/v1`                              |
+| Together AI   | `https://api.together.xyz/v1`                              |
+
+```sh
+CLONAAR_MODEL_PROVIDER=openai
+CLONAAR_MODEL=<the model's name, as the provider writes it>
+CLONAAR_MODEL_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+CLONAAR_MODEL_API_KEY=<your key from that provider>
+```
+
+Clonaar Memory's results are measured on OpenAI, Anthropic and Ollama models, not on these. Measure
+one with the benchmarks below before people rely on it.
 
 ## A local model
 

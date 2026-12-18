@@ -4,7 +4,10 @@ import { type ClonaarMemoryStore, parsePersonId } from '@clonaar/core';
 export interface ModelSettings {
   readonly provider: 'anthropic' | 'openai';
   readonly id: string;
-  /** An OpenAI-compatible server of your own, such as Ollama. */
+  /**
+   * An OpenAI-compatible API other than OpenAI's: a server of your own, such as Ollama, or another
+   * provider's, such as Google Gemini's or OpenRouter's.
+   */
   readonly baseURL?: string | undefined;
   /** Never logged, shown or returned. */
   readonly apiKey?: string | undefined;
@@ -130,7 +133,9 @@ export function publicOrigin(value: string): string | undefined {
 }
 
 /**
- * Reads the model fields of a form. An empty model name means the recommended model for OpenAI.
+ * Reads the model fields of a form: `openai`, `anthropic`, `other` (another provider's
+ * OpenAI-compatible API) or `own` (a server of your own). An empty model name means the
+ * recommended model for OpenAI.
  * An empty key keeps `previous`'s key when the provider and server are unchanged.
  */
 export function readModelForm(
@@ -138,19 +143,25 @@ export function readModelForm(
   previous?: ModelSettings,
 ): { model: ModelSettings } | { problem: string } {
   const choice = form.provider ?? '';
-  if (choice !== 'openai' && choice !== 'anthropic' && choice !== 'own') {
+  if (choice !== 'openai' && choice !== 'anthropic' && choice !== 'other' && choice !== 'own') {
     return { problem: 'Choose who provides the model.' };
   }
   const provider = choice === 'anthropic' ? 'anthropic' : 'openai';
-  const baseURL = choice === 'own' ? (form.baseUrl ?? '').trim() : '';
-  if (choice === 'own') {
+  const addressed = choice === 'own' || choice === 'other';
+  const baseURL = addressed ? (form.baseUrl ?? '').trim() : '';
+  if (addressed) {
     try {
       const url = new URL(baseURL);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') {
         throw new TypeError();
       }
     } catch {
-      return { problem: 'Give your model server’s address, such as http://localhost:11434/v1.' };
+      return {
+        problem:
+          choice === 'own'
+            ? 'Give your model server’s address, such as http://localhost:11434/v1.'
+            : 'Give the provider’s OpenAI-compatible address, such as https://openrouter.ai/api/v1.',
+      };
     }
   }
   let id = (form.model ?? '').trim();
@@ -161,9 +172,11 @@ export function readModelForm(
   if ((!id && choice !== 'own') || id.length > 200) {
     return {
       problem:
-        choice === 'anthropic'
-          ? 'Give the name of the Anthropic model, such as claude-haiku-5-5.'
-          : 'That model name is too long.',
+        id.length > 200
+          ? 'That model name is too long.'
+          : choice === 'anthropic'
+            ? 'Give the name of the Anthropic model, such as claude-haiku-5-5.'
+            : 'Give the model’s name, as the provider writes it.',
     };
   }
   let apiKey = (form.apiKey ?? '').trim() || undefined;
@@ -175,8 +188,14 @@ export function readModelForm(
     apiKey = previous.apiKey;
   }
   if (!apiKey && choice !== 'own') {
+    const whose =
+      choice === 'other'
+        ? 'the provider’s'
+        : choice === 'openai'
+          ? 'your OpenAI'
+          : 'your Anthropic';
     return {
-      problem: `Paste your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key. Clonaar Memory uses it only to sort facts.`,
+      problem: `Paste ${whose} API key. Clonaar Memory uses it only to sort facts.`,
     };
   }
   return {

@@ -53,22 +53,24 @@ version such as `0.1.0`.
 Any setting can be fixed with an environment variable instead, or in a `.env` file beside
 `compose.yaml`. A fixed setting wins, and the pages show it but cannot change it.
 
-| Variable                 | Default             | Meaning                                                     |
-| ------------------------ | ------------------- | ----------------------------------------------------------- |
-| `CLONAAR_SERVER_NAME`    |                     | The host name in member addresses, such as `family.example` |
-| `CLONAAR_PUBLIC_URL`     |                     | The HTTPS address members use; turns on assistant sign-in   |
-| `CLONAAR_MODEL_PROVIDER` |                     | `anthropic` or `openai`                                     |
-| `CLONAAR_MODEL`          |                     | The model the filter uses; required with the provider       |
-| `CLONAAR_MODEL_BASE_URL` |                     | An OpenAI-compatible server, for example a local Ollama     |
-| `CLONAAR_ADMIN_TOKEN`    |                     | At least 32 characters; lets scripts use the admin API      |
-| `CLONAAR_DATABASE`       | `clonaar-memory.db` | Path of the SQLite file                                     |
-| `CLONAAR_HOST`           | `127.0.0.1`         | Address to listen on                                        |
-| `CLONAAR_PORT`           | `8080`              | Port to listen on                                           |
-| `CLONAAR_HOST_PORT`      | `8080`              | With Docker Compose, the port on your computer              |
-| `CLONAAR_VERSION`        | `latest`            | With Docker Compose, the version to run, such as `0.1`      |
+| Variable                 | Default             | Meaning                                                          |
+| ------------------------ | ------------------- | ---------------------------------------------------------------- |
+| `CLONAAR_SERVER_NAME`    |                     | The host name in member addresses, such as `family.example`      |
+| `CLONAAR_PUBLIC_URL`     |                     | The HTTPS address members use; turns on assistant sign-in        |
+| `CLONAAR_MODEL_PROVIDER` |                     | `anthropic` or `openai`                                          |
+| `CLONAAR_MODEL`          |                     | The model the filter uses; required with the provider            |
+| `CLONAAR_MODEL_BASE_URL` |                     | Another OpenAI-compatible API: Gemini, Groq, OpenRouter, Ollama… |
+| `CLONAAR_ADMIN_TOKEN`    |                     | At least 32 characters; lets scripts use the admin API           |
+| `CLONAAR_DATABASE`       | `clonaar-memory.db` | Path of the SQLite file                                          |
+| `CLONAAR_HOST`           | `127.0.0.1`         | Address to listen on                                             |
+| `CLONAAR_PORT`           | `8080`              | Port to listen on                                                |
+| `CLONAAR_HOST_PORT`      | `8080`              | With Docker Compose, the port on your computer                   |
+| `CLONAAR_VERSION`        | `latest`            | With Docker Compose, the version to run, such as `0.1`           |
 
-The model's key goes in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`; a local OpenAI-compatible server
-may need none. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).
+The model's key goes in `CLONAAR_MODEL_API_KEY`, whatever the provider (`ANTHROPIC_API_KEY` or
+`OPENAI_API_KEY` work too); a local OpenAI-compatible server may need none. Another provider with an
+OpenAI-compatible API, such as Google Gemini, Groq or OpenRouter, is `openai` with its address in
+`CLONAAR_MODEL_BASE_URL`. The lists of assistants that may sign in are in [docs/mcp.md](../../docs/mcp.md).
 
 ## From a script
 

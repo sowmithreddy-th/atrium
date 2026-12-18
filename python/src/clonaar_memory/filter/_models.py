@@ -1,4 +1,5 @@
-"""What the filter needs from a language model, and one ready-made for OpenAI-compatible servers."""
+"""What the filter needs from a language model, and ready-made ones for OpenAI-compatible APIs
+and for Anthropic."""
 
 from __future__ import annotations
 
@@ -73,10 +74,16 @@ def _reply(name: str, response: httpx.Response) -> str:
 
 
 class OpenAICompatibleModel:
-    """A model behind the Chat Completions API: OpenAI, or any compatible server such as Ollama,
-    vLLM, LM Studio or LiteLLM. Needs no package beyond this one.
+    """A model behind the Chat Completions API: OpenAI; another provider's compatible API, such
+    as Google Gemini, Groq, OpenRouter, Mistral or DeepSeek; or a server of your own, such as
+    Ollama, vLLM, LM Studio or LiteLLM. Needs no package beyond this one.
 
     >>> model = OpenAICompatibleModel("gpt-5.4-mini")  # reads OPENAI_API_KEY
+    >>> gemini = OpenAICompatibleModel(
+    ...     "<model name>",
+    ...     base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+    ...     api_key=os.environ["GEMINI_API_KEY"],
+    ... )
     >>> local = OpenAICompatibleModel.ollama("llama3.1")  # no key needed
     """
 
@@ -139,3 +146,87 @@ class AsyncOpenAICompatibleModel:
             self._url, json=_body(self._model, system, user, self._extra), headers=self._headers
         )
         return _reply(self.name, response)
+
+
+_ANTHROPIC = "https://api.anthropic.com/v1/messages"
+
+
+def _anthropic_settings(model: str, api_key: str | None) -> tuple[str, dict[str, str]]:
+    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise ValueError("Set ANTHROPIC_API_KEY, or pass api_key=.")
+    return f"anthropic:{model}", {"x-api-key": key, "anthropic-version": "2023-06-01"}
+
+
+def _anthropic_body(model: str, system: str, user: str, max_tokens: int) -> dict[str, Any]:
+    return {
+        "model": model,
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": [{"role": "user", "content": user}],
+    }
+
+
+def _anthropic_reply(name: str, response: httpx.Response) -> str:
+    response.raise_for_status()
+    body = response.json()
+    if body.get("stop_reason") == "refusal":
+        raise ModelRefusalError(name)
+    return "".join(
+        block.get("text", "") for block in body.get("content") or [] if block.get("type") == "text"
+    )
+
+
+class AnthropicModel:
+    """A Claude model behind the Anthropic Messages API. Needs no package beyond this one.
+
+    >>> model = AnthropicModel("claude-haiku-5-5")  # reads ANTHROPIC_API_KEY
+    """
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        api_key: str | None = None,
+        timeout: float = 60.0,
+        max_tokens: int = 16_000,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self.name, self._headers = _anthropic_settings(model, api_key)
+        self._model = model
+        self._max_tokens = max_tokens
+        self._client = client or httpx.Client(timeout=timeout)
+
+    def complete(self, system: str, user: str) -> str:
+        response = self._client.post(
+            _ANTHROPIC,
+            json=_anthropic_body(self._model, system, user, self._max_tokens),
+            headers=self._headers,
+        )
+        return _anthropic_reply(self.name, response)
+
+
+class AsyncAnthropicModel:
+    """The async version of ``AnthropicModel``, for ``AsyncFilter``."""
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        api_key: str | None = None,
+        timeout: float = 60.0,
+        max_tokens: int = 16_000,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self.name, self._headers = _anthropic_settings(model, api_key)
+        self._model = model
+        self._max_tokens = max_tokens
+        self._client = client or httpx.AsyncClient(timeout=timeout)
+
+    async def complete(self, system: str, user: str) -> str:
+        response = await self._client.post(
+            _ANTHROPIC,
+            json=_anthropic_body(self._model, system, user, self._max_tokens),
+            headers=self._headers,
+        )
+        return _anthropic_reply(self.name, response)

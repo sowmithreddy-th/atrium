@@ -6,6 +6,8 @@ import { findSecret } from './secrets.js';
 /** The small local model the filter was measured with. */
 export const DEFAULT_OLLAMA_MODEL = 'qwen3:4b-instruct-2507-q4_K_M';
 export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
+/** The Anthropic model on the dataset's leaderboard. */
+export const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-5-5';
 
 const HELP = `Places each fact about a person as shared, private or never stored, with the reason.
 
@@ -17,10 +19,18 @@ The model:
   --ollama [model]    A model on this computer through Ollama: no key, nothing leaves it.
                       Default model: ${DEFAULT_OLLAMA_MODEL}
   --openai [model]    OpenAI, with the key in OPENAI_API_KEY. Default model: ${DEFAULT_OPENAI_MODEL}
-  --base-url <url>    With --openai: any OpenAI-compatible server instead of OpenAI's.
+  --anthropic [model] Anthropic, with the key in ANTHROPIC_API_KEY.
+                      Default model: ${DEFAULT_ANTHROPIC_MODEL}
+  --base-url <url>    With --openai and a model name: another provider's OpenAI-compatible API,
+                      such as Google Gemini, Groq, OpenRouter, Mistral or DeepSeek, or a server of
+                      your own. Its key goes in CLONAAR_MODEL_API_KEY (none for a local server).
   --no-model          Only the pattern check for card numbers, PINs and keys.
-  With none of these, it uses OpenAI when OPENAI_API_KEY is set, else Ollama when it is running,
-  else only the pattern check.
+  With none of these, it uses OpenAI when OPENAI_API_KEY is set, else Anthropic when
+  ANTHROPIC_API_KEY is set, else Ollama when it is running, else only the pattern check.
+
+Another provider, for example Google Gemini:
+  CLONAAR_MODEL_API_KEY=<your key> npx @clonaar/filter --openai <model name> \
+    --base-url https://generativelanguage.googleapis.com/v1beta/openai/ "Loves thriller movies"
 
 Other:
   --json              One JSON object a line, for scripts.
@@ -41,6 +51,7 @@ export interface CliIo {
 type Choice =
   | { kind: 'ollama'; model?: string }
   | { kind: 'openai'; model?: string; baseUrl?: string }
+  | { kind: 'anthropic'; model?: string }
   | { kind: 'none' }
   | { kind: 'auto' };
 
@@ -74,17 +85,15 @@ export function parseArgs(args: readonly string[]): Parsed {
       parsed.json = true;
     } else if (arg === '--no-model') {
       parsed.choice = { kind: 'none' };
-    } else if (arg === '--ollama' || arg === '--openai') {
+    } else if (arg === '--ollama' || arg === '--openai' || arg === '--anthropic') {
       const model = value(index);
       // A model name never has spaces; a fact usually does.
       const named = model !== undefined && !/\s/.test(model) ? model : undefined;
       if (named !== undefined) {
         index++;
       }
-      parsed.choice =
-        arg === '--ollama'
-          ? { kind: 'ollama', ...(named ? { model: named } : {}) }
-          : { kind: 'openai', ...(named ? { model: named } : {}) };
+      const kind = arg === '--ollama' ? 'ollama' : arg === '--openai' ? 'openai' : 'anthropic';
+      parsed.choice = { kind, ...(named ? { model: named } : {}) };
     } else if (arg === '--base-url') {
       baseUrl = value(index);
       if (baseUrl === undefined) {
@@ -107,6 +116,11 @@ export function parseArgs(args: readonly string[]): Parsed {
   if (baseUrl !== undefined) {
     if (parsed.choice.kind !== 'openai') {
       throw new Error('--base-url goes with --openai.');
+    }
+    if (parsed.choice.model === undefined) {
+      throw new Error(
+        '--base-url needs the model’s name after --openai, as the provider writes it, such as --openai llama3.1',
+      );
     }
     parsed.choice = { ...parsed.choice, baseUrl };
   }
@@ -160,6 +174,50 @@ function openAICompatible(options: {
   };
 }
 
+/** A model behind the Anthropic Messages API, called with fetch. */
+function anthropicOverFetch(options: {
+  model: string;
+  apiKey: string;
+  fetch: typeof fetch;
+}): ClassifierModel {
+  const name = `anthropic:${options.model}`;
+  return {
+    name,
+    async complete(request) {
+      const response = await options.fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': options.apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: options.model,
+          max_tokens: 16_000,
+          system: request.system,
+          messages: [{ role: 'user', content: request.user }],
+        }),
+        ...(request.signal ? { signal: request.signal } : {}),
+      });
+      if (!response.ok) {
+        throw new Error(
+          `The model answered ${response.status}: ${(await response.text()).slice(0, 200)}`,
+        );
+      }
+      const body = (await response.json()) as {
+        stop_reason?: string;
+        content?: { type?: string; text?: string }[];
+      };
+      if (body.stop_reason === 'refusal') {
+        throw new ModelRefusalError(name);
+      }
+      return (body.content ?? [])
+        .flatMap((block) => (block.type === 'text' ? [block.text ?? ''] : []))
+        .join('');
+    },
+  };
+}
+
 /** The models a running Ollama has, or undefined when none answers. */
 async function ollamaModels(io: CliIo, baseUrl: string): Promise<string[] | undefined> {
   try {
@@ -181,7 +239,8 @@ async function chooseModel(
 ): Promise<{ model: ClassifierModel; label: string } | { note: string } | { error: string }> {
   const ollamaBase = (io.env.OLLAMA_HOST ?? 'http://localhost:11434').replace(/\/+$/, '');
   const useOpenAI = (model = DEFAULT_OPENAI_MODEL, baseUrl?: string) => {
-    const apiKey = io.env.OPENAI_API_KEY;
+    // Another provider's address never receives the OpenAI key: only the key meant for it.
+    const apiKey = baseUrl ? io.env.CLONAAR_MODEL_API_KEY : io.env.OPENAI_API_KEY;
     if (!baseUrl && !apiKey) {
       return {
         error: 'Set OPENAI_API_KEY to use OpenAI, or try --ollama for a model on this computer.',
@@ -214,23 +273,41 @@ async function chooseModel(
       label: `${name} on this computer (Ollama)`,
     };
   };
+  const useAnthropic = (model = DEFAULT_ANTHROPIC_MODEL) => {
+    const apiKey = io.env.ANTHROPIC_API_KEY;
+    if (!apiKey) {
+      return {
+        error:
+          'Set ANTHROPIC_API_KEY to use Anthropic, or try --ollama for a model on this computer.',
+      };
+    }
+    return {
+      model: anthropicOverFetch({ model, apiKey, fetch: io.fetch }),
+      label: `Anthropic ${model}`,
+    };
+  };
   switch (choice.kind) {
     case 'none':
       return { note: 'Only the pattern check ran (--no-model).' };
     case 'openai':
       return useOpenAI(choice.model, choice.baseUrl);
+    case 'anthropic':
+      return useAnthropic(choice.model);
     case 'ollama':
       return useOllama(choice.model);
     case 'auto': {
       if (io.env.OPENAI_API_KEY) {
         return useOpenAI();
       }
+      if (io.env.ANTHROPIC_API_KEY) {
+        return useAnthropic();
+      }
       const local = await useOllama();
       if ('model' in local) {
         return local;
       }
       return {
-        note: 'No model found, so only the pattern check ran. For the rest, set OPENAI_API_KEY or run Ollama (https://ollama.com).',
+        note: 'No model found, so only the pattern check ran. For the rest, set OPENAI_API_KEY or ANTHROPIC_API_KEY, or run Ollama (https://ollama.com).',
       };
     }
   }

@@ -5,6 +5,7 @@ import { type CliIo, DEFAULT_OLLAMA_MODEL, parseArgs, run } from './cli.js';
 /** A model server that answers through the shared fake model, as OpenAI and Ollama both would. */
 function modelServer(answers: { privateNote?: Record<string, string>; health?: string[] } = {}) {
   const calls: string[] = [];
+  const keys: (string | null)[] = [];
   const model = fakeModel({
     sensitivity: (statement) => ({
       categories: answers.health?.includes(statement) ? ['health'] : [],
@@ -21,7 +22,19 @@ function modelServer(answers: { privateNote?: Record<string, string>; health?: s
     if (url.endsWith('/api/tags')) {
       return Response.json({ models: [{ name: DEFAULT_OLLAMA_MODEL }] });
     }
-    const body = JSON.parse(String(init?.body)) as { messages: { content: string }[] };
+    const headers = new Headers(init?.headers);
+    keys.push(headers.get('x-api-key') ?? headers.get('authorization'));
+    const body = JSON.parse(String(init?.body)) as {
+      system?: string;
+      messages: { content: string }[];
+    };
+    if (url.endsWith('/v1/messages')) {
+      const text = await model.complete({
+        system: body.system ?? '',
+        user: body.messages[0]?.content ?? '',
+      });
+      return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+    }
     const content = await model.complete({
       system: body.messages[0]?.content ?? '',
       user: body.messages[1]?.content ?? '',
@@ -30,7 +43,7 @@ function modelServer(answers: { privateNote?: Record<string, string>; health?: s
       ? Response.json({ message: { content } })
       : Response.json({ choices: [{ message: { content } }] });
   };
-  return { fetch: fetchStub, calls };
+  return { fetch: fetchStub, calls, keys };
 }
 
 function io(
@@ -68,6 +81,7 @@ describe('parseArgs', () => {
 
   it('refuses --base-url without --openai, and unknown options', () => {
     expect(() => parseArgs(['--base-url', 'http://x/v1'])).toThrow('--openai');
+    expect(() => parseArgs(['--openai', '--base-url', 'http://x/v1'])).toThrow('model’s name');
     expect(() => parseArgs(['--fast'])).toThrow('Unknown option');
   });
 });
@@ -120,6 +134,37 @@ describe('the command', () => {
       placement: 'shared',
       reasons: [],
     });
+  });
+
+  it('uses Anthropic with --anthropic, or when only its key is set', async () => {
+    for (const args of [['--anthropic', 'Loves jazz'], ['Loves jazz']]) {
+      const server = modelServer();
+      const {
+        io: cli,
+        out,
+        err,
+      } = io(args, {
+        env: { ANTHROPIC_API_KEY: 'sk-ant-test' },
+        fetch: server.fetch,
+      });
+      expect(await run(cli)).toBe(0);
+      expect(err[0]).toContain('Anthropic claude-haiku-5-5');
+      expect(new Set(server.calls)).toEqual(new Set(['https://api.anthropic.com/v1/messages']));
+      expect(new Set(server.keys)).toEqual(new Set(['sk-ant-test']));
+      expect(out).toEqual(['  shared      Loves jazz']);
+    }
+  });
+
+  it('sends another provider only the key meant for it, never the OpenAI key', async () => {
+    const gemini = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+    const server = modelServer();
+    const { io: cli } = io(['--openai', 'gemini-model', '--base-url', gemini, 'Loves jazz'], {
+      env: { OPENAI_API_KEY: 'sk-openai', CLONAAR_MODEL_API_KEY: 'gemini-key' },
+      fetch: server.fetch,
+    });
+    expect(await run(cli)).toBe(0);
+    expect(new Set(server.calls)).toEqual(new Set([`${gemini}chat/completions`]));
+    expect(new Set(server.keys)).toEqual(new Set(['Bearer gemini-key']));
   });
 
   it('runs the pattern check alone when no model is found, and says so', async () => {

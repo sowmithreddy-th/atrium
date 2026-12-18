@@ -100,14 +100,19 @@ for decision in privacy.place_many(facts):
 # never_store ({'kind': 'never_store'},)
 ```
 
+- **Anthropic:** `AnthropicModel("claude-haiku-5-5")` reads `ANTHROPIC_API_KEY`.
+- **Another provider:** any OpenAI-compatible API takes `base_url=` and `api_key=`, for example
+  Google Gemini's: `OpenAICompatibleModel("<model name>", base_url="https://generativelanguage.googleapis.com/v1beta/openai/", api_key=...)`. Groq,
+  OpenRouter, Mistral and DeepSeek work the same way.
 - **No API key:** `OpenAICompatibleModel.ollama("qwen3:4b-instruct-2507-q4_K_M")` uses a model on your
   own computer through [Ollama](https://ollama.com). Any other OpenAI-compatible server (vLLM, LM
   Studio, LiteLLM) works with `base_url=`.
 - **Time limit:** `timeout=` (60 seconds by default) bounds the whole call; anything not decided
   by then stays private. Small local models are slow, so raise it for them (`timeout=600`).
-- **Async:** `AsyncFilter` with `AsyncOpenAICompatibleModel`, with the same `timeout`.
+- **Async:** `AsyncFilter` with `AsyncOpenAICompatibleModel` or `AsyncAnthropicModel`, with the
+  same `timeout`.
 - **Any other model:** pass any object with a `name` and a `complete(system, user) -> str` method,
-  for example one that calls the Anthropic SDK or a LangChain chat model.
+  for example one that calls a LangChain chat model.
 - **Fails safe:** an error, a refusal or an answer it cannot read keeps the statement private, and
   card numbers, PINs and API keys are refused before any model sees them.
 - **Cache:** `cache=MemoryVerdictCache()`, or your own `get`/`set` store. Keys and stored verdicts

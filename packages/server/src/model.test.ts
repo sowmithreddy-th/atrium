@@ -73,9 +73,36 @@ describe('checking a model of your own', () => {
     });
     expect(readModelForm({ provider: 'anthropic', apiKey: 'k' })).toHaveProperty('problem');
   });
+
+  it('takes another provider by its address, with a name and a key', () => {
+    const gemini = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+    expect(
+      readModelForm({ provider: 'other', baseUrl: gemini, model: 'gemini-model', apiKey: 'g' }),
+    ).toEqual({
+      model: { provider: 'openai', id: 'gemini-model', baseURL: gemini, apiKey: 'g' },
+    });
+    expect(readModelForm({ provider: 'other', baseUrl: gemini, apiKey: 'g' })).toEqual({
+      problem: 'Give the model’s name, as the provider writes it.',
+    });
+    expect(readModelForm({ provider: 'other', baseUrl: gemini, model: 'm' })).toEqual({
+      problem: 'Paste the provider’s API key. Clonaar Memory uses it only to sort facts.',
+    });
+    expect(readModelForm({ provider: 'other', model: 'm', apiKey: 'g' })).toHaveProperty('problem');
+  });
 });
 
 describe('the model fields', () => {
+  it('show a saved provider elsewhere as "Another provider", and a home server as your own', async () => {
+    const { modelFields } = await import('./admin/pages.js');
+    const other = modelFields({
+      model: { provider: 'openai', id: 'm', baseURL: 'https://openrouter.ai/api/v1', apiKey: 'k' },
+    });
+    expect(other).toMatch(/value="other" checked/);
+    const own = modelFields({ model: { provider: 'openai', id: 'm', baseURL: OWN.baseURL } });
+    expect(own).toMatch(/value="own" checked/);
+    expect(other).toContain('https://generativelanguage.googleapis.com/v1beta/openai/');
+  });
+
   it('offer the server’s models as a list, the tested one picked first', async () => {
     const { modelFields } = await import('./admin/pages.js');
     const html = modelFields({

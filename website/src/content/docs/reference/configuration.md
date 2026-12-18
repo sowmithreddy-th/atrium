@@ -50,14 +50,15 @@ have a second lock, each member's own, which this key does not open; see
 The model is set whole or not at all: once `CLONAAR_MODEL_PROVIDER` is set, the rest it needs must
 be too.
 
-| Variable                 | Meaning                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| `CLONAAR_MODEL_PROVIDER` | `anthropic` or `openai`                                                        |
-| `CLONAAR_MODEL`          | The model the filter uses; required with the provider                          |
-| `CLONAAR_MODEL_BASE_URL` | An OpenAI-compatible server, for example a local Ollama                        |
-| `ANTHROPIC_API_KEY`      | Required when the provider is `anthropic`                                      |
-| `OPENAI_API_KEY`         | Required when the provider is `openai`, unless `CLONAAR_MODEL_BASE_URL` is set |
-| `CLONAAR_MODEL_TIMEOUT`  | Seconds the model may take over what is saved at once; default `60`, 5 to 3600 |
+| Variable                 | Meaning                                                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLONAAR_MODEL_PROVIDER` | `anthropic` or `openai`                                                                                                                                     |
+| `CLONAAR_MODEL`          | The model the filter uses; required with the provider                                                                                                       |
+| `CLONAAR_MODEL_BASE_URL` | Another OpenAI-compatible API, such as Google Gemini's, Groq's, OpenRouter's or a local Ollama ([addresses](../../guides/choose-a-model/#another-provider)) |
+| `CLONAAR_MODEL_API_KEY`  | The model's key, whatever the provider; it wins over the two below                                                                                          |
+| `ANTHROPIC_API_KEY`      | Required when the provider is `anthropic`, unless `CLONAAR_MODEL_API_KEY` is set                                                                            |
+| `OPENAI_API_KEY`         | Required when the provider is `openai`, unless `CLONAAR_MODEL_API_KEY` or `CLONAAR_MODEL_BASE_URL` is set                                                   |
+| `CLONAAR_MODEL_TIMEOUT`  | Seconds the model may take over what is saved at once; default `60`, 5 to 3600                                                                              |
 
 `CLONAAR_MODEL_TIMEOUT` can be set on its own, with a model chosen on the setup page. Past it, every
 fact still waiting is kept private, so raise it for a local model on a computer without a graphics

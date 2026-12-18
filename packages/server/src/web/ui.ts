@@ -66,11 +66,14 @@ export const STYLE = `
   .narrow .copy-row button.primary { width: auto; margin-top: 0; }
   .copy-under { margin-top: 8px; }
   @supports selector(:has(a)) {
-    .model-fields .for-anthropic, .model-fields .for-own, .model-fields .only-own { display: none; }
+    .model-fields .for-anthropic, .model-fields .for-other, .model-fields .for-own, .model-fields .only-own { display: none; }
     .model-fields:has(input[value="anthropic"]:checked) .for-anthropic,
+    .model-fields:has(input[value="other"]:checked) .for-other,
+    .model-fields:has(input[value="other"]:checked) .only-own,
     .model-fields:has(input[value="own"]:checked) .for-own,
     .model-fields:has(input[value="own"]:checked) .only-own { display: block; }
     .model-fields:has(input[value="anthropic"]:checked) .for-openai,
+    .model-fields:has(input[value="other"]:checked) .for-openai,
     .model-fields:has(input[value="own"]:checked) .for-openai { display: none; }
   }
   fieldset.choices { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }

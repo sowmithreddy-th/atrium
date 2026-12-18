@@ -20,8 +20,18 @@ npx @clonaar/filter "Loves thriller movies" "Is interviewing at other companies"
   never_store Bank PIN is 4821  (must never be stored)
 ```
 
-It uses OpenAI when `OPENAI_API_KEY` is set, else a model on this computer through
-[Ollama](https://ollama.com), so no key and nothing leaves the machine. Add `--json` for scripts,
+It uses OpenAI when `OPENAI_API_KEY` is set, else Anthropic when `ANTHROPIC_API_KEY` is set,
+else a model on this computer through [Ollama](https://ollama.com), so no key and nothing leaves the
+machine. `--openai`, `--anthropic` and `--ollama` choose one. Another provider with an
+OpenAI-compatible API, such as Google Gemini, Groq, OpenRouter, Mistral or DeepSeek, takes its
+address, the model's name and its key in `CLONAAR_MODEL_API_KEY`:
+
+```sh
+CLONAAR_MODEL_API_KEY=<your key> npx @clonaar/filter --openai <model name> \
+  --base-url https://generativelanguage.googleapis.com/v1beta/openai/ "Is interviewing at other companies"
+```
+
+Add `--json` for scripts,
 or pipe in one fact a line; `--help` lists the rest.
 
 In your code:
@@ -90,13 +100,13 @@ The Ollama, Vercel AI SDK and LangChain entry points are new in version 0.2.
 
 Each model comes from its own entry point, and needs only the package it names:
 
-| Import                      | Use it with                                            | Install alongside   |
-| --------------------------- | ------------------------------------------------------ | ------------------- |
-| `@clonaar/filter/openai`    | OpenAI, or any OpenAI-compatible server                | `openai`            |
-| `@clonaar/filter/anthropic` | Claude                                                 | `@anthropic-ai/sdk` |
-| `@clonaar/filter/ollama`    | A model on your own computer, no API key               | nothing             |
-| `@clonaar/filter/ai-sdk`    | Any provider of the Vercel AI SDK (Google, Mistral, …) | `ai`                |
-| `@clonaar/filter/langchain` | Any LangChain chat model                               | `@langchain/core`   |
+| Import                      | Use it with                                                                    | Install alongside   |
+| --------------------------- | ------------------------------------------------------------------------------ | ------------------- |
+| `@clonaar/filter/openai`    | OpenAI, or any OpenAI-compatible API: Gemini, Groq, OpenRouter, a local server | `openai`            |
+| `@clonaar/filter/anthropic` | Claude                                                                         | `@anthropic-ai/sdk` |
+| `@clonaar/filter/ollama`    | A model on your own computer, no API key                                       | nothing             |
+| `@clonaar/filter/ai-sdk`    | Any provider of the Vercel AI SDK (Google, Mistral, …)                         | `ai`                |
+| `@clonaar/filter/langchain` | Any LangChain chat model                                                       | `@langchain/core`   |
 
 For anything else, implement the `ClassifierModel` interface: one method that sends instructions and
 statements and returns the reply text.

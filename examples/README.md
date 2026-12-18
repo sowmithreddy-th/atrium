@@ -26,7 +26,12 @@ docker run --rm -p 127.0.0.1:8080:8080 \
   ghcr.io/sowmithreddy-th/clonaar-memory
 ```
 
-No OpenAI key? With [Ollama](https://ollama.com) running on your computer, use
+With Anthropic, use `-e CLONAAR_MODEL_PROVIDER=anthropic -e CLONAAR_MODEL=claude-haiku-5-5 -e ANTHROPIC_API_KEY`.
+With another provider that has an OpenAI-compatible API, such as Google Gemini, Groq or OpenRouter,
+keep `CLONAAR_MODEL_PROVIDER=openai` and give its address, model and key:
+`-e CLONAAR_MODEL=<model name> -e CLONAAR_MODEL_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/ -e CLONAAR_MODEL_API_KEY`.
+
+No key at all? With [Ollama](https://ollama.com) running on your computer, use
 `-e CLONAAR_MODEL=qwen3:4b-instruct-2507-q4_K_M -e CLONAAR_MODEL_BASE_URL=http://host.docker.internal:11434/v1`
 in place of the key (on Linux, also `--add-host=host.docker.internal:host-gateway`). A small model on a
 laptop takes seconds to minutes a fact, so the examples allow ten minutes a request.

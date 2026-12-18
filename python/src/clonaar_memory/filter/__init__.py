@@ -24,6 +24,8 @@ from ._filter import (
     verdict_key,
 )
 from ._models import (
+    AnthropicModel,
+    AsyncAnthropicModel,
     AsyncClassifierModel,
     AsyncOpenAICompatibleModel,
     ClassifierModel,
@@ -38,6 +40,8 @@ __all__ = [
     "SENSITIVE_CATEGORIES",
     "SENSITIVITY_PROMPT",
     "SHARING_PROMPT",
+    "AnthropicModel",
+    "AsyncAnthropicModel",
     "AsyncClassifierModel",
     "AsyncFilter",
     "AsyncOpenAICompatibleModel",

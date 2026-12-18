@@ -103,6 +103,34 @@ describe('loadConfig', () => {
     ).toEqual({ provider: 'anthropic', id: 'gpt-5.4-mini', apiKey: 'k' });
   });
 
+  it('takes one key for any provider in CLONAAR_MODEL_API_KEY', () => {
+    const gemini = {
+      ...valid,
+      OPENAI_API_KEY: undefined,
+      CLONAAR_MODEL: 'gemini-model',
+      CLONAAR_MODEL_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      CLONAAR_MODEL_API_KEY: 'g',
+    };
+    expect(loadConfig(gemini).environment.model).toEqual({
+      provider: 'openai',
+      id: 'gemini-model',
+      baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      apiKey: 'g',
+    });
+    expect(
+      loadConfig({
+        ...valid,
+        OPENAI_API_KEY: undefined,
+        CLONAAR_MODEL_PROVIDER: 'anthropic',
+        CLONAAR_MODEL_API_KEY: 'a',
+      }).environment.model,
+    ).toMatchObject({ provider: 'anthropic', apiKey: 'a' });
+    // It wins over the provider's own name when both are set.
+    expect(
+      loadConfig({ ...valid, CLONAAR_MODEL_API_KEY: 'chosen' }).environment.model?.apiKey,
+    ).toBe('chosen');
+  });
+
   it('lists every problem at once', () => {
     expect(() =>
       loadConfig({

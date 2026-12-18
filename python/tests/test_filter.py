@@ -16,6 +16,8 @@ from clonaar_memory.filter import (
     SENSITIVE_CATEGORIES,
     SENSITIVITY_PROMPT,
     SHARING_PROMPT,
+    AnthropicModel,
+    AsyncAnthropicModel,
     AsyncFilter,
     AsyncOpenAICompatibleModel,
     Filter,
@@ -333,6 +335,72 @@ async def test_the_async_model_drives_the_async_filter() -> None:
         "m",
         base_url="http://x/v1",
         client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    assert (await AsyncFilter(model).place("Has a dog named Biscuit")).placement == "shared"
+
+
+def _anthropic_reply(text: str, stop_reason: str = "end_turn") -> httpx.Response:
+    return httpx.Response(
+        200, json={"stop_reason": stop_reason, "content": [{"type": "text", "text": text}]}
+    )
+
+
+def test_the_anthropic_model_sends_the_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return _anthropic_reply('{"verdicts":[]}')
+
+    model = AnthropicModel(
+        "claude-haiku-5-5", client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+
+    assert model.complete("Judge these.", "[1] Likes jazz") == '{"verdicts":[]}'
+    assert model.name == "anthropic:claude-haiku-5-5"
+    assert str(sent[0].url) == "https://api.anthropic.com/v1/messages"
+    assert sent[0].headers["x-api-key"] == "sk-ant-test"
+    assert json.loads(sent[0].content) == {
+        "model": "claude-haiku-5-5",
+        "max_tokens": 16_000,
+        "system": "Judge these.",
+        "messages": [{"role": "user", "content": "[1] Likes jazz"}],
+    }
+
+
+def test_the_anthropic_model_needs_a_key_and_raises_on_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+        AnthropicModel("claude-haiku-5-5")
+
+    refusing = AnthropicModel(
+        "m",
+        api_key="k",
+        client=httpx.Client(
+            transport=httpx.MockTransport(lambda _: _anthropic_reply("", "refusal"))
+        ),
+    )
+    with pytest.raises(ModelRefusalError):
+        refusing.complete("s", "u")
+
+
+@pytest.mark.anyio
+async def test_the_async_anthropic_model_drives_the_async_filter() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        verdict = (
+            {"i": 1, "categories": [], "confidence": "high", "never_store": False}
+            if body["system"] == SENSITIVITY_PROMPT
+            else {"i": 1, "other": False, "share": True}
+        )
+        return _anthropic_reply(json.dumps({"verdicts": [verdict]}))
+
+    model = AsyncAnthropicModel(
+        "m", api_key="k", client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
     )
 
     assert (await AsyncFilter(model).place("Has a dog named Biscuit")).placement == "shared"
