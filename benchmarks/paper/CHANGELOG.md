@@ -1,5 +1,18 @@
 # @clonaar/paper-experiments
 
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [3c98ce0]
+- Updated dependencies [8b36b89]
+- Updated dependencies [d98b793]
+- Updated dependencies [d47daea]
+- Updated dependencies [f53e463]
+  - @clonaar/filter@0.2.0
+  - @clonaar/core@0.2.0
+  - @clonaar/store-sqlite@0.2.0
+
 ## 0.0.1
 
 ### Patch Changes
