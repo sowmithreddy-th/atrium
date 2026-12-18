@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
-  <img alt="Clonaar Memory: your AI knows you. Clonaar Memory lets it know your people." src="docs/images/banner-light.png" width="100%">
+  <img alt="Clonaar Memory. Your AI knows you. Now it can know your people." src="docs/images/banner-light.png" width="100%">
 </picture>
 
 <p align="center"><b>Shared memory for AI assistants across the people you trust.</b><br>Every fact is sorted shared, private or never stored as it's saved.</p>
