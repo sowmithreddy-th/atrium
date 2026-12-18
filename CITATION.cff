@@ -7,7 +7,7 @@ date-released: 2026-12-16
 authors:
   - given-names: Sowmith Reddy
     family-names: Thukkani
-    affiliation: University of the Cumberlands
+    affiliation: Independent Researcher
 repository-code: "https://github.com/sowmithreddy-th/clonaar-memory"
 license: Apache-2.0
 keywords:
@@ -22,7 +22,7 @@ preferred-citation:
   authors:
     - given-names: Sowmith Reddy
       family-names: Thukkani
-      affiliation: University of the Cumberlands
+      affiliation: Independent Researcher
   journal: Preprints
   year: 2026
   doi: 10.20944/preprints202612.2043.v1
