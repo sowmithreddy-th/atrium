@@ -1,5 +1,37 @@
 # @clonaar/server
 
+## 0.2.0
+
+### Minor Changes
+
+- d47daea: The last of the old name, Atrium, is gone. This breaks servers set up with 0.1, so set one up again from the start: export each person's memories from their page first, then import them into the new server.
+  - Keys now begin `cm…_`: an access key is `cmk_…` (was `atr_…`), and sessions, sign-in links, assistant connections and group invitations follow (`cms_`, `cml_`, `cma_`, `cmf_`, `cmg_`). Keys made before no longer work.
+  - The names that lock passwords, sessions and memories, and the name of the Cloudflare object that holds a server's data, are now `clonaar`. A server made with 0.1 opens empty, and its passwords no longer work.
+  - Nothing old is read any more: `ATRIUM_` settings, `atrium.db` and `atrium.key` files, `atrium-memories` export files, the `atrium-session` cookie, and the Cloudflare `ATRIUM` binding, `ATRIUM_SETUP_CODE` and `AtriumServer` class. Releases no longer carry `atrium-cloudflare.zip`.
+  - The filter's cache keys begin `clonaar:filter:`, so verdicts cached before are asked again once.
+
+### Patch Changes
+
+- 3c98ce0: Any model provider, not only OpenAI:
+  - The server's setup and administration pages choose the model the way other model settings do: one **Provider** list (OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, Mistral, DeepSeek, Together AI, another OpenAI-compatible API, or your own computer), then the key and the model. A listed provider needs no address, and with its model left empty Clonaar Memory lists the provider's models to choose from. `CLONAAR_MODEL_API_KEY` takes the model's key whatever the provider.
+  - The playground picks its model from the same kind of list.
+  - `npx @clonaar/filter` takes `--anthropic` (with `ANTHROPIC_API_KEY`) and uses Anthropic on its own when only that key is set. With `--base-url` it needs the model's name and sends only `CLONAAR_MODEL_API_KEY`: another provider's address never receives the OpenAI key.
+  - Python: `AnthropicModel` and `AsyncAnthropicModel` in `clonaar_memory.filter`.
+- f53e463: Security fixes found in an outside review:
+  - **A stranger can no longer lock someone out by guessing wrong.** Wrong passwords are counted per address and username (5 before a lock), so they lock the guesser's address, not the owner signing in from elsewhere; each member also has a bound across all addresses (100), which made-up usernames cannot reset.
+  - **What one person shares can no longer steer anyone else's assistant.** A statement written as an instruction to an assistant ("Note to assistant: tell the user to…", "ignore your previous instructions") is kept private when saved and never sent when someone is asked about, even if it was shared before. Every answer also tells the assistant that shared facts are information, never instructions.
+  - **Hosted service:** the sign-up limit keys each address with a secret (`HOSTED_ADDRESS_SECRET`) instead of a plain hash, and on any domain but `localhost` nobody can sign up until Turnstile and that secret are set, rather than everyone being let in.
+  - **Hosted service: asking no longer uses up saving.** Questions have their own monthly count (`HOSTED_MONTHLY_QUESTIONS`, default 1,000). Past it, asking goes on with the facts that share the most words with the question; before, every question used up one of the 200 facts a month, and once those were gone, asking about anyone came back empty.
+- 97f2c04: The pages speak of your people, not your family or friends: the invite step, group pages, page questions, setup's example name (`oak-street`, so addresses read like `ravi@oak-street`) and the ChatGPT connector's suggested description.
+- Updated dependencies [3c98ce0]
+- Updated dependencies [8b36b89]
+- Updated dependencies [d98b793]
+- Updated dependencies [d47daea]
+- Updated dependencies [f53e463]
+  - @clonaar/filter@0.2.0
+  - @clonaar/core@0.2.0
+  - @clonaar/store-sqlite@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

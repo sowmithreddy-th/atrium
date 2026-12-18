@@ -1,5 +1,22 @@
 # @clonaar/filter
 
+## 0.2.0
+
+### Minor Changes
+
+- 3c98ce0: Any model provider, not only OpenAI:
+  - The server's setup and administration pages choose the model the way other model settings do: one **Provider** list (OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, Mistral, DeepSeek, Together AI, another OpenAI-compatible API, or your own computer), then the key and the model. A listed provider needs no address, and with its model left empty Clonaar Memory lists the provider's models to choose from. `CLONAAR_MODEL_API_KEY` takes the model's key whatever the provider.
+  - The playground picks its model from the same kind of list.
+  - `npx @clonaar/filter` takes `--anthropic` (with `ANTHROPIC_API_KEY`) and uses Anthropic on its own when only that key is set. With `--base-url` it needs the model's name and sends only `CLONAAR_MODEL_API_KEY`: another provider's address never receives the OpenAI key.
+  - Python: `AnthropicModel` and `AsyncAnthropicModel` in `clonaar_memory.filter`.
+- 8b36b89: A command line tool: `npx @clonaar/filter "Loves jazz" "Bank PIN is 4821"` places each fact with its reason. It uses OpenAI when `OPENAI_API_KEY` is set, else a model on your computer through Ollama, else only the pattern check. `--json` writes one line a fact for scripts. The pattern check no longer refuses an Indian postcode given as "PIN code 560034"; a bank PIN is still refused.
+- d98b793: Three new ways to run the filter. `@clonaar/filter/ollama` uses a model on your own computer, with no API key and no other package. `@clonaar/filter/ai-sdk` takes any Vercel AI SDK model, and `@clonaar/filter/langchain` any LangChain chat model. The filter now also runs in a browser: its cache keys are made with Web Crypto, and they are the same keys as before.
+- d47daea: The last of the old name, Atrium, is gone. This breaks servers set up with 0.1, so set one up again from the start: export each person's memories from their page first, then import them into the new server.
+  - Keys now begin `cm…_`: an access key is `cmk_…` (was `atr_…`), and sessions, sign-in links, assistant connections and group invitations follow (`cms_`, `cml_`, `cma_`, `cmf_`, `cmg_`). Keys made before no longer work.
+  - The names that lock passwords, sessions and memories, and the name of the Cloudflare object that holds a server's data, are now `clonaar`. A server made with 0.1 opens empty, and its passwords no longer work.
+  - Nothing old is read any more: `ATRIUM_` settings, `atrium.db` and `atrium.key` files, `atrium-memories` export files, the `atrium-session` cookie, and the Cloudflare `ATRIUM` binding, `ATRIUM_SETUP_CODE` and `AtriumServer` class. Releases no longer carry `atrium-cloudflare.zip`.
+  - The filter's cache keys begin `clonaar:filter:`, so verdicts cached before are asked again once.
+
 ## 0.1.0
 
 ### Minor Changes

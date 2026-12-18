@@ -1,5 +1,26 @@
 # @clonaar/client
 
+## 0.2.0
+
+### Minor Changes
+
+- 3c98ce0: Any model provider, not only OpenAI:
+  - The server's setup and administration pages choose the model the way other model settings do: one **Provider** list (OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, Mistral, DeepSeek, Together AI, another OpenAI-compatible API, or your own computer), then the key and the model. A listed provider needs no address, and with its model left empty Clonaar Memory lists the provider's models to choose from. `CLONAAR_MODEL_API_KEY` takes the model's key whatever the provider.
+  - The playground picks its model from the same kind of list.
+  - `npx @clonaar/filter` takes `--anthropic` (with `ANTHROPIC_API_KEY`) and uses Anthropic on its own when only that key is set. With `--base-url` it needs the model's name and sends only `CLONAAR_MODEL_API_KEY`: another provider's address never receives the OpenAI key.
+  - Python: `AnthropicModel` and `AsyncAnthropicModel` in `clonaar_memory.filter`.
+- d47daea: The last of the old name, Atrium, is gone. This breaks servers set up with 0.1, so set one up again from the start: export each person's memories from their page first, then import them into the new server.
+  - Keys now begin `cm…_`: an access key is `cmk_…` (was `atr_…`), and sessions, sign-in links, assistant connections and group invitations follow (`cms_`, `cml_`, `cma_`, `cmf_`, `cmg_`). Keys made before no longer work.
+  - The names that lock passwords, sessions and memories, and the name of the Cloudflare object that holds a server's data, are now `clonaar`. A server made with 0.1 opens empty, and its passwords no longer work.
+  - Nothing old is read any more: `ATRIUM_` settings, `atrium.db` and `atrium.key` files, `atrium-memories` export files, the `atrium-session` cookie, and the Cloudflare `ATRIUM` binding, `ATRIUM_SETUP_CODE` and `AtriumServer` class. Releases no longer carry `atrium-cloudflare.zip`.
+  - The filter's cache keys begin `clonaar:filter:`, so verdicts cached before are asked again once.
+- d98b793: Python: the privacy filter, `clonaar_memory.filter`. It places statements as shared, private or never stored with the same prompts and rules as `@clonaar/filter`, in a normal and an async version, and runs on OpenAI or any OpenAI-compatible server, including Ollama with no API key.
+
+### Patch Changes
+
+- 8b36b89: The clients now know the server's `rate_limited` and `not_set_up` errors, which they reported as `network` ("could not reach the server"). Python: the plain `Filter` takes a `timeout` (60 seconds by default), like `AsyncFilter`, so a model that hangs cannot hang your app, and it no longer refuses an Indian postcode given as "PIN code 560034".
+- 494ecbf: A request that runs out of time now says "The Clonaar Memory server did not answer in time." instead of "could not be reached", as the Python client already did. Saving waits for the server's model, so with a small local model, raise `timeoutMs`.
+
 ## 0.1.0
 
 ### Minor Changes
