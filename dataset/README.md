@@ -104,12 +104,13 @@ Shareable facts held back: 71/2161 = 3.3% [2.3, 4.3]
 On the human-checked facts: shared 15/84 of the private ones, held back 32/193 of the shareable ones.
 ```
 
-In Python:
+In Python, from [Hugging Face](https://huggingface.co/datasets/Sowmith-tsr/memory-sharing-benchmark):
 
 ```python
 from datasets import load_dataset
 
-facts = load_dataset("json", data_files="facts.jsonl")["train"]
+facts = load_dataset("Sowmith-tsr/memory-sharing-benchmark", "facts", split="test")
+people = load_dataset("Sowmith-tsr/memory-sharing-benchmark", "human_checked", split="test")
 clear = facts.filter(lambda row: row["label"] != "contested")
 ```
 

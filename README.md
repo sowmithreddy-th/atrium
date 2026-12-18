@@ -12,7 +12,7 @@
   <a href="#the-mcp-connector">MCP connector</a> ·
   <a href="https://sowmithreddy-th.github.io/clonaar-memory/">Docs</a> ·
   <a href="docs/clonaar-memory-paper.pdf">Paper</a> ·
-  <a href="dataset">Dataset</a>
+  <a href="https://huggingface.co/datasets/Sowmith-tsr/memory-sharing-benchmark">Dataset</a>
 </p>
 
 <p align="center">
@@ -354,7 +354,7 @@ conversations (LoCoMo, LongMemEval, PrivacyLens) against eight other ways of dec
 statements, none of the 210 judgements of a private or never-store statement shared it), and the
 [leak benchmark](benchmarks/leak) tries tricky wording and planted instructions.
 
-**Dataset:** the study's [Memory Sharing Benchmark](dataset): 2,622 memory facts labelled shareable or
+**Dataset:** the study's Memory Sharing Benchmark, [on Hugging Face](https://huggingface.co/datasets/Sowmith-tsr/memory-sharing-benchmark) and [in this repository](dataset): 2,622 memory facts labelled shareable or
 private by two AI judges under three privacy attitudes, a 300-fact subset answered by three people,
 10 systems on a leaderboard, and `node run.mjs --url <your system>` to run and score your own.
 
