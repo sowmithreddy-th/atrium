@@ -42,6 +42,10 @@ Card number 4111 1111 1111 1111</textarea>
       <input name="ollamaUrl" value="http://localhost:11434" autocomplete="off" />
     </label>
     <div class="note ollama-help">
+      <p class="safari-only" hidden>
+        <strong>Safari does not let web pages reach your own computer</strong>, so this choice cannot
+        work in it. Use Chrome, Edge or Firefox.
+      </p>
       <p>
         Ollama answers only web pages it trusts. Tell it to trust this one, once, then quit Ollama and
         open it again:
@@ -141,6 +145,10 @@ Card number 4111 1111 1111 1111</textarea>
     };
     form.addEventListener('change', showSettings);
     showSettings();
+
+    // Safari refuses a secure page's requests to this computer, whatever Ollama allows.
+    const safari = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+    form.querySelector<HTMLElement>('.safari-only')!.hidden = !safari;
 
     /** The Chat Completions API over fetch, OpenAI's or another provider's: no SDK in a browser. */
     const openAIOverFetch = (
@@ -304,7 +312,7 @@ Card number 4111 1111 1111 1111</textarea>
           const body = (await response.json()) as { models?: { name?: string }[] };
           names = (body.models ?? []).flatMap((each) => (each.name ? [each.name] : []));
         } catch {
-          status.textContent = `This page could not reach Ollama at ${baseUrl}. Check that Ollama is running, that it trusts this page (the steps above), and that you chose Allow when the browser asked about your network. If you said no before, allow it from the icon at the left of the address bar.`;
+          status.textContent = `This page could not reach Ollama at ${baseUrl}. ${safari ? 'Safari does not let web pages reach your own computer: use Chrome, Edge or Firefox.' : 'Check that Ollama is running, that it trusts this page (the steps above), and that you chose Allow when the browser asked about your network. If you said no before, allow it from the icon at the left of the address bar.'}`;
           status.classList.add('problem');
           return;
         }
