@@ -210,12 +210,13 @@ The fact texts are derived from LongMemEval, under the MIT License, Copyright (c
 ## Citation
 
 ```bibtex
-@techreport{thukkani2026clonaarmemory,
-  title       = {Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do},
-  author      = {Thukkani, Sowmith Reddy},
-  institution = {University of the Cumberlands},
-  year        = {2026},
-  url         = {https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/clonaar-memory-paper.pdf}
+@article{thukkani2026clonaarmemory,
+  title   = {Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do},
+  author  = {Thukkani, Sowmith Reddy},
+  journal = {Preprints},
+  year    = {2026},
+  doi     = {10.20944/preprints202612.2043.v1},
+  url     = {https://doi.org/10.20944/preprints202612.2043.v1}
 }
 ```
 

@@ -17,14 +17,16 @@ keywords:
   - contextual-integrity
   - large-language-models
 preferred-citation:
-  type: report
+  type: article
   title: "Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do"
   authors:
     - given-names: Sowmith Reddy
       family-names: Thukkani
       affiliation: University of the Cumberlands
+  journal: Preprints
   year: 2026
-  url: "https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/clonaar-memory-paper.pdf"
+  doi: 10.20944/preprints202612.2043.v1
+  url: "https://doi.org/10.20944/preprints202612.2043.v1"
 references:
   - type: dataset
     title: "Memory Sharing Benchmark"

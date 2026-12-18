@@ -8,6 +8,7 @@ The paper, _Clonaar Memory: Sharing Assistant Memory Between People, and What Pe
 Placement Can and Cannot Do_, describes the design and how it was tested.
 
 - [Read the PDF](https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/clonaar-memory-paper.pdf) (11 pages)
+- On Preprints.org: [doi:10.20944/preprints202612.2043.v1](https://doi.org/10.20944/preprints202612.2043.v1)
 - [LaTeX source](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/docs/report)
 - [The study: code, every label and every decision](https://github.com/sowmithreddy-th/clonaar-memory/tree/main/benchmarks/paper)
 
@@ -82,11 +83,12 @@ Measure the model you use with the [placement](../placement-benchmark/) and
 ## Cite
 
 ```bibtex
-@techreport{thukkani2026clonaarmemory,
-  title       = {Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do},
-  author      = {Thukkani, Sowmith Reddy},
-  year        = {2026},
-  institution = {University of the Cumberlands},
-  url         = {https://github.com/sowmithreddy-th/clonaar-memory}
+@article{thukkani2026clonaarmemory,
+  title   = {Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do},
+  author  = {Thukkani, Sowmith Reddy},
+  journal = {Preprints},
+  year    = {2026},
+  doi     = {10.20944/preprints202612.2043.v1},
+  url     = {https://doi.org/10.20944/preprints202612.2043.v1}
 }
 ```

@@ -19,6 +19,7 @@
   <a href="https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sowmithreddy-th/clonaar-memory/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://www.npmjs.com/package/@clonaar/filter"><img alt="npm" src="https://img.shields.io/npm/v/@clonaar/filter?label=%40clonaar%2Ffilter"></a>
   <a href="https://pypi.org/project/clonaar-memory/"><img alt="PyPI" src="https://img.shields.io/pypi/v/clonaar-memory"></a>
+  <a href="https://doi.org/10.20944/preprints202612.2043.v1"><img alt="Paper DOI" src="https://img.shields.io/badge/paper-10.20944%2Fpreprints202612.2043.v1-b24a2f"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
 </p>
 
@@ -350,7 +351,7 @@ const answer = await clonaar.ask('mom', { question: 'birthday gift ideas' }); //
 ## Research
 
 **Paper:** [Clonaar Memory: Sharing Assistant Memory Between People, and What Per-Fact Privacy Placement Can and Cannot Do](docs/clonaar-memory-paper.pdf)
-(PDF, 11 pages; [source](docs/report)). The [study](benchmarks/paper) measures the filter on published
+(PDF, 11 pages; [source](docs/report); on Preprints.org as [doi:10.20944/preprints202612.2043.v1](https://doi.org/10.20944/preprints202612.2043.v1)). The [study](benchmarks/paper) measures the filter on published
 conversations (LoCoMo, LongMemEval, PrivacyLens) against eight other ways of deciding, the
 [placement benchmark](benchmarks/placement) tests its rules on invented people (in three runs of 127
 statements, none of the 210 judgements of a private or never-store statement shared it), and the
