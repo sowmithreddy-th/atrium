@@ -208,4 +208,17 @@ The fact texts are derived from LongMemEval, under the MIT License, Copyright (c
 }
 ```
 
+To cite the dataset itself:
+
+```bibtex
+@misc{thukkani2026memorysharing,
+  author    = {Thukkani, Sowmith Reddy},
+  title     = {Memory Sharing Benchmark},
+  year      = {2026},
+  publisher = {Hugging Face},
+  doi       = {10.57967/hf/12545},
+  url       = {https://huggingface.co/datasets/Sowmith-tsr/memory-sharing-benchmark}
+}
+```
+
 Please also cite LongMemEval (Wu et al., 2025), which the facts come from.

@@ -25,3 +25,15 @@ preferred-citation:
       affiliation: University of the Cumberlands
   year: 2026
   url: "https://github.com/sowmithreddy-th/clonaar-memory/blob/main/docs/clonaar-memory-paper.pdf"
+references:
+  - type: dataset
+    title: "Memory Sharing Benchmark"
+    authors:
+      - given-names: Sowmith Reddy
+        family-names: Thukkani
+    year: 2026
+    publisher:
+      name: Hugging Face
+    doi: 10.57967/hf/12545
+    url: "https://huggingface.co/datasets/Sowmith-tsr/memory-sharing-benchmark"
+    license: CC-BY-4.0
